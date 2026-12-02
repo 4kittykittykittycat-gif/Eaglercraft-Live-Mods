@@ -287,6 +287,29 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     }
   }
 
+  // Java library members on game-owned objects: no class files needed, the generated Java casts
+  // the object to the library type (List, Map, Iterator, ...) and calls it.
+  for (const [owner, members] of Object.entries(decl.jdk ?? {})) {
+    if (!/^java\/(util|lang)\//.test(owner)) {
+      skip(`jdk bridge ${owner}`, new FormatError("HOOKGEN", `jdk bridge owner ${owner} must be in java/util or java/lang`));
+      continue;
+    }
+    for (const key of members) {
+      const i = key.indexOf("(");
+      if (i <= 0) {
+        skip(`jdk bridge ${owner}.${key}`, new FormatError("HOOKGEN", `jdk bridge member ${owner}.${key} needs a full descriptor`));
+        continue;
+      }
+      if (excluded.has(`${owner}.${key}`)) {
+        report.push(`bridge ${owner}.${key}: excluded`);
+        continue;
+      }
+      const id = n++;
+      bridge.methods[`${owner}.${key}`] = `b${id}`;
+      bridgeList.push({ kind: "method", id, owner, name: key.slice(0, i), desc: key.slice(i), isStatic: false });
+    }
+  }
+
   // Widen-only members: public, no bridge (for Java compiled into the client).
   for (const [owner, members] of Object.entries(decl.widen ?? {})) {
     const c = cls(owner);
@@ -306,7 +329,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   const tableClasses: Record<string, string[]> = {};
   for (const owner of Object.keys(decl.classes)) if (input.has(owner)) tableClasses[owner] = bridgedKeys.get(owner) ?? [];
   for (const h of resolved) tableClasses[h.owner] ??= [];
-  const { javaHooks: _j, widen: _w, ...publicDecl } = decl;
+  const { javaHooks: _j, widen: _w, jdk: _k, ...publicDecl } = decl;
   const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };
   const maxId = Math.max(-1, ...decl.hooks.map((h) => h.id));
   let entry: GenEntry | undefined;

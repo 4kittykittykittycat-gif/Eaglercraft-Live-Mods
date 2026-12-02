@@ -98,10 +98,14 @@ test("hookgen java hooks call compiled-in Java (always on, errors contained) and
       { owner: "net/minecraft/client/Minecraft", method: "getLaunchedVersion", at: "RETURN", call: "probe/Probe.version", modifyReturn: true },
     ],
     widen: { "net/minecraft/client/Minecraft": ["INSTANCE"] },
+    jdk: { "java/util/List": ["size()I", "add(Ljava/lang/Object;)Z", "get(I)Ljava/lang/Object;"], "java/util/Map$Entry": ["getKey()Ljava/lang/Object;"], "javax/evil/Thing": ["x()V"] },
   };
-  const r = generateHooks(classes, d, { backend: "jvm" });
+  const r = generateHooks(classes, d, { backend: "jvm", lenient: true });
   assert.equal(r.table.javaHooks, undefined);
   assert.equal(r.table.widen, undefined);
+  assert.equal(r.table.jdk, undefined);
+  for (const k of ["java/util/List.size()I", "java/util/List.add(Ljava/lang/Object;)Z", "java/util/List.get(I)Ljava/lang/Object;", "java/util/Map$Entry.getKey()Ljava/lang/Object;"]) assert.ok(r.bridge.methods[k], k);
+  assert.ok(!Object.keys(r.bridge.methods).some((k) => k.startsWith("javax/")), "only java/util and java/lang owners");
   const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
   for (const [n, b] of r.classes) put(join(dir, "jh", `${n}.class`), b);
   for (const [p, t] of r.sources) put(join(dir, "jhsrc", p), t);

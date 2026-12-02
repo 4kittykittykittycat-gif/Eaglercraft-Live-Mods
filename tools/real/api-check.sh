@@ -26,7 +26,8 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   net.minecraft.server.packs.PackSelectionConfig net.minecraft.server.packs.repository.Pack 'net.minecraft.server.packs.repository.Pack$ResourcesSupplier' 'net.minecraft.server.packs.repository.Pack$Position' \
   net.minecraft.server.packs.repository.PackRepository net.minecraft.server.packs.repository.RepositorySource net.minecraft.server.packs.repository.PackSource \
   net.minecraft.server.packs.resources.IoSupplier net.minecraft.server.packs.metadata.MetadataSectionType 'net.minecraft.server.packs.PackResources$ResourceOutput' \
-  net.minecraft.server.packs.metadata.pack.PackMetadataSection net.minecraft.server.packs.repository.KnownPack; do
+  net.minecraft.server.packs.metadata.pack.PackMetadataSection net.minecraft.server.packs.repository.KnownPack \
+  net.minecraft.world.item.ItemStack 'net.minecraft.world.item.Item$TooltipContext' net.minecraft.world.item.TooltipFlag net.minecraft.client.KeyMapping; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
 wc -l "$out/javap.txt"

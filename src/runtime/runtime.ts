@@ -21,7 +21,7 @@ import { openJar, type FabricModJson, type Jar } from "../jar.ts";
 import { readMixin, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JOperation, CI, CIR } from "./classlib.ts";
-import { eventsForHook, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
+import { callListener, eventsForHook, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
 import { Vfs } from "./vfs.ts";
 
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
@@ -203,7 +203,8 @@ export class ModRuntime {
   }
 
   /** Built-in Fabric events attached to this hook, at this end of the method. */
-  private fireEvents(hookId: number, at: "HEAD" | "TAIL", self: HostRef | null): void {
+  private fireEvents(hookId: number, at: "HEAD" | "TAIL", self: HostRef | null, args: unknown[] = [], ret?: unknown): void {
+    const method = this.hooks.get(hookId)?.method ?? "";
     for (const { key, at: when } of this.eventHooks.get(hookId) ?? []) {
       if (when !== at) continue;
       const e = this.fabricEvents.get(key);
@@ -211,7 +212,9 @@ export class ModRuntime {
       for (const l of e.listeners) {
         const m = this.mods.find((x) => x.id === l.modId);
         if (!m || m.status !== "active") continue;
-        this.guardMod(m, `${key.slice(key.lastIndexOf("/") + 1)} listener`, () => l.vm.callVirtual(l.fn, e.builtin!.sam, e.builtin!.desc, [self]));
+        const b = e.builtin;
+        const largs = b.listenerArgs ? b.listenerArgs(self, args, ret, method) : [self];
+        this.guardMod(m, `${key.slice(key.lastIndexOf("/") + 1)} listener`, () => callListener(l.vm, l.fn, b, largs));
       }
     }
   }
@@ -475,9 +478,9 @@ export class ModRuntime {
   fire(hookId: number, self: HostRef | null, args: unknown[], ret?: unknown): FireResult {
     const hook = this.hooks.get(hookId)!;
     const events = this.eventHooks.has(hookId);
-    if (events && hook.at === "HEAD") this.fireEvents(hookId, "HEAD", self);
+    if (events && hook.at === "HEAD") this.fireEvents(hookId, "HEAD", self, args);
     const r = this.fireBindings(hookId, hook, self, args, ret);
-    if (events && hook.at !== "HEAD" && !r.cancel) this.fireEvents(hookId, "TAIL", self);
+    if (events && hook.at !== "HEAD" && !r.cancel) this.fireEvents(hookId, "TAIL", self, args, r.value);
     return r;
   }
 

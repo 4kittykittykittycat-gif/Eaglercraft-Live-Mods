@@ -114,3 +114,45 @@ test("virtual mod storage: limits are IOExceptions, paths stay inside", async ()
   assert.equal(v.write("/one-more", new Uint8Array(1)), "mod storage is full");
   assert.equal(v.write("/config", new Uint8Array(1)), "/config is a directory");
 });
+
+test("Fabric API live: ItemTooltipCallback fires after ItemStack.getTooltipLines; mods add lines to the game's own list", async () => {
+  const IS = "net/minecraft/world/item/ItemStack";
+  const C = "net/minecraft/network/chat/Component";
+  const F = "net/minecraft/world/item/TooltipFlag";
+  const getTooltipLines = "getTooltipLines(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;";
+  const ttable: HookTable = {
+    schema: 1,
+    kind: "hooktable",
+    baseBuildId: "tooltip-test",
+    minecraftVersion: "26.2",
+    hooks: [{ id: 0, owner: IS, method: getTooltipLines, at: "RETURN" }],
+    classes: { [IS]: ["isDamageableItem()Z", "getMaxDamage()I", "getDamageValue()I", getTooltipLines], [C]: [`literal(Ljava/lang/String;)L${C};`], [F]: ["isAdvanced()Z"] },
+  };
+  // The game side: handles -> objects.
+  const objs = new Map<number, unknown>();
+  let next = 100;
+  const stack = { damageable: true, max: 250, damage: 40 };
+  const lines: string[] = ["Diamond Pickaxe"];
+  const flag = { advanced: true };
+  objs.set(1, stack);
+  objs.set(2, flag);
+  objs.set(3, lines);
+  const methods: Record<string, (self: number, args: unknown[]) => unknown> = {
+    [`${IS}.isDamageableItem()Z`]: (s) => ((objs.get(s) as typeof stack).damageable ? 1 : 0),
+    [`${IS}.getMaxDamage()I`]: (s) => (objs.get(s) as typeof stack).max,
+    [`${IS}.getDamageValue()I`]: (s) => (objs.get(s) as typeof stack).damage,
+    [`${C}.literal(Ljava/lang/String;)L${C};`]: (_s, [text]) => (objs.set(++next, String(text)), next),
+    [`${F}.isAdvanced()Z`]: (s) => ((objs.get(s) as typeof flag).advanced ? 1 : 0),
+    "java/util/List.add(Ljava/lang/Object;)Z": (s, [h]) => ((objs.get(s) as string[]).push(objs.get(h as number) as string), 1),
+    "java/util/List.add(ILjava/lang/Object;)V": (s, [i, h]) => void (objs.get(s) as string[]).splice(i as number, 0, objs.get(h as number) as string),
+  };
+  const refs = new HandleRefs();
+  let active: number[] = [];
+  const rt = new ModRuntime({ table: ttable, bridge: handleBridge({ methods }, refs), minecraftVersion: "26.2", providedMods: provided, onHooksChanged: (a) => (active = [...a]) });
+  const info = await rt.addJar(new Uint8Array(readFileSync(new URL("./fixtures/jars/tooltip.jar", import.meta.url))), "tooltip.jar");
+  assert.equal(info.status, "active", info.reason);
+  assert.deepEqual(active, [0], "the tooltip hook is switched on for the listener");
+  rt.fire(0, refs.ref(IS, 1), [null, null, refs.ref(F, 2)], refs.ref("java/util/List", 3));
+  assert.deepEqual(rt.list()[0].errors, []);
+  assert.deepEqual(lines, ["Diamond Pickaxe", "(advanced)", "Durability: 210 / 250"]);
+});

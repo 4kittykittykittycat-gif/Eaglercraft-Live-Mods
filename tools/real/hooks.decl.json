@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "hooktable",
-  "baseBuildId": "eaglercraft-26.2-u1+livemods-3",
+  "baseBuildId": "eaglercraft-26.2-u1+livemods-4",
   "minecraftVersion": "26.2",
   "hooks": [
     {
@@ -22,6 +22,13 @@
       "owner": "net/minecraft/client/Minecraft",
       "method": "tick",
       "at": "TAIL"
+    },
+    {
+      "id": 3,
+      "owner": "net/minecraft/world/item/ItemStack",
+      "method": "getTooltipLines",
+      "at": "RETURN",
+      "cancellable": false
     }
   ],
   "classes": {
@@ -57,6 +64,75 @@
   "widen": {
     "net/minecraft/client/gui/screens/Screen": [
       "addRenderableWidget"
+    ]
+  },
+  "jdk": {
+    "java/util/List": [
+      "add(Ljava/lang/Object;)Z",
+      "add(ILjava/lang/Object;)V",
+      "get(I)Ljava/lang/Object;",
+      "set(ILjava/lang/Object;)Ljava/lang/Object;",
+      "size()I",
+      "isEmpty()Z",
+      "remove(I)Ljava/lang/Object;",
+      "remove(Ljava/lang/Object;)Z",
+      "clear()V",
+      "contains(Ljava/lang/Object;)Z",
+      "indexOf(Ljava/lang/Object;)I",
+      "iterator()Ljava/util/Iterator;",
+      "addAll(Ljava/util/Collection;)Z"
+    ],
+    "java/util/Collection": [
+      "add(Ljava/lang/Object;)Z",
+      "size()I",
+      "isEmpty()Z",
+      "iterator()Ljava/util/Iterator;",
+      "contains(Ljava/lang/Object;)Z",
+      "remove(Ljava/lang/Object;)Z",
+      "clear()V"
+    ],
+    "java/lang/Iterable": [
+      "iterator()Ljava/util/Iterator;"
+    ],
+    "java/util/Iterator": [
+      "hasNext()Z",
+      "next()Ljava/lang/Object;",
+      "remove()V"
+    ],
+    "java/util/Map": [
+      "get(Ljava/lang/Object;)Ljava/lang/Object;",
+      "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+      "containsKey(Ljava/lang/Object;)Z",
+      "remove(Ljava/lang/Object;)Ljava/lang/Object;",
+      "size()I",
+      "isEmpty()Z",
+      "keySet()Ljava/util/Set;",
+      "values()Ljava/util/Collection;",
+      "entrySet()Ljava/util/Set;",
+      "getOrDefault(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "java/util/Map$Entry": [
+      "getKey()Ljava/lang/Object;",
+      "getValue()Ljava/lang/Object;"
+    ],
+    "java/util/Set": [
+      "contains(Ljava/lang/Object;)Z",
+      "add(Ljava/lang/Object;)Z",
+      "remove(Ljava/lang/Object;)Z",
+      "size()I",
+      "isEmpty()Z",
+      "iterator()Ljava/util/Iterator;"
+    ],
+    "java/util/Optional": [
+      "isPresent()Z",
+      "isEmpty()Z",
+      "get()Ljava/lang/Object;",
+      "orElse(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "java/lang/Object": [
+      "toString()Ljava/lang/String;",
+      "hashCode()I",
+      "equals(Ljava/lang/Object;)Z"
     ]
   }
 }

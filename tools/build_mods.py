@@ -8,6 +8,7 @@ test/fixtures/java/stubs-real (stand-ins with the same names). Mixin/Fabric anno
 fixture stubs (our own stand-ins); nothing from Minecraft is packaged into the jars.
 """
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,13 +29,22 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
-        stub_src = [str(p) for p in sorted((ROOT / "test/fixtures/java/stubs").rglob("*.java")) if "net/minecraft" not in p.as_posix()]
-        subprocess.run(["javac", "--release", release, "-nowarn", "-cp", mc_cp, "-d", str(tmp / "stubs"), *stub_src], check=True)
+        # Our Fabric/Mixin stand-ins (never the net/minecraft ones: the real classes win). They are only
+        # type-checked when a mod uses them (-sourcepath, -implicit:none): nothing of them is packaged,
+        # and a stand-in a mod doesn't use can't break the build.
+        stubs = tmp / "stubsrc"
+        base = ROOT / "test/fixtures/java/stubs"
+        for p in sorted(base.rglob("*.java")):
+            if "net/minecraft" in p.as_posix():
+                continue
+            dest = stubs / p.relative_to(base)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(p, dest)
         for mod in sorted(p for p in (ROOT / "mods").iterdir() if (p / "src").is_dir()):
             src = mod / "src"
             classes = tmp / mod.name
             files = sorted(str(p) for p in src.rglob("*.java"))
-            r = subprocess.run(["javac", "--release", release, "-nowarn", "-proc:none", "-cp", f"{mc_cp}:{tmp / 'stubs'}", "-d", str(classes), *files], capture_output=True, text=True)
+            r = subprocess.run(["javac", "--release", release, "-nowarn", "-proc:none", "-implicit:none", "-cp", mc_cp, "-sourcepath", str(stubs), "-d", str(classes), *files], capture_output=True, text=True)
             if r.returncode != 0:
                 print(f"build_mods: {mod.name} FAILED to compile:\n{r.stdout}{r.stderr}")
                 continue

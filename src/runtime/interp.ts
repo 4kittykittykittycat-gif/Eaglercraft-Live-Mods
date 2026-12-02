@@ -447,7 +447,9 @@ export class Interp implements lib.VM {
 
   private bridgeInvoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown {
     lib.checkBlocked(owner, name);
-    if (isJdk(owner)) throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+    // Java library methods on game-owned objects (a game List, Map, Iterator...) go through the
+    // bridge when the build exposes them (hook list "jdk" section); static JDK calls never do.
+    if (isJdk(owner) && !self) throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
     return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args));
   }
 
