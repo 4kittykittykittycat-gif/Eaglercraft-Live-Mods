@@ -37,7 +37,16 @@ export class JList {
 }
 export class JMap {
   readonly m = new Map<unknown, [unknown, unknown]>();
+  /** TreeMap: entries iterate in key order (natural, or this Comparator). */
+  tree: { cmp: unknown } | null = null;
   constructor(readonly immutable = false) {}
+}
+/** A map's [key, value] pairs in iteration order (insertion order; TreeMap: sorted by key). */
+export function mapEntries(m: JMap, vm: VM): [unknown, unknown][] {
+  const es = [...m.m.values()];
+  if (!m.tree) return es;
+  const cmp = m.tree.cmp;
+  return es.sort((x, y) => (cmp === null ? jutil.naturalCompare(x[0], y[0], vm) : Number(jutil.call(vm, cmp, "Comparator", [x[0], y[0]]))));
 }
 export class JIterator {
   constructor(
@@ -49,6 +58,8 @@ export class JEntry {
   constructor(
     readonly k: unknown,
     public v: unknown,
+    /** From Map.entrySet(): setValue writes through to the map. */
+    readonly owner: { m: JMap; key: unknown } | null = null,
   ) {}
 }
 export class JPrintStream {
@@ -388,7 +399,7 @@ export function builtinToString(v: unknown, vm: VM): string {
   if (v instanceof JBox) return boxToString(v);
   if (v instanceof JStringBuilder) return v.s;
   if (v instanceof JList) return `[${v.items.map((x) => vm.str(x)).join(", ")}]`;
-  if (v instanceof JMap) return `{${[...v.m.values()].map(([k, x]) => `${vm.str(k)}=${vm.str(x)}`).join(", ")}}`;
+  if (v instanceof JMap) return `{${mapEntries(v, vm).map(([k, x]) => `${vm.str(k)}=${vm.str(x)}`).join(", ")}}`;
   if (v instanceof JEntry) return `${vm.str(v.k)}=${vm.str(v.v)}`;
   if (v instanceof JClassRef) return `class ${dotted(v.name)}`;
   if (v instanceof JArray) return `${v.type}@${(vm.identityHash(v) >>> 0).toString(16)}`;
@@ -1065,13 +1076,13 @@ function mapMethod(m: JMap, key: string, a: unknown[], vm: VM): unknown {
       return v;
     }
     case "keySet()Ljava/util/Set;":
-      return new JList([...m.m.values()].map((e) => e[0]), true);
+      return new JList(mapEntries(m, vm).map((e) => e[0]), true);
     case "values()Ljava/util/Collection;":
-      return new JList([...m.m.values()].map((e) => e[1]), true);
+      return new JList(mapEntries(m, vm).map((e) => e[1]), true);
     case "entrySet()Ljava/util/Set;":
-      return new JList([...m.m.values()].map((e) => new JEntry(e[0], e[1])), true);
+      return new JList(mapEntries(m, vm).map((e) => new JEntry(e[0], e[1], { m, key: mapKey(e[0]) })), true);
     case "forEach(Ljava/util/function/BiConsumer;)V":
-      for (const [k, v] of [...m.m.values()]) vm.callLambda(a[0], [k, v]);
+      for (const [k, v] of mapEntries(m, vm)) vm.callLambda(a[0], [k, v]);
       return undefined;
     case "toString()Ljava/lang/String;":
       return builtinToString(m, vm);

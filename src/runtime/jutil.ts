@@ -10,7 +10,7 @@
  * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
  */
 import { HostError, JArray, JBox, JLambda, JObject, JOptional } from "./values.ts";
-import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, type VM } from "./classlib.ts";
+import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, type VM } from "./classlib.ts";
 
 export const NOT_UTIL = Symbol("not util");
 
@@ -206,7 +206,7 @@ export function items(v: unknown, vm: VM): unknown[] {
   if (v instanceof JSet) return setItems(v, vm);
   if (v instanceof JArray) return Array.from(v.data as ArrayLike<unknown>);
   if (v instanceof JStream) return v.items;
-  if (v instanceof JMap) return [...v.m.values()].map(([k, x]) => new JEntry(k, x));
+  if (v instanceof JMap) return mapEntries(v, vm).map(([k, x]) => new JEntry(k, x));
   if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", null);
   // A mod-defined Iterable or a game collection: walk its iterator.
   const out: unknown[] = [];
@@ -595,6 +595,9 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/concurrent/CopyOnWriteArrayList(Ljava/util/Collection;)V":
       return new JList([...items(args[0], vm)]);
     case "java/util/TreeMap()V":
+      return Object.assign(new JMap(), { tree: { cmp: null } });
+    case "java/util/TreeMap(Ljava/util/Comparator;)V":
+      return Object.assign(new JMap(), { tree: { cmp: args[0] } });
     case "java/util/concurrent/ConcurrentHashMap()V":
     case "java/util/concurrent/ConcurrentHashMap(I)V":
     case "java/util/IdentityHashMap()V":
@@ -604,7 +607,7 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/HashMap(Ljava/util/Map;)V":
     case "java/util/LinkedHashMap(Ljava/util/Map;)V":
     case "java/util/TreeMap(Ljava/util/Map;)V":
-      return args[0] instanceof JMap ? Object.assign(new JMap(), { m: new Map(args[0].m) }) : NOT_UTIL;
+      return args[0] instanceof JMap ? Object.assign(new JMap(), { m: new Map(args[0].m), tree: owner === "java/util/TreeMap" ? { cmp: null } : null }) : NOT_UTIL;
     case "java/lang/String([CII)V":
       return String.fromCharCode(...((args[0] as JArray).data as Uint16Array).subarray(args[1] as number, (args[1] as number) + (args[2] as number)));
     case "java/lang/String([B)V":
@@ -783,7 +786,7 @@ export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[],
   };
   switch (name + desc) {
     case "keySet()Ljava/util/Set;":
-      return newSet("linked", [...m.m.values()].map(([k]) => k), vm);
+      return newSet("linked", mapEntries(m, vm).map(([k]) => k), vm);
     case "merge(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;": {
       mut();
       const k = mapKey(a[0]);
@@ -867,6 +870,7 @@ export function utilEntryMethod(e: JEntry, key: string, a: unknown[]): unknown {
   if (key === "setValue(Ljava/lang/Object;)Ljava/lang/Object;") {
     const old = e.v;
     e.v = a[0];
+    if (e.owner?.m.m.has(e.owner.key)) e.owner.m.m.set(e.owner.key, [e.k, a[0]]);
     return old;
   }
   return NOT_UTIL;

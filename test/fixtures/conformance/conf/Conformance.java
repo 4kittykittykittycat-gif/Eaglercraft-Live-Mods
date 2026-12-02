@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -210,6 +211,7 @@ public class Conformance {
         + "," + Collections.max(List.of("aa", "b"), Comparator.comparingInt(String::length)) + "," + Function.<Integer>identity().apply(7);
   }
   // ---- iterators and maps
+  static String t54() { return Maps.run(); }
   static String t53() {
     List<Integer> xs = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6));
     for (Iterator<Integer> it = xs.iterator(); it.hasNext();) if (it.next() % 2 == 0) it.remove();
@@ -224,6 +226,22 @@ public class Conformance {
     m.computeIfPresent("a", (k, v) -> v * 100);
     m.putIfAbsent("c", 7);
     return xs + "|" + back + "|" + m.get("a") + "," + m.get("b") + "," + m.getOrDefault("z", -1) + "," + m.containsValue(7) + "," + new ArrayList<>(xs.subList(1, 3)) + "," + List.copyOf(xs).size();
+  }
+}
+
+/** TreeMap order and write-through entries. */
+class Maps {
+  static String run() {
+    Map<String, Integer> t = new TreeMap<>();
+    t.put("pear", 3); t.put("apple", 1); t.put("fig", 2);
+    for (Map.Entry<String, Integer> e : t.entrySet()) e.setValue(e.getValue() * 10);
+    Map<Integer, String> r = new TreeMap<>(Comparator.reverseOrder());
+    r.put(1, "a"); r.put(3, "c"); r.put(2, "b");
+    StringBuilder ks = new StringBuilder();
+    for (String k : t.keySet()) ks.append(k).append(' ');
+    Map<String, Integer> h = new HashMap<>(Map.of("k", 1));
+    for (Map.Entry<String, Integer> e : h.entrySet()) e.setValue(9);
+    return t + "|" + r + "|" + ks + "|" + r.values() + "|" + h.get("k");
   }
 }
 
