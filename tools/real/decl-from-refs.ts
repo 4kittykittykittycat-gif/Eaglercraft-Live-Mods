@@ -51,13 +51,14 @@ for (const m of mods) {
     if (at === "RETURN") d.modifyReturn = true;
     hooks.push(d);
   }
+  // "owner.member": internal class names never contain ".", descriptors may contain "/".
   for (const ref of [...m.gameMethods, ...m.gameFields]) {
-    const dot = ref.indexOf(".", ref.lastIndexOf("/"));
+    const dot = ref.indexOf(".");
     add(ref.slice(0, dot), ref.slice(dot + 1));
   }
   for (const s of m.shadows) {
     if (s.includes("<accessor")) continue;
-    const dot = s.indexOf(".", s.lastIndexOf("/"));
+    const dot = s.indexOf(".");
     add(s.slice(0, dot), s.slice(dot + 1));
   }
 }
