@@ -9,10 +9,7 @@ set -euo pipefail
 kit=$(cd "$1" && pwd); proj=$(cd "$2" && pwd); hooked=$3; html=$4
 here=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$hooked" "$(dirname "$html")"; hooked=$(cd "$hooked" && pwd); html=$(cd "$(dirname "$html")" && pwd)/$(basename "$html")
-export LIVEMODS_ROOT="$here" LIVEMODS_DECL="$here/tools/real/hooks.decl.json" LIVEMODS_OUT="$hooked"
-export LIVEMODS_JSO=$(find "$proj" ~/.gradle ~/.m2 -name 'teavm-jso-[0-9]*.jar' 2>/dev/null | grep -v sources | head -1 || true)
-mkdir -p ~/.gradle/init.d && cp "$here/tools/real/livemods.init.gradle" ~/.gradle/init.d/livemods.gradle
-echo "build-client: jso jar: ${LIVEMODS_JSO:-none found yet (stand-ins)}"
+[ -f "$hooked/report.txt" ] || { echo "FATAL: run tools/real/hook-game.sh first"; exit 1; }
 echo "== project"; ls "$proj"; grep -E "include" "$proj"/settings.gradle* 2>/dev/null | head -20
 
 mapfile -t ARGS < "$kit/create-args.txt"

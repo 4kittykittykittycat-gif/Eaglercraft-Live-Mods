@@ -1,11 +1,17 @@
 // Live Mods Gradle init script (installed into ~/.gradle/init.d by CI). After the game module's
 // compileJava, hooks its classes in place (tools/real/hook-classes.sh), so every later step (TeaVM,
 // linking, packaging) sees the hooked game. Does nothing unless LIVEMODS_ROOT is set.
-def root = System.getenv("LIVEMODS_ROOT")
+// Settings: environment first, else ~/.gradle/livemods.properties (written by tools/real/hook-game.sh).
+def props = new Properties()
+def pf = new File(System.getProperty("user.home"), ".gradle/livemods.properties")
+if (pf.isFile()) pf.withInputStream { props.load(it) }
+def setting = { String env, String key -> System.getenv(env) ?: props.getProperty(key) }
+def root = setting("LIVEMODS_ROOT", "root")
 def gamePath = System.getenv("LIVEMODS_GAME_PROJECT") ?: ":game"
-def decl = System.getenv("LIVEMODS_DECL")
-def out = System.getenv("LIVEMODS_OUT")
-def jso = System.getenv("LIVEMODS_JSO") ?: ""
+def decl = setting("LIVEMODS_DECL", "decl")
+def out = setting("LIVEMODS_OUT", "out")
+def jso = setting("LIVEMODS_JSO", "jso") ?: ""
+def extraPath = props.getProperty("path") ?: ""
 if (root != null) {
   gradle.allprojects { p ->
     if (p.path == gamePath) {
@@ -14,7 +20,9 @@ if (root != null) {
         t.doLast {
           def dir = dest.get().asFile.absolutePath
           println "livemods: hooking ${dir}"
-          def proc = new ProcessBuilder("bash", "${root}/tools/real/hook-classes.sh", dir, decl, out, jso).directory(new File(root)).redirectErrorStream(true).start()
+          def pb = new ProcessBuilder("bash", "${root}/tools/real/hook-classes.sh", dir, decl, out, jso).directory(new File(root)).redirectErrorStream(true)
+          if (extraPath) pb.environment().put("PATH", extraPath + ":" + (pb.environment().get("PATH") ?: "/usr/bin:/bin"))
+          def proc = pb.start()
           proc.inputStream.eachLine { println "livemods: ${it}" }
           if (proc.waitFor() != 0) throw new RuntimeException("Live Mods hook step failed (see livemods: lines above)")
         }
