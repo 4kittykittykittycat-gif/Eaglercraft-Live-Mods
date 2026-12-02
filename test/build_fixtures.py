@@ -64,9 +64,10 @@ def main() -> None:
         # Conformance: compiled once, run on the real JVM for the reference output.
         conf_cls = tmp / "conformance"
         javac(ROOT / "conformance" / "conf", conf_cls)
-        jars["conformance"] = zip_bytes(collect([conf_cls]))
         runner = tmp / "runner"
         javac(ROOT / "conformance" / "runner", runner, conf_cls)
+        # The JVM runner rides along in the jar so the hook-generator tests can re-run it on rewritten classes.
+        jars["conformance"] = zip_bytes(collect([conf_cls, runner]))
         ref = subprocess.run(["java", "-cp", f"{conf_cls}{':'}{runner}", "ConfMain"], check=True, capture_output=True, text=True)
         (ROOT / "conformance" / "expected.txt").write_text(ref.stdout)
         print(f"conformance expected: {len(ref.stdout.splitlines())} results from {subprocess.run(['java', '-version'], capture_output=True, text=True).stderr.splitlines()[-3]}")

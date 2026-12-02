@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ZipArchive } from "../src/zip.ts";
@@ -21,3 +22,13 @@ export const ENV: ScanEnv = {
     ["fabric-api", "0.140.0"],
   ]),
 };
+
+/** Whether a `java` binary is on PATH (the bytecode tests need a JDK 21+). */
+export function javaAvailable(): boolean {
+  try {
+    execFileSync("java", ["-version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}

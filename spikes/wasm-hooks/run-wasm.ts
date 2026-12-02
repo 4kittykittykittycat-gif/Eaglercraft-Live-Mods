@@ -12,12 +12,13 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import type { HookGlue } from "../../src/runtime/handles.ts";
+import type { BridgeSpec, HookGlue, Originals } from "../../src/runtime/handles.ts";
+import type { BridgeJson } from "../../src/hookgen/hookgen.ts";
 import type { HookTable } from "../../src/runtime/hooktable.ts";
 import { JsToyGame, type GameApi } from "./game.ts";
 import { runScenario, type ScenarioReport } from "./scenario.ts";
 
-const [buildDir = "spikes/wasm-hooks/java/build", outDir = "spike-out"] = process.argv.slice(2);
+const [buildDir = "spikes/wasm-hooks/java/build", outDir = "spike-out", hookedDir = "spikes/wasm-hooks/build/hooked"] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const notes: string[] = [];
@@ -61,49 +62,48 @@ async function loadTeaVM(runtimePath: string): Promise<(src: unknown, opts?: unk
   return load as never;
 }
 
-function wasmGame(x: Record<string, (...a: unknown[]) => unknown>, holder: { glue: HookGlue | null }): GameApi {
+/** GameApi over the hook-GENERATED build: bridge and originals come from hookgen's bridge.json / hooktable.json. */
+function wasmGame(x: Record<string, (...a: unknown[]) => unknown>, holder: { glue: HookGlue | null }, bridge: BridgeJson, table: HookTable): GameApi {
+  const fn = (name: string) => {
+    const f = x[name];
+    if (typeof f !== "function") throw new Error(`export ${name} missing from the Wasm module`);
+    return f;
+  };
+  const methods: BridgeSpec["methods"] = {};
+  for (const [key, name] of Object.entries(bridge.methods)) methods[key] = (self, args) => fn(name)(self, ...args);
+  const fields: NonNullable<BridgeSpec["fields"]> = {};
+  for (const [key, f] of Object.entries(bridge.fields)) fields[key] = { get: (self) => fn(f.get)(self), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
+  const originals: Originals = {};
+  for (const h of table.hooks) if (h.at === "INVOKE" || h.at === "METHOD") originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
   return {
-    name: "teavm-wasm-gc",
-    bridgeSpec: {
-      methods: {
-        "net/minecraft/client/gui/GuiGraphics.drawString(Ljava/lang/String;III)V": (self, [s, a, b, c]) => x.GuiGraphics_drawString(self, s, a, b, c),
-        "net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;": () => x.Minecraft_getInstance(),
-        "net/minecraft/client/Minecraft.getFps()I": (self) => x.Minecraft_getFps(self),
-        "net/minecraft/client/Minecraft.tick()V": (self) => x.Minecraft_tick(self),
-        "net/minecraft/client/gui/Gui.render(Lnet/minecraft/client/gui/GuiGraphics;F)V": (self, [g, pt]) => x.Gui_render(self, g, pt),
-        "net/minecraft/client/Minecraft.getLaunchedVersion()Ljava/lang/String;": (self) => x.Minecraft_getLaunchedVersion(self),
-        "net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V": (self, [g, xx]) => x.Gui_renderTitle(self, g, xx),
-      },
-      fields: {
-        "net/minecraft/client/Minecraft.fps:I": { get: (self) => x.Minecraft_get_fps(self), set: (self, v) => void x.Minecraft_set_fps(self, v) },
-      },
-    },
-    originals: {
-      4: (recv, [s, a, b, c]) => x.Hook4_original(recv, s, a, b, c),
-      6: (recv) => x.Hook6_original(recv),
-      8: (self) => x.Hook8_original(self),
-    },
-    title: (xx) => void x.title(xx),
-    version: () => String(x.version()),
+    name: "teavm-wasm-gc (hook-generated)",
+    bridgeSpec: { methods, fields },
+    originals,
+    title: (xx) => void fn("title")(xx),
+    version: () => String(fn("version")()),
     attach: (glue) => void (holder.glue = glue),
-    setHook: (id, on) => void x.setHook(id, on ? 1 : 0),
-    frame: (pt) => x.frame(pt) as number,
-    getFps: () => x.getFps() as number,
-    ticks: () => x.ticks() as number,
-    drainDraws: () => String(x.drainDraws()).split("\n").filter(Boolean),
-    bench: (mode, n) => x.bench(mode, n) as number,
+    setHook: (id, on) => void fn("setHook")(id, on ? 1 : 0),
+    frame: (pt) => fn("frame")(pt) as number,
+    getFps: () => fn("getFps")() as number,
+    ticks: () => fn("ticks")() as number,
+    drainDraws: () => String(fn("drainDraws")()).split("\n").filter(Boolean),
+    bench: (mode, n) => fn("bench")(mode, n) as number,
   };
 }
 
 async function main(): Promise<boolean> {
-  const table = JSON.parse(readFileSync(here("./hooktable.json"), "utf8")) as HookTable;
+  const jsTable = JSON.parse(readFileSync(here("./hooktable.json"), "utf8")) as HookTable;
+  // The Wasm build uses what hookgen generated, not hand-written tables.
+  const table = JSON.parse(readFileSync(join(hookedDir, "hooktable.json"), "utf8")) as HookTable;
+  const bridge = JSON.parse(readFileSync(join(hookedDir, "bridge.json"), "utf8")) as BridgeJson;
+  results.hookgenReport = readFileSync(join(hookedDir, "report.txt"), "utf8").trim().split("\n");
   const jarDir = here("../../test/fixtures/jars/");
   const jars = Object.fromEntries(
     ["good", "hud", "duck", "constant", "expr", "arg", "redirect", "wrap", "args", "condition", "invoke", "method", "overwrite", "badwrap", "redirect2", "cancel", "loop", "throwing", "flood", "escape", "advanced", "evil"].map((n) => [n, new Uint8Array(readFileSync(join(jarDir, `${n}.jar`)))]),
   );
 
   // Reference run on the JS toy game.
-  const js = await runScenario(new JsToyGame(), table, jars, { bench: true });
+  const js = await runScenario(new JsToyGame(), jsTable, jars, { bench: true });
   results.js = js;
 
   const files = walk(buildDir).filter((f) => /wasm/.test(f));
@@ -114,6 +114,7 @@ async function main(): Promise<boolean> {
 
   const holder: { glue: HookGlue | null } = { glue: null };
   (globalThis as Record<string, unknown>).modlab = {
+    cancelValue: () => holder.glue!.cancelValue(),
     fireVoid: (id: number, self: number, ...args: unknown[]) => holder.glue!.fireVoid(id, self, ...args),
     fireValue: (id: number, self: number, value: unknown, ...args: unknown[]) => holder.glue!.fireValue(id, self, value, ...args),
     fireCall: (id: number, self: number, recv: number, args: unknown[], enc: unknown[]) => holder.glue!.fireCall(id, self, recv, args, enc),
@@ -136,7 +137,7 @@ async function main(): Promise<boolean> {
   results.wasmLoadMs = Math.round(performance.now() - t0);
   results.exports = Object.keys(teavm.exports).sort();
 
-  const wasm: ScenarioReport = await runScenario(wasmGame(teavm.exports, holder), table, jars, { bench: true });
+  const wasm: ScenarioReport = await runScenario(wasmGame(teavm.exports, holder, bridge, table), table, jars, { bench: true });
   results.wasm = wasm;
   return wasm.ok;
 }

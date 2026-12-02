@@ -1,0 +1,288 @@
+/**
+ * Hook generator: compiled game classes + hook declarations -> hooked classes + generated Java glue.
+ *
+ *   per hooked method M:   M is renamed M$vanilla (body untouched apart from call-site/constant edits)
+ *                          and a new branch-free M is added that calls Hooks.m<k>(this, args...)
+ *   HEAD/RETURN/TAIL/ARG/METHOD hooks live in the generated Hooks.m<k> (Java source)
+ *   INVOKE hooks:          the call instruction becomes invokestatic Hooks.c<id>(receiver, args...)
+ *   CONSTANT hooks:        the constant load is followed by invokestatic Hooks.k<id>(value)
+ *   bridge members:        made public, exported through Exports.b<n>/g<n>/s<n>
+ *
+ * The generated Java (javagen.ts) is compiled against the hooked classes, then TeaVM builds both.
+ * Nothing here needs ASM: frames stay valid because edits are stack-neutral and branch-free (see code.ts).
+ */
+import { FormatError } from "../errors.ts";
+import { parseMethodDesc, isWide } from "../runtime/values.ts";
+import { parseTarget, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
+import { instructions, insnLength, readCode, rewriteCode, writeCode, type Edits } from "./code.ts";
+import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
+import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
+
+export const GEN_PKG = "modlab/gen";
+export const HOOKS = `${GEN_PKG}/Hooks`;
+
+const ACC_PUBLIC = 0x0001, ACC_PRIVATE = 0x0002, ACC_PROTECTED = 0x0004, ACC_STATIC = 0x0008, ACC_FINAL = 0x0010;
+const ACC_SYNCHRONIZED = 0x0020, ACC_NATIVE = 0x0100, ACC_ABSTRACT = 0x0400;
+const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLIC;
+
+export interface GenOptions {
+  backend: "teavm" | "jvm";
+  /** Hand-written class (internal name) whose public static methods are re-exported from Exports. */
+  entry?: string;
+}
+
+export interface BridgeJson {
+  methods: Record<string, string>;
+  fields: Record<string, { get: string; set?: string }>;
+}
+
+export interface GenResult {
+  /** Every input class, hooked ones rewritten. Internal name -> bytes. */
+  classes: Map<string, Uint8Array>;
+  /** Generated Java sources: relative path -> text. */
+  sources: Map<string, string>;
+  table: HookTable;
+  bridge: BridgeJson;
+  report: string[];
+}
+
+export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, opts: GenOptions): GenResult {
+  const report: string[] = [];
+  const parsed = new Map<string, RawClass>();
+  const cls = (name: string): RawClass => {
+    let c = parsed.get(name);
+    if (!c) {
+      const b = input.get(name);
+      if (!b) throw new FormatError("HOOKGEN", `class ${name} is not in the input`);
+      parsed.set(name, (c = RawClass.read(b)));
+    }
+    return c;
+  };
+  const touched = new Set<string>();
+  const ids = new Set<number>();
+  for (const h of decl.hooks) {
+    if (ids.has(h.id)) throw new FormatError("HOOKGEN", `duplicate hook id ${h.id}`);
+    ids.add(h.id);
+  }
+
+  // Group hooks by method.
+  const byMethod = new Map<string, HookDecl[]>();
+  for (const h of decl.hooks) {
+    const k = `${h.owner}.${h.method}`;
+    (byMethod.get(k) ?? byMethod.set(k, []).get(k)!).push(h);
+  }
+
+  const methods: GenMethod[] = [];
+  const resolved: HookDecl[] = [];
+  let k = 0;
+  for (const [key, hooks] of byMethod) {
+    const owner = hooks[0].owner;
+    const c = cls(owner);
+    const name = hooks[0].method.slice(0, hooks[0].method.indexOf("("));
+    const desc = hooks[0].method.slice(hooks[0].method.indexOf("("));
+    const m = c.findMethod(name, desc);
+    if (!m) throw new FormatError("HOOKGEN", `${key}: method not found`);
+    if (name === "<init>" || name === "<clinit>") throw new FormatError("HOOKGEN", `${key}: hooks in constructors aren't supported yet`);
+    if (m.access & (ACC_ABSTRACT | ACC_NATIVE)) throw new FormatError("HOOKGEN", `${key}: abstract or native method has no body to hook`);
+    const isStatic = (m.access & ACC_STATIC) !== 0;
+    const index = k++;
+
+    // Body edits: call sites and constants, in the method's own code.
+    const codeAttr = m.attrs.find((a) => a.name === "Code")!;
+    const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
+    const edits: Edits = new Map();
+    const sites: GenMethod["sites"] = [];
+    for (const h of hooks) {
+      const out: HookDecl = { ...h, static: isStatic };
+      if (h.at === "INVOKE") {
+        const site = findCallSite(c, code.code, h);
+        const t = parseTarget(h.target!);
+        out.targetStatic = site.opcode === 0xb8;
+        const sig = parseMethodDesc(t.desc);
+        const helperDesc = `(${out.targetStatic ? "" : `L${t.owner};`}${sig.params.join("")})${sig.ret}`;
+        edits.set(site.pc, invokestatic(c, HOOKS, `c${h.id}`, helperDesc));
+        sites.push({ kind: "call", hook: out, targetOwner: t.owner, targetName: t.name, targetDesc: t.desc, targetStatic: out.targetStatic, targetItf: site.opcode === 0xb9 });
+        widenTarget(t, cls, input, touched);
+      } else if (h.at === "CONSTANT") {
+        const site = findConstant(c, code.code, h);
+        const tail = invokestatic(c, HOOKS, `k${h.id}`, `(${site.type})${site.type}`);
+        const orig = code.code.subarray(site.pc, site.pc + insnLength(code.code, site.pc));
+        const e = new Uint8Array(orig.length + tail.length);
+        e.set(orig);
+        e.set(tail, orig.length);
+        edits.set(site.pc, e);
+        sites.push({ kind: "const", hook: out, constType: site.type });
+      } else if (h.at === "ARG") {
+        const p = parseMethodDesc(desc).params;
+        if (h.param === undefined || h.param < 0 || h.param >= p.length) throw new FormatError("HOOKGEN", `${key}: ARG hook ${h.id} has no parameter ${h.param}`);
+      }
+      resolved.push(out);
+    }
+    if (edits.size) codeAttr.data = writeCode(rewriteCode(code, edits, c.cp));
+
+    // Rename the original and add the stub.
+    const vanilla = `${name}$vanilla`;
+    if (c.findMethod(vanilla, desc)) throw new FormatError("HOOKGEN", `${key}: ${vanilla} already exists`);
+    const stub: RawMember = {
+      access: m.access,
+      nameIdx: m.nameIdx,
+      descIdx: m.descIdx,
+      attrs: [{ name: "Code", nameIdx: c.cp.addUtf8("Code"), data: stubCode(c, owner, isStatic, desc, `m${index}`) }, ...m.attrs.filter((a) => a.name !== "Code")],
+    };
+    m.nameIdx = c.cp.addUtf8(vanilla);
+    m.access = toPublic(m.access) & ~ACC_SYNCHRONIZED;
+    c.methods.push(stub);
+    c.access = toPublic(c.access);
+    touched.add(owner);
+    methods.push({ index, owner, name, desc, vanilla, isStatic, hooks: resolved.filter((x) => hooks.some((h) => h.id === x.id)), sites });
+    report.push(`hooked ${owner}.${name}${desc}: ${hooks.map((h) => `${h.id}:${h.at}`).join(" ")}`);
+  }
+
+  // Bridge: make listed members reachable and export them.
+  const bridgeList: GenBridge[] = [];
+  const bridge: BridgeJson = { methods: {}, fields: {} };
+  let n = 0;
+  for (const [owner, members] of Object.entries(decl.classes)) {
+    if (!input.has(owner)) {
+      report.push(`bridge: ${owner} is not in the input (skipped)`);
+      continue;
+    }
+    const c = cls(owner);
+    c.access = toPublic(c.access);
+    touched.add(owner);
+    for (const key of members) {
+      const isMethod = key.includes("(");
+      const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
+      const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
+      const list = isMethod ? c.methods : c.fields;
+      const mem = list.find((x) => c.memberName(x) === name && c.memberDesc(x) === desc && (isMethod ? true : true));
+      if (!mem) throw new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`);
+      // A hooked method keeps its public stub; widening applies to the stub (same name) as well.
+      for (const x of list) if (c.memberName(x) === name && c.memberDesc(x) === desc) x.access = toPublic(x.access);
+      const isStatic = (mem.access & ACC_STATIC) !== 0;
+      const id = n++;
+      if (isMethod) {
+        bridge.methods[`${owner}.${key}`] = `b${id}`;
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic });
+      } else {
+        const final = (mem.access & ACC_FINAL) !== 0;
+        bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };
+        bridgeList.push({ kind: "field", id, owner, name, desc, isStatic, final });
+      }
+    }
+  }
+
+  const classes = new Map(input);
+  for (const name of touched) classes.set(name, parsed.get(name)!.write());
+  const table: HookTable = { ...decl, hooks: resolved.sort((a, b) => a.id - b.id) };
+  const maxId = Math.max(-1, ...decl.hooks.map((h) => h.id));
+  let entry: GenEntry | undefined;
+  if (opts.entry) {
+    const e = cls(opts.entry);
+    entry = {
+      name: opts.entry,
+      methods: e.methods.filter((m) => (m.access & (ACC_PUBLIC | ACC_STATIC)) === (ACC_PUBLIC | ACC_STATIC)).map((m) => ({ name: e.memberName(m), desc: e.memberDesc(m) })),
+    };
+  }
+  return { classes, sources: generateJava(methods, bridgeList, maxId + 1, opts.backend, entry), table, bridge, report };
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function invokestatic(c: RawClass, owner: string, name: string, desc: string): Uint8Array {
+  const idx = c.cp.addMethodRef(owner, name, desc);
+  return new Uint8Array([0xb8, idx >> 8, idx & 0xff]);
+}
+
+/** The new method body: load this + args, call Hooks.m<k>, return. Straight-line, so no StackMapTable. */
+function stubCode(c: RawClass, owner: string, isStatic: boolean, desc: string, helper: string): Uint8Array {
+  const sig = parseMethodDesc(desc);
+  const helperDesc = `(${isStatic ? "" : `L${owner};`}${sig.params.join("")})${sig.ret}`;
+  const w = new ByteWriter();
+  let slot = 0;
+  const load = (op: number) => {
+    if (slot <= 255) {
+      w.u1(op);
+      w.u1(slot);
+    } else {
+      w.u1(0xc4);
+      w.u1(op);
+      w.u2(slot);
+    }
+  };
+  if (!isStatic) load(0x19), slot++;
+  for (const p of sig.params) {
+    load(p === "J" ? 0x16 : p === "F" ? 0x17 : p === "D" ? 0x18 : p.length === 1 ? 0x15 : 0x19);
+    slot += isWide(p) ? 2 : 1;
+  }
+  const ref = c.cp.addMethodRef(HOOKS, helper, helperDesc);
+  w.u1(0xb8);
+  w.u2(ref);
+  const r = sig.ret;
+  w.u1(r === "V" ? 0xb1 : r === "J" ? 0xad : r === "F" ? 0xae : r === "D" ? 0xaf : r.length === 1 ? 0xac : 0xb0);
+  const code = w.bytes();
+  const out = new ByteWriter();
+  out.u2(Math.max(slot, isWide(r) ? 2 : 1)); // max_stack: all args are on the stack at once
+  out.u2(slot); // max_locals
+  out.u4(code.length);
+  out.raw(code);
+  out.u2(0); // exception table
+  out.u2(0); // attributes
+  return out.bytes();
+}
+
+function findCallSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; opcode: number } {
+  const t = parseTarget(h.target!);
+  let seen = 0;
+  for (const pc of instructions(code)) {
+    const op = code[pc];
+    if (op < 0xb6 || op > 0xb9) continue;
+    const ref = c.cp.memberRef((code[pc + 1] << 8) | code[pc + 2]);
+    if (ref.owner !== t.owner || ref.name !== t.name || ref.desc !== t.desc) continue;
+    if (seen++ !== (h.ordinal ?? 0)) continue;
+    if (op === 0xb7) throw new FormatError("HOOKGEN", `hook ${h.id}: call site is invokespecial (super/private call); can't be redirected`);
+    return { pc, opcode: op };
+  }
+  throw new FormatError("HOOKGEN", `hook ${h.id}: call to ${h.target} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
+}
+
+function findConstant(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; type: string } {
+  const want = h.constant ?? {};
+  const type = want.int !== undefined ? "I" : want.float !== undefined ? "F" : want.double !== undefined ? "D" : want.long !== undefined ? "J" : "Ljava/lang/String;";
+  let seen = 0;
+  for (const pc of instructions(code)) {
+    const v = constantAt(c, code, pc);
+    if (!v || v.type !== type) continue;
+    const match =
+      type === "I" ? v.value === want.int : type === "F" ? v.value === Math.fround(want.float!) : type === "D" ? v.value === want.double : type === "J" ? String(v.value) === want.long : v.value === want.string;
+    if (!match) continue;
+    if (seen++ === (h.ordinal ?? 0)) return { pc, type };
+  }
+  throw new FormatError("HOOKGEN", `hook ${h.id}: constant ${JSON.stringify(want)} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
+}
+
+function constantAt(c: RawClass, code: Uint8Array, pc: number): { type: string; value: unknown } | null {
+  const op = code[pc];
+  if (op >= 0x02 && op <= 0x08) return { type: "I", value: op - 0x03 };
+  if (op === 0x10) return { type: "I", value: (code[pc + 1] << 24) >> 24 };
+  if (op === 0x11) return { type: "I", value: (((code[pc + 1] << 8) | code[pc + 2]) << 16) >> 16 };
+  if (op === 0x09 || op === 0x0a) return { type: "J", value: BigInt(op - 0x09) };
+  if (op >= 0x0b && op <= 0x0d) return { type: "F", value: op - 0x0b };
+  if (op === 0x0e || op === 0x0f) return { type: "D", value: op - 0x0e };
+  if (op === 0x12 || op === 0x13 || op === 0x14) {
+    const idx = op === 0x12 ? code[pc + 1] : (code[pc + 1] << 8) | code[pc + 2];
+    const k = c.cp.constant(idx);
+    if (!k) return null;
+    return { type: k.type === "S" ? "Ljava/lang/String;" : k.type, value: k.value };
+  }
+  return null;
+}
+
+/** A call site's target must be callable from the generated helper (another package). */
+function widenTarget(t: { owner: string; name: string; desc: string }, cls: (n: string) => RawClass, input: Map<string, Uint8Array>, touched: Set<string>): void {
+  if (!input.has(t.owner)) return;
+  const c = cls(t.owner);
+  for (const m of c.methods) if (c.memberName(m) === t.name && c.memberDesc(m) === t.desc) m.access = toPublic(m.access);
+  c.access = toPublic(c.access);
+  touched.add(t.owner);
+}

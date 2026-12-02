@@ -1,5 +1,7 @@
-// Toy game compiled to WebAssembly GC with TeaVM, to prove the C2 design:
-// hook sites compiled into the game, mod handlers running in JS (interpreted from real jars), no rebuild.
+// TeaVM build of the HOOK-GENERATED toy game. Nothing here is hand-written game code:
+//   ../build/hooked/classes  vanilla toy game + harness after tools/hookgen.ts (hook stubs, rewritten call sites)
+//   ../build/hooked/src      generated modlab.gen.* (Hooks, natives, Exports = main class, handles)
+// See .github/workflows/spike-wasm.yml for the full pipeline.
 plugins {
     id "java"
     id "org.teavm" version "0.17.0"
@@ -9,8 +11,17 @@ repositories {
     mavenCentral()
 }
 
+sourceSets {
+    main {
+        java {
+            srcDirs = ["../build/hooked/src"]
+        }
+    }
+}
+
 dependencies {
     implementation teavm.libs.jso
+    implementation files("../build/hooked/classes")
 }
 
 java {
@@ -20,7 +31,7 @@ java {
 
 teavm {
     all {
-        mainClass = "spike.Main"
+        mainClass = "modlab.gen.Exports"
     }
     wasmGC {
         targetFileName = "spike.wasm"

@@ -10,3 +10,4 @@ spikes/wasm-hooks/java/build/
 spikes/wasm-hooks/java/.gradle/
 census-jars/
 census-out/
+spikes/wasm-hooks/build/

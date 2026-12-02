@@ -1,12 +1,13 @@
 name: wasm-spike
-# Builds the toy game with TeaVM (Wasm GC), loads real mod jars into it live, and publishes
-# results.json + logs to the `spike-results` branch (force-pushed, one commit) so they can be read
-# without logging in.
+# Vanilla toy game -> tools/hookgen.ts (hook sites generated from hooks.decl.json) -> TeaVM (Wasm GC)
+# -> real mod jars loaded live in Node. Publishes results.json, logs and the generated sources to the
+# `spike-results` branch (force-pushed, one commit) so they can be read without logging in.
 on:
   push:
     paths:
       - "spikes/wasm-hooks/**"
       - "src/**"
+      - "tools/hookgen.ts"
       - "test/fixtures/jars/**"
       - ".github/workflows/spike-wasm.yml"
   workflow_dispatch:
@@ -40,8 +41,15 @@ jobs:
 
       - run: npm install --no-audit --no-fund
 
-      - name: Build the toy game with TeaVM (Wasm GC)
+      - name: Generate hook sites (vanilla classes + hooks.decl.json -> hooked classes + Java glue)
+        id: hookgen
+        continue-on-error: true
+        shell: bash
+        run: bash spikes/wasm-hooks/build-hooked.sh teavm 2>&1 | tee hookgen.log
+
+      - name: Build the hooked toy game with TeaVM (Wasm GC)
         id: build
+        if: steps.hookgen.outcome == 'success'
         continue-on-error: true
         shell: bash
         working-directory: spikes/wasm-hooks/java
@@ -52,7 +60,7 @@ jobs:
         if: steps.build.outcome == 'success'
         continue-on-error: true
         shell: bash
-        run: npx tsx spikes/wasm-hooks/run-wasm.ts spikes/wasm-hooks/java/build spike-out 2>&1 | tee run.log
+        run: npx tsx spikes/wasm-hooks/run-wasm.ts spikes/wasm-hooks/java/build spike-out spikes/wasm-hooks/build/hooked 2>&1 | tee run.log
 
       - name: Publish results to the spike-results branch
         if: always()
@@ -63,12 +71,14 @@ jobs:
           mkdir -p publish
           cp -f spike-out/results.json publish/ 2>/dev/null || echo '{"ok":false,"error":"scenario did not run"}' > publish/results.json
           tail -n 400 build.log > publish/build.log 2>/dev/null || true
-          cp -f run.log publish/ 2>/dev/null || true
+          cp -f run.log hookgen.log publish/ 2>/dev/null || true
+          mkdir -p publish/hooked && cp -rf spikes/wasm-hooks/build/hooked/src spikes/wasm-hooks/build/hooked/*.json spikes/wasm-hooks/build/hooked/report.txt publish/hooked/ 2>/dev/null || true
           find spikes/wasm-hooks/java/build -name '*wasm*' -exec ls -l {} \; > publish/build-files.txt 2>/dev/null || true
           {
             echo "commit: $GITHUB_SHA"
             echo "ref: $GITHUB_REF"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "hookgen: ${{ steps.hookgen.outcome }}"
             echo "build: ${{ steps.build.outcome }}"
             echo "scenario: ${{ steps.run.outcome }}"
             java -version 2>&1 | head -1
@@ -82,5 +92,5 @@ jobs:
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" spike-results
 
       - name: Fail the job if the spike failed
-        if: steps.build.outcome != 'success' || steps.run.outcome != 'success'
+        if: steps.hookgen.outcome != 'success' || steps.build.outcome != 'success' || steps.run.outcome != 'success'
         run: exit 1

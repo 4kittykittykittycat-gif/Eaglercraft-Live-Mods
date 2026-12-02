@@ -1,0 +1,61 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { generateHooks } from "../src/hookgen/hookgen.ts";
+import type { HookTable } from "../src/runtime/hooktable.ts";
+import { javaAvailable } from "./helpers.ts";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const decl = JSON.parse(readFileSync(join(root, "spikes/wasm-hooks/hooks.decl.json"), "utf8")) as HookTable;
+const java = javaAvailable();
+const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+
+function compileToy(): { dir: string; classes: Map<string, Uint8Array> } {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-"));
+  run("javac", ["--release", "21", "-d", join(dir, "vanilla"), ...files(join(root, "spikes/wasm-hooks/game/src"), ".java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
+  return { dir, classes };
+}
+
+test("hookgen: vanilla toy game -> hooked classes + generated Java -> runs on the JVM with verification (26 checks)", { skip: !java && "no java on PATH" }, () => {
+  const { dir, classes } = compileToy();
+  const r = generateHooks(classes, decl, { backend: "jvm", entry: "spike/Main" });
+  const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "src", p), t);
+  put(join(dir, "bridge.json"), JSON.stringify(r.bridge, null, 2));
+  run("javac", ["--release", "21", "-cp", join(dir, "hooked"), "-d", join(dir, "gen"), ...files(join(dir, "src"), ".java")]);
+  run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "test"), join(root, "spikes/wasm-hooks/jvm-test/HookgenJvmTest.java")]);
+  const out = run("java", ["-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "test")].join(":"), "HookgenJvmTest", join(dir, "bridge.json")]);
+  assert.match(out, /^OK 26 checks/m);
+  // Resolved table: call sites know whether they're static; every hook kept its id.
+  assert.deepEqual(r.table.hooks.map((h) => h.id), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  assert.equal(r.table.hooks.find((h) => h.id === 6)?.targetStatic, false);
+});
+
+test("hookgen: teavm backend emits @JSBody natives and @JSExport exports", { skip: !java && "no java on PATH" }, () => {
+  const { classes } = compileToy();
+  const r = generateHooks(classes, decl, { backend: "teavm", entry: "spike/Main" });
+  const n = r.sources.get("modlab/gen/N.java")!;
+  const e = r.sources.get("modlab/gen/Exports.java")!;
+  assert.match(n, /@org\.teavm\.jso\.JSBody\(params = \{"id", "self", "recv", "a0", "a1", "a2", "a3", "e0", "e1"\}, script = "globalThis\.modlab\.fireCall\(id, self, recv, \[a0, a1, a2, a3\], \[e0, e1\]\); return 0;"\)/);
+  assert.match(e, /@org\.teavm\.jso\.JSExport\n {2}public static void setHook\(int id, int on\)/);
+  assert.match(e, /public static int frame\(float a0\)/);
+  assert.ok(!r.sources.has("modlab/gen/JvmDispatch.java"));
+});
+
+test("hookgen refuses what it can't hook safely", { skip: !java && "no java on PATH" }, () => {
+  const { classes } = compileToy();
+  const one = (h: Partial<HookTable["hooks"][number]>) => generateHooks(classes, { ...decl, hooks: [{ id: 0, owner: "net/minecraft/client/gui/Gui", method: "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", at: "HEAD", ...h } as HookTable["hooks"][number]], classes: {} }, { backend: "jvm" });
+  assert.throws(() => one({ method: "nope()V" }), /method not found/);
+  assert.throws(() => one({ method: "<init>()V" }), /constructors/);
+  assert.throws(() => one({ at: "INVOKE", target: "Lnet/minecraft/client/gui/GuiGraphics;drawString(Ljava/lang/String;III)V", ordinal: 3 }), /not found/);
+  assert.throws(() => one({ at: "CONSTANT", constant: { int: 42 } }), /constant .* not found/);
+  assert.throws(() => generateHooks(classes, { ...decl, hooks: [decl.hooks[0], { ...decl.hooks[1], id: 0 }] }, { backend: "jvm" }), /duplicate hook id/);
+});

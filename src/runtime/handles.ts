@@ -105,7 +105,9 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
   return {
     fireVoid(id, self, ...raw) {
       const s = shapes.get(id)!;
-      return runtime.fire(id, refs.ref(s.owner, self), wrapAll(s.params, raw)).cancel ? 1 : 0;
+      const r = runtime.fire(id, refs.ref(s.owner, self), wrapAll(s.params, raw));
+      if (r.cancel) cancelVal = out(s.ret, r.value); // HEAD cancel on a non-void method: the site reads cancelValue()
+      return r.cancel ? 1 : 0;
     },
     fireValue(id, self, value, ...raw) {
       const s = shapes.get(id)!;

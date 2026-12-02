@@ -1,0 +1,425 @@
+/**
+ * Generates the Java side of the hooks (package modlab.gen), compiled against the hooked game classes:
+ *   Hooks       ON[] flags, per-method wrappers m<k>, call-site helpers c<id>, constant helpers k<id>,
+ *               per-method context (self + args) for call sites / constants, cancel via HookCancel
+ *   N           the JS boundary: one native per hook (backend "teavm": @JSBody calling globalThis.modlab;
+ *               backend "jvm": a pluggable JvmDispatch, for testing on a desktop JVM)
+ *   Exports     originals for INVOKE/METHOD hooks (o<id>) and the bridge (b<n>, g<n>, s<n>)
+ *   H           object <-> integer handle table
+ *   HookCancel  control-flow exception: "return from the enclosing method"
+ *
+ * Values cross the boundary "raw": int for int-like primitives, booleans (0/1) and object handles;
+ * float/double/long as themselves (long is a BigInt in JS); String as String.
+ */
+import type { HookDecl } from "../runtime/hooktable.ts";
+import { parseMethodDesc, type MethodSig } from "../runtime/values.ts";
+
+export interface GenSite {
+  kind: "call" | "const";
+  hook: HookDecl;
+  targetOwner?: string;
+  targetName?: string;
+  targetDesc?: string;
+  targetStatic?: boolean;
+  targetItf?: boolean;
+  constType?: string;
+}
+
+export interface GenMethod {
+  index: number;
+  owner: string;
+  name: string;
+  desc: string;
+  vanilla: string;
+  isStatic: boolean;
+  hooks: HookDecl[];
+  sites: GenSite[];
+}
+
+export interface GenBridge {
+  kind: "method" | "field";
+  id: number;
+  owner: string;
+  name: string;
+  desc: string;
+  isStatic: boolean;
+  final?: boolean;
+}
+
+const STRING = "Ljava/lang/String;";
+
+/** Java source type for a descriptor. */
+export function jtype(d: string): string {
+  switch (d) {
+    case "V": return "void";
+    case "Z": return "boolean";
+    case "B": return "byte";
+    case "C": return "char";
+    case "S": return "short";
+    case "I": return "int";
+    case "J": return "long";
+    case "F": return "float";
+    case "D": return "double";
+  }
+  if (d.startsWith("[")) return `${jtype(d.slice(1))}[]`;
+  return d.slice(1, -1).replace(/[/$]/g, ".");
+}
+
+/** Type a value has on the JS boundary. */
+export function rawType(d: string): string {
+  if (d === "F") return "float";
+  if (d === "D") return "double";
+  if (d === "J") return "long";
+  if (d === STRING) return "String";
+  return "int";
+}
+
+const isObj = (d: string) => (d.startsWith("L") || d.startsWith("[")) && d !== STRING;
+
+function toRaw(d: string, e: string): string {
+  if (d === "Z") return `(${e} ? 1 : 0)`;
+  if (isObj(d)) return `H.of(${e})`;
+  return e;
+}
+
+function fromRaw(d: string, e: string): string {
+  switch (d) {
+    case "Z": return `(${e} != 0)`;
+    case "B": return `(byte) ${e}`;
+    case "C": return `(char) ${e}`;
+    case "S": return `(short) ${e}`;
+  }
+  if (isObj(d)) return `((${jtype(d)}) H.get(${e}))`;
+  return e;
+}
+
+const cap = (t: string) => ({ int: "I", float: "F", double: "D", long: "J", String: "S" })[t]!;
+
+interface Native {
+  name: string;
+  ret: string; // raw java type
+  params: [string, string][]; // [rawType, name]
+  op: "fireVoid" | "fireValue" | "fireCall" | "fireConst" | "fireArg" | "fireMethod";
+  /** Which params go in JS arrays (fireCall: args, enclosing; fireConst/fireArg: enclosing; fireMethod: args). */
+  arrays: string[][];
+  plain: string[];
+  voidCall?: boolean;
+}
+
+export interface GenEntry {
+  /** Internal name of a hand-written class whose public static methods are re-exported (TeaVM only exports from the main class). */
+  name: string;
+  methods: { name: string; desc: string }[];
+}
+
+export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCount: number, backend: "teavm" | "jvm", entry?: GenEntry): Map<string, string> {
+  const natives: Native[] = [];
+  const hooks: string[] = [];
+  const exports: string[] = [];
+  const J = (s: string) => s;
+
+  for (const m of methods) {
+    const sig = parseMethodDesc(m.desc);
+    const owner = jtype(`L${m.owner};`);
+    const params = sig.params.map((p, i) => `${jtype(p)} p${i}`);
+    const selfParam = m.isStatic ? [] : [`${owner} self`];
+    const allParams = [...selfParam, ...params].join(", ");
+    const argNames = sig.params.map((_, i) => `p${i}`);
+    const callVanilla = `${m.isStatic ? owner : "self"}.${m.vanilla}(${argNames.join(", ")})`;
+    const ret = sig.ret;
+    const R = jtype(ret);
+    const ids = m.hooks.map((h) => h.id);
+    const anyOn = ids.map((i) => `ON[${i}]`).join(" || ");
+    const hs = m.isStatic ? "0" : "H.of(self)";
+    const rawArgs = sig.params.map((p, i) => toRaw(p, `p${i}`));
+    const needsCtx = m.sites.length > 0;
+    const canCancel = m.sites.some((s) => s.kind === "call");
+    const ctx = `c${m.index}`;
+    const passArgs = [...(m.isStatic ? [] : ["self"]), ...argNames].join(", ");
+    const ret_ = (e: string) => (ret === "V" ? `${e}; return;` : `return ${e};`);
+    const cancelValue = ret === "V" ? "return;" : `return ${fromRaw(ret, `N.cv${cap(rawType(ret))}()`)};`;
+
+    hooks.push(`  // ---- ${m.owner}.${m.name}${m.desc}  hooks ${ids.join(", ")}`);
+    if (needsCtx) {
+      hooks.push(`  static int ${ctx}_sp;`, `  static final int[] ${ctx}_self = new int[DEPTH];`);
+      sig.params.forEach((p, i) => hooks.push(`  static final ${rawType(p)}[] ${ctx}_p${i} = new ${rawType(p)}[DEPTH];`));
+    }
+
+    // Outer wrapper: fast path when every hook of this method is off.
+    const body: string[] = [];
+    body.push(`    if (!(${anyOn})) { ${ret_(callVanilla)} }`);
+    if (needsCtx) {
+      body.push(`    final int sp = ${ctx}_sp;`, `    if (sp >= DEPTH) { ${ret_(callVanilla)} }`);
+      body.push(`    ${ctx}_self[sp] = ${hs};`);
+      sig.params.forEach((p, i) => body.push(`    ${ctx}_p${i}[sp] = ${toRaw(p, `p${i}`)};`));
+      body.push(`    ${ctx}_sp = sp + 1;`, `    try {`, `      ${ret_(`m${m.index}_outer(${passArgs})`)}`);
+      if (canCancel) body.push(`    } catch (HookCancel e) {`, `      ${cancelValue}`);
+      body.push(`    } finally {`, `      ${ctx}_sp = sp;`, `    }`);
+    } else {
+      body.push(`    ${ret_(`m${m.index}_outer(${passArgs})`)}`);
+    }
+    hooks.push(`  public static ${R} m${m.index}(${allParams}) {`, ...body, `  }`);
+
+    // METHOD layer (@WrapMethod / @Overwrite), then the inner layer.
+    const methodHook = m.hooks.find((h) => h.at === "METHOD");
+    const outer: string[] = [];
+    if (methodHook) {
+      const nat = `m${methodHook.id}`;
+      natives.push({ name: nat, ret: ret === "V" ? "int" : rawType(ret), params: [["int", "id"], ["int", "self"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireMethod", plain: ["id", "self"], arrays: [sig.params.map((_, i) => `a${i}`)], voidCall: ret === "V" });
+      outer.push(`    if (ON[${methodHook.id}]) { ${ret === "V" ? `N.${nat}(${methodHook.id}, ${[hs, ...rawArgs].join(", ")}); return;` : `return ${fromRaw(ret, `N.${nat}(${methodHook.id}, ${[hs, ...rawArgs].join(", ")})`)};`} }`);
+      exports.push(...exportFn(backend, `o${methodHook.id}`, ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `Hooks.m${m.index}_inner(${[...(m.isStatic ? [] : [fromRaw(`L${m.owner};`, "self")]), ...sig.params.map((p, i) => fromRaw(p, `a${i}`))].join(", ")})`));
+    }
+    outer.push(`    ${ret_(`m${m.index}_inner(${passArgs})`)}`);
+    hooks.push(`  static ${R} m${m.index}_outer(${allParams}) {`, ...outer, `  }`);
+
+    // Inner layer: ARG hooks, HEAD, vanilla body, RETURN/TAIL.
+    const inner: string[] = [];
+    inner.push(`    final int hs = ${hs};`);
+    for (const h of m.hooks.filter((x) => x.at === "ARG")) {
+      const p = sig.params[h.param!];
+      const nat = `a${h.id}`;
+      natives.push({ name: nat, ret: rawType(p), params: [["int", "id"], ["int", "self"], [rawType(p), "v"], ...sig.params.map((q, i): [string, string] => [rawType(q), `e${i}`])], op: "fireArg", plain: ["id", "self", "v"], arrays: [sig.params.map((_, i) => `e${i}`)] });
+      const argCall = `N.${nat}(${[String(h.id), "hs", toRaw(p, `p${h.param}`), ...rawArgs].join(", ")})`;
+      inner.push(`    if (ON[${h.id}]) {`, `      p${h.param} = ${fromRaw(p, argCall)};`);
+      if (needsCtx) inner.push(`      if (${ctx}_sp > 0) ${ctx}_p${h.param}[${ctx}_sp - 1] = ${toRaw(p, `p${h.param}`)};`);
+      inner.push(`    }`);
+    }
+    const voidNative = (h: HookDecl) => {
+      const nat = `v${h.id}`;
+      natives.push({ name: nat, ret: "int", params: [["int", "id"], ["int", "self"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireVoid", plain: ["id", "self", ...sig.params.map((_, i) => `a${i}`)], arrays: [] });
+      return `N.${nat}(${[String(h.id), "hs", ...rawArgs].join(", ")})`;
+    };
+    for (const h of m.hooks.filter((x) => x.at === "HEAD")) inner.push(`    if (ON[${h.id}] && ${voidNative(h)} != 0) { ${cancelValue} }`);
+    if (ret === "V") inner.push(`    ${callVanilla};`);
+    else inner.push(`    ${R} r = ${callVanilla};`);
+    for (const h of m.hooks.filter((x) => x.at === "RETURN" || x.at === "TAIL")) {
+      if (ret === "V") {
+        inner.push(`    if (ON[${h.id}]) ${voidNative(h)};`);
+      } else {
+        const nat = `r${h.id}`;
+        natives.push({ name: nat, ret: rawType(ret), params: [["int", "id"], ["int", "self"], [rawType(ret), "v"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireValue", plain: ["id", "self", "v", ...sig.params.map((_, i) => `a${i}`)], arrays: [] });
+        inner.push(`    if (ON[${h.id}]) r = ${fromRaw(ret, `N.${nat}(${[String(h.id), "hs", toRaw(ret, "r"), ...rawArgs].join(", ")})`)};`);
+      }
+    }
+    if (ret !== "V") inner.push(`    return r;`);
+    hooks.push(`  public static ${R} m${m.index}_inner(${allParams}) {`, ...inner, `  }`);
+
+    // Call sites and constants inside the vanilla body.
+    const ctxArgs = sig.params.map((_, i) => `${ctx}_p${i}[sp - 1]`);
+    for (const s of m.sites) {
+      const id = s.hook.id;
+      if (s.kind === "const") {
+        const t = s.constType!;
+        const nat = `k${id}`;
+        natives.push({ name: nat, ret: rawType(t), params: [["int", "id"], ["int", "self"], [rawType(t), "v"], ...sig.params.map((p, i): [string, string] => [rawType(p), `e${i}`])], op: "fireConst", plain: ["id", "self", "v"], arrays: [sig.params.map((_, i) => `e${i}`)] });
+        hooks.push(
+          `  public static ${jtype(t)} k${id}(${jtype(t)} v) {`,
+          `    final int sp = ${ctx}_sp;`,
+          `    if (!ON[${id}] || sp == 0) return v;`,
+          `    return ${fromRaw(t, `N.${nat}(${[String(id), `${ctx}_self[sp - 1]`, toRaw(t, "v"), ...ctxArgs].join(", ")})`)};`,
+          `  }`,
+        );
+        continue;
+      }
+      const tsig: MethodSig = parseMethodDesc(s.targetDesc!);
+      const tOwner = jtype(`L${s.targetOwner};`);
+      const tParams = tsig.params.map((p, i) => `${jtype(p)} t${i}`);
+      const helperParams = [...(s.targetStatic ? [] : [`${tOwner} recv`]), ...tParams].join(", ");
+      const realCall = `${s.targetStatic ? tOwner : "recv"}.${s.targetName}(${tsig.params.map((_, i) => `t${i}`).join(", ")})`;
+      const nat = `c${id}`;
+      const tRet = tsig.ret;
+      natives.push({
+        name: nat,
+        ret: tRet === "V" ? "int" : rawType(tRet),
+        params: [["int", "id"], ["int", "self"], ["int", "recv"], ...tsig.params.map((p, i): [string, string] => [rawType(p), `a${i}`]), ...sig.params.map((p, i): [string, string] => [rawType(p), `e${i}`])],
+        op: "fireCall",
+        plain: ["id", "self", "recv"],
+        arrays: [tsig.params.map((_, i) => `a${i}`), sig.params.map((_, i) => `e${i}`)],
+        voidCall: tRet === "V",
+      });
+      const callArgs = [String(id), `${ctx}_self[sp - 1]`, s.targetStatic ? "0" : "H.of(recv)", ...tsig.params.map((p, i) => toRaw(p, `t${i}`)), ...ctxArgs].join(", ");
+      hooks.push(`  public static ${jtype(tRet)} c${id}(${helperParams}) {`, `    final int sp = ${ctx}_sp;`);
+      if (tRet === "V") {
+        hooks.push(`    if (!ON[${id}] || sp == 0) { ${realCall}; return; }`, `    N.${nat}(${callArgs});`, `    if (N.takeCancel() != 0) throw HookCancel.I;`);
+      } else {
+        hooks.push(
+          `    if (!ON[${id}] || sp == 0) return ${realCall};`,
+          `    final ${rawType(tRet)} v = N.${nat}(${callArgs});`,
+          `    if (N.takeCancel() != 0) throw HookCancel.I;`,
+          `    return ${fromRaw(tRet, "v")};`,
+        );
+      }
+      hooks.push(`  }`);
+      // Original: what JS calls to perform the real call.
+      exports.push(...exportFn(backend, `o${id}`, tRet, ["int recv", ...tsig.params.map((p, i) => `${rawType(p)} a${i}`)], `${s.targetStatic ? tOwner : fromRaw(`L${s.targetOwner};`, "recv")}.${s.targetName}(${tsig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+    }
+  }
+
+  for (const b of bridge) {
+    const owner = jtype(`L${b.owner};`);
+    const self = b.isStatic ? owner : fromRaw(`L${b.owner};`, "self");
+    if (b.kind === "method") {
+      const sig = parseMethodDesc(b.desc);
+      exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+    } else {
+      exports.push(...exportFn(backend, `g${b.id}`, b.desc, ["int self"], `${self}.${b.name}`));
+      if (!b.final) exports.push(...setterFn(backend, `s${b.id}`, b.desc, `${self}.${b.name}`));
+    }
+  }
+
+  // Game control + the hand-written entry's functions. Exports is the TeaVM main class.
+  exports.push(...exportFn(backend, "setHook", "V", ["int id", "int on"], "Hooks.ON[id] = on != 0"));
+  const entryJ = entry ? jtype(`L${entry.name};`) : null;
+  const hasMain = entry?.methods.some((m) => m.name === "main" && m.desc === "([Ljava/lang/String;)V");
+  exports.push(`  public static void main(String[] args) {`, hasMain ? `    ${entryJ}.main(args);` : ``, `  }`, ``);
+  for (const em of entry?.methods ?? []) {
+    if (em.name === "main" || em.name === "<clinit>") continue;
+    const sig = parseMethodDesc(em.desc);
+    if ([...sig.params, sig.ret].some((d) => isObj(d))) continue; // only primitives and strings cross
+    exports.push(...exportFn(backend, em.name, sig.ret, sig.params.map((p, i) => `${rawType(p)} a${i}`), `${entryJ}.${em.name}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+  }
+
+  const out = new Map<string, string>();
+  const header = `// GENERATED by tools/hookgen.ts. Do not edit.\npackage modlab.gen;\n`;
+  out.set(
+    "modlab/gen/Hooks.java",
+    `${header}\npublic final class Hooks {\n  private Hooks() {}\n\n  public static final boolean[] ON = new boolean[${Math.max(1, hookCount)}];\n  static final int DEPTH = 64;\n\n${hooks.join("\n")}\n}\n`,
+  );
+  out.set("modlab/gen/N.java", `${header}\n${nativesSource(natives, backend)}`);
+  out.set("modlab/gen/Exports.java", `${header}\npublic final class Exports {\n  private Exports() {}\n\n${exports.join("\n")}\n}\n`);
+  out.set(
+    "modlab/gen/H.java",
+    `${header}
+/** Object <-> integer handle table. Handles are never freed in this version (see docs/RUNTIME.md). */
+public final class H {
+  private H() {}
+  private static final java.util.IdentityHashMap<Object, Integer> IDS = new java.util.IdentityHashMap<>();
+  private static Object[] objs = new Object[256];
+  private static int next = 1;
+
+  public static int of(Object o) {
+    if (o == null) return 0;
+    Integer i = IDS.get(o);
+    if (i != null) return i;
+    int n = next++;
+    if (n >= objs.length) objs = java.util.Arrays.copyOf(objs, objs.length * 2);
+    objs[n] = o;
+    IDS.put(o, n);
+    return n;
+  }
+
+  public static Object get(int h) {
+    return h > 0 && h < next ? objs[h] : null;
+  }
+}
+`,
+  );
+  out.set(
+    "modlab/gen/HookCancel.java",
+    `${header}
+/** Thrown by a call-site hook to return from the enclosing method; caught by that method's wrapper. */
+public final class HookCancel extends RuntimeException {
+  public static final HookCancel I = new HookCancel();
+
+  private HookCancel() {
+    super();
+  }
+
+  @Override
+  public Throwable fillInStackTrace() {
+    return this;
+  }
+}
+`,
+  );
+  if (backend === "jvm") {
+    out.set(
+      "modlab/gen/JvmDispatch.java",
+      `${header}
+/** Desktop-JVM stand-in for the JS runtime (tests and debugging). */
+public interface JvmDispatch {
+  int fireVoid(int id, int self, Object[] args);
+  Object fireValue(int id, int self, Object v, Object[] args);
+  Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing);
+  Object fireConst(int id, int self, Object v, Object[] enclosing);
+  Object fireArg(int id, int self, Object v, Object[] enclosing);
+  Object fireMethod(int id, int self, Object[] args);
+  int takeCancel();
+  Object cancelValue();
+
+  final class Holder {
+    private Holder() {}
+    public static JvmDispatch d;
+  }
+}
+`,
+    );
+  }
+  void J;
+  return out;
+}
+
+function exportFn(backend: string, name: string, ret: string, params: string[], expr: string): string[] {
+  const ann = backend === "teavm" ? "  @org.teavm.jso.JSExport\n" : "";
+  const R = ret === "V" ? "void" : rawType(ret);
+  const body = ret === "V" ? `    ${expr};` : `    return ${toRaw(ret, expr)};`;
+  return [`${ann}  public static ${R} ${name}(${params.join(", ")}) {`, body, `  }`, ``];
+}
+
+function setterFn(backend: string, name: string, desc: string, target: string): string[] {
+  const ann = backend === "teavm" ? "  @org.teavm.jso.JSExport\n" : "";
+  return [`${ann}  public static void ${name}(int self, ${rawType(desc)} v) {`, `    ${target} = ${fromRaw(desc, "v")};`, `  }`, ``];
+}
+
+function nativesSource(natives: Native[], backend: "teavm" | "jvm"): string {
+  const lines: string[] = ["final class N {", "  private N() {}", ""];
+  const cv = [
+    ["cvI", "int"],
+    ["cvF", "float"],
+    ["cvD", "double"],
+    ["cvJ", "long"],
+    ["cvS", "String"],
+  ];
+  if (backend === "teavm") {
+    lines.push(`  @org.teavm.jso.JSBody(script = "return globalThis.modlab.takeCancel();")`, `  static native int takeCancel();`, ``);
+    for (const [n, t] of cv) lines.push(`  @org.teavm.jso.JSBody(script = "return globalThis.modlab.cancelValue();")`, `  static native ${t} ${n}();`, ``);
+    for (const nat of natives) {
+      const names = nat.params.map((p) => p[1]);
+      const args = [...nat.plain, ...nat.arrays.map((a) => `[${a.join(", ")}]`)].join(", ");
+      const call = `globalThis.modlab.${nat.op}(${args})`;
+      const script = nat.voidCall ? `${call}; return 0;` : `return ${call};`;
+      lines.push(`  @org.teavm.jso.JSBody(params = {${names.map((n) => `"${n}"`).join(", ")}}, script = "${script}")`, `  static native ${nat.ret} ${nat.name}(${nat.params.map(([t, n]) => `${t} ${n}`).join(", ")});`, ``);
+    }
+  } else {
+    const D = "JvmDispatch.Holder.d";
+    const conv = (t: string, e: string) => (t === "int" ? `((Number) ${e}).intValue()` : t === "float" ? `((Number) ${e}).floatValue()` : t === "double" ? `((Number) ${e}).doubleValue()` : t === "long" ? `((Number) ${e}).longValue()` : `(String) ${e}`);
+    lines.push(`  static int takeCancel() { return ${D}.takeCancel(); }`, ``);
+    for (const [n, t] of cv) lines.push(`  static ${t} ${n}() { return ${conv(t, `${D}.cancelValue()`)}; }`, ``);
+    for (const nat of natives) {
+      const arr = (a: string[]) => `new Object[] {${a.join(", ")}}`;
+      let call: string;
+      switch (nat.op) {
+        case "fireVoid":
+          call = `${D}.fireVoid(id, self, ${arr(nat.plain.slice(2))})`;
+          break;
+        case "fireValue":
+          call = `${D}.fireValue(id, self, v, ${arr(nat.plain.slice(3))})`;
+          break;
+        case "fireCall":
+          call = `${D}.fireCall(id, self, recv, ${arr(nat.arrays[0])}, ${arr(nat.arrays[1])})`;
+          break;
+        case "fireConst":
+        case "fireArg":
+          call = `${D}.${nat.op}(id, self, v, ${arr(nat.arrays[0])})`;
+          break;
+        case "fireMethod":
+          call = `${D}.fireMethod(id, self, ${arr(nat.arrays[0])})`;
+          break;
+      }
+      const body = nat.voidCall ? `${call}; return 0;` : nat.op === "fireVoid" ? `return ${call};` : `return ${conv(nat.ret, call)};`;
+      lines.push(`  static ${nat.ret} ${nat.name}(${nat.params.map(([t, n]) => `${t} ${n}`).join(", ")}) { ${body} }`, ``);
+    }
+  }
+  lines.push("}");
+  return lines.join("\n") + "\n";
+}
