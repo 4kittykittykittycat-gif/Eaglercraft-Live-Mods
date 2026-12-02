@@ -25,7 +25,7 @@ java -jar "$kit/eaglercraft-26.2-java-cli.jar" build-standalone "${ARGS[@]}" --r
   --java25 "$J25" --node "$node" --npm "$npm_cli" \
   --sounds-epk "$kit/inputs/sounds.epk" --expected-sounds-epk-sha256 "$snd" \
   --music-epk "$kit/inputs/music.epk" --expected-music-epk-sha256 "$mus" \
-  --standalone-output "$html" --build-timeout-seconds 16200 --npm-timeout-seconds 1800
+  --standalone-output "$html" --build-timeout-seconds 7200 --npm-timeout-seconds 1800
 echo "== outputs ($(date -u +%T))"
 ls -la "$html" "$proj/target_teavm_wasm_gc/build/web" 2>/dev/null | head -30
 [ -f "$hooked/report.txt" ] && { echo "== hookgen report"; cat "$hooked/report.txt"; } || { echo "FATAL: the hook step never ran (no $hooked/report.txt): the build did not go through ~/.gradle/init.d"; exit 1; }
