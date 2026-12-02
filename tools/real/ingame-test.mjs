@@ -133,19 +133,32 @@ try {
   if (existsSync(join(modsDir, "hello-title.jar"))) {
     title = await load("hello-title.jar");
     check("hello-title.jar loads live: active", title.status === "active", JSON.stringify(title));
-    let drew = await waitLog(/\[hello-title\] drew on the title screen/, 30000);
+    let drew = await waitLog(/\[hello-title\] drew on the title screen/, 15000);
+    // First launch opens Eaglercraft's Edit Profile screen instead of the title screen: try Escape,
+    // then its Done button (bottom centre at 1280x720).
     if (!drew) {
-      // First launch can show another screen (e.g. accessibility onboarding); Escape closes it.
-      await thumb("no-title-yet");
+      await thumb("not-title-1");
       await page.keyboard.press("Escape").catch(() => {});
-      drew = await waitLog(/\[hello-title\] drew on the title screen/, 30000);
+      drew = await waitLog(/\[hello-title\] drew on the title screen/, 15000);
+    }
+    if (!drew) {
+      await thumb("not-title-2");
+      await page.mouse.click(640, 613).catch(() => {});
+      drew = await waitLog(/\[hello-title\] drew on the title screen/, 20000);
     }
     check("title mod runs inside TitleScreen.extractRenderState", drew, lines.filter((l) => l.includes("hello-title")).slice(-5).join("\n"));
+    // Proof on screen: the same corner with the mod switched off and back on, live.
     await page.waitForTimeout(2000);
-    const after = await corner();
-    writeFileSync(join(outDir, "corner-after.png"), after);
-    const yb = await yellowCount(before), ya = await yellowCount(after), changed = await diffCount(before, after);
-    check("the mod's yellow text shows up on screen", ya > 80 && ya > 4 * yb, `yellow pixels before=${yb} after=${ya}, changed=${changed}`);
+    await page.evaluate((id) => window.modlab.setEnabled(id, false), title.id);
+    await page.waitForTimeout(1500);
+    const off = await corner();
+    await page.evaluate((id) => window.modlab.setEnabled(id, true), title.id);
+    await page.waitForTimeout(1500);
+    const on = await corner();
+    writeFileSync(join(outDir, "corner-off.png"), off);
+    writeFileSync(join(outDir, "corner-on.png"), on);
+    const yOff = await yellowCount(off), yOn = await yellowCount(on);
+    check("the mod's yellow text is on screen, and goes away when the mod is switched off", yOn > 80 && yOn > 4 * yOff, `yellow pixels on=${yOn} off=${yOff} (before any mod: ${await yellowCount(before)})`);
   } else check("hello-title.jar was built", false, "missing (compile failed against the real jar; see build log)");
   await thumb("with-mods");
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
