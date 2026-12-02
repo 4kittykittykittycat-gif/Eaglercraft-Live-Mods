@@ -34,4 +34,7 @@ final class Js {
   /** Lets the page (tests, the web panel) open the Mods screen. */
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openMods = f;")
   static native void registerOpen(Action f);
+
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openImport = f;")
+  static native void registerOpenImport(Action f);
 }

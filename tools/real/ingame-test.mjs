@@ -120,10 +120,15 @@ try {
   const before = await corner();
   writeFileSync(join(outDir, "corner-before.png"), before);
 
+  // Import like a player: saved to the browser library, then loaded (same path as drop / Import Mods).
   const load = (name) =>
     page.evaluate(async ([name, b64]) => {
-      const info = await window.modlab.loadJar(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), name);
-      return { id: info.id, verdict: info.verdict, status: info.status, reason: info.reason, hooks: info.hooks };
+      const ml = window.modlab;
+      await ml.importFiles([{ name, bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }]);
+      const rows = Array.from({ length: ml.ui.count() }, (_, i) => Object.fromEntries(["key", "id", "verdict", "status", "reason", "fileName"].map((f) => [f, ml.ui.get(i, f)])));
+      const row = rows.find((r) => r.fileName === name) ?? {};
+      const info = ml.runtime.list().find((m) => m.id === row.id) ?? {};
+      return { key: row.key, id: row.id, verdict: row.verdict, status: row.status, reason: row.reason, hooks: info.hooks ?? [] };
     }, [name, readFileSync(join(modsDir, name)).toString("base64")]);
   const hello = await load("hello.jar");
   check("hello.jar loads live: WORKS, active", hello.verdict === "WORKS" && hello.status === "active", JSON.stringify(hello));
@@ -149,10 +154,10 @@ try {
     check("title mod runs inside TitleScreen.extractRenderState", drew, lines.filter((l) => l.includes("hello-title")).slice(-5).join("\n"));
     // Proof on screen: the same corner with the mod switched off and back on, live.
     await page.waitForTimeout(2000);
-    await page.evaluate((id) => window.modlab.setEnabled(id, false), title.id);
+    await page.evaluate((key) => window.modlab.ui.setEnabled(key, false), title.key);
     await page.waitForTimeout(1500);
     const off = await corner();
-    await page.evaluate((id) => window.modlab.setEnabled(id, true), title.id);
+    await page.evaluate((key) => window.modlab.ui.setEnabled(key, true), title.key);
     await page.waitForTimeout(1500);
     const on = await corner();
     writeFileSync(join(outDir, "corner-off.png"), off);
@@ -161,6 +166,31 @@ try {
     check("the mod's yellow text is on screen, and goes away when the mod is switched off", yOn > 80 && yOn > 4 * yOff, `yellow pixels on=${yOn} off=${yOff} (before any mod: ${await yellowCount(before)})`);
   } else check("hello-title.jar was built", false, "missing (compile failed against the real jar; see build log)");
   await thumb("with-mods");
+
+  // Built-in Mods menu (compiled into the client): the title screen's Java hook registered it.
+  check("built-in Mods menu is in the game (title screen hook ran)", await page.evaluate(() => typeof window.modlab.ui.openMods === "function"), lines.filter((l) => /livemods|built-in/.test(l)).slice(-5).join("\n"));
+  const shot = async (file) => {
+    const png = await page.screenshot();
+    const t = await ctx.newPage();
+    await t.setContent(`<img id=i style="width:640px;display:block" src="data:image/png;base64,${png.toString("base64")}">`);
+    await t.waitForFunction(() => document.getElementById("i").complete);
+    writeFileSync(join(outDir, file), await t.locator("#i").screenshot());
+    await t.close();
+  };
+  if (await page.evaluate(() => typeof window.modlab.ui.openMods === "function")) {
+    await page.evaluate(() => window.modlab.ui.openMods());
+    await page.waitForTimeout(2500);
+    await shot("mods-screen.png");
+    await page.evaluate(() => window.modlab.ui.openImport && window.modlab.ui.openImport());
+    await page.waitForTimeout(2500);
+    await shot("import-screen.png");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(800);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(1500);
+    await shot("back-to-title.png");
+    check("Mods screens open and close without errors", !lines.some((l) => /built-in hook .* failed|pageerror/.test(l)), lines.filter((l) => /failed|pageerror/.test(l)).slice(-5).join("\n"));
+  }
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
   check("no strikes after running", strikes.every((s) => s.split(":")[2] === "0"), strikes.join(" "));
   ok = checks.every((c) => c.ok);

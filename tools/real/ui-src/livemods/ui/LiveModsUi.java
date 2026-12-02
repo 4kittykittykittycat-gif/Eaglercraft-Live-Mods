@@ -69,6 +69,7 @@ public final class LiveModsUi {
     if (registered) return;
     registered = true;
     Js.registerOpen(() -> open(lastMenu));
+    Js.registerOpenImport(() -> Minecraft.getInstance().gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu))));
   }
 
   private static AbstractWidget find(Screen screen, String key) {

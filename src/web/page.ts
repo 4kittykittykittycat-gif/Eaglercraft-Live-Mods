@@ -56,8 +56,9 @@ export interface ModlabUi {
   setEnabled(key: string, on: boolean): void;
   remove(key: string): void;
   pickFiles(): void;
-  /** Set by the game's Java side: opens the Mods screen (used by tests and the page panel). */
+  /** Set by the game's Java side: open the Mods / Import Mods screens (tests, the page panel). */
   openMods?: () => void;
+  openImport?: () => void;
 }
 
 type GameFn = (...a: unknown[]) => unknown;

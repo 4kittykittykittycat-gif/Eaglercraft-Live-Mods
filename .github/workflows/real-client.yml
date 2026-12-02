@@ -185,7 +185,7 @@ jobs:
           cd publish
           # Only text and the small PNGs the test writes (corner crops, 192 px thumbnails).
           find . -type f ! \( -name '*.txt' -o -name '*.log' -o -name '*.json' -o -name '*.png' \) -delete
-          find . -name '*.png' -size +200k -delete
+          find . -name '*.png' -size +400k -delete
           git init -q && git checkout -q -b real-results && git add -A
           git -c user.name="real-ci" -c user.email="real-ci@users.noreply.github.com" commit -q -m "real-client results for $GITHUB_SHA"
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" real-results
