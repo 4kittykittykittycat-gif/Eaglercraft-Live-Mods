@@ -106,8 +106,10 @@ jobs:
         with:
           path: |
             work/out
-            work/project/target_teavm_wasm_gc/build/web
-          key: built-client-${{ hashFiles('tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'tools/real/mods.txt', 'tools/real/decl-from-refs.ts', 'tools/mod-refs.ts', 'src/hookgen/**', 'tools/hookgen.ts') }}
+            work/web-built
+          # v2: real files (the build's web folder is mostly symlinks into uncached dirs). The merged hook
+          # list (base + real mods, whose latest versions can change) is part of the key.
+          key: built-client-v2-${{ hashFiles('work/hooks.full.decl.json', 'tools/real/modrinth-fetch.py', 'tools/real/real-mods.sh', 'tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'tools/real/mods.txt', 'tools/real/decl-from-refs.ts', 'tools/mod-refs.ts', 'src/hookgen/**', 'tools/hookgen.ts') }}
 
       - name: Build the hooked client (slow)
         id: client
@@ -115,7 +117,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 300
         shell: bash
-        run: bash tools/real/build-client.sh work/kit work/project work/hooked work/out/livemods-test.html 2>&1 | tee client.log
+        run: |
+          set -o pipefail
+          bash tools/real/build-client.sh work/kit work/project work/hooked work/out/livemods-test.html 2>&1 | tee client.log
+          # The web folder links into build dirs that aren't cached: keep a copy with real files.
+          rm -rf work/web-built && cp -rL work/project/target_teavm_wasm_gc/build/web work/web-built && du -sh work/web-built
 
       - name: Save the built client
         if: steps.client.outcome == 'success'
@@ -123,7 +129,7 @@ jobs:
         with:
           path: |
             work/out
-            work/project/target_teavm_wasm_gc/build/web
+            work/web-built
           key: ${{ steps.built.outputs.cache-primary-key }}
 
       - name: Build our test mods against the official 26.2 jar
@@ -141,7 +147,7 @@ jobs:
         shell: bash
         run: |
           export REAL_MODS_DIR=work/realmods
-          web=work/project/target_teavm_wasm_gc/build/web
+          web=work/web-built
           if [ -f "$web/index.html" ]; then
             node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame 2>&1 | tee ingame.log
           else
