@@ -35,7 +35,7 @@ export interface GenMethod {
   hooks: HookDecl[];
   sites: GenSite[];
   /** Calls into Java compiled into the client (javaHooks): always on. */
-  java?: { at: "HEAD" | "TAIL" | "RETURN"; call: string }[];
+  java?: { at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[];
 }
 
 export interface GenBridge {
@@ -205,11 +205,12 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       natives.push({ name: nat, ret: "int", params: [["int", "id"], ["int", "self"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireVoid", plain: ["id", "self", ...sig.params.map((_, i) => `a${i}`)], arrays: [] });
       return `N.${nat}(${[String(h.id), "hs", ...rawArgs].join(", ")})`;
     };
-    const javaCall = (call: string) => {
+    const javaCall = (call: string, modify = false) => {
       const cls = jtype(`L${call.slice(0, call.lastIndexOf("."))};`);
       const fn = call.slice(call.lastIndexOf(".") + 1);
-      // Built-in UI must never break the game: report once, carry on.
-      return `    try { ${cls}.${fn}(${[...(m.isStatic ? [] : ["self"]), ...argNames].join(", ")}); } catch (Throwable t) { JavaHookError.report("${call}", t); }`;
+      const args = [...(m.isStatic ? [] : ["self"]), ...argNames, ...(modify ? ["r"] : [])].join(", ");
+      // Built-in code must never break the game: report once, carry on (keeping the vanilla value).
+      return `    try { ${modify ? "r = " : ""}${cls}.${fn}(${args}); } catch (Throwable t) { JavaHookError.report("${call}", t); }`;
     };
     for (const j of java.filter((x) => x.at === "HEAD")) inner.push(javaCall(j.call));
     for (const h of m.hooks.filter((x) => x.at === "HEAD")) inner.push(`    if (ON[${h.id}] && ${voidNative(h)} != 0) { ${cancelValue} }`);
@@ -224,7 +225,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         inner.push(`    if (ON[${h.id}]) r = ${fromRaw(ret, `N.${nat}(${[String(h.id), "hs", toRaw(ret, "r"), ...rawArgs].join(", ")})`)};`);
       }
     }
-    for (const j of java.filter((x) => x.at !== "HEAD")) inner.push(javaCall(j.call));
+    for (const j of java.filter((x) => x.at !== "HEAD")) inner.push(javaCall(j.call, j.modifyReturn === true && ret !== "V"));
     if (ret !== "V") inner.push(`    return r;`);
     hooks.push(`  public static ${R} m${m.index}_inner(${allParams}) {`, ...inner, `  }`);
 

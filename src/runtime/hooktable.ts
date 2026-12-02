@@ -58,7 +58,7 @@ export interface HookTable {
    * Build-time only (tools/hookgen.ts): calls into Java compiled into the client, always on, not
    * visible to mods. `call` is "pkg/Class.staticMethod", taking (self?, ...params of the hooked method).
    */
-  javaHooks?: { owner: string; method: string; at: "HEAD" | "TAIL" | "RETURN"; call: string }[];
+  javaHooks?: { owner: string; method: string; at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[];
   /** Build-time only: members made public (no bridge), for Java compiled into the client. */
   widen?: Record<string, string[]>;
 }

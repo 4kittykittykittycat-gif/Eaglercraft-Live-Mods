@@ -51,6 +51,13 @@ export interface UiRow {
 
 /** What the in-game screens (Java, compiled into the client) call. Everything returns at once. */
 export interface ModlabUi {
+  // Assets (assets/...) of saved, enabled jars, for the built-in resource pack (ModResources.java).
+  resCount(): number;
+  resPath(i: number): string;
+  resHas(path: string): boolean;
+  resBase64(path: string): string;
+  /** Set by the game: reloads resource packs (after mods with assets change). */
+  reloadResources?: () => void;
   revision(): number;
   count(): number;
   get(i: number, field: string): string;
@@ -131,6 +138,41 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const saved = new Map<string, SavedMod>();
   const loadedId = new Map<string, string>(); // library key -> runtime mod id
   const busy = new Set<string>();
+  // Mod assets: path -> bytes, from saved, enabled jars (the last enabled jar wins on clashes).
+  let assets = new Map<string, Uint8Array>();
+  let assetPaths: string[] = [];
+  let assetSig = "";
+  const MAX_ASSET_BYTES = 96 * 1024 * 1024;
+  const indexAssets = async (reload: boolean) => {
+    const next = new Map<string, Uint8Array>();
+    let total = 0;
+    for (const s of saved.values()) {
+      if (!s.enabled) continue;
+      const bytes = await library.bytes(s.key);
+      if (!bytes) continue;
+      try {
+        const zip = ZipArchive.open(bytes);
+        for (const name of zip.names()) {
+          if (!name.startsWith("assets/") || name.endsWith("/")) continue;
+          const data = await zip.read(name);
+          if ((total += data.length) > MAX_ASSET_BYTES) break;
+          next.set(name, data);
+        }
+      } catch (e) {
+        log(`${s.fileName}: assets not readable (${(e as Error).message})`);
+      }
+    }
+    const sig = [...next.keys()].sort().join("|") + `#${total}`;
+    const changed = sig !== assetSig;
+    assets = next;
+    assetPaths = [...next.keys()].sort();
+    assetSig = sig;
+    if (changed && assetPaths.length) log(`assets: ${assetPaths.length} files from saved mods`);
+    if (changed && reload && m.ui.reloadResources) {
+      log("assets changed: reloading resources");
+      m.ui.reloadResources();
+    }
+  };
   const refresh = () => {
     const live = new Map((m.runtime?.list() ?? []).map((x) => [x.id, x]));
     rows = [
@@ -185,6 +227,10 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const m: Modlab = {
     library,
     ui: {
+      resCount: () => assetPaths.length,
+      resPath: (i) => assetPaths[i] ?? "",
+      resHas: (p) => assets.has(p),
+      resBase64: (p) => base64(assets.get(p) ?? new Uint8Array()),
       revision: () => revision,
       count: () => rows.length,
       get: (i, field) => {
@@ -200,6 +246,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         if (on && m.ready) void activate(s);
         else if (!on && loadedId.has(key)) m.runtime?.setEnabled(loadedId.get(key)!, false);
         log(`${s.fileName}: ${on ? "enabled" : "disabled"}`);
+        void indexAssets(true);
         refresh();
       },
       remove: (key) => {
@@ -207,7 +254,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         if (!s) return;
         if (loadedId.has(key)) m.runtime?.setEnabled(loadedId.get(key)!, false);
         saved.delete(key);
-        void library.remove(key);
+        void library.remove(key).then(() => indexAssets(true));
         log(`${s.fileName}: removed`);
         refresh();
       },
@@ -233,6 +280,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         refresh();
         if (m.ready) await activate(mine);
       }
+      await indexAssets(true);
     },
     game: existing.game ?? {},
     ready: false,
@@ -319,6 +367,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     cancelValue: () => need().cancelValue(),
   };
   g.modlab = m;
+  // Before the game's first resource load: make saved mods' assets available.
+  void library.list().then(async (list) => {
+    for (const s of list) if (!saved.has(s.key)) saved.set(s.key, s);
+    await indexAssets(false);
+  });
   const ui = (config.ui ?? typeof document !== "undefined") && typeof document !== "undefined" ? panel(m) : null;
   log(`page runtime installed (${config.table.hooks.length} hooks, ${Object.keys(config.bridge.methods).length} bridge methods)`);
   // The game got there first: its functions are already registered.
@@ -403,4 +456,10 @@ async function modJsonMeta(bytes: Uint8Array): Promise<{ name?: string; version?
   } catch {
     return {};
   }
+}
+
+function base64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return typeof btoa === "function" ? btoa(s) : Buffer.from(bytes).toString("base64");
 }

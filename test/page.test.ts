@@ -128,3 +128,28 @@ test("mod library: import, rows for the in-game screens, toggle, persist across 
   await new Promise((r) => setTimeout(r, 10));
   assert.equal((await library.list()).length, 0);
 });
+
+test("mod assets: indexed from saved jars before the game starts; reload requested when they change", async () => {
+  const { ModLibrary } = await import("../src/web/library.ts");
+  const library = new ModLibrary(false);
+  await library.add(jar("assets"), "assets.jar");
+  const g: Record<string, unknown> = {};
+  const game = new JsToyGame();
+  const client = fakeClient(game, g);
+  const m = installModlab({ table, bridge: client.names, ui: false, library }, g);
+  for (let i = 0; i < 50 && m.ui.resCount() === 0; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(Array.from({ length: m.ui.resCount() }, (_, i) => m.ui.resPath(i)), ["assets/assetmod/lang/en_us.json", "assets/assetmod/textures/gui/icon.png"]);
+  assert.equal(Buffer.from(m.ui.resBase64("assets/assetmod/lang/en_us.json"), "base64").toString().trim(), '{ "assetmod.hello": "Hello from a live mod" }');
+  assert.ok(m.ui.resHas("assets/assetmod/textures/gui/icon.png") && !m.ui.resHas("assets/assetmod/nope.png"));
+  let reloads = 0;
+  m.ui.reloadResources = () => void reloads++;
+  game.attach(m);
+  client.start();
+  await m.importFiles([{ name: "good.jar", bytes: jar("good") }]);
+  assert.equal(reloads, 0, "a mod without assets doesn't reload resources");
+  const key = Array.from({ length: m.ui.count() }, (_, i) => [m.ui.get(i, "fileName"), m.ui.get(i, "key")]).find(([f]) => f === "assets.jar")![1];
+  m.ui.setEnabled(key, false);
+  for (let i = 0; i < 50 && m.ui.resCount() !== 0; i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(m.ui.resCount(), 0);
+  assert.equal(reloads, 1);
+});

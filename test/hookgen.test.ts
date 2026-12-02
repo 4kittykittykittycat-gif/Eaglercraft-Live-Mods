@@ -95,6 +95,7 @@ test("hookgen java hooks call compiled-in Java (always on, errors contained) and
       { owner: "net/minecraft/client/Minecraft", method: "tick", at: "HEAD", call: "probe/Probe.beforeTick" },
       { owner: "net/minecraft/client/Minecraft", method: "tick", at: "TAIL", call: "probe/Probe.afterTick" },
       { owner: "net/minecraft/client/Minecraft", method: "getFps", at: "TAIL", call: "probe/Probe.boom" },
+      { owner: "net/minecraft/client/Minecraft", method: "getLaunchedVersion", at: "RETURN", call: "probe/Probe.version", modifyReturn: true },
     ],
     widen: { "net/minecraft/client/Minecraft": ["INSTANCE"] },
   };
@@ -113,18 +114,19 @@ public class Probe {
   public static void beforeTick(Minecraft mc) { if (mc == Minecraft.INSTANCE) before++; }
   public static void afterTick(Minecraft mc) { after = mc.ticks; }
   public static void boom(Minecraft mc) { throw new IllegalStateException("ui bug"); }
+  public static String version(Minecraft mc, String v) { return v + "+livemods"; }
   public static void main(String[] a) {
     Minecraft mc = Minecraft.getInstance();
     for (int i = 0; i < 3; i++) Minecraft.bench(1, 1);
     int fps = mc.getFps();
-    System.out.println("before=" + before + " after=" + after + " fps=" + fps);
+    System.out.println("before=" + before + " after=" + after + " fps=" + fps + " version=" + mc.getLaunchedVersion());
   }
 }
 `,
   );
   run("javac", ["--release", "21", "-cp", join(dir, "jh"), "-d", join(dir, "jhout"), ...files(join(dir, "jhsrc"), ".java")]);
   const out = execFileSync("java", ["-cp", [join(dir, "jh"), join(dir, "jhout")].join(":"), "probe.Probe"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  assert.match(out, /before=3 after=3 fps=1234/);
+  assert.match(out, /before=3 after=3 fps=1234 version=26\.2\+livemods/);
 });
 
 test("hookgen bridges inherited members under the owner mods use, and lenient mode skips what doesn't resolve", { skip: !java && "no java on PATH" }, () => {

@@ -26,6 +26,19 @@ final class Js {
   @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; if (u && u.pickFiles) u.pickFiles();")
   static native void pickFiles();
 
+  // Mod assets held by the page (assets/... paths of saved, enabled jars).
+  @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return u && u.resCount ? u.resCount() : 0;")
+  static native int resCount();
+
+  @JSBody(params = {"i"}, script = "return globalThis.modlab.ui.resPath(i);")
+  static native String resPath(int i);
+
+  @JSBody(params = {"p"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; return !!(u && u.resHas && u.resHas(p));")
+  static native boolean resHas(String path);
+
+  @JSBody(params = {"p"}, script = "return globalThis.modlab.ui.resBase64(p);")
+  static native String resBase64(String path);
+
   @JSFunctor
   interface Action extends JSObject {
     void run();
@@ -37,4 +50,8 @@ final class Js {
 
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openImport = f;")
   static native void registerOpenImport(Action f);
+
+  /** Lets the page ask for a resource reload after mods with assets change. */
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).reloadResources = f;")
+  static native void registerReload(Action f);
 }

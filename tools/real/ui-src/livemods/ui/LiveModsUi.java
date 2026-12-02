@@ -68,8 +68,10 @@ public final class LiveModsUi {
     lastMenu = menu;
     if (registered) return;
     registered = true;
-    Js.registerOpen(() -> open(lastMenu));
-    Js.registerOpenImport(() -> Minecraft.getInstance().gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu))));
+    // Page callbacks run outside the game loop: queue them on it.
+    Minecraft mc = Minecraft.getInstance();
+    Js.registerOpen(() -> mc.execute(() -> open(lastMenu)));
+    Js.registerOpenImport(() -> mc.execute(() -> mc.gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu)))));
   }
 
   private static AbstractWidget find(Screen screen, String key) {

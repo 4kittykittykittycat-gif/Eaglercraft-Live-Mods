@@ -95,7 +95,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   const javaHooks = (decl.javaHooks ?? []).map((j) => {
     if (j.at !== "HEAD" && j.at !== "TAIL" && j.at !== "RETURN") throw new FormatError("HOOKGEN", `java hook ${j.owner}.${j.method}: only HEAD/TAIL/RETURN`);
     const r = resolveHookDecl({ id: -1, owner: j.owner, method: j.method, at: j.at }, cls, report);
-    return { owner: r.owner, method: r.method, at: j.at, call: j.call };
+    return { owner: r.owner, method: r.method, at: j.at, call: j.call, modifyReturn: j.modifyReturn };
   });
 
   // Group hooks by method.
@@ -104,11 +104,11 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const k = `${h.owner}.${h.method}`;
     (byMethod.get(k) ?? byMethod.set(k, []).get(k)!).push(h);
   }
-  const javaByMethod = new Map<string, { at: "HEAD" | "TAIL" | "RETURN"; call: string }[]>();
+  const javaByMethod = new Map<string, { at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[]>();
   for (const j of javaHooks) {
     const k = `${j.owner}.${j.method}`;
     if (!byMethod.has(k)) byMethod.set(k, []);
-    (javaByMethod.get(k) ?? javaByMethod.set(k, []).get(k)!).push({ at: j.at, call: j.call });
+    (javaByMethod.get(k) ?? javaByMethod.set(k, []).get(k)!).push({ at: j.at, call: j.call, modifyReturn: j.modifyReturn });
   }
 
   const methods: GenMethod[] = [];

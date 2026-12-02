@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "hooktable",
-  "baseBuildId": "eaglercraft-26.2-u1+livemods-2",
+  "baseBuildId": "eaglercraft-26.2-u1+livemods-3",
   "minecraftVersion": "26.2",
   "hooks": [
     {
@@ -45,6 +45,13 @@
       "method": "init",
       "at": "TAIL",
       "call": "livemods/ui/LiveModsUi.afterPauseInit"
+    },
+    {
+      "owner": "net/minecraft/server/packs/repository/PackRepository",
+      "method": "openAllSelected",
+      "at": "RETURN",
+      "call": "livemods/ui/ModResources.addTo",
+      "modifyReturn": true
     }
   ],
   "widen": {

@@ -53,7 +53,7 @@ def main() -> None:
         stubs = tmp / "stubs"
         javac(SRC / "stubs", stubs)
         jars: dict[str, bytes] = {}
-        for mod in ["good", "advanced", "evil", "hud", "cancel", "loop", "throwing", "flood", "escape", "duck", "constant", "expr", "arg", "redirect", "wrap", "args", "condition", "invoke", "method", "overwrite", "badwrap", "redirect2", "fabric"]:
+        for mod in ["good", "advanced", "evil", "hud", "cancel", "loop", "throwing", "flood", "escape", "duck", "constant", "expr", "arg", "redirect", "wrap", "args", "condition", "invoke", "method", "overwrite", "badwrap", "redirect2", "fabric", "assets"]:
             classes = tmp / mod
             javac(SRC / mod, classes, stubs)
             entries = collect([classes, SRC / mod])
