@@ -178,6 +178,14 @@ try {
   } else check("hello-title.jar was built", false, "missing (compile failed against the real jar; see build log)");
   await thumb("with-mods");
 
+  // Mod assets: a jar with a language file. The game reloads resources and its Language now has our key.
+  if (existsSync(join(modsDir, "hello-assets.jar"))) {
+    const a = await load("hello-assets.jar");
+    check("hello-assets.jar loads live: active", a.status === "active", JSON.stringify(a));
+    const translated = await waitLog(/\[hello-assets\] lang: Live Mods translation works/, 90000);
+    check("mod assets load: the game translates the mod's key from its lang file (built-in resource pack)", translated, lines.filter((l) => /hello-assets|assets/.test(l)).slice(-6).join("\n"));
+  }
+
   // Real mods from Modrinth (tools/real/mods.txt), imported live one by one. Each is reported; the run
   // fails only if the game itself stops (ticks stop or page errors).
   const realDir = process.env.REAL_MODS_DIR;

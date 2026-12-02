@@ -1,0 +1,1 @@
+{ "required": true, "package": "livemods.helloassets.mixin", "compatibilityLevel": "JAVA_21", "client": ["TitleScreenLangMixin"], "injectors": { "defaultRequire": 1 } }

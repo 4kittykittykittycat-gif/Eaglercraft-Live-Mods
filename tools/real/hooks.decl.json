@@ -38,6 +38,10 @@
     ],
     "net/minecraft/client/gui/GuiGraphicsExtractor": [
       "text"
+    ],
+    "net/minecraft/locale/Language": [
+      "getInstance",
+      "getOrDefault"
     ]
   },
   "javaHooks": [

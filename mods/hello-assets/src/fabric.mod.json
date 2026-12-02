@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "livemods_hello_assets",
+  "version": "1.0.0",
+  "name": "Live Mods Assets Test",
+  "description": "Third real-game test mod: ships a language file and logs what the game's Language returns for its key. Our own code (MIT).",
+  "environment": "client",
+  "mixins": [{ "config": "livemods_hello_assets.mixins.json", "environment": "client" }],
+  "depends": { "fabricloader": ">=0.19.0", "minecraft": "~26.2" }
+}
