@@ -4,7 +4,7 @@ Live Fabric mods for a browser Minecraft 26.2 client: drop in a `.jar`, no rebui
 
 Every jar gets a verdict first (WORKS / WORKS_WITH_LIMITS / NEEDS_CATALOG_BUILD / NOT_SUPPORTED, with reasons) **without running anything from it**. Jars that can run live are loaded into a sandboxed bytecode interpreter and bound to hook points compiled into the game (the C2 design: Wasm base + hooks). Bad mods are struck and disabled while the game keeps running.
 
-Status: **engine v0.3 + hook generator, proven end to end on a TeaVM 0.17 Wasm-GC toy game whose hook sites are generated from `hooks.decl.json`.** Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
+Status: **first live mod in the real game.** A hook-generated Minecraft 26.2 browser client (o_xer's Eaglercraft 26.2 kit, built in CI) loaded our test jar live, without a rebuild, and the mod ran inside `Minecraft.tick` (2026-12-02). See `docs/RUNTIME.md` → Real 26.2 pipeline. Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
 
 ## What's here
 
