@@ -4,7 +4,7 @@ Live Fabric mods for a browser Minecraft 26.2 client: drop in a `.jar`, no rebui
 
 Every jar gets a verdict first (WORKS / WORKS_WITH_LIMITS / NEEDS_CATALOG_BUILD / NOT_SUPPORTED, with reasons) **without running anything from it**. Jars that can run live are loaded into a sandboxed bytecode interpreter and bound to hook points compiled into the game (the C2 design: Wasm base + hooks). Bad mods are struck and disabled while the game keeps running.
 
-Status: **engine v0.3, proven end to end on a TeaVM 0.17 Wasm-GC toy game, with every common mixin kind live.** Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
+Status: **engine v0.3 + hook generator, proven end to end on a TeaVM 0.17 Wasm-GC toy game whose hook sites are generated from `hooks.decl.json`.** Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
 
 ## What's here
 
@@ -17,7 +17,8 @@ src/runtime/             live engine (C2)
   interp.ts classlib.ts  JVM bytecode interpreter + whitelisted Java library, with watchdog budgets
   runtime.ts             ModRuntime: load jar -> bind mixins to hooks -> fire; strikes, frame budget, safe mode
   hooktable.ts handles.ts hook table format, handle-based bridge and hook glue
-spikes/wasm-hooks/       toy game: Java -> TeaVM Wasm-GC with hook sites, same game in JS, shared scenario
+src/hookgen/             build-time hook generator: class rewriter + generated Java glue (tools/hookgen.ts)
+spikes/wasm-hooks/       toy game: vanilla Java -> hookgen -> TeaVM Wasm-GC, same game in JS, shared scenario
 tools/scan.ts            scan a folder of jars
 tools/census/            download top Modrinth mods, scan them, compute the hook set cover
 specs/                   verdict report, name map / hook table, cache key, scan rules
@@ -27,10 +28,10 @@ test/                    node:test suites; fixture jars compiled with javac from
 
 ## Run
 
-Node 22+. `npm install` once.
+Node 22+ and a JDK 21+ (`javac`/`java` for the bytecode tests). `npm install` once.
 
 ```
-npm test                       # 45 tests: parser, scanner, interpreter vs real JVM, live runtime scenario (55 checks)
+npm test                       # 51 tests: parser, scanner, interpreter vs real JVM, class rewriter + hookgen on the JVM, live runtime scenario (55 checks)
 npm run typecheck
 npm run scan -- ./jars ./out   # verdicts for a folder of jars
 npm run fixtures               # rebuild test jars + JVM reference output (needs a JDK 21)
@@ -42,7 +43,7 @@ The Wasm spike and the census run in GitHub Actions and publish their results to
 | Workflow | Publishes to | What |
 |---|---|---|
 | `ci` | — | typecheck + tests on every push |
-| `wasm-spike` | `spike-results` | builds the toy game with TeaVM, runs the live-mod scenario on it, measures hook cost |
+| `wasm-spike` | `spike-results` | vanilla toy game → hookgen → TeaVM, runs the live-mod scenario on it, measures hook cost; publishes the generated Java too |
 | `census` | `census-results` | top 200 client-side Fabric 26.2 mods from Modrinth → verdicts, blocker stats, roadmap, hook set cover (reports only, never jars) |
 
 ## Key results so far

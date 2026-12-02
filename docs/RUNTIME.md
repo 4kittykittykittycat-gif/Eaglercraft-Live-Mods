@@ -21,6 +21,34 @@ game frame ─► hook site:  if (Hooks.ON[id]) fire*(id, handle, args...)   ←
                  Bridge (exported game functions, integer handles) ─► game
 ```
 
+## Hook generator (build time)
+
+`tools/hookgen.ts` turns compiled vanilla game classes + `hooks.decl.json` into a hooked build, so nobody hand-writes hook sites:
+
+```
+vanilla .class files + hooks.decl.json
+      │  tools/hookgen.ts (src/hookgen/)
+      ├─ hooked method M      → renamed M$vanilla (body untouched) + new branch-free M that calls Hooks.m<k>
+      ├─ INVOKE hook          → that call instruction becomes invokestatic Hooks.c<id>(receiver, args)
+      ├─ CONSTANT hook        → the constant load is followed by invokestatic Hooks.k<id>(value)
+      ├─ bridge members       → made public, exported as Exports.b<n> / g<n> / s<n>
+      └─ generated Java       → modlab.gen.{Hooks, N (JS boundary), Exports (TeaVM main class), H (handles), HookCancel}
+      ▼
+javac (generated Java against hooked classes) → TeaVM → Wasm-GC
+```
+
+- **No ASM, no frame recomputation.** Edits are branch-free and stack-neutral, so existing StackMapTable frames stay valid; the rewriter only moves them (and fixes branches, switch padding, exception tables, line/local tables). Proof: inserting NOPs throughout all 43 conformance methods in three layouts passes the JVM verifier with identical output, and a deliberately broken edit is rejected.
+- **HEAD/RETURN/TAIL/ARG/METHOD hooks never touch the original body**: they live in the generated wrapper. Call-site cancels unwind with a preallocated `HookCancel` caught by the enclosing method's wrapper.
+- **Two backends:** `teavm` (`@JSBody` natives, `@JSExport` exports) and `jvm` (a pluggable `JvmDispatch`, used by the desktop test: 26 checks with bytecode verification on).
+- **Verified end to end on TeaVM 0.17 Wasm-GC:** the plain toy game (`spikes/wasm-hooks/game/`, no hook code) goes through hookgen, and all 55 live-mod scenario checks pass, using the generated `hooktable.json` and `bridge.json`.
+
+Hookgen limits (v1):
+- No hooks in constructors (`<init>`), and no call-site hooks on `invokespecial` calls (super/private).
+- TAIL is treated like RETURN (fires after any return), not just the last return.
+- A `catch (Throwable)` in the vanilla body around a cancelled call site would swallow `HookCancel`.
+- Handles (`H`) are never freed, so every game object passed to JS stays alive. Fine for the toy, but it needs weak handles or per-frame scopes for real.
+- Hook cost with generated stubs (one CI run, noisy): ~1.4 ns per call when off (vs 0.6 ns unhooked); ~1.3 µs when on with nothing bound. The handle lookup (`IdentityHashMap`) is the first thing to optimize.
+
 ## Pieces
 
 | File | What it does |
@@ -56,7 +84,6 @@ game frame ─► hook site:  if (Hooks.ON[id]) fire*(id, handle, args...)   ←
 
 ## Not done / known limits
 
-- Hook sites are hand-written in the spike. The real build needs a bytecode pass that inserts them from `hooks.decl.json` before TeaVM runs.
 - Not live yet: `@At` positions other than HEAD/RETURN/TAIL/INVOKE (e.g. `FIELD`, `NEW`, `INVOKE_ASSIGN`), `@ModifyVariable` at STORE/LOAD, `@Local`/`@Share` capture, `@Slice`, field redirects, mixin config plugins.
 - Call-site ordering across different injector types follows a fixed order (inject-before → receiver → args → condition → wrap/redirect → expression → inject-after). Real Mixin orders by application; edge cases with several kinds on one call from different mods may differ.
 - A failing `@WrapOperation` falls back to calling the inner operation again, so if it had already called the original before throwing, that call happens twice.
@@ -87,7 +114,7 @@ Next levers by data: mixin config plugins (+13 mods), then the remaining `@At` p
 
 ## Next
 
-1. Bytecode pass: `hooks.decl.json` → hook sites (all five positions), before TeaVM. Feed it the census `hooks.candidate.json`. This is what turns the toy into a real 26.2 build.
+1. Point hookgen at a real 26.2 build: feed it the decompile-free class files from the patcher output plus a `hooks.decl.json` built from the census `hooks.candidate.json` (method descriptors resolved against the real classes). Expect the limits above to show up first: constructors (`Minecraft.<init>` is the #1 census target) need inline insertion.
 2. Cheaper active hooks: per-hook typed glue (no handle-ref lookups), batch per-frame hooks, or fire only when a bound mod's handler set changed.
 3. Translator v1 (bytecode → JS functions, cached by jar hash) for heavy mods. The interpreter stays as the reference.
 4. Fabric API layer (events, keybinds, HUD callbacks) as catalog build #1.
