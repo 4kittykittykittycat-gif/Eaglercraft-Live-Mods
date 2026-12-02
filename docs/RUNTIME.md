@@ -62,6 +62,7 @@ Hookgen limits (v1):
   5. `build-client.sh` runs the kit's `build-standalone --reuse-project`, then checks that the built game classes are still hooked. The kit needs a build budget of at least 10 GiB of RAM, so this step needs a 16 GB runner (public repo).
   6. Our test mods are compiled against the official jar, then `ingame-test.mjs` loads them live in headless Chromium.
   - **First real result (run 46941394267, commit ad8006d):** on a 4-CPU/16 GB runner, `build-standalone` built the hooked client in 28 minutes. In Chromium (SwiftShader WebGL2) the game booted, self-registered with the page runtime 11 s after load, `hello.jar` loaded live as WORKS, and its `@Inject(HEAD)` on `Minecraft.tick` logged every 20 ticks for a minute (20 ticks/s), with no strikes. The title-screen mod bound correctly, but the title screen never showed: first launch opens Eaglercraft's Edit Profile screen. The test now clicks past it.
+  - **First full pass (run 46949579281, commit d000b01): 9/9 checks.** Build 40 min. Both jars loaded live as WORKS. The tick mod ran inside `Minecraft.tick`, and the title mod's `@Inject(TAIL)` on `TitleScreen.extractRenderState` drew its text with `GuiGraphicsExtractor.text` through the bridge. Proof on screen: 3537 text-coloured pixels in the corner with the mod on, 0 with it switched off live. No strikes.
 - 26.2 API names differ from 1.21: `GuiGraphics` is `GuiGraphicsExtractor` (`drawString` is `text`), and `Screen.render` is `extractRenderState`.
 
 ## Pieces
