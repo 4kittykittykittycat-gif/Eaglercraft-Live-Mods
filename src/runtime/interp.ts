@@ -244,6 +244,15 @@ export class Interp implements lib.VM {
       const s = this.invokeVirtual("java/lang/Object", "toString", "()Ljava/lang/String;", v, []);
       return s === null ? "null" : (s as string);
     }
+    if (v instanceof HostRef) {
+      // The game's own toString() when the build exposes Object.toString (hook list "jdk").
+      try {
+        const s = this.bridge.invoke("java/lang/Object", "toString", "()Ljava/lang/String;", v, []);
+        if (typeof s === "string") return s;
+      } catch (e) {
+        if (!(e instanceof HostError)) throw e;
+      }
+    }
     return lib.builtinToString(v, this);
   }
   callVirtual(self: unknown, name: string, desc: string, args: unknown[]): unknown {
