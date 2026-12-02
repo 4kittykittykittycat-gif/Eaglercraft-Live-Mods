@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Fast checks against the official 26.2 jar (no client build, ~2 min):
+#   1. javap of the game GUI API our in-game screens use (signatures only);
+#   2. compile our in-game UI sources (tools/real/ui-src) against the official jar;
+#   3. download a few real mods from Modrinth (hash-checked) and list what each touches.
+# Prints text only; nothing from Minecraft or the mods is published.
+set -uo pipefail
+out=${1:-api-out}; mkdir -p "$out" work/apimods
+jar=work/inputs/client-26.2.jar
+
+echo "== javap (public/protected API)" > "$out/javap.txt"
+for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screens.TitleScreen net.minecraft.client.gui.screens.PauseScreen \
+  net.minecraft.client.gui.screens.packs.PackSelectionScreen net.minecraft.client.gui.screens.packs.TransferableSelectionList 'net.minecraft.client.gui.screens.packs.TransferableSelectionList$PackEntry' \
+  net.minecraft.client.gui.components.Button 'net.minecraft.client.gui.components.Button$Builder' 'net.minecraft.client.gui.components.Button$OnPress' \
+  net.minecraft.client.gui.components.AbstractWidget net.minecraft.client.gui.components.AbstractButton \
+  net.minecraft.client.gui.components.ObjectSelectionList 'net.minecraft.client.gui.components.ObjectSelectionList$Entry' \
+  net.minecraft.client.gui.components.AbstractSelectionList 'net.minecraft.client.gui.components.AbstractSelectionList$Entry' \
+  net.minecraft.client.gui.components.StringWidget net.minecraft.client.gui.components.MultiLineTextWidget net.minecraft.client.gui.components.Renderable \
+  net.minecraft.client.gui.components.events.GuiEventListener net.minecraft.client.gui.components.events.ContainerEventHandler \
+  net.minecraft.client.gui.GuiGraphicsExtractor net.minecraft.client.gui.Font net.minecraft.network.chat.Component net.minecraft.network.chat.MutableComponent \
+  net.minecraft.network.chat.CommonComponents net.minecraft.network.chat.contents.TranslatableContents net.minecraft.ChatFormatting \
+  net.minecraft.client.gui.layouts.HeaderAndFooterLayout net.minecraft.client.gui.layouts.LinearLayout net.minecraft.client.gui.layouts.GridLayout \
+  net.minecraft.client.input.MouseButtonEvent net.minecraft.client.input.KeyEvent net.minecraft.client.Minecraft net.minecraft.util.CommonColors \
+  net.minecraft.client.gui.components.Tooltip net.minecraft.resources.Identifier net.minecraft.client.gui.screens.ConfirmScreen; do
+  echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
+done
+wc -l "$out/javap.txt"
+
+echo "== compile tools/real/ui-src against the official jar" | tee "$out/ui-compile.txt"
+if [ -n "$(find tools/real/ui-src -name '*.java' 2>/dev/null)" ]; then
+  rm -rf work/ui-classes work/jso && javac -nowarn -d work/jso $(find tools/real/jso-stubs -name '*.java')
+  javac -nowarn -proc:none --release 25 -cp "$jar:work/jso" -d work/ui-classes $(find tools/real/ui-src -name '*.java') >> "$out/ui-compile.txt" 2>&1 \
+    && echo "UI COMPILE OK" | tee -a "$out/ui-compile.txt" || echo "UI COMPILE FAILED" | tee -a "$out/ui-compile.txt"
+else echo "(no sources yet)" >> "$out/ui-compile.txt"; fi
+
+echo "== real mods from Modrinth (fabric, 26.2)" | tee "$out/mods.txt"
+for slug in ${MODS:-appleskin durability-tooltip advancement-plaques attributefix main-menu-credits explorers-compass}; do
+  v=$(curl -fsSL "https://api.modrinth.com/v2/project/$slug/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D" | python3 -c '
+import json,sys
+vs=json.load(sys.stdin)
+if not vs: sys.exit(0)
+f=next((f for f in vs[0]["files"] if f.get("primary")), vs[0]["files"][0])
+print(vs[0]["version_number"], f["url"], f["hashes"]["sha512"], f["filename"])' 2>/dev/null)
+  [ -z "$v" ] && { echo "$slug: no fabric 26.2 version" | tee -a "$out/mods.txt"; continue; }
+  read -r ver url sha fn <<<"$v"
+  curl -fsSL -o "work/apimods/$slug.jar" "$url" && echo "$sha  work/apimods/$slug.jar" | sha512sum -c --status \
+    && echo "$slug $ver ($fn) sha512 OK" | tee -a "$out/mods.txt" || { echo "$slug: download/hash failed"; rm -f "work/apimods/$slug.jar"; }
+done
+npx tsx tools/mod-refs.ts work/apimods --json "$out/mod-refs.json" > "$out/mod-refs.txt" 2>&1; tail -n +1 "$out/mod-refs.txt" | grep -E "^===|^game:|^depends" 

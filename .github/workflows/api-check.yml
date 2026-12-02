@@ -1,0 +1,65 @@
+name: api-check
+# Fast loop (~2 min, no client build): real 26.2 API signatures, our in-game UI compiled against the
+# official jar, and what real mods touch. Text results go to the `api-results` branch.
+on:
+  push:
+    paths:
+      - "tools/real/ui-src/**"
+      - "tools/real/api-check.sh"
+      - "tools/mod-refs.ts"
+      - ".github/workflows/api-check.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: api-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Official 26.2 jar
+        run: bash tools/real/fetch-inputs.sh work/inputs --client-only
+      - name: Checks
+        run: bash tools/real/api-check.sh api-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-out
+          path: api-out/
+          retention-days: 3
+  publish:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-out
+          path: publish
+      - shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd publish
+          find . -type f ! \( -name '*.txt' -o -name '*.json' \) -delete
+          echo "commit: $GITHUB_SHA" > STATUS.txt
+          git init -q && git checkout -q -b api-results && git add -A
+          git -c user.name="api-ci" -c user.email="api-ci@users.noreply.github.com" commit -q -m "api-check for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" api-results

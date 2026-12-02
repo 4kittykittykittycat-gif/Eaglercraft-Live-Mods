@@ -12,6 +12,7 @@
 set -euo pipefail
 out=${1:-work/inputs}
 mkdir -p "$out"
+client_only=${2:-}
 
 SETUP="$out/Eaglercraft-26.2-u1-Setup.jar"
 SETUP_SHA256=57bfcacdf24310d48f462a9a508fe2a59acad8487a8de34bb40963c46183c1bd
@@ -28,7 +29,8 @@ verify_setup() {
   echo "$SETUP_SHA256  $1" | sha256sum -c --status
 }
 
-if ! verify_setup "$SETUP" 2>/dev/null; then
+if [ "$client_only" = "--client-only" ]; then echo "setup: skipped (--client-only)"
+elif ! verify_setup "$SETUP" 2>/dev/null; then
   ok=0
   for url in "${SETUP_URLS[@]}"; do
     echo "setup: trying $url"
