@@ -1,0 +1,780 @@
+/**
+ * Virtual mod storage: the files mods see. There is no real file system here; mods get a small
+ * folder tree held by the page (memory, saved per device by the page if it wants), shared by the
+ * mods of one runtime like a real game folder:
+ *
+ *   /           game folder   (FabricLoader.getGameDir, relative paths)
+ *   /config     config folder (FabricLoader.getConfigDir)
+ *
+ * Paths are normalised and clamped to this root (".." never leaves it). Limits: 1 MiB a file,
+ * 8 MiB and 512 files in all; going over is an IOException in the mod, never a crash.
+ *
+ * Java side: java.nio.file Path/Paths/Files, java.io File, readers, writers and byte streams over
+ * these files, plus StringReader/StringWriter. Anything else in java.nio.file / java.io.File* is
+ * unsupported (the mod gets a strike if it insists).
+ */
+import { JArray } from "./values.ts";
+import type { VM } from "./classlib.ts";
+
+export const VFS_LIMITS = { fileBytes: 1 << 20, totalBytes: 8 << 20, files: 512 };
+
+export class Vfs {
+  readonly files = new Map<string, Uint8Array>();
+  readonly dirs = new Set<string>(["/", "/config"]);
+  /** Called after a file is written or deleted (the page saves it). */
+  onChange: ((path: string, data: Uint8Array | null) => void) | null = null;
+
+  total(): number {
+    let n = 0;
+    for (const f of this.files.values()) n += f.length;
+    return n;
+  }
+  isDir(p: string): boolean {
+    if (this.dirs.has(p)) return true;
+    const pre = p === "/" ? "/" : `${p}/`;
+    for (const f of this.files.keys()) if (f.startsWith(pre)) return true;
+    return false;
+  }
+  /** Writes a file; returns an error message instead of throwing. */
+  write(p: string, data: Uint8Array): string | null {
+    if (p === "/" || this.isDir(p)) return `${p} is a directory`;
+    if (data.length > VFS_LIMITS.fileBytes) return `${p}: file too large for mod storage (max ${VFS_LIMITS.fileBytes} bytes)`;
+    const old = this.files.get(p);
+    if (!old && this.files.size >= VFS_LIMITS.files) return "mod storage is full (too many files)";
+    if (this.total() - (old?.length ?? 0) + data.length > VFS_LIMITS.totalBytes) return "mod storage is full";
+    this.files.set(p, data);
+    for (let d = parent(p); d && !this.dirs.has(d); d = parent(d)) this.dirs.add(d);
+    this.onChange?.(p, data);
+    return null;
+  }
+  delete(p: string): boolean {
+    if (this.files.delete(p)) {
+      this.onChange?.(p, null);
+      return true;
+    }
+    if (this.dirs.has(p) && p !== "/" && p !== "/config" && !this.isDirNonEmpty(p)) return this.dirs.delete(p);
+    return false;
+  }
+  private isDirNonEmpty(p: string): boolean {
+    const pre = `${p}/`;
+    for (const f of this.files.keys()) if (f.startsWith(pre)) return true;
+    for (const d of this.dirs) if (d.startsWith(pre)) return true;
+    return false;
+  }
+  list(p: string): string[] {
+    const pre = p === "/" ? "/" : `${p}/`;
+    const out = new Set<string>();
+    for (const k of [...this.files.keys(), ...this.dirs]) {
+      if (!k.startsWith(pre) || k === p) continue;
+      const rest = k.slice(pre.length);
+      if (rest) out.add(pre + rest.split("/")[0]);
+    }
+    return [...out].sort();
+  }
+}
+
+/** "/a/./b/../c" -> "/a/c"; relative paths are under the game folder; never above "/". */
+export function normPath(p: string): string {
+  const out: string[] = [];
+  for (const part of p.replace(/\\/g, "/").split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") out.pop();
+    else out.push(part);
+  }
+  return `/${out.join("/")}`;
+}
+function parent(p: string): string | null {
+  if (p === "/") return null;
+  const i = p.lastIndexOf("/");
+  return i <= 0 ? "/" : p.slice(0, i);
+}
+const baseName = (p: string): string => (p === "/" ? "" : p.slice(p.lastIndexOf("/") + 1));
+
+// ---------------------------------------------------------------------------------------------
+// Java objects
+
+export class JPath {
+  /** `rel`: the path as the mod wrote it (relative paths print without the leading "/"). */
+  constructor(
+    readonly p: string,
+    readonly rel = false,
+  ) {}
+  toString(): string {
+    return this.rel ? this.p.slice(1) : this.p;
+  }
+}
+export class JFile {
+  constructor(
+    readonly p: string,
+    readonly rel = false,
+  ) {}
+  toString(): string {
+    return this.rel ? this.p.slice(1) : this.p;
+  }
+}
+export class JReader {
+  pos = 0;
+  constructor(readonly text: string) {}
+}
+export class JWriter {
+  buf = "";
+  constructor(
+    /** Where the text goes: a file, a byte stream, or nowhere (StringWriter). */
+    readonly sink: { file: string; prefix: string } | JOutStream | null,
+    readonly autoFlush = false,
+  ) {}
+}
+export class JInStream {
+  pos = 0;
+  constructor(readonly data: Uint8Array) {}
+}
+export class JOutStream {
+  chunks: number[] = [];
+  constructor(
+    readonly file: string | null,
+    readonly prefix: Uint8Array = new Uint8Array(),
+  ) {}
+}
+export class JOpenOption {
+  constructor(
+    readonly cls: string,
+    readonly name: string,
+  ) {}
+}
+
+export const NOT_VFS = Symbol("not vfs");
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+const READER = ["java/io/Reader", "java/io/BufferedReader", "java/io/InputStreamReader", "java/io/FileReader", "java/io/StringReader", "java/io/Closeable", "java/lang/AutoCloseable", "java/lang/Readable"];
+const WRITER = ["java/io/Writer", "java/io/BufferedWriter", "java/io/OutputStreamWriter", "java/io/FileWriter", "java/io/PrintWriter", "java/io/StringWriter", "java/io/Closeable", "java/io/Flushable", "java/lang/AutoCloseable", "java/lang/Appendable"];
+const INS = ["java/io/InputStream", "java/io/FileInputStream", "java/io/BufferedInputStream", "java/io/ByteArrayInputStream", "java/io/Closeable", "java/lang/AutoCloseable"];
+const OUTS = ["java/io/OutputStream", "java/io/FileOutputStream", "java/io/BufferedOutputStream", "java/io/ByteArrayOutputStream", "java/io/Closeable", "java/io/Flushable", "java/lang/AutoCloseable"];
+
+export function vfsInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JPath) return ["java/nio/file/Path", "java/lang/Comparable", "java/lang/Iterable", "java/nio/file/Watchable"].includes(cls);
+  if (v instanceof JFile) return ["java/io/File", "java/lang/Comparable", "java/io/Serializable"].includes(cls);
+  if (v instanceof JReader) return READER.includes(cls);
+  if (v instanceof JWriter) return WRITER.includes(cls);
+  if (v instanceof JInStream) return INS.includes(cls);
+  if (v instanceof JOutStream) return OUTS.includes(cls);
+  if (v instanceof JOpenOption) return [v.cls, "java/nio/file/OpenOption", "java/nio/file/CopyOption", "java/lang/Enum"].includes(cls);
+  return undefined;
+}
+
+export const isVfsObject = (v: unknown): boolean =>
+  v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption;
+
+/** Owners this file answers for (the rest of java/io/File* and java/nio/file stays blocked). */
+export function isVfsOwner(owner: string): boolean {
+  return (
+    owner === "java/nio/file/Path" ||
+    owner === "java/nio/file/Paths" ||
+    owner === "java/nio/file/Files" ||
+    owner === "java/nio/file/StandardOpenOption" ||
+    owner === "java/nio/file/LinkOption" ||
+    owner === "java/nio/file/StandardCopyOption" ||
+    owner === "java/nio/file/NoSuchFileException" ||
+    owner === "java/nio/file/FileAlreadyExistsException" ||
+    owner === "java/nio/file/FileSystemException" ||
+    owner === "java/io/File" ||
+    owner === "java/io/FileReader" ||
+    owner === "java/io/FileWriter" ||
+    owner === "java/io/FileInputStream" ||
+    owner === "java/io/FileOutputStream" ||
+    owner === "java/io/FileNotFoundException"
+  );
+}
+
+function vfs(vm: VM): Vfs {
+  const v = (vm as { vfs?: Vfs }).vfs;
+  if (!v) vm.throwJava("java/io/IOException", "no mod storage in this runtime");
+  return v;
+}
+
+const pathOf = (v: unknown, vm: VM): string => {
+  if (v instanceof JPath || v instanceof JFile) return v.p;
+  if (typeof v === "string") return normPath(v);
+  if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  return normPath(vm.str(v));
+};
+const mkPath = (s: string): JPath => new JPath(normPath(s), !s.replace(/\\/g, "/").startsWith("/"));
+const mkFile = (s: string): JFile => new JFile(normPath(s), !s.replace(/\\/g, "/").startsWith("/"));
+const join = (a: JPath | JFile, b: string): string => (b.startsWith("/") ? normPath(b) : normPath(`${a.p}/${b}`));
+const optNames = (arr: unknown): string[] => (arr instanceof JArray ? (arr.data as unknown[]).filter((o): o is JOpenOption => o instanceof JOpenOption).map((o) => o.name) : []);
+
+function readFile(p: string, vm: VM): Uint8Array {
+  const f = vfs(vm).files.get(p);
+  if (!f) {
+    if (vfs(vm).isDir(p)) vm.throwJava("java/io/IOException", `${p} is a directory`);
+    vm.throwJava("java/nio/file/NoSuchFileException", p);
+  }
+  return f;
+}
+function writeFile(p: string, data: Uint8Array, vm: VM, opts: string[] = []): void {
+  const v = vfs(vm);
+  const exists = v.files.has(p);
+  if (opts.includes("CREATE_NEW") && exists) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
+  const par = parent(p);
+  if (par && !v.isDir(par)) vm.throwJava("java/nio/file/NoSuchFileException", par);
+  let bytes = data;
+  if (opts.includes("APPEND") && exists) {
+    const old = v.files.get(p)!;
+    bytes = new Uint8Array(old.length + data.length);
+    bytes.set(old);
+    bytes.set(data, old.length);
+  }
+  const err = v.write(p, bytes);
+  if (err) vm.throwJava("java/io/IOException", err);
+}
+function flushWriter(w: JWriter, vm: VM): void {
+  if (w.sink instanceof JOutStream) {
+    for (const b of enc.encode(w.buf)) w.sink.chunks.push(b);
+    w.buf = "";
+    flushOut(w.sink, vm);
+  } else if (w.sink) {
+    writeFile(w.sink.file, enc.encode(w.sink.prefix + w.buf), vm);
+  }
+}
+function flushOut(o: JOutStream, vm: VM): void {
+  if (!o.file) return;
+  const out = new Uint8Array(o.prefix.length + o.chunks.length);
+  out.set(o.prefix);
+  out.set(o.chunks, o.prefix.length);
+  writeFile(o.file, out, vm);
+}
+function openWriterFor(p: string, append: boolean, vm: VM): JWriter {
+  const v = vfs(vm);
+  if (v.isDir(p)) vm.throwJava("java/io/FileNotFoundException", `${p} (Is a directory)`);
+  const par = parent(p);
+  if (par && !v.isDir(par)) vm.throwJava("java/io/FileNotFoundException", `${p} (No such file or directory)`);
+  const prefix = append && v.files.has(p) ? dec.decode(v.files.get(p)) : "";
+  const w = new JWriter({ file: p, prefix });
+  flushWriter(w, vm); // creates/truncates the file now, like Java
+  return w;
+}
+function openOutFor(p: string, append: boolean, vm: VM): JOutStream {
+  const v = vfs(vm);
+  if (v.isDir(p)) vm.throwJava("java/io/FileNotFoundException", `${p} (Is a directory)`);
+  const par = parent(p);
+  if (par && !v.isDir(par)) vm.throwJava("java/io/FileNotFoundException", `${p} (No such file or directory)`);
+  const o = new JOutStream(p, append && v.files.has(p) ? v.files.get(p)! : new Uint8Array());
+  flushOut(o, vm);
+  return o;
+}
+function readerFile(p: string, vm: VM): JReader {
+  const f = vfs(vm).files.get(p);
+  if (!f) vm.throwJava("java/io/FileNotFoundException", `${p} (No such file or directory)`);
+  return new JReader(dec.decode(f));
+}
+
+function mkdirs(p: string, vm: VM): boolean {
+  const v = vfs(vm);
+  if (v.files.has(p)) return false;
+  const made: string[] = [];
+  for (let d: string | null = p; d && !v.dirs.has(d); d = parent(d)) {
+    if (v.files.has(d)) return false;
+    made.push(d);
+  }
+  for (const d of made) v.dirs.add(d);
+  return made.length > 0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Static members
+
+export function vfsGetStatic(owner: string, name: string): unknown {
+  if (owner === "java/nio/file/StandardOpenOption" || owner === "java/nio/file/LinkOption" || owner === "java/nio/file/StandardCopyOption") return new JOpenOption(owner, name);
+  return NOT_VFS;
+}
+
+export function vfsInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const v = () => vfs(vm);
+  if (owner === "java/nio/file/Paths" || owner === "java/nio/file/Path") {
+    if (name === "get" || name === "of") {
+      if (desc.startsWith("(Ljava/net/URI;")) return NOT_VFS;
+      const more = args[1] instanceof JArray ? (args[1].data as unknown[]).map((x) => vm.str(x)) : [];
+      return mkPath([vm.str(args[0]), ...more].join("/"));
+    }
+    return NOT_VFS;
+  }
+  if (owner !== "java/nio/file/Files") return NOT_VFS;
+  const p = args.length ? pathOf(args[0], vm) : "/";
+  const opts = optNames(args[args.length - 1]);
+  switch (name) {
+    case "exists":
+      return v().files.has(p) || v().isDir(p) ? 1 : 0;
+    case "notExists":
+      return v().files.has(p) || v().isDir(p) ? 0 : 1;
+    case "isDirectory":
+      return v().isDir(p) ? 1 : 0;
+    case "isRegularFile":
+      return v().files.has(p) ? 1 : 0;
+    case "isReadable":
+    case "isWritable":
+      return v().files.has(p) || v().isDir(p) ? 1 : 0;
+    case "isHidden":
+    case "isSymbolicLink":
+      return 0;
+    case "createDirectories":
+      if (v().files.has(p)) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
+      mkdirs(p, vm);
+      return args[0];
+    case "createDirectory": {
+      if (v().files.has(p) || v().isDir(p)) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
+      const par = parent(p);
+      if (par && !v().isDir(par)) vm.throwJava("java/nio/file/NoSuchFileException", par);
+      v().dirs.add(p);
+      return args[0];
+    }
+    case "createFile":
+      if (v().files.has(p) || v().isDir(p)) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
+      writeFile(p, new Uint8Array(), vm);
+      return args[0];
+    case "readString":
+      return dec.decode(readFile(p, vm));
+    case "readAllBytes": {
+      const f = readFile(p, vm);
+      vm.alloc(f.length);
+      return new JArray("[B", Int8Array.from(f, (b) => (b << 24) >> 24));
+    }
+    case "readAllLines": {
+      const text = dec.decode(readFile(p, vm));
+      const lines = text.split(/\r\n|\n|\r/);
+      if (lines.length && lines[lines.length - 1] === "") lines.pop();
+      return vm.newList(lines);
+    }
+    case "writeString":
+      writeFile(p, enc.encode(vm.str(args[1])), vm, opts);
+      return args[0];
+    case "write": {
+      if (desc.startsWith("(Ljava/nio/file/Path;[B")) {
+        const a = args[1] as JArray;
+        writeFile(p, Uint8Array.from(a.data as Int8Array, (b) => b & 0xff), vm, opts);
+      } else {
+        // write(Path, Iterable<CharSequence>[, Charset], OpenOption...)
+        const items: string[] = [];
+        const it = vm.callVirtual(args[1], "iterator", "()Ljava/util/Iterator;", []);
+        while (vm.callVirtual(it, "hasNext", "()Z", [])) items.push(vm.str(vm.callVirtual(it, "next", "()Ljava/lang/Object;", [])));
+        writeFile(p, enc.encode(items.map((l) => `${l}\n`).join("")), vm, opts);
+      }
+      return args[0];
+    }
+    case "newBufferedReader":
+      return new JReader(dec.decode(readFile(p, vm)));
+    case "newBufferedWriter":
+      return newFileWriter(p, opts, vm);
+    case "newInputStream":
+      return new JInStream(readFile(p, vm));
+    case "newOutputStream": {
+      if (opts.includes("CREATE_NEW") && v().files.has(p)) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
+      return openOutFor(p, opts.includes("APPEND"), vm);
+    }
+    case "delete":
+      if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      if (!v().delete(p)) vm.throwJava("java/nio/file/DirectoryNotEmptyException", p);
+      return undefined;
+    case "deleteIfExists":
+      return v().delete(p) ? 1 : 0;
+    case "size":
+      return BigInt(readFile(p, vm).length);
+    case "copy":
+    case "move": {
+      if (!(args[1] instanceof JPath)) return NOT_VFS;
+      const to = args[1].p;
+      if (v().files.has(to) && !opts.includes("REPLACE_EXISTING")) vm.throwJava("java/nio/file/FileAlreadyExistsException", to);
+      writeFile(to, readFile(p, vm), vm);
+      if (name === "move") v().delete(p);
+      return args[1];
+    }
+  }
+  return NOT_VFS;
+}
+
+function newFileWriter(p: string, opts: string[], vm: VM): JWriter {
+  if (opts.includes("CREATE_NEW") && vfs(vm).files.has(p)) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
+  if (!opts.length || opts.includes("CREATE") || opts.includes("CREATE_NEW") || vfs(vm).files.has(p)) return openWriterFor(p, opts.includes("APPEND"), vm);
+  vm.throwJava("java/nio/file/NoSuchFileException", p);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Constructors
+
+export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  const s = (i: number) => vm.str(args[i]);
+  switch (`${owner}${desc}`) {
+    case "java/io/File(Ljava/lang/String;)V":
+      return mkFile(s(0));
+    case "java/io/File(Ljava/io/File;Ljava/lang/String;)V":
+      return args[0] === null ? mkFile(s(1)) : new JFile(join(args[0] as JFile, s(1)), (args[0] as JFile).rel);
+    case "java/io/File(Ljava/lang/String;Ljava/lang/String;)V":
+      return args[0] === null ? mkFile(s(1)) : mkFile(`${s(0)}/${s(1)}`);
+    case "java/io/FileReader(Ljava/io/File;)V":
+    case "java/io/FileReader(Ljava/lang/String;)V":
+    case "java/io/FileReader(Ljava/io/File;Ljava/nio/charset/Charset;)V":
+    case "java/io/FileReader(Ljava/lang/String;Ljava/nio/charset/Charset;)V":
+      return readerFile(pathOf(args[0], vm), vm);
+    case "java/io/FileWriter(Ljava/io/File;)V":
+    case "java/io/FileWriter(Ljava/lang/String;)V":
+    case "java/io/FileWriter(Ljava/io/File;Ljava/nio/charset/Charset;)V":
+      return openWriterFor(pathOf(args[0], vm), false, vm);
+    case "java/io/FileWriter(Ljava/io/File;Z)V":
+    case "java/io/FileWriter(Ljava/lang/String;Z)V":
+      return openWriterFor(pathOf(args[0], vm), !!args[1], vm);
+    case "java/io/FileInputStream(Ljava/io/File;)V":
+    case "java/io/FileInputStream(Ljava/lang/String;)V": {
+      const p = pathOf(args[0], vm);
+      const f = vfs(vm).files.get(p);
+      if (!f) vm.throwJava("java/io/FileNotFoundException", `${p} (No such file or directory)`);
+      return new JInStream(f);
+    }
+    case "java/io/FileOutputStream(Ljava/io/File;)V":
+    case "java/io/FileOutputStream(Ljava/lang/String;)V":
+      return openOutFor(pathOf(args[0], vm), false, vm);
+    case "java/io/FileOutputStream(Ljava/io/File;Z)V":
+    case "java/io/FileOutputStream(Ljava/lang/String;Z)V":
+      return openOutFor(pathOf(args[0], vm), !!args[1], vm);
+    // Wrappers: the wrapped object does the work.
+    case "java/io/BufferedReader(Ljava/io/Reader;)V":
+    case "java/io/BufferedReader(Ljava/io/Reader;I)V":
+      return args[0] instanceof JReader ? args[0] : NOT_VFS;
+    case "java/io/BufferedWriter(Ljava/io/Writer;)V":
+    case "java/io/BufferedWriter(Ljava/io/Writer;I)V":
+      return args[0] instanceof JWriter ? args[0] : NOT_VFS;
+    case "java/io/BufferedInputStream(Ljava/io/InputStream;)V":
+    case "java/io/BufferedInputStream(Ljava/io/InputStream;I)V":
+      return args[0] instanceof JInStream ? args[0] : NOT_VFS;
+    case "java/io/BufferedOutputStream(Ljava/io/OutputStream;)V":
+    case "java/io/BufferedOutputStream(Ljava/io/OutputStream;I)V":
+      return args[0] instanceof JOutStream ? args[0] : NOT_VFS;
+    case "java/io/InputStreamReader(Ljava/io/InputStream;)V":
+    case "java/io/InputStreamReader(Ljava/io/InputStream;Ljava/nio/charset/Charset;)V":
+    case "java/io/InputStreamReader(Ljava/io/InputStream;Ljava/lang/String;)V": {
+      if (!(args[0] instanceof JInStream)) return NOT_VFS;
+      const r = new JReader(dec.decode(args[0].data.subarray(args[0].pos)));
+      args[0].pos = args[0].data.length;
+      return r;
+    }
+    case "java/io/OutputStreamWriter(Ljava/io/OutputStream;)V":
+    case "java/io/OutputStreamWriter(Ljava/io/OutputStream;Ljava/nio/charset/Charset;)V":
+    case "java/io/OutputStreamWriter(Ljava/io/OutputStream;Ljava/lang/String;)V":
+      return args[0] instanceof JOutStream ? new JWriter(args[0]) : NOT_VFS;
+    case "java/io/PrintWriter(Ljava/io/Writer;)V":
+    case "java/io/PrintWriter(Ljava/io/Writer;Z)V":
+      return args[0] instanceof JWriter ? args[0] : NOT_VFS;
+    case "java/io/PrintWriter(Ljava/io/File;)V":
+    case "java/io/PrintWriter(Ljava/lang/String;)V":
+      return openWriterFor(pathOf(args[0], vm), false, vm);
+    case "java/io/PrintWriter(Ljava/io/OutputStream;)V":
+    case "java/io/PrintWriter(Ljava/io/OutputStream;Z)V":
+      return args[0] instanceof JOutStream ? new JWriter(args[0]) : NOT_VFS;
+    case "java/io/StringReader(Ljava/lang/String;)V":
+      return new JReader(s(0));
+    case "java/io/StringWriter()V":
+    case "java/io/StringWriter(I)V":
+      return new JWriter(null);
+    case "java/io/ByteArrayOutputStream()V":
+    case "java/io/ByteArrayOutputStream(I)V":
+      return new JOutStream(null);
+    case "java/io/ByteArrayInputStream([B)V": {
+      const a = args[0] as JArray;
+      return new JInStream(Uint8Array.from(a.data as Int8Array, (b) => b & 0xff));
+    }
+  }
+  return NOT_VFS;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Instance methods
+
+export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const key = name + desc;
+  if (self instanceof JPath) return pathMethod(self, name, desc, args, vm);
+  if (self instanceof JFile) return fileMethod(self, key, args, vm);
+  if (self instanceof JReader) return readerMethod(self, key, args, vm);
+  if (self instanceof JWriter) return writerMethod(self, name, desc, args, vm);
+  if (self instanceof JInStream) return inMethod(self, key, args, vm);
+  if (self instanceof JOutStream) return outMethod(self, key, args, vm);
+  if (self instanceof JOpenOption) {
+    if (key === "name()Ljava/lang/String;" || key === "toString()Ljava/lang/String;") return self.name;
+    if (key === "equals(Ljava/lang/Object;)Z") return args[0] instanceof JOpenOption && args[0].cls === self.cls && args[0].name === self.name ? 1 : 0;
+    if (key === "hashCode()I") return self.name.length;
+  }
+  return NOT_VFS;
+}
+
+function pathMethod(self: JPath, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const other = (v: unknown) => (v instanceof JPath ? v.p : normPath(vm.str(v)));
+  switch (name + desc) {
+    case "resolve(Ljava/lang/String;)Ljava/nio/file/Path;":
+      return new JPath(join(self, vm.str(args[0])), self.rel);
+    case "resolve(Ljava/nio/file/Path;)Ljava/nio/file/Path;": {
+      const o = args[0] as JPath;
+      return o.rel ? new JPath(join(self, o.p.slice(1)), self.rel) : o;
+    }
+    case "resolveSibling(Ljava/lang/String;)Ljava/nio/file/Path;":
+      return new JPath(normPath(`${parent(self.p) ?? "/"}/${vm.str(args[0])}`), self.rel);
+    case "getParent()Ljava/nio/file/Path;": {
+      const par = parent(self.p);
+      return par === null || (self.rel && par === "/") ? null : new JPath(par, self.rel);
+    }
+    case "getFileName()Ljava/nio/file/Path;":
+      return self.p === "/" ? null : new JPath(`/${baseName(self.p)}`, true);
+    case "getRoot()Ljava/nio/file/Path;":
+      return self.rel ? null : new JPath("/");
+    case "toAbsolutePath()Ljava/nio/file/Path;":
+    case "normalize()Ljava/nio/file/Path;":
+      return name === "normalize" ? self : new JPath(self.p);
+    case "toFile()Ljava/io/File;":
+      return new JFile(self.p, self.rel);
+    case "toString()Ljava/lang/String;":
+      return self.toString();
+    case "isAbsolute()Z":
+      return self.rel ? 0 : 1;
+    case "getNameCount()I":
+      return self.p === "/" ? 0 : self.p.split("/").length - 1;
+    case "startsWith(Ljava/lang/String;)Z":
+    case "startsWith(Ljava/nio/file/Path;)Z": {
+      const o = other(args[0]);
+      return self.p === o || self.p.startsWith(o === "/" ? "/" : `${o}/`) ? 1 : 0;
+    }
+    case "endsWith(Ljava/lang/String;)Z":
+    case "endsWith(Ljava/nio/file/Path;)Z": {
+      const o = args[0] instanceof JPath ? args[0].toString() : vm.str(args[0]);
+      return self.toString() === o || self.p.endsWith(`/${o.replace(/^\/+/, "")}`) ? 1 : 0;
+    }
+    case "relativize(Ljava/nio/file/Path;)Ljava/nio/file/Path;": {
+      const o = args[0] as JPath;
+      if (!o.p.startsWith(self.p === "/" ? "/" : `${self.p}/`) && o.p !== self.p) return NOT_VFS;
+      return new JPath(normPath(o.p.slice(self.p.length)), true);
+    }
+    case "equals(Ljava/lang/Object;)Z":
+      return args[0] instanceof JPath && args[0].p === self.p && args[0].rel === self.rel ? 1 : 0;
+    case "hashCode()I": {
+      let h = 0;
+      for (const c of self.p) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+      return h;
+    }
+    case "compareTo(Ljava/nio/file/Path;)I":
+    case "compareTo(Ljava/lang/Object;)I": {
+      const o = (args[0] as JPath).p;
+      return self.p < o ? -1 : self.p > o ? 1 : 0;
+    }
+  }
+  return NOT_VFS;
+}
+
+function fileMethod(self: JFile, key: string, args: unknown[], vm: VM): unknown {
+  const v = vfs(vm);
+  switch (key) {
+    case "exists()Z":
+      return v.files.has(self.p) || v.isDir(self.p) ? 1 : 0;
+    case "isFile()Z":
+      return v.files.has(self.p) ? 1 : 0;
+    case "isDirectory()Z":
+      return v.isDir(self.p) ? 1 : 0;
+    case "canRead()Z":
+    case "canWrite()Z":
+      return v.files.has(self.p) || v.isDir(self.p) ? 1 : 0;
+    case "mkdirs()Z":
+      return mkdirs(self.p, vm) ? 1 : 0;
+    case "mkdir()Z": {
+      const par = parent(self.p);
+      if (v.files.has(self.p) || v.isDir(self.p) || (par && !v.isDir(par))) return 0;
+      v.dirs.add(self.p);
+      return 1;
+    }
+    case "createNewFile()Z": {
+      if (v.files.has(self.p) || v.isDir(self.p)) return 0;
+      writeFile(self.p, new Uint8Array(), vm);
+      return 1;
+    }
+    case "delete()Z":
+      return v.delete(self.p) ? 1 : 0;
+    case "length()J":
+      return BigInt(v.files.get(self.p)?.length ?? 0);
+    case "getName()Ljava/lang/String;":
+      return baseName(self.p);
+    case "getPath()Ljava/lang/String;":
+    case "toString()Ljava/lang/String;":
+      return self.toString();
+    case "getAbsolutePath()Ljava/lang/String;":
+    case "getCanonicalPath()Ljava/lang/String;":
+      return self.p;
+    case "getAbsoluteFile()Ljava/io/File;":
+    case "getCanonicalFile()Ljava/io/File;":
+      return new JFile(self.p);
+    case "getParent()Ljava/lang/String;": {
+      const par = parent(self.p);
+      return par === null || (self.rel && par === "/") ? null : self.rel ? par.slice(1) : par;
+    }
+    case "getParentFile()Ljava/io/File;": {
+      const par = parent(self.p);
+      return par === null || (self.rel && par === "/") ? null : new JFile(par, self.rel);
+    }
+    case "toPath()Ljava/nio/file/Path;":
+      return new JPath(self.p, self.rel);
+    case "list()[Ljava/lang/String;":
+      return v.isDir(self.p) ? new JArray("[Ljava/lang/String;", v.list(self.p).map(baseName)) : null;
+    case "listFiles()[Ljava/io/File;":
+      return v.isDir(self.p) ? new JArray("[Ljava/io/File;", v.list(self.p).map((p) => new JFile(p, self.rel))) : null;
+    case "equals(Ljava/lang/Object;)Z":
+      return args[0] instanceof JFile && args[0].p === self.p ? 1 : 0;
+    case "hashCode()I":
+      return self.p.length ^ 1234321;
+  }
+  return NOT_VFS;
+}
+
+function readerMethod(r: JReader, key: string, args: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "read()I":
+      return r.pos < r.text.length ? r.text.charCodeAt(r.pos++) : -1;
+    case "read([C)I":
+    case "read([CII)I": {
+      const a = args[0] as JArray;
+      const off = key === "read([C)I" ? 0 : (args[1] as number);
+      const len = key === "read([C)I" ? a.length : (args[2] as number);
+      if (len === 0) return 0;
+      if (r.pos >= r.text.length) return -1;
+      const n = Math.min(len, r.text.length - r.pos);
+      const d = a.data as Uint16Array;
+      for (let i = 0; i < n; i++) d[off + i] = r.text.charCodeAt(r.pos + i);
+      r.pos += n;
+      return n;
+    }
+    case "readLine()Ljava/lang/String;": {
+      if (r.pos >= r.text.length) return null;
+      const m = /\r\n|\n|\r/g;
+      m.lastIndex = r.pos;
+      const hit = m.exec(r.text);
+      const end = hit ? hit.index : r.text.length;
+      const line = r.text.slice(r.pos, end);
+      r.pos = hit ? hit.index + hit[0].length : r.text.length;
+      return line;
+    }
+    case "ready()Z":
+      return r.pos < r.text.length ? 1 : 0;
+    case "skip(J)J": {
+      const n = Math.min(Number(args[0] as bigint), r.text.length - r.pos);
+      r.pos += n;
+      return BigInt(n);
+    }
+    case "close()V":
+      return undefined;
+  }
+  return NOT_VFS;
+}
+
+function writerMethod(w: JWriter, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const key = name + desc;
+  const self = () => (desc.endsWith(")V") ? undefined : w);
+  switch (key) {
+    case "write(I)V":
+      w.buf += String.fromCharCode((args[0] as number) & 0xffff);
+      return undefined;
+    case "write(Ljava/lang/String;)V":
+      w.buf += vm.str(args[0]);
+      return undefined;
+    case "write(Ljava/lang/String;II)V":
+      w.buf += vm.str(args[0]).substr(args[1] as number, args[2] as number);
+      return undefined;
+    case "write([C)V":
+    case "write([CII)V": {
+      const a = args[0] as JArray;
+      const d = a.data as Uint16Array;
+      const off = key === "write([C)V" ? 0 : (args[1] as number);
+      const len = key === "write([C)V" ? a.length : (args[2] as number);
+      w.buf += String.fromCharCode(...d.subarray(off, off + len));
+      return undefined;
+    }
+    case "newLine()V":
+      w.buf += "\n";
+      return undefined;
+    case "flush()V":
+      flushWriter(w, vm);
+      return undefined;
+    case "close()V":
+      flushWriter(w, vm);
+      return undefined;
+    case "toString()Ljava/lang/String;":
+      return w.sink ? `java.io.Writer@${w.buf.length}` : w.buf;
+    case "getBuffer()Ljava/lang/StringBuffer;":
+      return NOT_VFS;
+    case "checkError()Z":
+      return 0;
+  }
+  if (name === "append") {
+    w.buf += args[0] === null ? "null" : typeof args[0] === "number" && desc.startsWith("(C)") ? String.fromCharCode(args[0]) : vm.str(args[0]);
+    return w;
+  }
+  if (name === "print" || name === "println") {
+    const d = desc.slice(1, desc.indexOf(")"));
+    const text = d === "" ? "" : d === "C" ? String.fromCharCode(args[0] as number) : d === "Z" ? (args[0] ? "true" : "false") : d.length === 1 ? String(args[0]) : vm.str(args[0]);
+    w.buf += text + (name === "println" ? "\n" : "");
+    if (w.autoFlush) flushWriter(w, vm);
+    return self();
+  }
+  return NOT_VFS;
+}
+
+function inMethod(s: JInStream, key: string, args: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "read()I":
+      return s.pos < s.data.length ? s.data[s.pos++] : -1;
+    case "read([B)I":
+    case "read([BII)I": {
+      const a = args[0] as JArray;
+      const off = key === "read([B)I" ? 0 : (args[1] as number);
+      const len = key === "read([B)I" ? a.length : (args[2] as number);
+      if (len === 0) return 0;
+      if (s.pos >= s.data.length) return -1;
+      const n = Math.min(len, s.data.length - s.pos);
+      const d = a.data as Int8Array;
+      for (let i = 0; i < n; i++) d[off + i] = (s.data[s.pos + i] << 24) >> 24;
+      s.pos += n;
+      return n;
+    }
+    case "readAllBytes()[B": {
+      const rest = s.data.subarray(s.pos);
+      s.pos = s.data.length;
+      vm.alloc(rest.length);
+      return new JArray("[B", Int8Array.from(rest, (b) => (b << 24) >> 24));
+    }
+    case "available()I":
+      return s.data.length - s.pos;
+    case "close()V":
+      return undefined;
+  }
+  return NOT_VFS;
+}
+
+function outMethod(o: JOutStream, key: string, args: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "write(I)V":
+      o.chunks.push((args[0] as number) & 0xff);
+      return undefined;
+    case "write([B)V":
+    case "write([BII)V": {
+      const a = args[0] as JArray;
+      const d = a.data as Int8Array;
+      const off = key === "write([B)V" ? 0 : (args[1] as number);
+      const len = key === "write([B)V" ? a.length : (args[2] as number);
+      if (o.chunks.length + len > VFS_LIMITS.fileBytes) vm.throwJava("java/io/IOException", "file too large for mod storage");
+      for (let i = 0; i < len; i++) o.chunks.push(d[off + i] & 0xff);
+      return undefined;
+    }
+    case "flush()V":
+    case "close()V":
+      flushOut(o, vm);
+      return undefined;
+    case "toByteArray()[B":
+      return new JArray("[B", Int8Array.from(o.chunks, (b) => (b << 24) >> 24));
+    case "size()I":
+      return o.chunks.length;
+    case "toString()Ljava/lang/String;":
+      return dec.decode(new Uint8Array(o.chunks));
+  }
+  return NOT_VFS;
+}
+

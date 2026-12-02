@@ -12,6 +12,7 @@ import { basename, join } from "node:path";
 import { openJar, type Jar } from "../src/jar.ts";
 import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
 import { CAPS_LIVE, scanBytes } from "../src/scan.ts";
+import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 
 const args = process.argv.slice(2);
 const jsonAt = args.indexOf("--json");
@@ -66,13 +67,20 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
   for (const n of jar.nested) await walk(n, acc);
 }
 
+// Installed: what the page provides (loader, Fabric API live edition) plus every mod in this set.
+const provided = new Map<string, string>([["fabricloader", "0.19.3"], ["java", "25"], ["minecraft", "26.2"], ...Object.entries(FABRIC_PROVIDED)]);
+for (const f of files) {
+  const j = await openJar(new Uint8Array(readFileSync(f)), basename(f));
+  for (const x of [j, ...j.nested]) if (x.mod) provided.set(x.mod.id, x.mod.version);
+}
+
 const results: ModRefs[] = [];
 for (const f of files) {
   const bytes = new Uint8Array(readFileSync(f));
   const jar = await openJar(bytes, basename(f));
   const acc = { methods: new Set<string>(), fields: new Set<string>(), classes: new Set<string>(), shadows: new Set<string>(), fabric: new Set<string>(), libs: new Set<string>() };
   await walk(jar, acc);
-  const report = await scanBytes(bytes, basename(f), { caps: CAPS_LIVE, minecraftVersion: "26.2", providedMods: new Map([["fabricloader", "0.19.3"], ["java", "25"], ["minecraft", "26.2"]]) });
+  const report = await scanBytes(bytes, basename(f), { caps: CAPS_LIVE, minecraftVersion: "26.2", providedMods: provided });
   const sorted = (s: Set<string>) => [...s].sort();
   results.push({
     jar: basename(f),

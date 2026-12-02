@@ -173,3 +173,8 @@ export function defaultValue(desc: string): unknown {
 }
 
 export const dotted = (internal: string): string => internal.replace(/\//g, ".");
+
+/** java.util.Optional (null/undefined = empty). */
+export class JOptional {
+  constructor(readonly v: unknown) {}
+}

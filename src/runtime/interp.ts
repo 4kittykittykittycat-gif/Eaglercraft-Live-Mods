@@ -192,6 +192,16 @@ export class Interp implements lib.VM {
     });
   }
 
+  /** A static field of a mod class, after class init (Fabric "Class::FIELD" entrypoints). */
+  getStaticField(cls: string, name: string): unknown {
+    return this.topLevel(() => {
+      const rc = this.classes.get(cls);
+      if (!rc) throw new HostError("UNSUPPORTED", `class ${dotted(cls)} is not in the jar`);
+      this.ensureInit(rc);
+      return rc.statics.get(name) ?? null;
+    });
+  }
+
   /** Virtual call from outside. */
   invokeTop(self: unknown, name: string, desc: string, args: unknown[]): unknown {
     return this.topLevel(() => this.invokeVirtual("java/lang/Object", name, desc, self, args));
@@ -271,6 +281,7 @@ export class Interp implements lib.VM {
   }
   /** Set by ModRuntime: Fabric API / Loader services for this mod. */
   fabric?: import("./fabric.ts").FabricServices;
+  vfs?: import("./vfs.ts").Vfs;
 
   newList(items: unknown[]): unknown {
     return new lib.JList(items);

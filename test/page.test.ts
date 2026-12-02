@@ -153,3 +153,23 @@ test("mod assets: indexed from saved jars before the game starts; reload request
   assert.equal(m.ui.resCount(), 0);
   assert.equal(reloads, 1);
 });
+
+test("mod storage: config files mods write are saved on the device and there on the next visit", async () => {
+  const { ModLibrary } = await import("../src/web/library.ts");
+  const library = new ModLibrary(false);
+  await library.add(jar("deplib"), "deplib.jar");
+  await library.add(jar("loader"), "loader.jar");
+  for (const visit of [1, 2]) {
+    const g: Record<string, unknown> = {};
+    const game = new JsToyGame();
+    const client = fakeClient(game, g);
+    const m = installModlab({ table, bridge: client.names, ui: false, library }, g);
+    game.attach(m);
+    client.start();
+    const modLog = () => m.runtime?.list().find((x) => x.id === "loadermod")?.log ?? [];
+    for (let i = 0; i < 200 && !modLog().some((e) => e.includes("starts=")); i++) await new Promise((r) => setTimeout(r, 5));
+    assert.ok(modLog().includes(`[loader] config /config/loadermod.json starts=${visit}`), [...m.events, ...modLog()].join("\n"));
+  }
+  const files = await library.files();
+  assert.equal(new TextDecoder().decode(files.get("/config/loadermod.json")), '{"starts": 2}');
+});

@@ -13,11 +13,14 @@ import {
   JClassRef,
   JLambda,
   JObject,
+  JavaThrow,
+  JOptional,
   HostRef,
   dotted,
   type RClass,
 } from "./values.ts";
 import * as fabric from "./fabric.ts";
+import * as vfs from "./vfs.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -96,6 +99,8 @@ export interface VM {
   identityHash(o: object): number;
   /** A java.util.List of these values (for library code returning lists). */
   newList(items: unknown[]): unknown;
+  /** Virtual mod storage (config folder etc.; see vfs.ts), shared by the mods of one runtime. */
+  vfs?: import("./vfs.ts").Vfs;
   /** Fabric API / Loader services for this mod (see fabric.ts); absent outside a ModRuntime. */
   fabric?: import("./fabric.ts").FabricServices;
 }
@@ -127,6 +132,12 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/AssertionError": "java/lang/Error",
   "java/lang/NoSuchFieldError": "java/lang/Error",
   "java/io/IOException": "java/lang/Exception",
+  "java/io/FileNotFoundException": "java/io/IOException",
+  "java/io/UncheckedIOException": RE,
+  "java/nio/file/FileSystemException": "java/io/IOException",
+  "java/nio/file/NoSuchFileException": "java/nio/file/FileSystemException",
+  "java/nio/file/FileAlreadyExistsException": "java/nio/file/FileSystemException",
+  "java/nio/file/DirectoryNotEmptyException": "java/nio/file/FileSystemException",
   "java/lang/InterruptedException": "java/lang/Exception",
   "java/lang/CloneNotSupportedException": "java/lang/Exception",
   "java/lang/Enum": "java/lang/Object",
@@ -134,6 +145,7 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/Number": "java/lang/Object",
 };
 
+export { JOptional };
 export const isBuiltinClass = (name: string): boolean => name in BUILTIN_SUPER;
 
 export function builtinSubclassOf(name: string, ancestor: string): boolean {
@@ -182,7 +194,8 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
   if (v instanceof JOperation) return isOperationClass(cls);
   if (v instanceof JArgs) return cls === ARGS;
-  return undefined;
+  if (v instanceof JOptional) return cls === "java/util/Optional";
+  return vfs.vfsInstanceOf(v, cls) ?? fabric.fabricInstanceOf(v, cls);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -379,6 +392,12 @@ export function builtinToString(v: unknown, vm: VM): string {
   if (v instanceof JArray) return `${v.type}@${(vm.identityHash(v) >>> 0).toString(16)}`;
   if (v instanceof HostRef) return `${dotted(v.cls)}@${String(v.key)}`;
   if (v instanceof JLambda) return `${dotted(v.iface)}$$Lambda@${(vm.identityHash(v) >>> 0).toString(16)}`;
+  if (v instanceof JOptional) return v.v === null || v.v === undefined ? "Optional.empty" : `Optional[${vm.str(v.v)}]`;
+  if (v instanceof vfs.JPath || v instanceof vfs.JFile) return v.toString();
+  if (v instanceof vfs.JWriter && !v.sink) return v.buf;
+  if (v instanceof vfs.JOpenOption) return v.name;
+  const fs = fabric.fabricToString(v);
+  if (fs !== null) return fs;
   return `${(v as object).constructor?.name ?? "Object"}@${(vm.identityHash(v as object) >>> 0).toString(16)}`;
 }
 
@@ -392,6 +411,9 @@ export function javaEquals(a: unknown, b: unknown, vm: VM): boolean {
   if (a instanceof JBox) return b instanceof JBox && a.cls === b.cls && (typeof a.v === "bigint" ? a.v === b.v : Object.is(a.v, b.v));
   if (a instanceof JList) return b instanceof JList && a.items.length === b.items.length && a.items.every((x, i) => javaEquals(x, b.items[i], vm));
   if (a instanceof JObject) return vm.callVirtual(a, "equals", "(Ljava/lang/Object;)Z", [b]) === 1;
+  if (a instanceof vfs.JPath) return b instanceof vfs.JPath && a.p === b.p && a.rel === b.rel;
+  if (a instanceof vfs.JFile) return b instanceof vfs.JFile && a.p === b.p;
+  if (a instanceof JOptional) return b instanceof JOptional && javaEquals(a.v ?? null, b.v ?? null, vm);
   return false;
 }
 
@@ -439,8 +461,11 @@ const BLOCKED_PREFIXES = [
   "java/lang/Thread",
   "java/util/concurrent/",
   "java/net/",
-  "java/io/File",
-  "java/nio/file/",
+  // java/io/File* and java/nio/file are served by the virtual mod storage (vfs.ts); the rest of the
+  // file system API (FileSystems, channels, watch services) has nothing to reach here.
+  "java/nio/file/FileSystems",
+  "java/nio/file/spi/",
+  "java/io/RandomAccessFile",
   "java/nio/channels/",
   "sun/",
   "jdk/internal/",
@@ -705,6 +730,18 @@ function asList(v: unknown, vm: VM): unknown[] {
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   checkBlocked(owner, name);
+  if (vfs.isVfsOwner(owner)) {
+    const r = vfs.vfsInvokeStatic(owner, name, desc, args, vm);
+    if (r !== vfs.NOT_VFS) return r;
+  }
+  if (owner === "java/util/Optional") {
+    if (name === "empty") return EMPTY_OPT;
+    if (name === "ofNullable") return args[0] === null || args[0] === undefined ? EMPTY_OPT : new JOptional(args[0]);
+    if (name === "of") {
+      if (args[0] === null || args[0] === undefined) vm.throwJava("java/lang/NullPointerException", null);
+      return new JOptional(args[0]);
+    }
+  }
   const fn = STATIC[`${owner}.${name}${desc}`];
   if (!fn) {
     if (isFabricOwner(owner)) {
@@ -799,6 +836,21 @@ function stringMethod(s: string, key: string, a: unknown[], vm: VM): unknown {
       return s.split(vm.str(a[0])).join(vm.str(a[1]));
     case "concat(Ljava/lang/String;)Ljava/lang/String;":
       return s + (a[0] as string);
+    // Regex methods: Java patterns translated to JS (the common subset; anything else is an
+    // ordinary PatternSyntaxException-like IllegalArgumentException in the mod).
+    case "replaceAll(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;":
+      return s.replace(javaRegex(vm.str(a[0]), "g", vm), javaReplacement(vm.str(a[1])));
+    case "replaceFirst(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;":
+      return s.replace(javaRegex(vm.str(a[0]), "", vm), javaReplacement(vm.str(a[1])));
+    case "matches(Ljava/lang/String;)Z":
+      return javaRegex(vm.str(a[0]), "", vm, true).test(s) ? 1 : 0;
+    case "split(Ljava/lang/String;)[Ljava/lang/String;":
+    case "split(Ljava/lang/String;I)[Ljava/lang/String;": {
+      const limit = a.length > 1 ? (a[1] as number) : 0;
+      const parts = javaSplit(s, vm.str(a[0]), limit, vm);
+      vm.alloc(parts.length * 16);
+      return new JArray("[Ljava/lang/String;", parts);
+    }
     case "compareTo(Ljava/lang/String;)I":
     case "compareTo(Ljava/lang/Object;)I":
       if (a[0] === null) vm.throwJava("java/lang/NullPointerException", null);
@@ -1049,7 +1101,15 @@ function ciMethod(ci: JCallbackInfo, key: string, a: unknown[], vm: VM): unknown
  * For JObjects this is only the fallback after mod-class lookup failed (Throwable/Enum/Object methods).
  */
 export function invokeVirtual(self: unknown, owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
-  if (self instanceof fabric.JFabricEvent || self instanceof fabric.JFabricLoader || self instanceof fabric.JFabricStub || self instanceof fabric.JEnvType) {
+  if (vfs.isVfsObject(self)) {
+    const r = vfs.vfsInvokeVirtual(self, name, desc, args, vm);
+    if (r !== vfs.NOT_VFS) return r;
+  }
+  if (self instanceof JOptional) {
+    const r = optionalMethod(self, name + desc, args, vm);
+    if (r !== NO) return r;
+  }
+  if (fabric.isFabricObject(self)) {
     const r = fabric.fabricInvokeVirtual(self, name, desc, args, vm);
     if (r !== fabric.NOT_FABRIC) return r;
   }
@@ -1189,6 +1249,10 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
 /** `new BuiltinType(args)`: returns the object, or NO if this constructor isn't provided. */
 export function construct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
   checkBlocked(owner, "<init>");
+  if (owner.startsWith("java/io/")) {
+    const r = vfs.vfsConstruct(owner, desc, args, vm);
+    if (r !== vfs.NOT_VFS) return r;
+  }
   switch (`${owner}${desc}`) {
     case "java/lang/Object()V":
       vm.alloc(16);
@@ -1260,6 +1324,10 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
 }
 
 export function getStatic(owner: string, name: string, vm?: VM): unknown {
+  if (owner.startsWith("java/nio/file/")) {
+    const r = vfs.vfsGetStatic(owner, name);
+    if (r !== vfs.NOT_VFS) return r;
+  }
   if (vm && isFabricOwner(owner)) {
     const r = fabric.fabricGetStatic(owner, name, vm);
     if (r !== fabric.NOT_FABRIC) return r;
@@ -1274,3 +1342,154 @@ const OUT = new JPrintStream("out");
 const ERR = new JPrintStream("err");
 
 export const NOT_BUILTIN = NO;
+
+// ---------------------------------------------------------------------------------------------
+// java.util.Optional
+
+const EMPTY_OPT = new JOptional(null);
+
+function optionalMethod(o: JOptional, key: string, a: unknown[], vm: VM): unknown {
+  const has = o.v !== null && o.v !== undefined;
+  switch (key) {
+    case "isPresent()Z":
+      return has ? 1 : 0;
+    case "isEmpty()Z":
+      return has ? 0 : 1;
+    case "get()Ljava/lang/Object;":
+    case "orElseThrow()Ljava/lang/Object;":
+      if (!has) vm.throwJava("java/util/NoSuchElementException", "No value present");
+      return o.v;
+    case "orElse(Ljava/lang/Object;)Ljava/lang/Object;":
+      return has ? o.v : a[0];
+    case "orElseGet(Ljava/util/function/Supplier;)Ljava/lang/Object;":
+      return has ? o.v : vm.callLambda(a[0], []);
+    case "orElseThrow(Ljava/util/function/Supplier;)Ljava/lang/Object;": {
+      if (has) return o.v;
+      const t = vm.callLambda(a[0], []);
+      throw new JavaThrow(t as JObject);
+    }
+    case "ifPresent(Ljava/util/function/Consumer;)V":
+      if (has) vm.callLambda(a[0], [o.v]);
+      return undefined;
+    case "ifPresentOrElse(Ljava/util/function/Consumer;Ljava/lang/Runnable;)V":
+      if (has) vm.callLambda(a[0], [o.v]);
+      else vm.callLambda(a[1], []);
+      return undefined;
+    case "map(Ljava/util/function/Function;)Ljava/util/Optional;": {
+      if (!has) return EMPTY_OPT;
+      const r = vm.callLambda(a[0], [o.v]);
+      return r === null || r === undefined ? EMPTY_OPT : new JOptional(r);
+    }
+    case "flatMap(Ljava/util/function/Function;)Ljava/util/Optional;":
+      return has ? vm.callLambda(a[0], [o.v]) : EMPTY_OPT;
+    case "filter(Ljava/util/function/Predicate;)Ljava/util/Optional;":
+      return has && vm.callLambda(a[0], [o.v]) ? o : EMPTY_OPT;
+    case "or(Ljava/util/function/Supplier;)Ljava/util/Optional;":
+      return has ? o : vm.callLambda(a[0], []);
+    case "equals(Ljava/lang/Object;)Z":
+      return javaEquals(o, a[0], vm) ? 1 : 0;
+    case "hashCode()I":
+      return has ? javaHash(o.v, vm) : 0;
+    case "toString()Ljava/lang/String;":
+      return builtinToString(o, vm);
+  }
+  return NO;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Java regex -> JS RegExp (common subset)
+
+const regexCache = new Map<string, RegExp>();
+function javaRegex(src: string, flags: string, vm: VM, whole = false): RegExp {
+  const key = `${flags}${whole ? "^" : ""}/${src}`;
+  let re = regexCache.get(key);
+  if (re) {
+    re.lastIndex = 0;
+    return re;
+  }
+  let js = src;
+  let fl = `${flags}u`;
+  // Inline flags at the start: (?i) (?s) (?m)
+  const lead = /^\(\?([imsx]+)\)/.exec(js);
+  if (lead) {
+    js = js.slice(lead[0].length);
+    for (const c of lead[1]) if (c !== "x" && !fl.includes(c)) fl += c;
+  }
+  // Possessive quantifiers and atomic groups have no JS form: treat as greedy / plain groups.
+  js = js.replace(/([*+?}])\+/g, "$1").replace(/\(\?>/g, "(?:");
+  // \p{Alpha}-style POSIX classes.
+  const posix: Record<string, string> = { Alpha: "a-zA-Z", Digit: "0-9", Alnum: "a-zA-Z0-9", Upper: "A-Z", Lower: "a-z", Punct: "!-\\/:-@\\[-`{-~", Space: " \\t\\n\\x0B\\f\\r", XDigit: "0-9a-fA-F" };
+  js = js.replace(/\\p\{(Alpha|Digit|Alnum|Upper|Lower|Punct|Space|XDigit)\}/g, (_, n: string) => `[${posix[n]}]`);
+  if (whole) js = `^(?:${js})$`;
+  try {
+    re = new RegExp(js, fl);
+  } catch {
+    try {
+      re = new RegExp(js, fl.replace("u", ""));
+    } catch (e) {
+      vm.throwJava("java/lang/IllegalArgumentException", `bad regex ${src}: ${(e as Error).message}`);
+    }
+  }
+  if (regexCache.size > 256) regexCache.clear();
+  regexCache.set(key, re);
+  return re;
+}
+/** Java replacement strings use $1 and \$ like JS, except "\x" escapes. */
+function javaReplacement(r: string): string {
+  return r.replace(/\\(.)|\$\{(\w+)\}/g, (_m, c: string | undefined, name: string | undefined) => (name !== undefined ? `$<${name}>` : c === "$" ? "$$" : c!));
+}
+function javaSplit(s: string, regex: string, limit: number, vm: VM): string[] {
+  if (s === "") return [""];
+  // Fast path: one literal char that isn't a regex metachar (Java does the same).
+  const literal = regex.length === 1 && !".$|()[{^?*+\\".includes(regex) ? regex : regex.length === 2 && regex[0] === "\\" && !/[0-9a-zA-Z]/.test(regex[1]) ? regex[1] : null;
+  const out: string[] = [];
+  const re = literal === null ? javaRegex(regex, "g", vm) : null;
+  let pos = 0;
+  const find = (from: number): [number, number] | null => {
+    if (literal !== null) {
+      const i = s.indexOf(literal, from);
+      return i < 0 ? null : [i, i + 1];
+    }
+    re!.lastIndex = from;
+    const m = re!.exec(s);
+    if (!m) return null;
+    if (m[0].length === 0) {
+      if (m.index >= s.length) return null;
+      return [m.index, m.index];
+    }
+    return [m.index, m.index + m[0].length];
+  };
+  let from = 0;
+  while (limit <= 0 || out.length < limit - 1) {
+    const hit = find(from);
+    if (!hit) break;
+    let [a, b] = hit;
+    if (a === b) {
+      // zero-width match: split between chars, never at 0
+      if (a === 0) {
+        from = 1;
+        const h2 = find(1);
+        if (!h2) break;
+        [a, b] = h2;
+        if (a === b && a >= s.length) break;
+      }
+      if (a === b) {
+        out.push(s.slice(pos, a));
+        pos = a;
+        from = a + 1;
+        if (from > s.length) break;
+        continue;
+      }
+    }
+    if (a === 0 && b > 0 && pos === 0 && out.length === 0) {
+      // Java 8+: a leading empty string from a positive-width match at 0 is kept
+      out.push("");
+    } else out.push(s.slice(pos, a));
+    pos = b;
+    from = b > a ? b : b + 1;
+  }
+  out.push(s.slice(pos));
+  if (limit === 0) while (out.length > 1 && out[out.length - 1] === "") out.pop();
+  if (limit === 0 && out.length === 1 && out[0] === "" && s !== "") return [""];
+  return out;
+}

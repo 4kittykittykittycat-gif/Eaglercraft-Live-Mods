@@ -7,14 +7,18 @@
  *               ClientLifecycleEvents.CLIENT_STARTED (fires on registration: the client is running)
  *               server-side events (the integrated server runs in a worker): accepted, never fire
  *   networking  payload registration and receivers: accepted, nothing is sent or received
- *   loader      FabricLoader.getInstance(): isModLoaded, getEnvironmentType, getEntrypointContainers,
- *               getAllMods (empty), isDevelopmentEnvironment. Config and game folders: blocked (no files).
+ *   loader      FabricLoader.getInstance(): isModLoaded, getModContainer, getAllMods (ModContainer ->
+ *               ModMetadata: id, name, version, description, authors), getEntrypointContainers /
+ *               getEntrypoints (the mod's own entrypoints), getEnvironmentType, isDevelopmentEnvironment,
+ *               getConfigDir/getGameDir (and the File versions): folders in the virtual mod storage
+ *               (vfs.ts), never the device's disk.
  *
  * Anything else under net/fabricmc/fabric/api is reported by the scanner as not provided live.
  * Clean-room: written from Fabric's public API surface (names and descriptors), not its sources.
  */
-import { HostError, HostRef, JArray, JClassRef } from "./values.ts";
+import { HostError, HostRef, JArray, JClassRef, JOptional } from "./values.ts";
 import type { VM } from "./classlib.ts";
+import { JFile, JPath } from "./vfs.ts";
 
 export const FABRIC_API_VERSION = "0.0.0+livemods.1";
 /** Mod ids the runtime provides because of this file. */
@@ -38,6 +42,18 @@ export interface FabricServices {
   call(modId: string, run: () => unknown): void;
   /** Is this GLFW key (or mouse button, as -1 - button) held right now? (page keyboard state) */
   keyDown(glfwKey: number): boolean;
+  /** Installed mods: provided ones (minecraft, java, fabricloader, Fabric API) and loaded jars. */
+  mods(): FabricModInfo[];
+  /** This mod's entrypoints of one key, as objects of its own VM (class instances or static members). */
+  ownEntrypoints(key: string): unknown[];
+}
+
+export interface FabricModInfo {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  authors: string[];
 }
 
 /**
@@ -95,6 +111,24 @@ export class JFabricEvent {
   ) {}
 }
 export class JFabricLoader {}
+export class JModContainer {
+  constructor(readonly info: FabricModInfo) {}
+}
+export class JModMetadata {
+  constructor(readonly info: FabricModInfo) {}
+}
+export class JFabricVersion {
+  constructor(readonly s: string) {}
+}
+export class JPerson {
+  constructor(readonly name: string) {}
+}
+export class JEntrypointContainer {
+  constructor(
+    readonly value: unknown,
+    readonly provider: JModContainer,
+  ) {}
+}
 /** A stand-in object whose methods do nothing (networking registries). */
 export class JFabricStub {
   constructor(readonly what: string) {}
@@ -124,7 +158,11 @@ const SILENT_EVENT_OWNERS = [
 
 /** Members the scanner accepts (everything else under net/fabricmc/fabric/api is "not live yet"). */
 export function fabricMemberSupported(owner: string, name: string): boolean {
-  if (owner === "net/fabricmc/loader/api/FabricLoader") return ["getInstance", "isModLoaded", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getAllMods"].includes(name);
+  if (owner === "net/fabricmc/loader/api/FabricLoader") return LOADER_METHODS.includes(name);
+  if (owner === "net/fabricmc/loader/api/ModContainer") return ["getMetadata"].includes(name);
+  if (owner === "net/fabricmc/loader/api/metadata/ModMetadata") return META_METHODS.includes(name);
+  if (owner === "net/fabricmc/loader/api/Version" || owner === "net/fabricmc/loader/api/metadata/Person") return true;
+  if (owner === "net/fabricmc/loader/api/entrypoint/EntrypointContainer") return ["getEntrypoint", "getProvider"].includes(name);
   if (owner === "net/fabricmc/api/EnvType") return true;
   if (owner === "net/fabricmc/api/ClientModInitializer" || owner === "net/fabricmc/api/ModInitializer") return true;
   if (owner === "net/fabricmc/fabric/api/event/EventFactory") return name === "createArrayBacked" || name === "createWithPhases";
@@ -138,7 +176,34 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   return false;
 }
 
+const LOADER_METHODS = ["getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory"];
+const META_METHODS = ["getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getProvides", "getLicense"];
 const LOADER = new JFabricLoader();
+
+export const isFabricObject = (v: unknown): boolean =>
+  v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
+  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer;
+
+export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
+  const L = "net/fabricmc/loader/api/";
+  if (v instanceof JFabricLoader) return cls === `${L}FabricLoader`;
+  if (v instanceof JModContainer) return cls === `${L}ModContainer`;
+  if (v instanceof JModMetadata) return cls === `${L}metadata/ModMetadata`;
+  if (v instanceof JFabricVersion) return cls === `${L}Version` || cls === `${L}SemanticVersion` || cls === "java/lang/Comparable";
+  if (v instanceof JPerson) return cls === `${L}metadata/Person`;
+  if (v instanceof JEntrypointContainer) return cls === `${L}entrypoint/EntrypointContainer`;
+  if (v instanceof JFabricEvent) return cls === "net/fabricmc/fabric/api/event/Event";
+  if (v instanceof JEnvType) return cls === "net/fabricmc/api/EnvType" || cls === "java/lang/Enum";
+  return undefined;
+}
+
+export function fabricToString(v: unknown): string | null {
+  if (v instanceof JFabricVersion) return v.s;
+  if (v instanceof JEnvType) return v.name;
+  if (v instanceof JPerson) return v.name;
+  if (v instanceof JModContainer) return `${v.info.id} ${v.info.version}`;
+  return null;
+}
 const ENV = { CLIENT: new JEnvType("CLIENT"), SERVER: new JEnvType("SERVER") };
 export const NOT_FABRIC = Symbol("not fabric");
 
@@ -218,16 +283,74 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
         return ENV.CLIENT;
       case "isDevelopmentEnvironment":
         return 0;
-      case "getEntrypointContainers":
-      case "getEntrypoints":
       case "getAllMods":
-        return vm.newList([]);
+        return vm.newList(s.mods().map((i) => new JModContainer(i)));
+      case "getModContainer": {
+        const info = s.mods().find((i) => i.id === String(args[0]));
+        return new JOptional(info ? new JModContainer(info) : null);
+      }
+      case "getEntrypoints":
+        return vm.newList(s.ownEntrypoints(String(args[0])));
+      case "getEntrypointContainers": {
+        const own = s.mods().find((i) => i.id === s.modId) ?? { id: s.modId, name: s.modId, version: "0", description: "", authors: [] };
+        return vm.newList(s.ownEntrypoints(String(args[0])).map((e) => new JEntrypointContainer(e, new JModContainer(own))));
+      }
+      // Folders in the virtual mod storage (vfs.ts): nothing here reaches the device's disk.
       case "getConfigDir":
+        return new JPath("/config");
       case "getGameDir":
+        return new JPath("/");
       case "getConfigDirectory":
+        return new JFile("/config");
       case "getGameDirectory":
-        throw new HostError("SECURITY", `blocked: FabricLoader.${name} (mods have no file access here)`, `net/fabricmc/loader/api/FabricLoader.${name}`);
+        return new JFile("/");
     }
+  }
+  if (self instanceof JModContainer) {
+    if (name === "getMetadata") return new JModMetadata(self.info);
+    if (name === "toString") return fabricToString(self);
+  }
+  if (self instanceof JModMetadata) {
+    const i = self.info;
+    switch (name) {
+      case "getId":
+        return i.id;
+      case "getName":
+        return i.name || i.id;
+      case "getVersion":
+        return new JFabricVersion(i.version);
+      case "getDescription":
+        return i.description;
+      case "getAuthors":
+        return vm.newList(i.authors.map((a) => new JPerson(a)));
+      case "getContributors":
+      case "getProvides":
+      case "getLicense":
+        return vm.newList([]);
+      case "getType":
+        return "fabric";
+      case "getEnvironment":
+        return NOT_FABRIC; // ModEnvironment enum: not provided
+      case "containsCustomValue":
+        return 0;
+      case "getCustomValue":
+        return null;
+    }
+  }
+  if (self instanceof JFabricVersion) {
+    if (name === "getFriendlyString" || name === "toString") return self.s;
+    if (name === "compareTo") return compareVersions(self.s, args[0] instanceof JFabricVersion ? args[0].s : String(args[0]));
+    if (name === "equals") return args[0] instanceof JFabricVersion && args[0].s === self.s ? 1 : 0;
+    if (name === "hashCode") return self.s.length;
+  }
+  if (self instanceof JPerson) {
+    if (name === "getName" || name === "toString") return self.name;
+    if (name === "getContact") return NOT_FABRIC;
+  }
+  if (self instanceof JEntrypointContainer) {
+    if (name === "getEntrypoint") return self.value;
+    if (name === "getProvider") return self.provider;
+    if (name === "getDefinition") return "";
   }
   if (self instanceof JFabricStub) return desc.endsWith(")V") ? undefined : desc.endsWith(")Z") ? 0 : null;
   if (self instanceof JEnvType) {
@@ -242,4 +365,15 @@ export function eventsForHook(owner: string, method: string, at: string): string
   return Object.entries(BUILTIN_EVENTS)
     .filter(([, e]) => e.hook && e.hook.owner === owner && e.hook.method === method && e.hook.at === at)
     .map(([k]) => k);
+}
+
+function compareVersions(a: string, b: string): number {
+  const pa = a.split(/[.+-]/), pb = b.split(/[.+-]/);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] ?? "0", y = pb[i] ?? "0";
+    const nx = Number(x), ny = Number(y);
+    const c = Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : x < y ? -1 : x > y ? 1 : 0;
+    if (c) return c < 0 ? -1 : 1;
+  }
+  return 0;
 }

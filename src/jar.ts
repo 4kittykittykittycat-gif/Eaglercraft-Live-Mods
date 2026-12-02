@@ -32,6 +32,8 @@ export interface FabricModJson {
   id: string;
   version: string;
   name?: string;
+  description?: string;
+  authors: string[];
   environment: "*" | "client" | "server";
   entrypoints: Record<string, EntrypointRef[]>;
   mixins: { config: string; environment: "*" | "client" | "server" }[];
@@ -234,6 +236,8 @@ export function parseFabricModJson(text: string): FabricModJson {
     id,
     version,
     name: str(j.name),
+    description: str(j.description),
+    authors: Array.isArray(j.authors) ? j.authors.map((a: unknown) => (typeof a === "string" ? a : typeof (a as { name?: unknown })?.name === "string" ? (a as { name: string }).name : "")).filter(Boolean) : [],
     environment: env(j.environment),
     entrypoints,
     mixins,

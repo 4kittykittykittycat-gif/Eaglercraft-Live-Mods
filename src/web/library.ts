@@ -23,10 +23,11 @@ interface Stored extends SavedMod {
   bytes: Uint8Array;
 }
 
-const DB = "livemods", STORE = "jars";
+const DB = "livemods", STORE = "jars", FILES = "files";
 
 export class ModLibrary {
   private mem = new Map<string, Stored>();
+  private memFiles = new Map<string, Uint8Array>();
   private db: Promise<IDBDatabase | null>;
 
   constructor(useIndexedDb = typeof indexedDB !== "undefined") {
@@ -63,6 +64,27 @@ export class ModLibrary {
     if (db) await req(db.transaction(STORE, "readwrite").objectStore(STORE).delete(key));
   }
 
+  // Mod storage (config files mods write; see runtime/vfs.ts): path -> bytes, on this device only.
+
+  async files(): Promise<Map<string, Uint8Array>> {
+    const db = await this.db;
+    if (!db) return new Map(this.memFiles);
+    const rows = (await req(db.transaction(FILES, "readonly").objectStore(FILES).getAll())) as { path: string; data: Uint8Array }[];
+    return new Map(rows.map((r) => [r.path, r.data]));
+  }
+
+  async saveFile(path: string, data: Uint8Array | null): Promise<void> {
+    const db = await this.db;
+    if (!db) {
+      if (data) this.memFiles.set(path, data);
+      else this.memFiles.delete(path);
+      return;
+    }
+    const st = db.transaction(FILES, "readwrite").objectStore(FILES);
+    if (data) await req(st.put({ path, data }));
+    else await req(st.delete(path));
+  }
+
   private async all(): Promise<Stored[]> {
     const db = await this.db;
     if (!db) return [...this.mem.values()];
@@ -89,8 +111,11 @@ const strip = ({ bytes: _b, ...m }: Stored): SavedMod => m;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "key" });
+    const r = indexedDB.open(DB, 2);
+    r.onupgradeneeded = () => {
+      if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: "key" });
+      if (!r.result.objectStoreNames.contains(FILES)) r.result.createObjectStore(FILES, { keyPath: "path" });
+    };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });

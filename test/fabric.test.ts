@@ -63,3 +63,54 @@ test("Fabric API live: without Fabric API provided the mod is a missing dependen
   const withFabric = await scanBytes(jar, "fabric.jar", { minecraftVersion: "26.2", caps: CAPS_LIVE, providedMods: provided });
   assert.ok(!withFabric.findings.some((f) => f.rule === "FABRIC_API_MEMBER" || f.rule === "MISSING_DEPENDENCY"), JSON.stringify(withFabric.findings));
 });
+
+test("Fabric Loader live: dependency order, mod metadata, own entrypoints, config files in the virtual mod storage", async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const fx = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/jars/${n}.jar`, import.meta.url)));
+  const vfs = new Vfs();
+  const saved: string[] = [];
+  vfs.onChange = (p, d) => saved.push(`${p}:${d ? d.length : "deleted"}`);
+  const make = () => new ModRuntime({ table, bridge: handleBridge({ methods: {} }, new HandleRefs()), minecraftVersion: "26.2", providedMods: provided, vfs });
+
+  // The mod comes before the library it needs: it waits, then loads by itself.
+  const rt = make();
+  const first = await rt.addJar(fx("loader"), "loader.jar");
+  assert.equal(first.status, "rejected");
+  assert.match(first.reason, /requires mod "deplib".*loads by itself/);
+  const lib = await rt.addJar(fx("deplib"), "deplib.jar");
+  assert.equal(lib.status, "active", lib.reason);
+  const mod = rt.list().find((m) => m.id === "loadermod")!;
+  assert.equal(mod.status, "active", mod.reason);
+  assert.equal(rt.list().filter((m) => m.id === "loadermod").length, 1, "the waiting record is replaced, not duplicated");
+  assert.equal(mod.strikes, 0, mod.errors.join("\n"));
+  assert.deepEqual(mod.log, [
+    "[loader] meta: Loader Test Mod 2.3.1 by Ada;Grace; missing=false",
+    `[loader] deplib loaded: true, mods: ${provided.size + 2}`,
+    "[loader] entrypoint from loadermod: plugin says hi",
+    "[loader] config /config/loadermod.json starts=1",
+    "[loader] notes: first|second| exists=true dir=true",
+    "[loader] escape: /etc/passwd exists=false",
+    "[loader] missing file: NoSuchFileException",
+  ]);
+  assert.equal(new TextDecoder().decode(vfs.files.get("/config/loadermod.json")), '{"starts": 1}');
+  assert.equal(new TextDecoder().decode(vfs.files.get("/config/loadermod/notes.txt")), "first\nsecond");
+  assert.ok(saved.includes("/config/loadermod.json:13"));
+
+  // Next start (same storage): the config file is read back.
+  const rt2 = make();
+  await rt2.addJar(fx("deplib"), "deplib.jar");
+  await rt2.addJar(fx("loader"), "loader.jar");
+  const again = rt2.list().find((m) => m.id === "loadermod")!;
+  assert.ok(again.log.includes("[loader] config /config/loadermod.json starts=2"), JSON.stringify({ log: again.log, errors: again.errors, status: again.status, reason: again.reason }));
+});
+
+test("virtual mod storage: limits are IOExceptions, paths stay inside", async () => {
+  const { Vfs, VFS_LIMITS, normPath } = await import("../src/runtime/vfs.ts");
+  assert.equal(normPath("../../a/./b/../c"), "/a/c");
+  assert.equal(normPath("C:\\\\Windows\\\\x"), "/C:/Windows/x");
+  const v = new Vfs();
+  assert.equal(v.write("/config/big", new Uint8Array(VFS_LIMITS.fileBytes + 1)), `/config/big: file too large for mod storage (max ${VFS_LIMITS.fileBytes} bytes)`);
+  for (let i = 0; i < 8; i++) assert.equal(v.write(`/f${i}`, new Uint8Array(VFS_LIMITS.fileBytes)), null);
+  assert.equal(v.write("/one-more", new Uint8Array(1)), "mod storage is full");
+  assert.equal(v.write("/config", new Uint8Array(1)), "/config is a directory");
+});

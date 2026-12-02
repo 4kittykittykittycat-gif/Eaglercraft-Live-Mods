@@ -17,11 +17,14 @@
  * over its per-frame time budget for too many frames in a row is also struck.
  */
 import { ACC } from "../classfile.ts";
-import { openJar, type Jar } from "../jar.ts";
+import { openJar, type FabricModJson, type Jar } from "../jar.ts";
 import { readMixin, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JOperation, CI, CIR } from "./classlib.ts";
-import { eventsForHook, JFabricEvent, type FabricServices } from "./fabric.ts";
+import { eventsForHook, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
+import { Vfs } from "./vfs.ts";
+
+const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
 import { argTarget, atsOf, baseIndexOf, matchHooks, parseTarget, type HookDecl, type HookTable } from "./hooktable.ts";
 import { HostError, HostRef, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
@@ -107,6 +110,8 @@ export interface RuntimeOptions {
   slowFramesToStrike?: number;
   safeMode?: boolean;
   now?: () => number;
+  /** Virtual mod storage (config folder) shared by all mods; a fresh in-memory one if not given. */
+  vfs?: Vfs;
   /** Called with the set of hook ids that have at least one active binding, whenever it changes. */
   onHooksChanged?: (active: ReadonlySet<number>) => void;
   onEvent?: (e: { mod: string; type: "loaded" | "rejected" | "strike" | "disabled" | "log"; detail: string }) => void;
@@ -137,6 +142,11 @@ export class ModRuntime {
   private readonly hooks = new Map<number, HookDecl>();
   private readonly pending = new Map<ModState, Binding[]>();
   private readonly entrypoints = new Map<ModState, Record<string, string[]>>();
+  /** Jars turned away only because a mod they need isn't loaded yet: retried when one loads. */
+  private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string }>();
+  /** fabric.mod.json details by mod (for FabricLoader.getModContainer / getAllMods). */
+  private readonly modJson = new Map<ModState, FabricModJson>();
+  readonly vfs: Vfs;
   private active = new Set<number>();
   private order = 0;
   private readonly now: () => number;
@@ -154,6 +164,7 @@ export class ModRuntime {
       }
     }
     this.now = opts.now ?? (() => performance.now());
+    this.vfs = opts.vfs ?? new Vfs();
   }
 
   /** What Fabric API calls in one mod's code can reach (fabric.ts). */
@@ -168,6 +179,25 @@ export class ModRuntime {
       call: (modId, run) => {
         const m = this.mods.find((x) => x.id === modId) ?? mod;
         this.guardMod(m, `Fabric event listener`, run);
+      },
+      mods: () => {
+        const out: FabricModInfo[] = [...this.opts.providedMods].map(([id, version]) => ({ id, name: PROVIDED_NAMES[id] ?? id, version, description: "", authors: [] }));
+        for (const m of this.mods) {
+          if (m.status === "rejected" || (m !== mod && m.status !== "active")) continue;
+          const j = this.modJson.get(m);
+          out.push({ id: m.id, name: j?.name ?? m.name, version: j?.version ?? m.report.mod?.version ?? "0", description: j?.description ?? "", authors: j?.authors ?? [] });
+        }
+        return out;
+      },
+      ownEntrypoints: (key) => {
+        const out: unknown[] = [];
+        for (const ep of this.entrypoints.get(mod)?.[key] ?? []) {
+          const [cls, member] = ep.split("::");
+          const internal = cls.replace(/\./g, "/");
+          // A static field (Fabric allows "Class::FIELD") or a fresh instance, made in this mod's VM.
+          out.push(member ? mod.vm.getStaticField(internal, member) : mod.vm.newInstance(internal));
+        }
+        return out;
       },
     };
   }
@@ -207,9 +237,12 @@ export class ModRuntime {
 
   async addJar(bytes: Uint8Array, fileName: string): Promise<ModInfo> {
     const { table, caps = CAPS_LIVE } = this.opts;
+    // Mods loaded live count as installed for other mods' dependencies (a library mod first, then its users).
+    const providedMods = new Map(this.opts.providedMods);
+    for (const m of this.mods) if (m.status === "active" && m.report.mod) providedMods.set(m.report.mod.id, m.report.mod.version);
     const report = await scanBytes(bytes, fileName, {
       minecraftVersion: this.opts.minecraftVersion,
-      providedMods: this.opts.providedMods,
+      providedMods,
       caps,
       base: baseIndexOf(table),
       hooks: table.hooks,
@@ -236,12 +269,21 @@ export class ModRuntime {
     };
     mod.vm = new Interp(this.opts.bridge, this.opts.limits ?? DEFAULT_LIMITS, (t) => this.log(mod, t));
     mod.vm.fabric = this.fabricServices(mod);
+    mod.vm.vfs = this.vfs;
 
     if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
       mod.reason = `a mod with id "${id}" is already loaded`;
       return this.reject(mod);
     }
-    if (report.verdict === "NOT_SUPPORTED" || report.verdict === "NEEDS_CATALOG_BUILD") return this.reject(mod);
+    if (report.verdict === "NOT_SUPPORTED" || report.verdict === "NEEDS_CATALOG_BUILD") {
+      const blocking = report.findings.filter((f) => f.severity === "catalog" || f.severity === "unsupported");
+      if (blocking.length && blocking.every((f) => f.rule === "MISSING_DEPENDENCY")) {
+        this.waiting.set(id, { bytes, fileName });
+        mod.reason = `${report.summary} (it loads by itself once that mod is added)`;
+      }
+      return this.reject(mod);
+    }
+    this.waiting.delete(id);
 
     let bindings: Binding[];
     try {
@@ -261,7 +303,19 @@ export class ModRuntime {
       return infoOf(mod);
     }
     this.activate(mod, bindings);
+    await this.retryWaiting();
     return infoOf(mod);
+  }
+
+  /** A mod became active: jars that were waiting for a dependency get another go. */
+  private async retryWaiting(): Promise<void> {
+    for (const [id, jar] of [...this.waiting]) {
+      if (!this.waiting.has(id)) continue;
+      this.waiting.delete(id);
+      const old = this.mods.findIndex((m) => m.id === id && m.status === "rejected");
+      if (old >= 0) this.mods.splice(old, 1);
+      await this.addJar(jar.bytes, jar.fileName);
+    }
   }
 
   private reject(mod: ModState): ModInfo {
@@ -340,6 +394,7 @@ export class ModRuntime {
         }
       }
       if (jar.mod) {
+        if (!this.modJson.has(mod)) this.modJson.set(mod, jar.mod);
         const eps = this.entrypoints.get(mod) ?? {};
         for (const [key, list] of Object.entries(jar.mod.entrypoints)) (eps[key] ??= []).push(...list.map((e) => e.value));
         this.entrypoints.set(mod, eps);
@@ -603,6 +658,7 @@ export class ModRuntime {
   }
 
   setEnabled(id: string, on: boolean): boolean {
+    if (!on) this.waiting.delete(id); // switched off while waiting for a dependency: stop waiting
     const mod = this.mods.find((m) => m.id === id && m.status !== "rejected");
     if (!mod) return false;
     if (on && mod.status === "disabled") {

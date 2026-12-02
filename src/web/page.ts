@@ -14,6 +14,7 @@ import type { HookTable } from "../runtime/hooktable.ts";
 import { ModLibrary, type SavedMod } from "./library.ts";
 import { FABRIC_PROVIDED, glfwKeyOf } from "../runtime/fabric.ts";
 import { ZipArchive } from "../zip.ts";
+import { Vfs } from "../runtime/vfs.ts";
 import { parseLenientJson } from "../jar.ts";
 
 export interface BridgeNames {
@@ -138,6 +139,12 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const saved = new Map<string, SavedMod>();
   const loadedId = new Map<string, string>(); // library key -> runtime mod id
   const busy = new Set<string>();
+  // Mod storage (config files): loaded from this device before any mod runs, saved on every change.
+  const vfs = new Vfs();
+  const filesLoaded = library.files().then((files) => {
+    for (const [p, d] of files) vfs.write(p, d);
+    vfs.onChange = (p, d) => void library.saveFile(p, d).catch((e) => log(`mod storage: could not save ${p} (${(e as Error).message})`));
+  });
   // Mod assets: path -> bytes, from saved, enabled jars (the last enabled jar wins on clashes).
   let assets = new Map<string, Uint8Array>();
   let assetPaths: string[] = [];
@@ -307,6 +314,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         bridge: handleBridge({ methods, fields }, refs),
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
+        vfs,
         keyDown: (k) => held.has(k),
         minecraft: () => {
           const get = config.bridge.methods[`${MC}.getInstance()L${MC};`];
@@ -338,6 +346,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       void library.list().then(async (list) => {
         for (const s of list) if (!saved.has(s.key)) saved.set(s.key, s);
         refresh();
+        await filesLoaded; // mods read their config files as they start
         for (const s of saved.values()) if (s.enabled && !loadedId.has(s.key)) await activate(s);
         if (list.length) log(`library: ${list.length} saved mod(s), ${list.filter((x) => x.enabled).length} enabled`);
       });

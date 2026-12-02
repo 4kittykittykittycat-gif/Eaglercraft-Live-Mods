@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "loadermod",
+  "version": "2.3.1",
+  "name": "Loader Test Mod",
+  "description": "Uses Fabric Loader and a config file",
+  "authors": ["Ada", { "name": "Grace" }],
+  "environment": "client",
+  "entrypoints": { "client": ["com.example.loader.LoaderMod"], "loadermod": ["com.example.loader.Plugin"] },
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "~26.2", "deplib": "*" }
+}
