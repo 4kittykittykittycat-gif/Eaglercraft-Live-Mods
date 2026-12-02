@@ -66,6 +66,12 @@ jobs:
         shell: bash
         run: bash tools/real/probe.sh work/inputs > probe.log 2>&1
 
+      - name: Inspect the kit and the real 26.2 signatures (nothing executed)
+        if: steps.inputs.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: bash tools/real/kit-inspect.sh work/inputs > inspect.log 2>&1; tail -n 150 inspect.log
+
       - name: Create the patched project
         id: project
         if: steps.inputs.outcome == 'success'
@@ -107,7 +113,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p report/hooked
-          for f in inputs probe project mods ingame; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          for f in inputs probe inspect project mods ingame; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json report/hooked/ 2>/dev/null || true
           {
