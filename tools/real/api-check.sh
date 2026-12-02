@@ -35,7 +35,22 @@ if [ -n "$(find tools/real/ui-src -name '*.java' 2>/dev/null)" ]; then
     (cd work/widened && unzip -q -o "$OLDPWD/$jar" "$c.class")
   done
   npx tsx tools/hookgen.ts --classes work/widened --decl tools/real/hooks.decl.json --out work/widened-out --backend teavm --in-place --no-js-exports >> "$out/ui-compile.txt" 2>&1
-  javac -nowarn -proc:none --release 25 -cp "work/widened:$jar:work/jso" -d work/ui-classes $(find tools/real/ui-src work/widened-out/src -name '*.java') >> "$out/ui-compile.txt" 2>&1 \
+  # The game's libraries (brigadier, DFU, ...) from Mojang's version file, SHA-1 checked.
+  mkdir -p work/libs
+  python3 - work/inputs/26.2.json work/libs <<'PY'
+import json, sys, hashlib, urllib.request, os
+d = json.load(open(sys.argv[1]))
+for lib in d.get("libraries", []):
+    a = (lib.get("downloads") or {}).get("artifact")
+    if not a or "natives" in lib.get("name", ""): continue
+    path = os.path.join(sys.argv[2], os.path.basename(a["path"]))
+    if not os.path.exists(path):
+        data = urllib.request.urlopen(a["url"]).read()
+        if hashlib.sha1(data).hexdigest() != a["sha1"]: raise SystemExit("bad sha1 " + a["url"])
+        open(path, "wb").write(data)
+PY
+  libs=$(ls work/libs/*.jar | tr '\n' ':')
+  javac -nowarn -proc:none --release 25 -cp "work/widened:$jar:work/jso:$libs" -d work/ui-classes $(find tools/real/ui-src work/widened-out/src -name '*.java') >> "$out/ui-compile.txt" 2>&1 \
     && echo "UI COMPILE OK" | tee -a "$out/ui-compile.txt" || echo "UI COMPILE FAILED" | tee -a "$out/ui-compile.txt"
 else echo "(no sources yet)" >> "$out/ui-compile.txt"; fi
 
