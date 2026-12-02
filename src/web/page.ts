@@ -11,6 +11,9 @@
 import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
 import type { HookTable } from "../runtime/hooktable.ts";
+import { ModLibrary, type SavedMod } from "./library.ts";
+import { ZipArchive } from "../zip.ts";
+import { parseLenientJson } from "../jar.ts";
 
 export interface BridgeNames {
   methods: Record<string, string>;
@@ -25,6 +28,36 @@ export interface PageConfig {
   provided?: Record<string, string>;
   /** Show the small drop-in panel. Default true when a DOM is present. */
   ui?: boolean;
+  /** Saved-mods store; default: IndexedDB in browsers, memory elsewhere. */
+  library?: ModLibrary;
+}
+
+/** One row of the in-game Mods screens (built-ins first, then saved jars). */
+export interface UiRow {
+  key: string;
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  authors: string;
+  verdict: string;
+  status: string; // active | disabled | rejected | off | loading | builtin
+  reason: string;
+  enabled: boolean;
+  builtin: boolean;
+  fileName: string;
+}
+
+/** What the in-game screens (Java, compiled into the client) call. Everything returns at once. */
+export interface ModlabUi {
+  revision(): number;
+  count(): number;
+  get(i: number, field: string): string;
+  setEnabled(key: string, on: boolean): void;
+  remove(key: string): void;
+  pickFiles(): void;
+  /** Set by the game's Java side: opens the Mods screen (used by tests and the page panel). */
+  openMods?: () => void;
 }
 
 type GameFn = (...a: unknown[]) => unknown;
@@ -39,6 +72,10 @@ export interface Modlab {
   list(): ModInfo[];
   setEnabled(id: string, on: boolean): boolean;
   events: string[];
+  library: ModLibrary;
+  ui: ModlabUi;
+  /** Saves jars to the library and loads them (drop, file picker, or the API). */
+  importFiles(files: { name: string; bytes: Uint8Array }[]): Promise<void>;
   // Called by the game's hook sites (see javagen.ts N.java).
   fireVoid: HookGlue["fireVoid"];
   fireValue: HookGlue["fireValue"];
@@ -67,7 +104,120 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     return glue;
   };
 
+  const library = config.library ?? new ModLibrary();
+  const BUILTIN: UiRow[] = [
+    { key: "builtin:minecraft", id: "minecraft", name: "Minecraft", version: config.minecraftVersion ?? "26.2", description: "The base game.", authors: "Mojang Studios", verdict: "", status: "builtin", reason: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:eaglercraft", id: "eaglercraft", name: "Eaglercraft 26.2", version: "u1", description: "Minecraft in the browser. Ported by o_xer.", authors: "o_xer", verdict: "", status: "builtin", reason: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:livemods", id: "livemods", name: "Live Mods", version: "0.4", description: "Loads Fabric mods while the game runs, with no rebuild. Mods stay on this device.", authors: "maz_35 and team", verdict: "", status: "builtin", reason: "", enabled: true, builtin: true, fileName: "" },
+  ];
+  let rows: UiRow[] = [...BUILTIN];
+  let revision = 1;
+  const saved = new Map<string, SavedMod>();
+  const loadedId = new Map<string, string>(); // library key -> runtime mod id
+  const busy = new Set<string>();
+  const refresh = () => {
+    const live = new Map((m.runtime?.list() ?? []).map((x) => [x.id, x]));
+    rows = [
+      ...BUILTIN,
+      ...[...saved.values()].map((s): UiRow => {
+        const info = loadedId.has(s.key) ? live.get(loadedId.get(s.key)!) : undefined;
+        return {
+          key: s.key,
+          id: s.id ?? "",
+          name: s.name || s.id || s.fileName,
+          version: s.version ?? "",
+          description: s.description ?? "",
+          authors: s.authors ?? "",
+          verdict: info?.verdict ?? s.verdict ?? "",
+          status: busy.has(s.key) ? "loading" : info ? (s.enabled ? info.status : "off") : s.enabled ? (s.verdict ? "rejected" : "loading") : "off",
+          reason: info?.reason ?? s.reason ?? "",
+          enabled: s.enabled,
+          builtin: false,
+          fileName: s.fileName,
+        };
+      }),
+    ];
+    revision++;
+    ui?.refresh();
+  };
+  /** Loads (or re-enables) one saved jar in the runtime and records what it is. */
+  const activate = async (s: SavedMod) => {
+    const rt = m.runtime!;
+    const known = loadedId.get(s.key);
+    if (known && rt.list().some((x) => x.id === known)) {
+      rt.setEnabled(known, true);
+      return;
+    }
+    const bytes = await library.bytes(s.key);
+    if (!bytes) return;
+    busy.add(s.key);
+    refresh();
+    try {
+      const info = await rt.addJar(bytes, s.fileName);
+      loadedId.set(s.key, info.id);
+      const meta = await modJsonMeta(bytes);
+      const patch: Partial<SavedMod> = { id: info.id, name: info.name || meta.name, version: m.runtime!.report(info.id)?.mod?.version ?? meta.version, description: meta.description, authors: meta.authors, verdict: info.verdict, reason: info.reason };
+      Object.assign(s, patch);
+      await library.update(s.key, patch);
+      log(`${s.fileName}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason})` : ""} hooks=[${info.hooks.join(",")}]`);
+    } finally {
+      busy.delete(s.key);
+      refresh();
+    }
+  };
+
   const m: Modlab = {
+    library,
+    ui: {
+      revision: () => revision,
+      count: () => rows.length,
+      get: (i, field) => {
+        const r = rows[i] as unknown as Record<string, unknown> | undefined;
+        const v = r?.[field];
+        return v === undefined || v === null ? "" : String(v);
+      },
+      setEnabled: (key, on) => {
+        const s = saved.get(key);
+        if (!s || s.enabled === on) return;
+        s.enabled = on;
+        void library.update(key, { enabled: on });
+        if (on && m.ready) void activate(s);
+        else if (!on && loadedId.has(key)) m.runtime?.setEnabled(loadedId.get(key)!, false);
+        log(`${s.fileName}: ${on ? "enabled" : "disabled"}`);
+        refresh();
+      },
+      remove: (key) => {
+        const s = saved.get(key);
+        if (!s) return;
+        if (loadedId.has(key)) m.runtime?.setEnabled(loadedId.get(key)!, false);
+        saved.delete(key);
+        void library.remove(key);
+        log(`${s.fileName}: removed`);
+        refresh();
+      },
+      pickFiles: () => {
+        if (typeof document === "undefined") return;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".jar";
+        input.multiple = true;
+        input.onchange = () => void readFiles(input.files).then((f) => m.importFiles(f));
+        input.click();
+      },
+    },
+    async importFiles(files) {
+      for (const f of files) {
+        const s = await library.add(f.bytes, f.name);
+        const mine = saved.get(s.key) ?? s;
+        saved.set(s.key, mine);
+        if (!mine.enabled) {
+          mine.enabled = true;
+          await library.update(s.key, { enabled: true });
+        }
+        refresh();
+        if (m.ready) await activate(mine);
+      }
+    },
     game: existing.game ?? {},
     ready: false,
     runtime: null,
@@ -114,7 +264,14 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         requestAnimationFrame(tick);
       }
       resolveReady();
-      ui?.refresh();
+      // Saved mods: show all, load the enabled ones.
+      void library.list().then(async (list) => {
+        for (const s of list) if (!saved.has(s.key)) saved.set(s.key, s);
+        refresh();
+        for (const s of saved.values()) if (s.enabled && !loadedId.has(s.key)) await activate(s);
+        if (list.length) log(`library: ${list.length} saved mod(s), ${list.filter((x) => x.enabled).length} enabled`);
+      });
+      refresh();
     },
     async loadJar(bytes, name) {
       if (!m.ready) log(`${name}: waiting for the game to start`);
@@ -166,9 +323,7 @@ function panel(m: Modlab): { refresh(): void } {
   box.append(status, pick, list);
   root.append(box, btn);
   btn.onclick = () => (box.style.display = box.style.display === "none" ? "block" : "none");
-  const add = (files: FileList | null) => {
-    for (const f of Array.from(files ?? [])) if (f.name.endsWith(".jar")) void f.arrayBuffer().then((b) => m.loadJar(b, f.name)).catch((e) => console.error("[modlab]", e));
-  };
+  const add = (files: FileList | null) => void readFiles(files).then((f) => m.importFiles(f)).catch((e) => console.error("[modlab]", e));
   pick.onchange = () => add(pick.files);
   addEventListener("dragover", (e) => {
     if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
@@ -187,7 +342,7 @@ function panel(m: Modlab): { refresh(): void } {
   const refresh = () => {
     const mods = m.list();
     btn.textContent = `Mods (${mods.filter((x) => x.status === "active").length})`;
-    status.textContent = m.ready ? "Drop .jar files on the page. They stay on this device." : "Waiting for the game to start…";
+    status.textContent = m.ready ? "Drop .jar files on the page (or use Mods > Import Mods in game). They stay on this device." : "Waiting for the game to start…";
     list.replaceChildren(
       ...mods.map((x) => {
         const row = document.createElement("div");
@@ -202,4 +357,28 @@ function panel(m: Modlab): { refresh(): void } {
   else addEventListener("DOMContentLoaded", mount);
   refresh();
   return { refresh };
+}
+
+async function readFiles(files: FileList | null): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const out: { name: string; bytes: Uint8Array }[] = [];
+  for (const f of Array.from(files ?? [])) if (f.name.toLowerCase().endsWith(".jar")) out.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+  return out;
+}
+
+/** Name, version, description and authors from fabric.mod.json (display only). */
+async function modJsonMeta(bytes: Uint8Array): Promise<{ name?: string; version?: string; description?: string; authors?: string }> {
+  try {
+    const zip = ZipArchive.open(bytes);
+    if (!zip.has("fabric.mod.json")) return {};
+    const j = parseLenientJson(await zip.readText("fabric.mod.json"), "fabric.mod.json") as Record<string, unknown>;
+    const people = Array.isArray(j.authors) ? j.authors.map((a) => (typeof a === "string" ? a : (a as { name?: string })?.name ?? "")).filter(Boolean) : [];
+    return {
+      name: typeof j.name === "string" ? j.name : undefined,
+      version: typeof j.version === "string" ? j.version : undefined,
+      description: typeof j.description === "string" ? j.description.slice(0, 400) : undefined,
+      authors: people.join(", ") || undefined,
+    };
+  } catch {
+    return {};
+  }
 }

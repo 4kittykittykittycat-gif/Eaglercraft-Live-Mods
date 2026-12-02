@@ -8,6 +8,7 @@ name: real-client
 # are never committed or published.
 on:
   push:
+    branches: [modlab-v0.1, main]
     paths:
       - "tools/real/**"
       - "mods/**"
@@ -97,7 +98,7 @@ jobs:
           path: |
             work/out
             work/project/target_teavm_wasm_gc/build/web
-          key: built-client-${{ hashFiles('tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'src/hookgen/**', 'tools/hookgen.ts') }}
+          key: built-client-${{ hashFiles('tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'src/hookgen/**', 'tools/hookgen.ts') }}
 
       - name: Build the hooked client (slow)
         id: client

@@ -85,3 +85,44 @@ test("hookgen resolves name-only hooks, call targets and bridge members against 
   // Ambiguity is an error, not a guess.
   assert.throws(() => generateHooks(classes, { ...decl, hooks: [{ id: 0, owner: "net/minecraft/client/Minecraft", method: "nope", at: "HEAD" }], classes: {} }, { backend: "teavm" }), /no such method; methods: .*getFps/);
 });
+
+test("hookgen java hooks call compiled-in Java (always on, errors contained) and widen-only members become public", { skip: !java && "no java on PATH" }, () => {
+  const { dir, classes } = compileToy();
+  const d: HookTable = {
+    ...decl,
+    hooks: decl.hooks.filter((h) => h.id === 2),
+    javaHooks: [
+      { owner: "net/minecraft/client/Minecraft", method: "tick", at: "HEAD", call: "probe/Probe.beforeTick" },
+      { owner: "net/minecraft/client/Minecraft", method: "tick", at: "TAIL", call: "probe/Probe.afterTick" },
+      { owner: "net/minecraft/client/Minecraft", method: "getFps", at: "TAIL", call: "probe/Probe.boom" },
+    ],
+    widen: { "net/minecraft/client/Minecraft": ["INSTANCE"] },
+  };
+  const r = generateHooks(classes, d, { backend: "jvm" });
+  assert.equal(r.table.javaHooks, undefined);
+  assert.equal(r.table.widen, undefined);
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  for (const [n, b] of r.classes) put(join(dir, "jh", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "jhsrc", p), t);
+  put(
+    join(dir, "jhsrc/probe/Probe.java"),
+    `package probe;
+import net.minecraft.client.Minecraft;
+public class Probe {
+  public static int before, after;
+  public static void beforeTick(Minecraft mc) { if (mc == Minecraft.INSTANCE) before++; }
+  public static void afterTick(Minecraft mc) { after = mc.ticks; }
+  public static void boom(Minecraft mc) { throw new IllegalStateException("ui bug"); }
+  public static void main(String[] a) {
+    Minecraft mc = Minecraft.getInstance();
+    for (int i = 0; i < 3; i++) Minecraft.bench(1, 1);
+    int fps = mc.getFps();
+    System.out.println("before=" + before + " after=" + after + " fps=" + fps);
+  }
+}
+`,
+  );
+  run("javac", ["--release", "21", "-cp", join(dir, "jh"), "-d", join(dir, "jhout"), ...files(join(dir, "jhsrc"), ".java")]);
+  const out = execFileSync("java", ["-cp", [join(dir, "jh"), join(dir, "jhout")].join(":"), "probe.Probe"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(out, /before=3 after=3 fps=1234/);
+});

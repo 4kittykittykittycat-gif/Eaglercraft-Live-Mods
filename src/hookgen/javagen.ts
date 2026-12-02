@@ -34,6 +34,8 @@ export interface GenMethod {
   isStatic: boolean;
   hooks: HookDecl[];
   sites: GenSite[];
+  /** Calls into Java compiled into the client (javaHooks): always on. */
+  java?: { at: "HEAD" | "TAIL" | "RETURN"; call: string }[];
 }
 
 export interface GenBridge {
@@ -158,9 +160,10 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       sig.params.forEach((p, i) => hooks.push(`  static final ${rawType(p)}[] ${ctx}_p${i} = new ${rawType(p)}[DEPTH];`));
     }
 
-    // Outer wrapper: fast path when every hook of this method is off.
+    // Outer wrapper: fast path when every hook of this method is off (never, with Java hooks).
     const body: string[] = [];
-    body.push(`    if (!(${anyOn})) { ${ret_(callVanilla)} }`);
+    const java = m.java ?? [];
+    if (!java.length) body.push(`    if (!(${anyOn})) { ${ret_(callVanilla)} }`);
     if (needsCtx) {
       body.push(`    final int sp = ${ctx}_sp;`, `    if (sp >= DEPTH) { ${ret_(callVanilla)} }`);
       body.push(`    ${ctx}_self[sp] = ${hs};`);
@@ -202,6 +205,13 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       natives.push({ name: nat, ret: "int", params: [["int", "id"], ["int", "self"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireVoid", plain: ["id", "self", ...sig.params.map((_, i) => `a${i}`)], arrays: [] });
       return `N.${nat}(${[String(h.id), "hs", ...rawArgs].join(", ")})`;
     };
+    const javaCall = (call: string) => {
+      const cls = jtype(`L${call.slice(0, call.lastIndexOf("."))};`);
+      const fn = call.slice(call.lastIndexOf(".") + 1);
+      // Built-in UI must never break the game: report once, carry on.
+      return `    try { ${cls}.${fn}(${[...(m.isStatic ? [] : ["self"]), ...argNames].join(", ")}); } catch (Throwable t) { JavaHookError.report("${call}", t); }`;
+    };
+    for (const j of java.filter((x) => x.at === "HEAD")) inner.push(javaCall(j.call));
     for (const h of m.hooks.filter((x) => x.at === "HEAD")) inner.push(`    if (ON[${h.id}] && ${voidNative(h)} != 0) { ${cancelValue} }`);
     if (ret === "V") inner.push(`    ${callVanilla};`);
     else inner.push(`    ${R} r = ${callVanilla};`);
@@ -214,6 +224,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         inner.push(`    if (ON[${h.id}]) r = ${fromRaw(ret, `N.${nat}(${[String(h.id), "hs", toRaw(ret, "r"), ...rawArgs].join(", ")})`)};`);
       }
     }
+    for (const j of java.filter((x) => x.at !== "HEAD")) inner.push(javaCall(j.call));
     if (ret !== "V") inner.push(`    return r;`);
     hooks.push(`  public static ${R} m${m.index}_inner(${allParams}) {`, ...inner, `  }`);
 
@@ -301,6 +312,23 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   );
   if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed));
   out.set("modlab/gen/N.java", `${header}\n${nativesSource(natives, backend)}`);
+  out.set(
+    "modlab/gen/JavaHookError.java",
+    `${header}
+/** A built-in Java hook threw: print it once per hook, never break the game. */
+public final class JavaHookError {
+  private JavaHookError() {}
+  private static final java.util.HashSet<String> SEEN = new java.util.HashSet<>();
+
+  public static void report(String where, Throwable t) {
+    if (SEEN.add(where)) {
+      System.err.println("[livemods] built-in hook " + where + " failed: " + t);
+      t.printStackTrace();
+    }
+  }
+}
+`,
+  );
   out.set("modlab/gen/Exports.java", `${header}\npublic final class Exports {\n  private Exports() {}\n\n${exports.join("\n")}\n}\n`);
   out.set(
     "modlab/gen/H.java",

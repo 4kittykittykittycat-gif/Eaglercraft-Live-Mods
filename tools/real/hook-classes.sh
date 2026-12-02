@@ -19,5 +19,6 @@ if [ -z "$jso" ]; then
   jso="$out/jso-stubs"
 fi
 release=$(javac -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -1)
-javac -nowarn -proc:none --release "$release" -cp "$classes:$jso${libs:+:$libs}" -d "$classes" $(find "$out/src" -name '*.java')
+# Generated glue + our built-in UI (tools/real/ui-src), compiled into the game classes.
+javac -nowarn -proc:none --release "$release" -cp "$classes:$jso${libs:+:$libs}" -d "$classes" $(find "$out/src" "$here/tools/real/ui-src" -name '*.java')
 echo "hook-classes: generated glue compiled into $classes (javac --release $release, jso: $jso)"

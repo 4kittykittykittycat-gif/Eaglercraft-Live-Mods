@@ -70,6 +70,11 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   // Name-only declarations ("tick" instead of "tick()V") are resolved against the real classes, so a
   // hook list can be written before anyone has the exact descriptors. Ambiguity is an error, never a guess.
   decl = { ...decl, hooks: decl.hooks.map((h) => resolveHookDecl(h, cls, report)) };
+  const javaHooks = (decl.javaHooks ?? []).map((j) => {
+    if (j.at !== "HEAD" && j.at !== "TAIL" && j.at !== "RETURN") throw new FormatError("HOOKGEN", `java hook ${j.owner}.${j.method}: only HEAD/TAIL/RETURN`);
+    const r = resolveHookDecl({ id: -1, owner: j.owner, method: j.method, at: j.at }, cls, report);
+    return { owner: r.owner, method: r.method, at: j.at, call: j.call };
+  });
 
   // Group hooks by method.
   const byMethod = new Map<string, HookDecl[]>();
@@ -77,15 +82,22 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const k = `${h.owner}.${h.method}`;
     (byMethod.get(k) ?? byMethod.set(k, []).get(k)!).push(h);
   }
+  const javaByMethod = new Map<string, { at: "HEAD" | "TAIL" | "RETURN"; call: string }[]>();
+  for (const j of javaHooks) {
+    const k = `${j.owner}.${j.method}`;
+    if (!byMethod.has(k)) byMethod.set(k, []);
+    (javaByMethod.get(k) ?? javaByMethod.set(k, []).get(k)!).push({ at: j.at, call: j.call });
+  }
 
   const methods: GenMethod[] = [];
   const resolved: HookDecl[] = [];
   let k = 0;
   for (const [key, hooks] of byMethod) {
-    const owner = hooks[0].owner;
+    const owner = key.slice(0, key.indexOf("."));
     const c = cls(owner);
-    const name = hooks[0].method.slice(0, hooks[0].method.indexOf("("));
-    const desc = hooks[0].method.slice(hooks[0].method.indexOf("("));
+    const full = key.slice(key.indexOf(".") + 1);
+    const name = full.slice(0, full.indexOf("("));
+    const desc = full.slice(full.indexOf("("));
     const m = c.findMethod(name, desc);
     if (!m) throw new FormatError("HOOKGEN", `${key}: method not found`);
     if (name === "<init>" || name === "<clinit>") throw new FormatError("HOOKGEN", `${key}: hooks in constructors aren't supported yet`);
@@ -140,8 +152,9 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     c.methods.push(stub);
     c.access = toPublic(c.access);
     touched.add(owner);
-    methods.push({ index, owner, name, desc, vanilla, isStatic, hooks: resolved.filter((x) => hooks.some((h) => h.id === x.id)), sites });
-    report.push(`hooked ${owner}.${name}${desc}: ${hooks.map((h) => `${h.id}:${h.at}`).join(" ")}`);
+    const java = javaByMethod.get(key);
+    methods.push({ index, owner, name, desc, vanilla, isStatic, hooks: resolved.filter((x) => hooks.some((h) => h.id === x.id)), sites, java });
+    report.push(`hooked ${owner}.${name}${desc}: ${[...hooks.map((h) => `${h.id}:${h.at}`), ...(java ?? []).map((j) => `java:${j.at}->${j.call}`)].join(" ")}`);
   }
 
   // Bridge: make listed members reachable and export them.
@@ -178,13 +191,27 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     }
   }
 
+  // Widen-only members: public, no bridge (for Java compiled into the client).
+  for (const [owner, members] of Object.entries(decl.widen ?? {})) {
+    const c = cls(owner);
+    c.access = toPublic(c.access);
+    touched.add(owner);
+    for (const key of expandMembers(c, owner, members, report)) {
+      const isMethod = key.includes("(");
+      const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
+      const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
+      for (const x of isMethod ? c.methods : c.fields) if (c.memberName(x) === name && c.memberDesc(x) === desc) x.access = toPublic(x.access);
+    }
+  }
+
   const classes = new Map(input);
   for (const name of touched) classes.set(name, parsed.get(name)!.write());
   // Every hooked class is a valid mixin target, even with no bridge members.
   const tableClasses: Record<string, string[]> = {};
   for (const [owner, members] of Object.entries(decl.classes)) tableClasses[owner] = input.has(owner) ? expandMembers(cls(owner), owner, members, []) : members;
   for (const h of resolved) tableClasses[h.owner] ??= [];
-  const table: HookTable = { ...decl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };
+  const { javaHooks: _j, widen: _w, ...publicDecl } = decl;
+  const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };
   const maxId = Math.max(-1, ...decl.hooks.map((h) => h.id));
   let entry: GenEntry | undefined;
   if (opts.entry) {

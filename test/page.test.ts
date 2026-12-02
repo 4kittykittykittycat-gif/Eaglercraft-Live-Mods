@@ -75,3 +75,56 @@ test("page runtime: a game that registered before the page script is picked up a
   const info = await m.loadJar(jar("good"), "good.jar");
   assert.equal(info.status, "active");
 });
+
+test("mod library: import, rows for the in-game screens, toggle, persist across reloads, remove", async () => {
+  const { ModLibrary } = await import("../src/web/library.ts");
+  const library = new ModLibrary(false);
+  const rowsOf = (m: ReturnType<typeof installModlab>) => Array.from({ length: m.ui.count() }, (_, i) => Object.fromEntries(["key", "id", "name", "version", "verdict", "status", "enabled", "builtin", "authors"].map((f) => [f, m.ui.get(i, f)])));
+
+  // Session 1: import goodmod.
+  const g: Record<string, unknown> = {};
+  const game = new JsToyGame();
+  const client = fakeClient(game, g);
+  const m = installModlab({ table, bridge: client.names, ui: false, library }, g);
+  game.attach(m);
+  client.start();
+  assert.deepEqual(rowsOf(m).map((r) => r.id), ["minecraft", "eaglercraft", "livemods"]);
+  await m.importFiles([{ name: "good.jar", bytes: jar("good") }]);
+  let row = rowsOf(m).find((r) => r.id === "goodmod")!;
+  assert.equal(row.status, "active");
+  assert.equal(row.verdict, "WORKS");
+  assert.equal(row.enabled, "true");
+  for (let i = 0; i < 5; i++) game.frame(0);
+  assert.match(game.drainDraws().at(-1)!, /^frames 5@/);
+
+  // Off: hooks stop; on again: hooks run.
+  const rev = m.ui.revision();
+  m.ui.setEnabled(row.key, false);
+  assert.ok(m.ui.revision() > rev);
+  row = rowsOf(m).find((r) => r.id === "goodmod")!;
+  assert.equal(row.status, "off");
+  game.frame(0);
+  assert.ok(!game.drainDraws().some((d) => d.startsWith("frames")));
+  m.ui.setEnabled(row.key, true);
+  await new Promise((r) => setTimeout(r, 10));
+  game.frame(0);
+  assert.ok(game.drainDraws().some((d) => d.startsWith("frames")));
+
+  // Session 2 (a reload): the saved, enabled jar loads by itself once the game is ready.
+  const g2: Record<string, unknown> = {};
+  const game2 = new JsToyGame();
+  const client2 = fakeClient(game2, g2);
+  const m2 = installModlab({ table, bridge: client2.names, ui: false, library }, g2);
+  game2.attach(m2);
+  client2.start();
+  for (let i = 0; i < 50 && !rowsOf(m2).some((r) => r.id === "goodmod" && r.status === "active"); i++) await new Promise((r) => setTimeout(r, 10));
+  const row2 = rowsOf(m2).find((r) => r.id === "goodmod")!;
+  assert.equal(row2.status, "active");
+  assert.equal(row2.name, "Good Mod");
+
+  // Remove: gone from the list and from the library.
+  m2.ui.remove(row2.key);
+  assert.ok(!rowsOf(m2).some((r) => r.id === "goodmod"));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal((await library.list()).length, 0);
+});

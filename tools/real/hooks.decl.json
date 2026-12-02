@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "hooktable",
-  "baseBuildId": "eaglercraft-26.2-u1+livemods-0",
+  "baseBuildId": "eaglercraft-26.2-u1+livemods-1",
   "minecraftVersion": "26.2",
   "hooks": [
     {
@@ -25,6 +25,25 @@
     ],
     "net/minecraft/client/gui/GuiGraphicsExtractor": [
       "text"
+    ]
+  },
+  "javaHooks": [
+    {
+      "owner": "net/minecraft/client/gui/screens/TitleScreen",
+      "method": "init",
+      "at": "TAIL",
+      "call": "livemods/ui/LiveModsUi.afterTitleInit"
+    },
+    {
+      "owner": "net/minecraft/client/gui/screens/PauseScreen",
+      "method": "init",
+      "at": "TAIL",
+      "call": "livemods/ui/LiveModsUi.afterPauseInit"
+    }
+  ],
+  "widen": {
+    "net/minecraft/client/gui/screens/Screen": [
+      "addRenderableWidget"
     ]
   }
 }

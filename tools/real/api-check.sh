@@ -21,20 +21,26 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   net.minecraft.network.chat.CommonComponents net.minecraft.network.chat.contents.TranslatableContents net.minecraft.ChatFormatting \
   net.minecraft.client.gui.layouts.HeaderAndFooterLayout net.minecraft.client.gui.layouts.LinearLayout net.minecraft.client.gui.layouts.GridLayout \
   net.minecraft.client.input.MouseButtonEvent net.minecraft.client.input.KeyEvent net.minecraft.client.Minecraft net.minecraft.util.CommonColors \
-  net.minecraft.client.gui.components.Tooltip net.minecraft.resources.Identifier net.minecraft.client.gui.screens.ConfirmScreen; do
+  net.minecraft.client.gui.components.Tooltip net.minecraft.resources.Identifier net.minecraft.client.gui.screens.ConfirmScreen net.minecraft.client.gui.Gui; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
 wc -l "$out/javap.txt"
 
-echo "== compile tools/real/ui-src against the official jar" | tee "$out/ui-compile.txt"
+echo "== compile tools/real/ui-src against the official jar (with the hook list's widening applied)" | tee "$out/ui-compile.txt"
 if [ -n "$(find tools/real/ui-src -name '*.java' 2>/dev/null)" ]; then
-  rm -rf work/ui-classes work/jso && javac -nowarn -d work/jso $(find tools/real/jso-stubs -name '*.java')
-  javac -nowarn -proc:none --release 25 -cp "$jar:work/jso" -d work/ui-classes $(find tools/real/ui-src -name '*.java') >> "$out/ui-compile.txt" 2>&1 \
+  rm -rf work/ui-classes work/jso work/widened && mkdir -p work/widened
+  javac -nowarn -d work/jso $(find tools/real/jso-stubs -name '*.java')
+  # The classes tools/real/hooks.decl.json touches, hooked/widened exactly as the real build does.
+  for c in $(python3 -c 'import json;d=json.load(open("tools/real/hooks.decl.json"));print(" ".join(sorted({h["owner"] for h in d["hooks"]+d.get("javaHooks",[])}|set(d["classes"])|set(d.get("widen",{})))))'); do
+    (cd work/widened && unzip -q -o "$OLDPWD/$jar" "$c.class")
+  done
+  npx tsx tools/hookgen.ts --classes work/widened --decl tools/real/hooks.decl.json --out work/widened-out --backend teavm --in-place --no-js-exports >> "$out/ui-compile.txt" 2>&1
+  javac -nowarn -proc:none --release 25 -cp "work/widened:$jar:work/jso" -d work/ui-classes $(find tools/real/ui-src work/widened-out/src -name '*.java') >> "$out/ui-compile.txt" 2>&1 \
     && echo "UI COMPILE OK" | tee -a "$out/ui-compile.txt" || echo "UI COMPILE FAILED" | tee -a "$out/ui-compile.txt"
 else echo "(no sources yet)" >> "$out/ui-compile.txt"; fi
 
 echo "== real mods from Modrinth (fabric, 26.2)" | tee "$out/mods.txt"
-for slug in ${MODS:-appleskin durability-tooltip advancement-plaques attributefix main-menu-credits explorers-compass}; do
+for slug in ${MODS:-}; do
   v=$(curl -fsSL "https://api.modrinth.com/v2/project/$slug/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D" | python3 -c '
 import json,sys
 vs=json.load(sys.stdin)
