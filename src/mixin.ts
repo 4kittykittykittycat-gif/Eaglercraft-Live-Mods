@@ -1,0 +1,338 @@
+/**
+ * Mixin annotation reader. Turns a parsed mixin class into plain records:
+ * which game classes it targets, which injectors it uses, where they inject, and what it adds.
+ *
+ * Annotation names come from the public SpongePowered Mixin API (org.spongepowered.asm.mixin.*).
+ * MixinExtras annotations are matched by simple name under com/llamalad7/mixinextras/ because their
+ * exact sub-packages are UNVERIFIED here; see specs/scan-rules.md.
+ */
+import { ACC, constOf, descToInternal, findAnnotation, strings, type Annotation, type ClassFile, type ElementValue } from "./classfile.ts";
+
+const M = "Lorg/spongepowered/asm/mixin/";
+export const T = {
+  Mixin: `${M}Mixin;`,
+  Pseudo: `${M}Pseudo;`,
+  Shadow: `${M}Shadow;`,
+  Unique: `${M}Unique;`,
+  Overwrite: `${M}Overwrite;`,
+  Accessor: `${M}gen/Accessor;`,
+  Invoker: `${M}gen/Invoker;`,
+  Inject: `${M}injection/Inject;`,
+  Redirect: `${M}injection/Redirect;`,
+  ModifyArg: `${M}injection/ModifyArg;`,
+  ModifyArgs: `${M}injection/ModifyArgs;`,
+  ModifyVariable: `${M}injection/ModifyVariable;`,
+  ModifyConstant: `${M}injection/ModifyConstant;`,
+} as const;
+const MIXINEXTRAS_PREFIX = "Lcom/llamalad7/mixinextras/";
+
+export type InjectorKind =
+  | "inject"
+  | "redirect"
+  | "modifyArg"
+  | "modifyArgs"
+  | "modifyVariable"
+  | "modifyConstant"
+  | "overwrite"
+  | "accessor"
+  | "invoker"
+  | "modifyExpressionValue"
+  | "modifyReturnValue"
+  | "modifyReceiver"
+  | "wrapWithCondition"
+  | "wrapOperation"
+  | "wrapMethod"
+  | "mixinExtrasOther";
+
+const SPONGE_KINDS: Record<string, InjectorKind> = {
+  [T.Inject]: "inject",
+  [T.Redirect]: "redirect",
+  [T.ModifyArg]: "modifyArg",
+  [T.ModifyArgs]: "modifyArgs",
+  [T.ModifyVariable]: "modifyVariable",
+  [T.ModifyConstant]: "modifyConstant",
+};
+const EXTRAS_KINDS: Record<string, InjectorKind> = {
+  ModifyExpressionValue: "modifyExpressionValue",
+  ModifyReturnValue: "modifyReturnValue",
+  ModifyReceiver: "modifyReceiver",
+  WrapWithCondition: "wrapWithCondition",
+  WrapOperation: "wrapOperation",
+  WrapMethod: "wrapMethod",
+};
+/** MixinExtras "sugar" annotations that sit on handler parameters/methods but are not injectors. */
+const EXTRAS_NON_INJECTORS = new Set(["Local", "Share", "Cancellable", "Expression", "Definition", "Definitions"]);
+
+/** A parsed member selector such as "render", "render(F)V" or "Lnet/minecraft/Foo;bar(I)V". */
+export interface Selector {
+  raw: string;
+  owner?: string;
+  name: string;
+  desc?: string;
+  wildcard: boolean;
+}
+
+export interface AtSpec {
+  value: string; // HEAD, RETURN, TAIL, INVOKE, FIELD, NEW, CONSTANT, INVOKE_ASSIGN, LOAD, STORE, JUMP, ...
+  target?: Selector;
+  ordinal?: number;
+  shift?: string; // BEFORE, AFTER, BY, NONE
+  by?: number;
+  opcode?: number;
+  args: string[];
+}
+
+export interface Injector {
+  kind: InjectorKind;
+  /** The handler method in the mixin class. */
+  handler: { name: string; desc: string };
+  /** Target method selectors inside the target class(es). For overwrite/accessor/invoker this is derived. */
+  methods: Selector[];
+  at: AtSpec[];
+  cancellable: boolean;
+  /** Raw extra values worth keeping (index, ordinal, constant specs, require, ...). */
+  extra: Record<string, unknown>;
+  /** Annotation simple name, for reports. */
+  annotation: string;
+  /** Uses features we only detect, not interpret (e.g. slices, @Desc targets). */
+  notes: string[];
+}
+
+export interface MixinClass {
+  className: string;
+  isInterface: boolean;
+  pseudo: boolean;
+  priority?: number;
+  /** Target class internal names (from both @Mixin value and targets). */
+  targets: string[];
+  injectors: Injector[];
+  shadows: { kind: "field" | "method"; name: string; desc: string }[];
+  /** Instance or static fields the mixin adds to the target (need side tables / ext slot). */
+  addedFields: { name: string; desc: string; isStatic: boolean }[];
+  /** Methods merged into the target that are not handlers, shadows or accessors. */
+  addedMethods: { name: string; desc: string; isStatic: boolean }[];
+  /** Interfaces the mixin makes the target implement. */
+  addedInterfaces: string[];
+  /** Annotations on members that we did not recognize (reported, not fatal). */
+  unknownAnnotations: string[];
+}
+
+export function readMixin(cf: ClassFile): MixinClass | null {
+  const mixin = findAnnotation(cf.annotations, T.Mixin);
+  if (!mixin) return null;
+
+  const targets = [
+    ...strings(mixin.values.value).map(descToInternal),
+    ...strings(mixin.values.targets).map((s) => s.replace(/\./g, "/")),
+  ];
+  const priority = constOf(mixin.values.priority);
+  const isInterface = (cf.access & ACC.INTERFACE) !== 0;
+
+  const out: MixinClass = {
+    className: cf.name,
+    isInterface,
+    pseudo: !!findAnnotation(cf.annotations, T.Pseudo),
+    priority: typeof priority === "number" ? priority : undefined,
+    targets: [...new Set(targets)],
+    injectors: [],
+    shadows: [],
+    addedFields: [],
+    addedMethods: [],
+    addedInterfaces: [...cf.interfaces],
+    unknownAnnotations: [],
+  };
+
+  for (const f of cf.fields) {
+    const isStatic = (f.access & ACC.STATIC) !== 0;
+    if (findAnnotation(f.annotations, T.Shadow)) out.shadows.push({ kind: "field", name: f.name, desc: f.desc });
+    else if ((f.access & 0x1000) === 0) out.addedFields.push({ name: f.name, desc: f.desc, isStatic }); // skip synthetic
+    noteUnknown(out, f.annotations);
+  }
+
+  for (const m of cf.methods) {
+    const isStatic = (m.access & ACC.STATIC) !== 0;
+    const handler = { name: m.name, desc: m.desc };
+    const anns = m.annotations;
+
+    if (findAnnotation(anns, T.Shadow)) {
+      out.shadows.push({ kind: "method", name: m.name, desc: m.desc });
+      continue;
+    }
+    if (findAnnotation(anns, T.Overwrite)) {
+      out.injectors.push(base("overwrite", "Overwrite", handler, [{ raw: m.name + m.desc, name: m.name, desc: m.desc, wildcard: false }]));
+      continue;
+    }
+    const acc = findAnnotation(anns, T.Accessor);
+    const inv = findAnnotation(anns, T.Invoker);
+    if (acc || inv) {
+      const a = (acc ?? inv)!;
+      const explicit = constOf(a.values.value);
+      const name = typeof explicit === "string" && explicit ? explicit : inferAccessorName(m.name, !!acc);
+      out.injectors.push(base(acc ? "accessor" : "invoker", acc ? "Accessor" : "Invoker", handler, [{ raw: name, name, wildcard: false }]));
+      continue;
+    }
+
+    const inj = injectorFor(anns);
+    if (inj) {
+      out.injectors.push(readInjector(inj.kind, inj.ann, handler));
+      continue;
+    }
+
+    // Plain method body merged into the target. Skip constructors, static init and compiler-made methods.
+    const synthetic = (m.access & 0x1000) !== 0;
+    if (!synthetic && m.name !== "<init>" && m.name !== "<clinit>" && !(isInterface && (m.access & ACC.ABSTRACT))) {
+      out.addedMethods.push({ name: m.name, desc: m.desc, isStatic });
+    }
+    noteUnknown(out, anns);
+  }
+  return out;
+}
+
+function base(kind: InjectorKind, annotation: string, handler: Injector["handler"], methods: Selector[]): Injector {
+  return { kind, annotation, handler, methods, at: [], cancellable: false, extra: {}, notes: [] };
+}
+
+function injectorFor(anns: Annotation[]): { kind: InjectorKind; ann: Annotation } | null {
+  for (const a of anns) {
+    const sponge = SPONGE_KINDS[a.type];
+    if (sponge) return { kind: sponge, ann: a };
+    if (a.type.startsWith(MIXINEXTRAS_PREFIX)) {
+      const simple = simpleName(a.type);
+      if (EXTRAS_NON_INJECTORS.has(simple)) continue;
+      return { kind: EXTRAS_KINDS[simple] ?? "mixinExtrasOther", ann: a };
+    }
+  }
+  return null;
+}
+
+function readInjector(kind: InjectorKind, a: Annotation, handler: Injector["handler"]): Injector {
+  const inj = base(kind, simpleName(a.type), handler, strings(a.values.method).map(parseSelector));
+  inj.cancellable = constOf(a.values.cancellable) === true;
+  if (a.values.target) inj.notes.push("uses @Desc target selector (not interpreted)");
+  if (a.values.slice) inj.notes.push("uses @Slice (not interpreted)");
+  for (const at of annotationList(a.values.at)) inj.at.push(readAt(at));
+  for (const key of ["index", "ordinal", "name", "require", "expect", "allow", "remap", "argsOnly", "print"]) {
+    const v = constOf(a.values[key]);
+    if (v !== undefined) inj.extra[key] = typeof v === "bigint" ? v.toString() : v;
+  }
+  if (a.values.constant) {
+    inj.extra.constant = annotationList(a.values.constant).map((c) => {
+      const o: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(c.values)) {
+        const x = constOf(v);
+        o[k] = typeof x === "bigint" ? x.toString() : x ?? strings(v);
+      }
+      return o;
+    });
+  }
+  return inj;
+}
+
+function readAt(a: Annotation): AtSpec {
+  const value = String(constOf(a.values.value) ?? "");
+  const target = constOf(a.values.target);
+  const ordinal = constOf(a.values.ordinal);
+  const by = constOf(a.values.by);
+  const opcode = constOf(a.values.opcode);
+  const shift = a.values.shift && a.values.shift.kind === "enum" ? a.values.shift.name : undefined;
+  return {
+    value,
+    target: typeof target === "string" && target ? parseSelector(target) : undefined,
+    ordinal: typeof ordinal === "number" ? ordinal : undefined,
+    shift,
+    by: typeof by === "number" ? by : undefined,
+    opcode: typeof opcode === "number" ? opcode : undefined,
+    args: strings(a.values.args),
+  };
+}
+
+function annotationList(v: ElementValue | undefined): Annotation[] {
+  if (!v) return [];
+  if (v.kind === "annotation") return [v.value];
+  if (v.kind === "array") return v.values.flatMap((x) => (x.kind === "annotation" ? [x.value] : []));
+  return [];
+}
+
+function noteUnknown(out: MixinClass, anns: Annotation[]): void {
+  for (const a of anns) {
+    if (a.type.startsWith("Lorg/spongepowered/") && !Object.values(T).includes(a.type as never)) {
+      const s = simpleName(a.type);
+      if (!["Final", "Mutable", "Intrinsic", "Implements", "Interface"].includes(s)) out.unknownAnnotations.push(s);
+    }
+  }
+}
+
+export function simpleName(desc: string): string {
+  const internal = descToInternal(desc);
+  return internal.slice(internal.lastIndexOf("/") + 1);
+}
+
+/** getFoo / isFoo / setFoo -> foo ; callFoo / invokeFoo -> foo (Mixin's documented naming convention). */
+function inferAccessorName(method: string, accessor: boolean): string {
+  const prefixes = accessor ? ["get", "is", "set"] : ["call", "invoke", "new", "create"];
+  for (const p of prefixes) {
+    if (method.startsWith(p) && method.length > p.length) {
+      const rest = method.slice(p.length);
+      return rest[0].toLowerCase() + rest.slice(1);
+    }
+  }
+  return method;
+}
+
+/**
+ * Parses Mixin member selectors:
+ *   "render" | "render*" | "render(F)V" | "Lnet/minecraft/Foo;render(F)V" | "Lnet/minecraft/Foo;field:I" | "<init>"
+ */
+export function parseSelector(raw: string): Selector {
+  let s = raw.trim();
+  let owner: string | undefined;
+  if (s.startsWith("L") && s.includes(";")) {
+    const semi = s.indexOf(";");
+    owner = s.slice(1, semi);
+    s = s.slice(semi + 1);
+  }
+  let name = s;
+  let desc: string | undefined;
+  const paren = s.indexOf("(");
+  const colon = s.indexOf(":");
+  if (paren >= 0) {
+    name = s.slice(0, paren);
+    desc = s.slice(paren);
+  } else if (colon >= 0) {
+    name = s.slice(0, colon);
+    desc = s.slice(colon + 1);
+  }
+  return { raw, owner, name, desc: desc || undefined, wildcard: name.includes("*") };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Census records: one row per (target class, target method, injector kind, position).
+// These feed the hook set-cover (C2) and the protect list (C1).
+
+export interface CensusRecord {
+  modId: string;
+  mixinClass: string;
+  targetClass: string;
+  targetMethod: string; // selector raw text, or name for accessors
+  kind: InjectorKind;
+  position: string; // e.g. "HEAD", "RETURN", "INVOKE Lnet/...;foo()V #0", "METHOD" for overwrite
+  cancellable: boolean;
+}
+
+export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
+  const rows: CensusRecord[] = [];
+  for (const target of mx.targets) {
+    for (const inj of mx.injectors) {
+      const positions = inj.at.length
+        ? inj.at.map((a) => [a.value, a.target?.raw, a.ordinal !== undefined ? `#${a.ordinal}` : ""].filter(Boolean).join(" "))
+        : [inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD"];
+      const methods = inj.methods.length ? inj.methods.map((m) => m.raw) : ["?"];
+      for (const targetMethod of methods) {
+        for (const position of positions) {
+          rows.push({ modId, mixinClass: mx.className, targetClass: target, targetMethod, kind: inj.kind, position, cancellable: inj.cancellable });
+        }
+      }
+    }
+  }
+  return rows;
+}

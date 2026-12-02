@@ -1,0 +1,22 @@
+{
+  "name": "modlab-engine-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Jar reader, class-file parser, mixin reader and verdict scanner for user Fabric jars. Runs in browsers and Node 22+. No runtime dependencies.",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "fixtures": "python3 test/build_fixtures.py",
+    "scan": "tsx tools/scan.ts",
+    "browser-check": "node tools/browser-check.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.23.12",
+    "typescript": "^6.0.3"
+  }
+}

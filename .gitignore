@@ -1,0 +1,7 @@
+node_modules/
+scan-out/
+*.log
+.DS_Store
+# Never commit Minecraft code or assets, decompiled or otherwise.
+decompiled/
+mc-src/

@@ -1,0 +1,2 @@
+{ "schemaVersion": 1, "id": "evilmod", "version": "6.6.6", "environment": "client",
+  "entrypoints": { "client": ["com.example.evil.Evil"] }, "depends": { "minecraft": "26.2.x" } }

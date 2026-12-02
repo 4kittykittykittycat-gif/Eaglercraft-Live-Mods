@@ -1,0 +1,395 @@
+/**
+ * Verdict engine: static scan of a jar -> one verdict + reasons. Never executes jar code.
+ * Rules are documented in specs/scan-rules.md; keep the two in sync (each rule id appears in both).
+ */
+import { FormatError } from "./errors.ts";
+import { type ClassFile } from "./classfile.ts";
+import { clientMixins, mixinClassEntry, openJar, DEFAULT_JAR_LIMITS, type Jar, type JarLimits } from "./jar.ts";
+import { censusRecords, readMixin, type CensusRecord, type InjectorKind, type MixinClass } from "./mixin.ts";
+import { satisfies } from "./version.ts";
+import { sha256Hex } from "./sha256.ts";
+
+export type Verdict = "WORKS" | "WORKS_WITH_LIMITS" | "NEEDS_CATALOG_BUILD" | "NOT_SUPPORTED";
+export type Severity = "info" | "limit" | "catalog" | "unsupported";
+
+const RANK: Record<Severity, number> = { info: 0, limit: 1, catalog: 2, unsupported: 3 };
+const VERDICT_OF: Record<Severity, Verdict> = {
+  info: "WORKS",
+  limit: "WORKS_WITH_LIMITS",
+  catalog: "NEEDS_CATALOG_BUILD",
+  unsupported: "NOT_SUPPORTED",
+};
+
+export interface Finding {
+  rule: string;
+  severity: Severity;
+  message: string;
+  where?: { jar?: string; entry?: string; cls?: string; member?: string };
+  alternative?: string;
+}
+
+/** What the live engine can do right now. Verdicts change as this grows; it is part of the cache key via engineVersion. */
+export interface EngineCaps {
+  engineVersion: string;
+  injectors: ReadonlySet<InjectorKind>;
+  /** @At values allowed for "inject". */
+  injectPoints: ReadonlySet<string>;
+  accessWideners: boolean;
+  addedFields: boolean;
+  addedMethods: boolean;
+  addedInterfaces: boolean;
+  mixinPlugins: boolean;
+  languageAdapters: ReadonlySet<string>;
+}
+
+/** Stage 1 of the mixin roadmap. */
+export const CAPS_STAGE1: EngineCaps = {
+  engineVersion: "0.1.0-stage1",
+  injectors: new Set<InjectorKind>(["inject", "modifyReturnValue", "accessor", "invoker"]),
+  injectPoints: new Set(["HEAD", "RETURN", "TAIL"]),
+  accessWideners: false,
+  addedFields: true, // via WeakMap side tables / ext slot
+  addedMethods: true,
+  addedInterfaces: false,
+  mixinPlugins: false,
+  languageAdapters: new Set(["default"]),
+};
+
+/** Optional: what exists in the base build (from the name map or hook table). Without it, target checks are skipped. */
+export interface BaseIndex {
+  baseBuildId: string;
+  /** internal class name -> set of "name+desc" for methods and "name:desc" for fields */
+  classes: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+export interface ScanEnv {
+  minecraftVersion: string;
+  /** Mod ids the runtime provides (e.g. minecraft, fabricloader, java, fabric-api modules, catalog mods) -> version. */
+  providedMods: ReadonlyMap<string, string>;
+  caps: EngineCaps;
+  base?: BaseIndex;
+  limits?: JarLimits;
+}
+
+export interface VerdictReport {
+  schema: 1;
+  engineVersion: string;
+  baseBuildId: string | null;
+  jar: { fileName: string; sha256: string; bytes: number };
+  mod: { id: string; version: string; name?: string; environment: string; loader: string } | null;
+  verdict: Verdict;
+  /** One line for the UI: the top reason. */
+  summary: string;
+  findings: Finding[];
+  mixins: { configs: number; classes: number; byKind: Record<string, number> };
+  census: CensusRecord[];
+  /** Exact symbols we could not provide, for "request a port" reports. */
+  missingSymbols: string[];
+  timingMs: number;
+}
+
+/** Entry point: bytes in, report out. Malformed or hostile jars become NOT_SUPPORTED, never exceptions. */
+export async function scanBytes(bytes: Uint8Array, fileName: string, env: ScanEnv): Promise<VerdictReport> {
+  const t0 = performance.now();
+  const sha256 = await sha256Hex(bytes);
+  const ctx = new Ctx();
+  let jar: Jar | null = null;
+  try {
+    jar = await openJar(bytes, fileName, env.limits ?? DEFAULT_JAR_LIMITS);
+    await scanJar(jar, env, ctx);
+  } catch (err) {
+    if (!(err instanceof FormatError)) throw err; // a bug in the scanner, not a bad jar: surface it
+    ctx.add({
+      rule: "JAR_REJECTED",
+      severity: "unsupported",
+      message: `jar could not be read safely: ${err.message}`,
+      where: { jar: fileName },
+    });
+  }
+  const findings = ctx.sorted();
+  const worst = findings.reduce<Severity>((w, f) => (RANK[f.severity] > RANK[w] ? f.severity : w), "info");
+  const top = findings.find((f) => f.severity === worst && worst !== "info");
+  return {
+    schema: 1,
+    engineVersion: env.caps.engineVersion,
+    baseBuildId: env.base?.baseBuildId ?? null,
+    jar: { fileName, sha256, bytes: bytes.length },
+    mod: jar?.mod
+      ? { id: jar.mod.id, version: jar.mod.version, name: jar.mod.name, environment: jar.mod.environment, loader: jar.loader }
+      : null,
+    verdict: VERDICT_OF[worst],
+    summary: top ? top.message : "No problems found by static scan.",
+    findings,
+    mixins: { configs: ctx.mixinConfigs, classes: ctx.mixinClasses, byKind: ctx.byKind },
+    census: ctx.census,
+    missingSymbols: [...ctx.missing].sort(),
+    timingMs: Math.round(performance.now() - t0),
+  };
+}
+
+class Ctx {
+  findings: Finding[] = [];
+  census: CensusRecord[] = [];
+  missing = new Set<string>();
+  byKind: Record<string, number> = {};
+  mixinConfigs = 0;
+  mixinClasses = 0;
+  private seen = new Set<string>();
+
+  /** Dedupe identical rule+class pairs so one bad class doesn't produce 500 rows. */
+  add(f: Finding): void {
+    const key = `${f.rule}|${f.where?.jar}|${f.where?.cls}|${f.message}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    this.findings.push(f);
+  }
+  sorted(): Finding[] {
+    return [...this.findings].sort((a, b) => RANK[b.severity] - RANK[a.severity] || a.rule.localeCompare(b.rule));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+
+async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
+  const J = jar.fileName;
+
+  // --- metadata rules
+  if (jar.loader !== "fabric") {
+    const alt = jar.loader === "unknown" ? "Use a Fabric build of this mod." : `This is a ${jar.loader} mod. Look for a Fabric build.`;
+    ctx.add({ rule: "NOT_FABRIC", severity: "unsupported", message: `not a Fabric mod (${jar.loader})`, where: { jar: J }, alternative: alt });
+    return;
+  }
+  const mod = jar.mod!;
+  if (mod.environment === "server") {
+    ctx.add({ rule: "SERVER_ONLY", severity: "unsupported", message: "server-only mod: nothing runs in the client", where: { jar: J } });
+  }
+
+  const nestedIds = new Map<string, string>();
+  for (const n of jar.nested) if (n.mod) nestedIds.set(n.mod.id, n.mod.version);
+
+  for (const [dep, preds] of Object.entries(mod.depends)) {
+    if (dep === "minecraft") {
+      const ok = satisfies(env.minecraftVersion, preds);
+      if (ok === false) {
+        ctx.add({
+          rule: "MC_VERSION",
+          severity: "unsupported",
+          message: `needs Minecraft ${preds.join(" or ")}, this client is ${env.minecraftVersion}`,
+          where: { jar: J },
+          alternative: `Download the ${env.minecraftVersion} version of this mod.`,
+        });
+      } else if (ok === null) {
+        ctx.add({ rule: "MC_VERSION_UNKNOWN", severity: "info", message: `could not evaluate minecraft "${preds.join(" | ")}"`, where: { jar: J } });
+      }
+      continue;
+    }
+    const have = env.providedMods.get(dep) ?? nestedIds.get(dep);
+    if (have === undefined) {
+      ctx.add({
+        rule: "MISSING_DEPENDENCY",
+        severity: "catalog",
+        message: `requires mod "${dep}" which this client does not provide`,
+        where: { jar: J },
+        alternative: `Install "${dep}" too, or request it for the catalog.`,
+      });
+    } else if (satisfies(have, preds) === false && dep !== "java") {
+      ctx.add({ rule: "DEPENDENCY_VERSION", severity: "limit", message: `wants ${dep} ${preds.join(" or ")}, have ${have}`, where: { jar: J } });
+    }
+  }
+
+  for (const [key, list] of Object.entries(mod.entrypoints)) {
+    for (const ep of list) {
+      if (!env.caps.languageAdapters.has(ep.adapter)) {
+        ctx.add({ rule: "LANGUAGE_ADAPTER", severity: "catalog", message: `entrypoint "${key}" uses the ${ep.adapter} language adapter`, where: { jar: J } });
+      }
+    }
+  }
+
+  if (mod.accessWidener && !env.caps.accessWideners) {
+    ctx.add({ rule: "ACCESS_WIDENER", severity: "catalog", message: "uses an access widener (not supported by the live engine yet)", where: { jar: J, entry: mod.accessWidener } });
+  }
+
+  for (const p of jar.problems) {
+    ctx.add({ rule: "JAR_PROBLEM", severity: "limit", message: `${p.entry}: ${p.code}: ${p.message}`, where: { jar: J, entry: p.entry } });
+  }
+
+  // --- resources
+  for (const r of jar.resources) {
+    if (/\.(dll|so|dylib|jnilib)$/i.test(r)) {
+      ctx.add({ rule: "NATIVE_RESOURCE", severity: "limit", message: `bundles a native library (${r})`, where: { jar: J, entry: r } });
+    }
+    if (r.startsWith("META-INF/services/")) {
+      ctx.add({ rule: "SERVICE_FILE", severity: "limit", message: `declares a Java service (${r.slice(18)})`, where: { jar: J, entry: r } });
+    }
+  }
+
+  // --- mixins
+  const mixinEntries = new Set<string>();
+  for (const cfg of jar.mixinConfigs) {
+    ctx.mixinConfigs++;
+    if (cfg.plugin && !env.caps.mixinPlugins) {
+      ctx.add({ rule: "MIXIN_PLUGIN", severity: "catalog", message: `mixin config ${cfg.file} runs a config plugin (${cfg.plugin})`, where: { jar: J, entry: cfg.file } });
+    }
+    for (const simple of clientMixins(cfg)) mixinEntries.add(mixinClassEntry(cfg, simple));
+  }
+
+  // --- classes
+  for (const entry of jar.classEntries) {
+    let cf: ClassFile;
+    try {
+      cf = await jar.loadClass(entry);
+    } catch (err) {
+      if (!(err instanceof FormatError)) throw err;
+      ctx.add({ rule: "CLASS_UNREADABLE", severity: "unsupported", message: `${entry}: ${err.message}`, where: { jar: J, entry } });
+      continue;
+    }
+    checkApis(cf, J, ctx);
+    if (mixinEntries.has(entry)) {
+      const mx = readMixin(cf);
+      if (!mx) {
+        ctx.add({ rule: "MIXIN_NOT_ANNOTATED", severity: "limit", message: `${cf.name} is listed as a mixin but has no @Mixin`, where: { jar: J, cls: cf.name } });
+        continue;
+      }
+      ctx.mixinClasses++;
+      checkMixin(mx, mod.id, J, env, ctx);
+    }
+  }
+  for (const e of mixinEntries) {
+    if (!jar.zip.has(e)) ctx.add({ rule: "MIXIN_CLASS_MISSING", severity: "limit", message: `mixin class ${e} listed but not in jar`, where: { jar: J, entry: e } });
+  }
+
+  for (const n of jar.nested) await scanJar(n, env, ctx);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx: Ctx): void {
+  const caps = env.caps;
+  const where = { jar: J, cls: mx.className };
+  ctx.census.push(...censusRecords(modId, mx));
+
+  for (const t of mx.targets) {
+    const isGame = t.startsWith("net/minecraft/") || t.startsWith("com/mojang/");
+    if (!isGame) {
+      ctx.add({ rule: "MIXIN_FOREIGN_TARGET", severity: "limit", message: `mixes into ${t}, which is not Minecraft (another mod or library)`, where });
+      continue;
+    }
+    if (env.base && !env.base.classes.has(t)) {
+      ctx.add({
+        rule: "MIXIN_TARGET_MISSING",
+        severity: mx.pseudo ? "info" : "catalog",
+        message: `target class ${t} is not in the base build`,
+        where,
+      });
+      ctx.missing.add(t);
+    }
+  }
+
+  for (const inj of mx.injectors) {
+    ctx.byKind[inj.kind] = (ctx.byKind[inj.kind] ?? 0) + 1;
+    const member = `${inj.handler.name}${inj.handler.desc}`;
+    if (!caps.injectors.has(inj.kind)) {
+      ctx.add({ rule: "MIXIN_KIND", severity: "catalog", message: `uses @${inj.annotation}, not supported live yet`, where: { ...where, member } });
+      continue;
+    }
+    if (inj.kind === "inject") {
+      for (const at of inj.at) {
+        if (!caps.injectPoints.has(at.value)) {
+          ctx.add({ rule: "INJECT_POINT", severity: "catalog", message: `@Inject at ${at.value} is not supported live yet`, where: { ...where, member } });
+        }
+      }
+    }
+    for (const n of inj.notes) ctx.add({ rule: "MIXIN_FEATURE", severity: "limit", message: `@${inj.annotation} ${n}`, where: { ...where, member } });
+    for (const sel of inj.methods) {
+      if (sel.wildcard) ctx.add({ rule: "MIXIN_WILDCARD", severity: "info", message: `wildcard target "${sel.raw}"`, where: { ...where, member } });
+      if (!env.base || sel.wildcard || !sel.desc) continue;
+      for (const t of mx.targets) {
+        const members = env.base.classes.get(t);
+        const key = inj.kind === "accessor" ? null : `${sel.name}${sel.desc}`;
+        if (members && key && !members.has(key)) {
+          ctx.add({ rule: "MIXIN_METHOD_MISSING", severity: "catalog", message: `target method ${t}.${key} is not in the base build`, where: { ...where, member } });
+          ctx.missing.add(`${t}.${key}`);
+        }
+      }
+    }
+  }
+
+  if (mx.addedFields.length && !caps.addedFields) {
+    ctx.add({ rule: "MIXIN_ADDS_FIELDS", severity: "catalog", message: `adds ${mx.addedFields.length} field(s) to the target`, where });
+  }
+  if (mx.addedMethods.length && !caps.addedMethods) {
+    ctx.add({ rule: "MIXIN_ADDS_METHODS", severity: "catalog", message: `adds ${mx.addedMethods.length} method(s) to the target`, where });
+  }
+  if (mx.addedInterfaces.length && !mx.isInterface && !caps.addedInterfaces) {
+    ctx.add({ rule: "MIXIN_ADDS_INTERFACES", severity: "catalog", message: `makes the target implement ${mx.addedInterfaces.join(", ")}`, where });
+  }
+  if (mx.unknownAnnotations.length) {
+    ctx.add({ rule: "MIXIN_UNKNOWN_ANNOTATION", severity: "limit", message: `unrecognized mixin annotations: ${[...new Set(mx.unknownAnnotations)].join(", ")}`, where });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// API usage rules. Matched against the constant pool, so they catch every reference in the class.
+
+interface ApiRule {
+  rule: string;
+  severity: Severity;
+  /** Matches a referenced class (internal name). */
+  cls?: (c: string) => boolean;
+  /** Matches a referenced member. */
+  member?: (owner: string, name: string) => boolean;
+  message: string;
+  alternative?: string;
+}
+
+const startsWithAny = (...p: string[]) => (c: string) => p.some((x) => c.startsWith(x));
+
+export const API_RULES: ApiRule[] = [
+  { rule: "NATIVE_LOAD", severity: "unsupported", member: (o, n) => (o === "java/lang/System" || o === "java/lang/Runtime") && (n === "loadLibrary" || n === "load"), message: "loads a native library", alternative: "Needs a browser replacement for the native code (see Substitute Card)." },
+  { rule: "NATIVE_BRIDGE", severity: "unsupported", cls: startsWithAny("com/sun/jna/", "jnr/", "java/lang/foreign/"), message: "calls native code through JNA/JNR/FFM" },
+  { rule: "PROCESS_EXEC", severity: "unsupported", cls: (c) => c === "java/lang/ProcessBuilder", member: (o, n) => o === "java/lang/Runtime" && n === "exec", message: "starts operating-system processes" },
+  { rule: "CLASS_DEFINITION", severity: "unsupported", member: (o, n) => (n === "defineClass" || n === "defineHiddenClass") && (o.startsWith("java/lang/") || o.endsWith("ClassLoader")), message: "defines classes at runtime" },
+  { rule: "INSTRUMENTATION", severity: "unsupported", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "uses JVM instrumentation/attach" },
+  { rule: "VULKAN", severity: "unsupported", cls: startsWithAny("org/lwjgl/vulkan/"), message: "calls Vulkan directly (no browser equivalent)", alternative: "WebGPU port or a catalog substitute." },
+  { rule: "UNSAFE", severity: "catalog", cls: startsWithAny("sun/misc/Unsafe", "jdk/internal/"), message: "uses JVM internals (Unsafe / jdk.internal)" },
+  { rule: "DIRECT_LWJGL", severity: "limit", cls: (c) => c.startsWith("org/lwjgl/") && !c.startsWith("org/lwjgl/vulkan/"), message: "calls LWJGL directly; needs the GL/input shim" },
+  { rule: "REFLECTION", severity: "limit", member: (o, n) => (o === "java/lang/Class" && (n === "forName" || n.startsWith("getDeclared") || n === "getMethod" || n === "getField")) || (o === "java/lang/reflect/Method" && n === "invoke") || (o === "java/lang/reflect/Field" && (n.startsWith("get") || n.startsWith("set"))) || (o === "java/lang/invoke/MethodHandles$Lookup" && n.startsWith("find")), message: "uses reflection; may fail where the base build has no metadata" },
+  { rule: "SERVICE_LOADER", severity: "limit", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader" },
+  { rule: "THREADS", severity: "limit", member: (o, n) => (o === "java/lang/Thread" && (n === "start" || n === "startVirtualThread" || n === "ofPlatform" || n === "ofVirtual")) || (o === "java/util/concurrent/Executors" && n.startsWith("new")) || (o === "java/util/concurrent/CompletableFuture" && n.endsWith("Async")), message: "starts threads or async tasks" },
+  { rule: "NETWORK", severity: "limit", cls: startsWithAny("java/net/Socket", "java/net/ServerSocket", "java/net/DatagramSocket", "java/net/http/", "java/nio/channels/SocketChannel", "java/net/HttpURLConnection"), member: (o, n) => o === "java/net/URL" && (n === "openConnection" || n === "openStream"), message: "makes its own network connections; these are blocked" },
+  { rule: "DESKTOP_UI", severity: "limit", cls: startsWithAny("java/awt/", "javax/swing/", "javafx/"), message: "uses desktop UI classes (AWT/Swing/JavaFX)" },
+  { rule: "SYSTEM_EXIT", severity: "limit", member: (o, n) => (o === "java/lang/System" || o === "java/lang/Runtime") && (n === "exit" || n === "halt"), message: "can call System.exit (will be blocked)" },
+  { rule: "FILE_IO", severity: "info", cls: startsWithAny("java/io/File", "java/nio/file/"), message: "reads or writes files (served from the virtual mod storage)" },
+];
+
+const KNOWN_BOOTSTRAPS = new Set([
+  "java/lang/invoke/LambdaMetafactory",
+  "java/lang/invoke/StringConcatFactory",
+  "java/lang/runtime/ObjectMethods",
+  "java/lang/runtime/SwitchBootstraps",
+]);
+
+function checkApis(cf: ClassFile, J: string, ctx: Ctx): void {
+  const where = { jar: J, cls: cf.name };
+  for (const m of cf.methods) {
+    if (m.access & 0x0100) {
+      ctx.add({ rule: "NATIVE_METHOD", severity: "unsupported", message: `declares native method ${m.name}`, where: { ...where, member: m.name + m.desc } });
+      ctx.missing.add(`${cf.name}.${m.name}${m.desc}`);
+    }
+  }
+  for (const rule of API_RULES) {
+    let hit: string | null = null;
+    if (rule.cls) for (const c of cf.cpClasses) if (rule.cls(c)) { hit = c; break; }
+    if (!hit && rule.member) for (const r of cf.cpMembers) if (rule.member(r.owner, r.name)) { hit = `${r.owner}.${r.name}`; break; }
+    if (hit) {
+      ctx.add({ rule: rule.rule, severity: rule.severity, message: `${rule.message} (${hit})`, where, alternative: rule.alternative });
+      if (rule.severity === "unsupported") ctx.missing.add(hit);
+    }
+  }
+  for (const b of cf.bootstrapMethods) {
+    const owner = b.method?.owner ?? "?";
+    if (!KNOWN_BOOTSTRAPS.has(owner)) {
+      ctx.add({ rule: "INDY_BOOTSTRAP", severity: "limit", message: `uses invokedynamic bootstrap ${owner}.${b.method?.name}`, where });
+    }
+  }
+}
