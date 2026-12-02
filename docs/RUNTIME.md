@@ -74,13 +74,16 @@ Full tables are on the `census-results` branch. Assumes Fabric API and every cen
 
 | Engine level | Live-capable mods | % of downloads | Hooks to cover all of them |
 |---|---|---|---|
-| v0.2 (this engine) | 26 | 12.1% | 27 |
-| + mixin config plugins | 30 | 15.1% | 39 |
-| + every mixin kind via call-site hooks | 104 | 46.7% | 1,932 (800 hooks → 91 mods, 40.2%) |
+| v0.2 | 26 | 12.1% | 27 |
+| **v0.3 (now): call sites, constants, HEAD args, whole methods** | **48** | **18.9%** | **233** (100 hooks → 42 mods; 200 → 47) |
+| + mixin config plugins | 61 | 26.3% | 518 |
+| + every remaining `@At` (FIELD, NEW, STORE/LOAD locals, ...) | 104 | 46.7% | 1,932 (800 hooks → 91 mods, 40.2%) |
 
 Still blocked at the last level: mods depending on mods outside the census (43; the only blocker for 21), mods subclassing game classes via `extendable` access wideners (34; only blocker for 22), `Unsafe` (21), process exec (18), native code (~25 across rules), runtime class definition (8), Vulkan (5).
 
 The first census also found scanner bugs, now fixed: 4 top mods were wrongly rejected over raw newlines in `fabric.mod.json`, and resource-only jars scored WORKS (now `RESOURCES`, limit).
+
+Next levers by data: mixin config plugins (+13 mods), then the remaining `@At` positions (+43 mods). Outside the engine: external dependencies (43 mods) and subclassing game classes (34).
 
 ## Next
 
