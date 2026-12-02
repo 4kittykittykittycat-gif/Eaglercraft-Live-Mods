@@ -23,6 +23,7 @@ export const HOOKS = `${GEN_PKG}/Hooks`;
 
 const ACC_PUBLIC = 0x0001, ACC_PRIVATE = 0x0002, ACC_PROTECTED = 0x0004, ACC_STATIC = 0x0008, ACC_FINAL = 0x0010;
 const ACC_SYNCHRONIZED = 0x0020, ACC_NATIVE = 0x0100, ACC_ABSTRACT = 0x0400;
+const ACC_BRIDGE_SYNTH = 0x0040 | 0x1000; // compiler bridge methods / synthetic members
 const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLIC;
 
 export interface GenOptions {
@@ -64,6 +65,9 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     if (ids.has(h.id)) throw new FormatError("HOOKGEN", `duplicate hook id ${h.id}`);
     ids.add(h.id);
   }
+  // Name-only declarations ("tick" instead of "tick()V") are resolved against the real classes, so a
+  // hook list can be written before anyone has the exact descriptors. Ambiguity is an error, never a guess.
+  decl = { ...decl, hooks: decl.hooks.map((h) => resolveHookDecl(h, cls, report)) };
 
   // Group hooks by method.
   const byMethod = new Map<string, HookDecl[]>();
@@ -150,7 +154,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const c = cls(owner);
     c.access = toPublic(c.access);
     touched.add(owner);
-    for (const key of members) {
+    for (const key of expandMembers(c, owner, members, report)) {
       const isMethod = key.includes("(");
       const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
       const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
@@ -174,7 +178,11 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
 
   const classes = new Map(input);
   for (const name of touched) classes.set(name, parsed.get(name)!.write());
-  const table: HookTable = { ...decl, hooks: resolved.sort((a, b) => a.id - b.id) };
+  // Every hooked class is a valid mixin target, even with no bridge members.
+  const tableClasses: Record<string, string[]> = {};
+  for (const [owner, members] of Object.entries(decl.classes)) tableClasses[owner] = input.has(owner) ? expandMembers(cls(owner), owner, members, []) : members;
+  for (const h of resolved) tableClasses[h.owner] ??= [];
+  const table: HookTable = { ...decl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };
   const maxId = Math.max(-1, ...decl.hooks.map((h) => h.id));
   let entry: GenEntry | undefined;
   if (opts.entry) {
@@ -188,6 +196,60 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
 }
 
 // ---------------------------------------------------------------------------------------------
+
+/** Fills in a missing descriptor of a hooked method (and of an INVOKE target) from the class itself. */
+function resolveHookDecl(h: HookDecl, cls: (n: string) => RawClass, report: string[]): HookDecl {
+  const out = { ...h };
+  const c = cls(h.owner);
+  if (!h.method.includes("(")) {
+    const all = c.methods.map((m) => ({ name: c.memberName(m), desc: c.memberDesc(m), access: m.access })).filter((m) => m.name === h.method && !(m.access & ACC_BRIDGE_SYNTH));
+    if (all.length !== 1) {
+      const names = [...new Set(c.methods.map((m) => c.memberName(m)))].sort().join(", ");
+      throw new FormatError("HOOKGEN", all.length ? `${h.owner}.${h.method}: ${all.length} overloads (${all.map((m) => m.desc).join(" | ")}); give the descriptor` : `${h.owner}.${h.method}: no such method; methods: ${names}`);
+    }
+    out.method = `${h.method}${all[0].desc}`;
+    report.push(`resolved hook ${h.id}: ${h.owner}.${out.method}`);
+  }
+  if (h.at === "INVOKE" && h.target && !h.target.includes("(")) {
+    // "Lowner;name": take the descriptor from the calls of that name inside the hooked method.
+    const semi = h.target.indexOf(";");
+    const towner = h.target.slice(1, semi), tname = h.target.slice(semi + 1);
+    const name = out.method.slice(0, out.method.indexOf("(")), desc = out.method.slice(out.method.indexOf("("));
+    const m = c.findMethod(name, desc);
+    if (!m) throw new FormatError("HOOKGEN", `${h.owner}.${out.method}: method not found`);
+    const code = readCode(m.attrs.find((a) => a.name === "Code")!.data, (r) => c.readAttrs(r));
+    const descs = new Set<string>();
+    for (const pc of instructions(code.code)) {
+      const op = code.code[pc];
+      if (op < 0xb6 || op > 0xb9) continue;
+      const ref = c.cp.memberRef((code.code[pc + 1] << 8) | code.code[pc + 2]);
+      if (ref.owner === towner && ref.name === tname) descs.add(ref.desc);
+    }
+    if (descs.size !== 1) throw new FormatError("HOOKGEN", `hook ${h.id}: ${descs.size} different calls to ${towner}.${tname} in ${h.owner}.${out.method} (${[...descs].join(" | ")}); give the descriptor`);
+    out.target = `L${towner};${tname}${[...descs][0]}`;
+    report.push(`resolved hook ${h.id} target: ${out.target}`);
+  }
+  return out;
+}
+
+/** Bridge entries may be bare names: "font" or "drawString" expands to the field and every overload of that name. */
+function expandMembers(c: RawClass, owner: string, members: string[], report: string[]): string[] {
+  const out: string[] = [];
+  for (const key of members) {
+    if (key.includes("(") || key.includes(":")) {
+      out.push(key);
+      continue;
+    }
+    const found = [
+      ...c.methods.filter((m) => c.memberName(m) === key && !(m.access & ACC_BRIDGE_SYNTH)).map((m) => `${key}${c.memberDesc(m)}`),
+      ...c.fields.filter((f) => c.memberName(f) === key).map((f) => `${key}:${c.memberDesc(f)}`),
+    ];
+    if (!found.length) throw new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`);
+    report.push(`bridge ${owner}.${key} -> ${found.join(", ")}`);
+    out.push(...found);
+  }
+  return [...new Set(out)];
+}
 
 function invokestatic(c: RawClass, owner: string, name: string, desc: string): Uint8Array {
   const idx = c.cp.addMethodRef(owner, name, desc);

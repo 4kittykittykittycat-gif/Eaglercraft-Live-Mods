@@ -18,6 +18,9 @@ src/runtime/             live engine (C2)
   runtime.ts             ModRuntime: load jar -> bind mixins to hooks -> fire; strikes, frame budget, safe mode
   hooktable.ts handles.ts hook table format, handle-based bridge and hook glue
 src/hookgen/             build-time hook generator: class rewriter + generated Java glue (tools/hookgen.ts)
+src/web/                 page runtime: loads jars into a running client, drag-and-drop panel (tools/web-inject.mjs)
+mods/                    our own test mods for the real 26.2 game (tools/build_mods.py)
+tools/real/              real 26.2 client pipeline: inputs, kit, Gradle hook step, in-game test
 spikes/wasm-hooks/       toy game: vanilla Java -> hookgen -> TeaVM Wasm-GC, same game in JS, shared scenario
 tools/scan.ts            scan a folder of jars
 tools/census/            download top Modrinth mods, scan them, compute the hook set cover
@@ -31,7 +34,7 @@ test/                    node:test suites; fixture jars compiled with javac from
 Node 22+ and a JDK 21+ (`javac`/`java` for the bytecode tests). `npm install` once.
 
 ```
-npm test                       # 51 tests: parser, scanner, interpreter vs real JVM, class rewriter + hookgen on the JVM, live runtime scenario (55 checks)
+npm test                       # 55 tests: parser, scanner, interpreter vs real JVM, class rewriter + hookgen on the JVM, live runtime scenario (55 checks)
 npm run typecheck
 npm run scan -- ./jars ./out   # verdicts for a folder of jars
 npm run fixtures               # rebuild test jars + JVM reference output (needs a JDK 21)
@@ -43,7 +46,8 @@ The Wasm spike and the census run in GitHub Actions and publish their results to
 | Workflow | Publishes to | What |
 |---|---|---|
 | `ci` | — | typecheck + tests on every push |
-| `wasm-spike` | `spike-results` | vanilla toy game → hookgen → TeaVM, runs the live-mod scenario on it, measures hook cost; publishes the generated Java too |
+| `wasm-spike` | `spike-results` | vanilla toy game → hookgen → TeaVM, runs the live-mod scenario on it (exports and self-installed functions), then in headless Chromium with the page runtime |
+| `real-client` | `real-results` | real 26.2 client from o_xer's kit with generated hooks, our test mods loaded live in headless Chromium (text report + small images only) |
 | `census` | `census-results` | top 200 client-side Fabric 26.2 mods from Modrinth → verdicts, blocker stats, roadmap, hook set cover (reports only, never jars) |
 
 ## Key results so far

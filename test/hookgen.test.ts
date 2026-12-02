@@ -59,3 +59,29 @@ test("hookgen refuses what it can't hook safely", { skip: !java && "no java on P
   assert.throws(() => one({ at: "CONSTANT", constant: { int: 42 } }), /constant .* not found/);
   assert.throws(() => generateHooks(classes, { ...decl, hooks: [decl.hooks[0], { ...decl.hooks[1], id: 0 }] }, { backend: "jvm" }), /duplicate hook id/);
 });
+
+test("hookgen resolves name-only hooks, call targets and bridge members against the real classes", { skip: !java && "no java on PATH" }, () => {
+  const { classes } = compileToy();
+  const loose: HookTable = {
+    ...decl,
+    hooks: [
+      { id: 0, owner: "net/minecraft/client/Minecraft", method: "tick", at: "HEAD", cancellable: true },
+      { id: 1, owner: "net/minecraft/client/gui/Gui", method: "renderTitle", at: "INVOKE", target: "Lnet/minecraft/client/gui/GuiGraphics;drawString", ordinal: 0 },
+    ],
+    classes: { "net/minecraft/client/Minecraft": ["getInstance", "fps"], "net/minecraft/client/gui/GuiGraphics": ["drawString"] },
+  };
+  const r = generateHooks(classes, loose, { backend: "teavm" });
+  assert.equal(r.table.hooks[0].method, "tick()V");
+  assert.equal(r.table.hooks[1].method, "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V");
+  assert.equal(r.table.hooks[1].target, "Lnet/minecraft/client/gui/GuiGraphics;drawString(Ljava/lang/String;III)V");
+  assert.ok(r.bridge.methods["net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;"]);
+  assert.ok(r.bridge.fields["net/minecraft/client/Minecraft.fps:I"]);
+  assert.ok(r.bridge.methods["net/minecraft/client/gui/GuiGraphics.drawString(Ljava/lang/String;III)V"]);
+  // Self-install: one @JSFunctor per signature shape, registered by name, then gameReady().
+  const install = r.sources.get("modlab/gen/Install.java")!;
+  assert.match(install, /@org\.teavm\.jso\.JSFunctor/);
+  assert.match(install, /reg\d+\("setHook", Exports::setHook\);/);
+  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /static \{\s+Install\.run\(\);/);
+  // Ambiguity is an error, not a guess.
+  assert.throws(() => generateHooks(classes, { ...decl, hooks: [{ id: 0, owner: "net/minecraft/client/Minecraft", method: "nope", at: "HEAD" }], classes: {} }, { backend: "teavm" }), /no such method; methods: .*getFps/);
+});

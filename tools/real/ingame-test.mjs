@@ -1,0 +1,141 @@
+// The first real test: the hooked 26.2 client in headless Chromium, our two test mods dropped in live.
+//
+//   node tools/real/ingame-test.mjs <web dir> <hookgen out dir> <mods dir> <out dir> [index.html] [--inline]
+//
+// Passes when: the game registers with the page runtime, both jars load as active, the tick mod logs
+// from inside Minecraft.tick, the title mod logs from inside TitleScreen.render, and the top-left
+// corner of the screen changes after the title mod loads.
+// Published evidence is deliberately small: a crop of the corner the mod draws in and 192 px thumbnails.
+import { chromium } from "playwright";
+import { createServer } from "node:http";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
+import { join, extname, resolve } from "node:path";
+
+const inline = process.argv.includes("--inline");
+const [webDir, hookedDir, modsDir, outDir, htmlName = "index.html"] = process.argv.slice(2).filter((a) => a !== "--inline");
+mkdirSync(outDir, { recursive: true });
+const T0 = Date.now();
+const secs = () => Math.round((Date.now() - T0) / 1000);
+execFileSync("node", [new URL("../web-inject.mjs", import.meta.url).pathname, webDir, hookedDir, htmlName, ...(inline ? ["--inline"] : [])], { stdio: "inherit" });
+
+const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css", ".png": "image/png" };
+const root = resolve(webDir);
+const server = createServer((req, res) => {
+  const p = resolve(root, "." + decodeURIComponent(new URL(req.url, "http://x").pathname));
+  const file = p.startsWith(root) && existsSync(p) && statSync(p).isDirectory() ? join(p, "index.html") : p;
+  if (!file.startsWith(root) || !existsSync(file)) return res.writeHead(404).end();
+  // Cross-origin isolation, in case the client uses SharedArrayBuffer / workers.
+  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" });
+  res.end(readFileSync(file));
+}).listen(0);
+const url = `http://127.0.0.1:${server.address().port}/${htmlName}`;
+
+const checks = [];
+const check = (name, ok, detail = "") => {
+  checks.push({ name, ok: !!ok, detail: String(detail).slice(0, 2000), at: secs() });
+  console.log(`  ${ok ? "ok  " : "FAIL"} [${secs()}s] ${name}${ok ? "" : ` -- ${String(detail).slice(0, 500)}`}`);
+};
+const lines = [];
+const browser = await chromium.launch({
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
+});
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+const page = await ctx.newPage();
+page.on("console", (m) => lines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
+page.on("pageerror", (e) => lines.push(`[${secs()}s] pageerror: ${e.message}`));
+page.on("crash", () => lines.push(`[${secs()}s] PAGE CRASHED`));
+
+const thumbs = [];
+async function thumb(label) {
+  try {
+    const png = await page.screenshot();
+    const t = await ctx.newPage();
+    await t.setContent(`<img id=i style="width:192px;display:block" src="data:image/png;base64,${png.toString("base64")}">`);
+    await t.waitForFunction(() => document.getElementById("i").complete);
+    const small = await t.locator("#i").screenshot();
+    await t.close();
+    const name = `thumb-${String(thumbs.length).padStart(2, "0")}-${label}.png`;
+    writeFileSync(join(outDir, name), small);
+    thumbs.push(name);
+  } catch (e) {
+    lines.push(`thumb failed: ${e.message}`);
+  }
+}
+const corner = () => page.screenshot({ clip: { x: 0, y: 0, width: 520, height: 40 } });
+async function diffCount(a, b) {
+  const t = await ctx.newPage();
+  const n = await t.evaluate(async ([a, b]) => {
+    const load = async (s) => { const i = new Image(); i.src = "data:image/png;base64," + s; await i.decode(); const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext("2d"); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+    const x = await load(a), y = await load(b);
+    let d = 0;
+    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 60) d++;
+    return d;
+  }, [a.toString("base64"), b.toString("base64")]);
+  await t.close();
+  return n;
+}
+const waitLog = async (re, ms) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (lines.some((l) => re.test(l))) return true;
+    await page.waitForTimeout(500);
+  }
+  return false;
+};
+
+let ok = false;
+try {
+  await page.goto(url, { waitUntil: "load", timeout: 120000 });
+  check("client page loads", true, url);
+  check("page runtime installed before the game", await page.evaluate(() => typeof window.modlab === "object"));
+  // Some builds wait for a click (audio / fullscreen). Click the middle a few times while waiting.
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i++) {
+    if (i % 6 === 0) await thumb(`wait${i * 5}s`);
+    if (i % 4 === 1) await page.mouse.click(640, 360).catch(() => {});
+    ready = await page.evaluate(() => window.modlab?.ready === true).catch(() => false);
+    if (!ready) await page.waitForTimeout(5000);
+  }
+  check("game registered with the page runtime (first hooked call ran)", ready, lines.filter((l) => /modlab|error|Error/.test(l)).slice(-15).join("\n"));
+  if (!ready) throw new Error("game never became ready");
+  await page.waitForTimeout(3000);
+  await thumb("ready");
+  const before = await corner();
+  writeFileSync(join(outDir, "corner-before.png"), before);
+
+  const load = (name) =>
+    page.evaluate(async ([name, b64]) => {
+      const info = await window.modlab.loadJar(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), name);
+      return { id: info.id, verdict: info.verdict, status: info.status, reason: info.reason, hooks: info.hooks };
+    }, [name, readFileSync(join(modsDir, name)).toString("base64")]);
+  const hello = await load("hello.jar");
+  check("hello.jar loads live: WORKS, active", hello.verdict === "WORKS" && hello.status === "active", JSON.stringify(hello));
+  check("tick mod runs inside Minecraft.tick", await waitLog(/\[hello\] client ticks: 40/, 120000), lines.filter((l) => l.includes("hello")).slice(-5).join("\n"));
+
+  let title = null;
+  if (existsSync(join(modsDir, "hello-title.jar"))) {
+    title = await load("hello-title.jar");
+    check("hello-title.jar loads live: active", title.status === "active", JSON.stringify(title));
+    check("title mod runs inside TitleScreen.render", await waitLog(/\[hello-title\] drew on the title screen/, 60000), lines.filter((l) => l.includes("hello-title")).slice(-5).join("\n"));
+    await page.waitForTimeout(2000);
+    const after = await corner();
+    writeFileSync(join(outDir, "corner-after.png"), after);
+    const changed = await diffCount(before, after);
+    check("the mod's text shows up on screen (top-left corner changed)", changed > 150, `${changed} pixels changed`);
+  } else check("hello-title.jar was built", false, "missing (compile failed against the real jar; see build log)");
+  await thumb("with-mods");
+  const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
+  check("no strikes after running", strikes.every((s) => s.split(":")[2] === "0"), strikes.join(" "));
+  ok = checks.every((c) => c.ok);
+} catch (e) {
+  check("in-game test finished", false, e.stack ?? e);
+  await thumb("error");
+} finally {
+  writeFileSync(join(outDir, "ingame.json"), JSON.stringify({ ok, seconds: secs(), checks, thumbs }, null, 2));
+  writeFileSync(join(outDir, "console.log"), lines.slice(-600).join("\n") + "\n");
+  await browser.close();
+  server.close();
+}
+console.log(`in-game test: ${ok ? "PASS" : "FAIL"} (${secs()}s)`);
+process.exit(ok ? 0 : 1);

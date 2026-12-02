@@ -63,10 +63,17 @@ async function loadTeaVM(runtimePath: string): Promise<(src: unknown, opts?: unk
 }
 
 /** GameApi over the hook-GENERATED build: bridge and originals come from hookgen's bridge.json / hooktable.json. */
-function wasmGame(x: Record<string, (...a: unknown[]) => unknown>, holder: { glue: HookGlue | null }, bridge: BridgeJson, table: HookTable): GameApi {
-  const fn = (name: string) => {
+function wasmGame(x: Record<string, (...a: unknown[]) => unknown>, holder: { glue: HookGlue | null }, bridge: BridgeJson, table: HookTable, installed?: Record<string, (...a: unknown[]) => unknown>): GameApi {
+  // Harness functions (frame, title, ...) are always exports; game functions come from the
+  // self-installed modlab.game when `installed` is given (the path real clients use).
+  const harness = (name: string) => {
     const f = x[name];
     if (typeof f !== "function") throw new Error(`export ${name} missing from the Wasm module`);
+    return f;
+  };
+  const fn = (name: string) => {
+    const f = installed ? installed[name] : x[name];
+    if (typeof f !== "function") throw new Error(`${installed ? "installed function" : "export"} ${name} missing`);
     return f;
   };
   const methods: BridgeSpec["methods"] = {};
@@ -76,18 +83,18 @@ function wasmGame(x: Record<string, (...a: unknown[]) => unknown>, holder: { glu
   const originals: Originals = {};
   for (const h of table.hooks) if (h.at === "INVOKE" || h.at === "METHOD") originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
   return {
-    name: "teavm-wasm-gc (hook-generated)",
+    name: installed ? "teavm-wasm-gc (hook-generated, self-installed functions)" : "teavm-wasm-gc (hook-generated)",
     bridgeSpec: { methods, fields },
     originals,
-    title: (xx) => void fn("title")(xx),
-    version: () => String(fn("version")()),
+    title: (xx) => void harness("title")(xx),
+    version: () => String(harness("version")()),
     attach: (glue) => void (holder.glue = glue),
     setHook: (id, on) => void fn("setHook")(id, on ? 1 : 0),
-    frame: (pt) => fn("frame")(pt) as number,
-    getFps: () => fn("getFps")() as number,
-    ticks: () => fn("ticks")() as number,
-    drainDraws: () => String(fn("drainDraws")()).split("\n").filter(Boolean),
-    bench: (mode, n) => fn("bench")(mode, n) as number,
+    frame: (pt) => harness("frame")(pt) as number,
+    getFps: () => harness("getFps")() as number,
+    ticks: () => harness("ticks")() as number,
+    drainDraws: () => String(harness("drainDraws")()).split("\n").filter(Boolean),
+    bench: (mode, n) => harness("bench")(mode, n) as number,
   };
 }
 
@@ -139,7 +146,22 @@ async function main(): Promise<boolean> {
 
   const wasm: ScenarioReport = await runScenario(wasmGame(teavm.exports, holder, bridge, table), table, jars, { bench: true });
   results.wasm = wasm;
-  return wasm.ok;
+
+  // Pass 2, a fresh instance: everything the runtime calls goes through the functions the build
+  // self-installs into globalThis.modlab.game (TeaVM @JSFunctor), as in the real client.
+  const ml = (globalThis as Record<string, unknown>).modlab as Record<string, unknown>;
+  ml.game = {};
+  let readyCalls = 0;
+  ml.gameReady = () => void readyCalls++;
+  const teavm2 = await load(new Uint8Array(readFileSync(wasmPath)));
+  teavm2.exports.setHook(0, 0); // first touch of Hooks -> Install.run()
+  const game2 = ml.game as Record<string, (...a: unknown[]) => unknown>;
+  results.installed = { functions: Object.keys(game2).sort(), readyCalls };
+  const viaInstall: ScenarioReport = await runScenario(wasmGame(teavm2.exports, holder, bridge, table, game2), table, jars, { bench: false });
+  viaInstall.checks.unshift({ name: "self-install registered functions and called gameReady once", ok: readyCalls === 1 && typeof game2.setHook === "function", detail: `ready=${readyCalls} fns=${Object.keys(game2).length}` });
+  viaInstall.ok = viaInstall.checks.every((c) => c.ok);
+  results.wasmInstalled = viaInstall;
+  return wasm.ok && viaInstall.ok;
 }
 
 let ok = false;
@@ -152,8 +174,11 @@ results.ok = ok;
 writeFileSync(join(outDir, "results.json"), JSON.stringify(results, null, 2));
 
 const w = results.wasm as ScenarioReport | undefined;
+const wi = results.wasmInstalled as ScenarioReport | undefined;
 console.log(`wasm scenario: ${ok ? "PASS" : "FAIL"}`);
 if (w) for (const c of w.checks) console.log(`  ${c.ok ? "ok  " : "FAIL"} ${c.name}${c.ok ? "" : ` -- ${c.detail}`}`);
+if (wi) console.log(`wasm scenario via self-installed functions: ${wi.ok ? "PASS" : "FAIL"} (${wi.checks.filter((c) => c.ok).length}/${wi.checks.length})`);
+if (wi) for (const c of wi.checks) if (!c.ok) console.log(`  FAIL ${c.name} -- ${c.detail}`);
 if (w?.bench) console.log("  wasm hook cost (ns/call):", w.bench);
 if ((results.js as ScenarioReport | undefined)?.bench) console.log("  js   hook cost (ns/call):", (results.js as ScenarioReport).bench);
 if (results.error) console.log(results.error);

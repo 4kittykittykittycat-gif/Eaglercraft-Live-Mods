@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "livemods_hello",
+  "version": "1.0.0",
+  "name": "Live Mods Hello",
+  "description": "First real-game test mod: counts client ticks and logs every 20th. Our own code (MIT).",
+  "environment": "client",
+  "entrypoints": { "client": ["livemods.hello.HelloMod"] },
+  "mixins": [{ "config": "livemods_hello.mixins.json", "environment": "client" }],
+  "depends": { "fabricloader": ">=0.19.0", "minecraft": "~26.2" }
+}

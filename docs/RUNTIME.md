@@ -49,6 +49,13 @@ Hookgen limits (v1):
 - Handles (`H`) are never freed, so every game object passed to JS stays alive. Fine for the toy, but it needs weak handles or per-frame scopes for real.
 - Hook cost with generated stubs (one CI run, noisy): ~1.4 ns per call when off (vs 0.6 ns unhooked); ~1.3 µs when on with nothing bound. The handle lookup (`IdentityHashMap`) is the first thing to optimize.
 
+## Page runtime and the real client
+
+- `src/web/page.ts` is the page side for any hook-generated client. It defines the hook entry points (`modlab.fire*`), waits for the game to register, then loads jars via `modlab.loadJar(bytes, name)` or drag-and-drop. Jars stay in the page; nothing is uploaded. `tools/web-inject.mjs` adds it to a built web folder (or inlines it into a single-file HTML with `--inline`).
+- **Self-install:** TeaVM builds made by hookgen register their game functions into `globalThis.modlab.game` (TeaVM `@JSFunctor`) the first time any hook site runs, then call `modlab.gameReady()`. So the page never has to find TeaVM's exports, whatever loader the client uses. The hook list must include something that runs early and often (we use `Minecraft.tick`), or the game never registers.
+- **Name-only declarations:** a hook may name a method without its descriptor (`"method": "tick"`), an INVOKE target may be `Lowner;name`, and a bridge entry may be a bare name (all overloads and the field). They are resolved against the real classes; ambiguity is an error.
+- **Real 26.2 pipeline** (`.github/workflows/real-client.yml`, `tools/real/`): fetch and verify inputs → create the patched project with o_xer's kit → Gradle init script hooks `:game` right after `compileJava` (`tools/real/livemods.init.gradle` → `hook-classes.sh`) → the kit's own link/package scripts → our test mods (`mods/`) compiled against the official jar → headless Chromium test (`tools/real/ingame-test.mjs`). Locally verified: the init script on a kit-shaped Gradle project (hooks in place, stays UP-TO-DATE), the mods through the page runtime, and the in-game harness against a fake client. Not yet verified: anything with the real kit or game.
+
 ## Pieces
 
 | File | What it does |

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "livemods_hello_title",
+  "version": "1.0.0",
+  "name": "Live Mods Title Text",
+  "description": "Second real-game test mod: draws a line of text on the title screen. Our own code (MIT).",
+  "environment": "client",
+  "mixins": [{ "config": "livemods_hello_title.mixins.json", "environment": "client" }],
+  "depends": { "fabricloader": ">=0.19.0", "minecraft": "~26.2" }
+}

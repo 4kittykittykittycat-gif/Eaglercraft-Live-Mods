@@ -5,6 +5,8 @@
  *
  * Writes <out>/classes (full classpath: every input class, hooked ones rewritten), <out>/src (generated
  * Java), <out>/hooktable.json (resolved, for the runtime and scanner), <out>/bridge.json, <out>/report.txt.
+ * With --in-place, only the changed classes are written, back into --classes, and <out>/classes is skipped
+ * (for real game builds with thousands of classes).
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -25,6 +27,7 @@ const decl = JSON.parse(readFileSync(arg("decl"), "utf8")) as HookTable;
 const out = arg("out");
 const backend = arg("backend", "teavm") as "teavm" | "jvm";
 const entry = arg("entry", "") || undefined;
+const inPlace = process.argv.includes("--in-place");
 
 const input = new Map<string, Uint8Array>();
 const walk = (d: string) => {
@@ -41,7 +44,15 @@ const write = (p: string, data: string | Uint8Array) => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, data);
 };
-for (const [name, bytes] of r.classes) write(join(out, "classes", `${name}.class`), bytes);
+let changed = 0;
+for (const [name, bytes] of r.classes) {
+  if (inPlace) {
+    if (bytes === input.get(name)) continue;
+    write(join(classesDir, `${name}.class`), bytes);
+    changed++;
+  } else write(join(out, "classes", `${name}.class`), bytes);
+}
+if (inPlace) r.report.push(`in place: ${changed} classes rewritten in ${classesDir}`);
 for (const [path, text] of r.sources) write(join(out, "src", path), text);
 write(join(out, "hooktable.json"), JSON.stringify(r.table, null, 2) + "\n");
 write(join(out, "bridge.json"), JSON.stringify(r.bridge, null, 2) + "\n");

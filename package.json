@@ -10,7 +10,8 @@
     "fixtures": "python3 test/build_fixtures.py",
     "scan": "tsx tools/scan.ts",
     "browser-check": "node tools/browser-check.mjs",
-    "spike": "npx tsx spikes/wasm-hooks/run-wasm.ts spikes/wasm-hooks/java/build spike-out"
+    "spike": "npx tsx spikes/wasm-hooks/run-wasm.ts spikes/wasm-hooks/java/build spike-out",
+    "web-inject": "node tools/web-inject.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -18,6 +19,8 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.23.12",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.63.0"
   }
 }

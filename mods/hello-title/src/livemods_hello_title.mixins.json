@@ -1,0 +1,1 @@
+{ "required": true, "package": "livemods.hellotitle.mixin", "compatibilityLevel": "JAVA_21", "client": ["TitleScreenMixin"], "injectors": { "defaultRequire": 1 } }

@@ -8,6 +8,7 @@ on:
       - "spikes/wasm-hooks/**"
       - "src/**"
       - "tools/hookgen.ts"
+      - "tools/web-inject.mjs"
       - "test/fixtures/jars/**"
       - ".github/workflows/spike-wasm.yml"
   workflow_dispatch:
@@ -62,6 +63,16 @@ jobs:
         shell: bash
         run: npx tsx spikes/wasm-hooks/run-wasm.ts spikes/wasm-hooks/java/build spike-out spikes/wasm-hooks/build/hooked 2>&1 | tee run.log
 
+      - name: Run the toy game in headless Chromium with the page runtime injected
+        id: browser
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          npx playwright install --with-deps chromium > /dev/null
+          node spikes/wasm-hooks/browser-run.mjs spikes/wasm-hooks/java/build/generated/teavm/wasm-gc spikes/wasm-hooks/build/hooked spike-out 2>&1 | tee browser.log
+
       - name: Publish results to the spike-results branch
         if: always()
         shell: bash
@@ -71,7 +82,7 @@ jobs:
           mkdir -p publish
           cp -f spike-out/results.json publish/ 2>/dev/null || echo '{"ok":false,"error":"scenario did not run"}' > publish/results.json
           tail -n 400 build.log > publish/build.log 2>/dev/null || true
-          cp -f run.log hookgen.log publish/ 2>/dev/null || true
+          cp -f run.log hookgen.log browser.log spike-out/browser.json publish/ 2>/dev/null || true
           mkdir -p publish/hooked && cp -rf spikes/wasm-hooks/build/hooked/src spikes/wasm-hooks/build/hooked/*.json spikes/wasm-hooks/build/hooked/report.txt publish/hooked/ 2>/dev/null || true
           find spikes/wasm-hooks/java/build -name '*wasm*' -exec ls -l {} \; > publish/build-files.txt 2>/dev/null || true
           {
@@ -81,6 +92,7 @@ jobs:
             echo "hookgen: ${{ steps.hookgen.outcome }}"
             echo "build: ${{ steps.build.outcome }}"
             echo "scenario: ${{ steps.run.outcome }}"
+            echo "browser: ${{ steps.browser.outcome }}"
             java -version 2>&1 | head -1
             node --version
           } > publish/STATUS.txt
@@ -92,5 +104,5 @@ jobs:
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" spike-results
 
       - name: Fail the job if the spike failed
-        if: steps.hookgen.outcome != 'success' || steps.build.outcome != 'success' || steps.run.outcome != 'success'
+        if: steps.hookgen.outcome != 'success' || steps.build.outcome != 'success' || steps.run.outcome != 'success' || steps.browser.outcome != 'success'
         run: exit 1
