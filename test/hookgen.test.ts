@@ -81,7 +81,10 @@ test("hookgen resolves name-only hooks, call targets and bridge members against 
   const install = r.sources.get("modlab/gen/Install.java")!;
   assert.match(install, /@org\.teavm\.jso\.JSFunctor/);
   assert.match(install, /reg\d+\("setHook", Exports::setHook\);/);
-  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /static \{\s+Install\.run\(\);/);
+  // Install runs from the first hook on a client-only class (the server build never reaches it).
+  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /static void install\(\) \{\s+installed = true;\s+Install\.run\(\);/);
+  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /m0\(net\.minecraft\.client\.Minecraft self\) \{\s+if \(!installed\) install\(\);/);
+  assert.doesNotMatch(r.sources.get("modlab/gen/Hooks.java")!, /static \{\s+Install\.run/);
   // Ambiguity is an error, not a guess.
   assert.throws(() => generateHooks(classes, { ...decl, hooks: [{ id: 0, owner: "net/minecraft/client/Minecraft", method: "nope", at: "HEAD" }], classes: {} }, { backend: "teavm" }), /no such method; methods: .*getFps/);
 });
@@ -192,4 +195,35 @@ test("hookgen INVOKE_STRING: the call site right after the given string constant
   const inj = (value: string, args: string[]) => ({ kind: "inject", at: [{ value, target: { raw: T, owner: "g/Prof", name: "push", desc: "(Ljava/lang/String;)V" }, args }], extra: {} }) as never;
   assert.deepEqual(matchHooks(r.table.hooks, "g/Prof", sel as never, inj("INVOKE_STRING", ["ldc=hud"]), (inj("INVOKE_STRING", ["ldc=hud"]) as { at: never[] }).at[0]).map((h) => h.id), [1]);
   assert.deepEqual(matchHooks(r.table.hooks, "g/Prof", sel as never, inj("INVOKE", []), (inj("INVOKE", []) as { at: never[] }).at[0]).map((h) => h.id), []);
+});
+
+test("hookgen Java hooks on shared classes go through slots: the server build never sees their target", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-slot-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "src/g/Repo.java"), 'package g; import java.util.*; public class Repo { public List<String> open() { return new ArrayList<>(List.of("vanilla")); } }');
+  put(join(dir, "src/net/minecraft/client/Main.java"), "package net.minecraft.client; public class Main { public void tick() {} }");
+  run("javac", ["--release", "21", "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "classes"), ".class")) classes.set(relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f)));
+  const d: HookTable = {
+    ...decl,
+    hooks: [{ id: 0, owner: "net/minecraft/client/Main", method: "tick", at: "HEAD" }],
+    classes: {},
+    javaHooks: [{ owner: "g/Repo", method: "open", at: "RETURN", call: "probe/Packs.add", modifyReturn: true }],
+  };
+  // TeaVM: Hooks refers to the target only through the slot; JavaSlots (filled by Install) names it.
+  const t = generateHooks(classes, d, { backend: "teavm" });
+  const hooksJava = t.sources.get("modlab/gen/Hooks.java")!;
+  assert.doesNotMatch(hooksJava, /probe\.Packs/);
+  assert.match(hooksJava, /public interface JH0 \{\s+java\.util\.List call\(g\.Repo self, java\.util\.List r\);/);
+  assert.match(t.sources.get("modlab/gen/JavaSlots.java")!, /Hooks\.jh0 = \(self, r\) -> probe\.Packs\.add\(self, r\);/);
+  assert.match(t.sources.get("modlab/gen/Install.java")!, /done = true;\s+JavaSlots\.fill\(\);/);
+  // JVM (no server build): the slots are filled at class init, and the hook replaces the value.
+  const r = generateHooks(classes, d, { backend: "jvm" });
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, src] of r.sources) put(join(dir, "gen", p), src);
+  put(join(dir, "gen/probe/Packs.java"), 'package probe; import java.util.*; public class Packs { public static List<String> add(g.Repo repo, List<String> packs) { List<String> out = new ArrayList<>(packs); out.add("livemods"); return out; } public static void main(String[] a) { System.out.println(new g.Repo().open()); } }');
+  run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
+  const out = execFileSync("java", ["-cp", [join(dir, "hooked"), join(dir, "genout")].join(":"), "probe.Packs"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.equal(out.trim(), "[vanilla, livemods]");
 });

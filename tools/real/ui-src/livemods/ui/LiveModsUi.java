@@ -71,6 +71,7 @@ public final class LiveModsUi {
     // Page callbacks run outside the game loop: queue them on it.
     Minecraft mc = Minecraft.getInstance();
     Js.registerOpen(() -> mc.execute(() -> open(lastMenu)));
+    ModResources.register();
     Js.registerOpenImport(() -> mc.execute(() -> mc.gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu)))));
   }
 

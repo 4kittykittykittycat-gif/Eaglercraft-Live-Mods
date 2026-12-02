@@ -150,6 +150,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let assets = new Map<string, Uint8Array>();
   let assetPaths: string[] = [];
   let assetSig = "";
+  /** Asset set the game's last resource load saw (ModResources asks for the count each load). */
+  let servedSig = "";
   const MAX_ASSET_BYTES = 96 * 1024 * 1024;
   const indexAssets = async (reload: boolean) => {
     const next = new Map<string, Uint8Array>();
@@ -235,7 +237,10 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const m: Modlab = {
     library,
     ui: {
-      resCount: () => assetPaths.length,
+      resCount: () => {
+        servedSig = assetSig;
+        return assetPaths.length;
+      },
       resPath: (i) => assetPaths[i] ?? "",
       resHas: (p) => assets.has(p),
       resBase64: (p) => base64(assets.get(p) ?? new Uint8Array()),
@@ -378,6 +383,22 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     takeCancel: () => need().takeCancel(),
     cancelValue: () => need().cancelValue(),
   };
+  // The game registers its reload function once its menu is up. The first resource load happens
+  // before the game's first client hook, so if saved mods have assets it hasn't seen, reload once.
+  let reloadFn: (() => void) | undefined;
+  Object.defineProperty(m.ui, "reloadResources", {
+    configurable: true,
+    enumerable: true,
+    get: () => reloadFn,
+    set: (f: (() => void) | undefined) => {
+      const first = !reloadFn;
+      reloadFn = f;
+      if (first && f && assetPaths.length && servedSig !== assetSig) {
+        log("assets: the first resource load ran before the game was ready; reloading with mod assets");
+        f();
+      }
+    },
+  });
   g.modlab = m;
   // Before the game's first resource load: make saved mods' assets available.
   void library.list().then(async (list) => {

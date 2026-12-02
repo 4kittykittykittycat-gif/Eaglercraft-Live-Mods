@@ -24,20 +24,25 @@ import net.minecraft.server.packs.resources.IoSupplier;
  * serving assets/ files of the saved, enabled mod jars held by the page (nothing is written to disk).
  */
 public final class ModResources implements PackResources {
-  private static boolean registered;
   private final PackLocationInfo location = new PackLocationInfo("livemods", Component.literal("Live Mods"), PackSource.BUILT_IN, Optional.empty());
 
-  /** Java hook, PackRepository.openAllSelected RETURN: the client's list gets the mods' assets on top. */
+  /**
+   * Java hook, PackRepository.openAllSelected RETURN: the client's list gets the mods' assets on top.
+   * PackRepository is shared with the integrated server: this runs through a slot only the client
+   * fills, from its first hook (so the very first resource load happens without it; see register).
+   */
   public static List<PackResources> addTo(PackRepository repo, List<PackResources> packs) {
     Minecraft mc = Minecraft.getInstance();
-    if (!registered) {
-      registered = true;
-      Js.registerReload(() -> mc.execute(() -> mc.reloadResourcePacks()));
-    }
-    if (repo != mc.getResourcePackRepository() || Js.resCount() == 0) return packs;
+    if (mc == null || repo != mc.getResourcePackRepository() || Js.resCount() == 0) return packs;
     List<PackResources> out = new ArrayList<>(packs);
     out.add(new ModResources());
     return out;
+  }
+
+  /** Lets the page reload resources (mods with assets changed, or the first load had none of them). */
+  static void register() {
+    Minecraft mc = Minecraft.getInstance();
+    Js.registerReload(() -> mc.execute(() -> mc.reloadResourcePacks()));
   }
 
   private static IoSupplier<InputStream> open(String path) {

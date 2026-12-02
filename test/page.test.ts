@@ -173,3 +173,17 @@ test("mod storage: config files mods write are saved on the device and there on 
   const files = await library.files();
   assert.equal(new TextDecoder().decode(files.get("/config/loadermod.json")), '{"starts": 2}');
 });
+
+test("mod assets: if the game's first resource load missed them, the game reloads once when its menu registers", async () => {
+  const { ModLibrary } = await import("../src/web/library.ts");
+  const library = new ModLibrary(false);
+  await library.add(jar("assets"), "assets.jar");
+  const g: Record<string, unknown> = {};
+  const m = installModlab({ table, bridge: fakeClient(new JsToyGame(), g).names, ui: false, library }, g);
+  for (let i = 0; i < 50 && !m.events.some((e) => e.startsWith("assets:")); i++) await new Promise((r) => setTimeout(r, 5));
+  let reloads = 0;
+  m.ui.reloadResources = () => void reloads++; // no resource load has asked for the assets yet
+  assert.equal(reloads, 1);
+  m.ui.reloadResources = () => void reloads++; // registering again (title screen re-init) doesn't
+  assert.equal(reloads, 1);
+});
