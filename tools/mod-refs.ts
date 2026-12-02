@@ -13,6 +13,7 @@ import { openJar, type Jar } from "../src/jar.ts";
 import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
 import { CAPS_LIVE, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
+import { checkBlocked } from "../src/runtime/classlib.ts";
 
 const args = process.argv.slice(2);
 const jsonAt = args.indexOf("--json");
@@ -38,9 +39,41 @@ interface ModRefs {
   hooks: string[];
   verdict: string;
   summary: string;
+  jdkMissing: string[];
 }
 
-async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string> }): Promise<void> {
+/**
+ * Heuristic coverage check: a java.* call counts as covered when its "name(desc)" appears in the
+ * runtime's class library sources (virtual methods are dispatched by receiver kind, so the owner
+ * isn't part of the key), or its "owner.name(desc)" does (statics).
+ */
+const LIB_SRC = ["../src/runtime/classlib.ts", "../src/runtime/vfs.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+function jdkCovered(key: string): boolean {
+  const dot = key.indexOf(".");
+  const owner = key.slice(0, dot);
+  const member = key.slice(dot + 1);
+  const name0 = member.slice(0, member.indexOf("("));
+  // Blocked members are the scanner's business (SECURITY rules), not a coverage gap.
+  try {
+    checkBlocked(owner, name0);
+  } catch {
+    return true;
+  }
+  // Generic paths: functional interfaces (lambdas, or mod classes implementing them), exception and
+  // base-class constructors, PrintStream printing, StringBuilder by name.
+  if (/^java\/util\/function\/|^java\/lang\/Runnable$|^java\/util\/Comparator$|^java\/util\/concurrent\/Callable$/.test(owner) && !member.startsWith("<init>")) return true;
+  if (member.startsWith("<init>") && (/(Exception|Error|Throwable)$/.test(owner) || ["java/lang/Object", "java/lang/Enum", "java/lang/Record"].includes(owner))) return true;
+  if (owner === "java/io/PrintStream" && /^print(ln)?$/.test(name0)) return true;
+  if (owner === "java/lang/StringBuilder" && LIB_SRC.includes(`"${name0}`)) return true;
+  if (LIB_SRC.includes(`name === "${name0}"`) && LIB_SRC.includes(`"${owner}"`)) return true;
+  if (member.startsWith("<init>")) {
+    return LIB_SRC.includes(`"${key.slice(0, dot)}${member.slice(6)}"`) || LIB_SRC.includes(`${key.slice(0, dot)}${member.slice(6)}`);
+  }
+  const name = member.slice(0, member.indexOf("("));
+  return LIB_SRC.includes(`"${member}"`) || LIB_SRC.includes(`${key}`) || LIB_SRC.includes(`case "${name}":`) || (/^(equals|hashCode|toString|getClass)\(/.test(member));
+}
+
+async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string>; jdk: Set<string> }): Promise<void> {
   for (const entry of jar.classEntries) {
     let cf: ClassFile;
     try {
@@ -60,6 +93,7 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
           if (isGame(r.owner)) (r.op === "invoke" ? acc.methods : acc.fields).add(key);
           else if (r.owner.startsWith("net/fabricmc/fabric/api/")) acc.fabric.add(key);
           else if (/^org\/lwjgl\/|^net\/fabricmc\/loader\//.test(r.owner)) acc.libs.add(key);
+          else if (/^java\//.test(r.owner) && r.op === "invoke") acc.jdk.add(key);
         } else if (r.op === "class" && isGame(r.cls)) acc.classes.add(r.cls);
       }
     }
@@ -70,15 +104,25 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
 // Installed: what the page provides (loader, Fabric API live edition) plus every mod in this set.
 const provided = new Map<string, string>([["fabricloader", "0.19.3"], ["java", "25"], ["minecraft", "26.2"], ...Object.entries(FABRIC_PROVIDED)]);
 for (const f of files) {
-  const j = await openJar(new Uint8Array(readFileSync(f)), basename(f));
-  for (const x of [j, ...j.nested]) if (x.mod) provided.set(x.mod.id, x.mod.version);
+  try {
+    const j = await openJar(new Uint8Array(readFileSync(f)), basename(f));
+    for (const x of [j, ...j.nested]) if (x.mod) provided.set(x.mod.id, x.mod.version);
+  } catch {
+    // unreadable jar: reported below
+  }
 }
 
 const results: ModRefs[] = [];
 for (const f of files) {
   const bytes = new Uint8Array(readFileSync(f));
-  const jar = await openJar(bytes, basename(f));
-  const acc = { methods: new Set<string>(), fields: new Set<string>(), classes: new Set<string>(), shadows: new Set<string>(), fabric: new Set<string>(), libs: new Set<string>() };
+  let jar: Jar;
+  try {
+    jar = await openJar(bytes, basename(f));
+  } catch (e) {
+    console.error(`${basename(f)}: not readable (${(e as Error).message})`);
+    continue;
+  }
+  const acc = { methods: new Set<string>(), fields: new Set<string>(), classes: new Set<string>(), shadows: new Set<string>(), fabric: new Set<string>(), libs: new Set<string>(), jdk: new Set<string>() };
   await walk(jar, acc);
   const report = await scanBytes(bytes, basename(f), { caps: CAPS_LIVE, minecraftVersion: "26.2", providedMods: provided });
   const sorted = (s: Set<string>) => [...s].sort();
@@ -93,6 +137,7 @@ for (const f of files) {
     fabricApi: sorted(acc.fabric),
     otherLibs: sorted(acc.libs),
     hooks: [...new Set(report.census.map((c) => `${c.targetClass} ${c.targetMethod} @${c.position}`))].sort(),
+    jdkMissing: sorted(acc.jdk).filter((k) => !jdkCovered(k)),
     verdict: report.verdict,
     summary: report.summary,
   });
@@ -108,5 +153,12 @@ for (const r of results) {
   for (const x of r.fabricApi) console.log(`  ${x}`);
   console.log(`other libs:`);
   for (const x of r.otherLibs.slice(0, 40)) console.log(`  ${x}`);
+  console.log(`java library calls the runtime may not have (${r.jdkMissing.length}):`);
+  for (const x of r.jdkMissing) console.log(`  ${x}`);
 }
+// Across all mods: which missing java library calls matter most.
+const missCount = new Map<string, number>();
+for (const r of results) for (const k of r.jdkMissing) missCount.set(k, (missCount.get(k) ?? 0) + 1);
+console.log(`\n=== java library calls not found in the runtime's class library, by number of mods (${missCount.size})`);
+for (const [k, n] of [...missCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) console.log(`  ${n}  ${k}`);
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(results, null, 2));
