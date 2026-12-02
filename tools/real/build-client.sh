@@ -17,12 +17,22 @@ node=$(command -v node); npm_cli="$(dirname "$(readlink -f "$node")")/../lib/nod
 J25="${JAVA_HOME_25_X64:-$JAVA_HOME}/bin/java"
 snd=$(cut -d' ' -f1 "$kit/inputs/sounds.epk.sha256"); mus=$(cut -d' ' -f1 "$kit/inputs/music.epk.sha256")
 rm -f "$html"
+standalone() {
+  java -jar "$kit/eaglercraft-26.2-java-cli.jar" build-standalone "${ARGS[@]}" --reuse-project "$@" \
+    --java25 "$J25" --node "$node" --npm "$npm_cli" \
+    --sounds-epk "$kit/inputs/sounds.epk" --expected-sounds-epk-sha256 "$snd" \
+    --music-epk "$kit/inputs/music.epk" --expected-music-epk-sha256 "$mus" \
+    --standalone-output "$html" --build-timeout-seconds 7200 --npm-timeout-seconds 1800
+}
 echo "== build-standalone ($(date -u +%T)); $(nproc) cpus, $(free -g | awk '/Mem/{print $2}') GB RAM"
-java -jar "$kit/eaglercraft-26.2-java-cli.jar" build-standalone "${ARGS[@]}" --reuse-project \
-  --java25 "$J25" --node "$node" --npm "$npm_cli" \
-  --sounds-epk "$kit/inputs/sounds.epk" --expected-sounds-epk-sha256 "$snd" \
-  --music-epk "$kit/inputs/music.epk" --expected-music-epk-sha256 "$mus" \
-  --standalone-output "$html" --build-timeout-seconds 7200 --npm-timeout-seconds 1800
+if ! standalone; then
+  # The CLI caps a build at 2 h. Link the client with the project's own script (no cap), then let
+  # the CLI package it, reusing that fresh client Wasm.
+  echo "== build-standalone failed ($(date -u +%T)); linking the client directly, then packaging with --reuse-client"
+  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
+  rm -f "$html"
+  standalone --reuse-client
+fi
 echo "== outputs ($(date -u +%T))"
 ls -la "$html" "$proj/target_teavm_wasm_gc/build/web" 2>/dev/null | head -30
 cls=$(find "$proj/game/build" -type d -path '*classes/java/main' | head -1)

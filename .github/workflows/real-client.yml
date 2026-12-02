@@ -87,13 +87,34 @@ jobs:
         shell: bash
         run: bash tools/real/hook-game.sh work/project work/hooked 2>&1 | tee hookgame.log
 
+      # Private Actions cache of the built client (never published). Key: everything that decides the
+      # hooked game. A hit skips the slow build, so test-only changes rerun in minutes.
+      - name: Restore a built client
+        id: built
+        if: steps.hookgame.outcome == 'success'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/out
+            work/project/target_teavm_wasm_gc/build/web
+          key: built-client-${{ hashFiles('tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'src/hookgen/**', 'tools/hookgen.ts') }}
+
       - name: Build the hooked client (slow)
         id: client
-        if: steps.hookgame.outcome == 'success'
+        if: steps.hookgame.outcome == 'success' && steps.built.outputs.cache-hit != 'true'
         continue-on-error: true
         timeout-minutes: 300
         shell: bash
         run: bash tools/real/build-client.sh work/kit work/project work/hooked work/out/livemods-test.html 2>&1 | tee client.log
+
+      - name: Save the built client
+        if: steps.client.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            work/out
+            work/project/target_teavm_wasm_gc/build/web
+          key: ${{ steps.built.outputs.cache-primary-key }}
 
       - name: Build our test mods against the official 26.2 jar
         id: mods
@@ -104,7 +125,7 @@ jobs:
 
       - name: In-game test (headless Chromium)
         id: ingame
-        if: steps.client.outcome == 'success' && steps.mods.outcome == 'success'
+        if: (steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true') && steps.mods.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 30
         shell: bash
@@ -130,7 +151,7 @@ jobs:
             echo "inputs: ${{ steps.inputs.outcome }}"
             echo "project: ${{ steps.project.outcome }}"
             echo "hookgame: ${{ steps.hookgame.outcome }}"
-            echo "client: ${{ steps.client.outcome }}"
+            echo "client: ${{ steps.client.outcome }} (cache hit: ${{ steps.built.outputs.cache-hit }})"
             echo "mods: ${{ steps.mods.outcome }}"
             echo "ingame: ${{ steps.ingame.outcome }}"
             echo "cpus: $(nproc)  $(free -g | awk '/Mem/{print "mem: "$2" GB"}')  disk: $(df -h / | tail -1 | awk '{print $4}') free"
