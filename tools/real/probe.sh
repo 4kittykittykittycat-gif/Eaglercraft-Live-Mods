@@ -36,3 +36,9 @@ for z in $(find "$w/setup" -iname '*skeleton*' -type f); do
   find "$d" -name '*.gradle*' -exec grep -HnE 'teavm|TeaVM|mainClass|entryPoint|wasm|targetType|JSExport|compileJava' {} \; | head -120
   echo "-- wasm-toolchain"; find "$d" -path '*wasm-toolchain*' -maxdepth 4 -type f | head -40
 done
+
+echo; echo "== Kit source (Radicle) README command lines"
+if timeout 120 git clone -q --depth 1 https://radicle.jarg.io/rad:z2BWVCwcwTyoQ2veMJLb1eFpMtJDj.git "$w/radsrc" 2>&1 | tail -2; then
+  (cd "$w/radsrc" && git log -1 --format='%H %cd' 2>/dev/null; find . -maxdepth 2 -iname '*.md' | head -20)
+  find "$w/radsrc" -maxdepth 3 -iname '*.md' -exec grep -hnE "java -jar|eaglercraft-26\.2-java-cli|create-dev|build-standalone|--[a-z]+-?[a-z]*" {} \; 2>/dev/null | head -80
+fi

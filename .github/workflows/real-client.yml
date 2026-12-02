@@ -32,8 +32,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+      - name: Free disk space and add swap (the kit wants a 10 GiB build budget)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo swapoff -a || true
+          where=/swapfile; [ "$(df --output=avail -BG /mnt 2>/dev/null | tail -1 | tr -dc 0-9)" -gt 20 ] 2>/dev/null && where=/mnt/swapfile
+          sudo fallocate -l 14G $where && sudo chmod 600 $where && sudo mkswap $where >/dev/null && sudo swapon $where
+          free -g; df -h / /mnt | tail -2
 
       - uses: actions/setup-java@v4
         with:
