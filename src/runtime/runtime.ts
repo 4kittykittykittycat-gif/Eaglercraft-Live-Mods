@@ -94,6 +94,8 @@ interface Binding {
 export interface RuntimeOptions {
   /** The game's Minecraft instance as a handle (for Fabric's CLIENT_STARTED). */
   minecraft?: () => HostRef | null;
+  /** GLFW key (or -1 - mouse button) held right now, for mods that read input through GLFW. */
+  keyDown?: (glfwKey: number) => boolean;
   table: HookTable;
   bridge: Bridge;
   minecraftVersion: string;
@@ -162,6 +164,7 @@ export class ModRuntime {
       isModLoaded: (id) => this.opts.providedMods.has(id) || this.mods.some((m) => m.id === id && m.status === "active"),
       listenersChanged: () => this.refreshActive(),
       minecraft: () => this.opts.minecraft?.() ?? null,
+      keyDown: (k) => this.opts.keyDown?.(k) ?? false,
       call: (modId, run) => {
         const m = this.mods.find((x) => x.id === modId) ?? mod;
         this.guardMod(m, `Fabric event listener`, run);

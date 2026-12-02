@@ -711,6 +711,10 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
       const r = fabric.fabricInvokeStatic(owner, name, desc, args, vm);
       if (r !== fabric.NOT_FABRIC) return r;
     }
+    if (owner === "org/lwjgl/glfw/GLFW" && vm.fabric) {
+      const r = fabric.glfwInvokeStatic(name, args, vm);
+      if (r !== fabric.NOT_FABRIC) return r;
+    }
     return NO;
   }
   return fn(args, vm);

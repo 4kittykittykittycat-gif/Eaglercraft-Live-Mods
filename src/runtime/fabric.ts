@@ -36,6 +36,40 @@ export interface FabricServices {
   minecraft(): HostRef | null;
   /** Run a listener for a mod with the runtime's error handling (strikes, budget). */
   call(modId: string, run: () => unknown): void;
+  /** Is this GLFW key (or mouse button, as -1 - button) held right now? (page keyboard state) */
+  keyDown(glfwKey: number): boolean;
+}
+
+/**
+ * The few LWJGL/GLFW calls mods make to read input. Answered from the page's own key state; anything
+ * else in org/lwjgl stays unsupported.
+ */
+export function glfwInvokeStatic(name: string, args: unknown[], vm: VM): unknown {
+  switch (name) {
+    case "glfwGetKey":
+      return services(vm).keyDown(Number(args[1])) ? 1 : 0;
+    case "glfwGetMouseButton":
+      return services(vm).keyDown(-1 - Number(args[1])) ? 1 : 0;
+    case "glfwGetTime":
+      return performance.now() / 1000;
+    case "glfwGetCurrentContext":
+      return 0n;
+  }
+  return NOT_FABRIC;
+}
+
+/** KeyboardEvent.code -> GLFW key code (the keys mods ask about). */
+export function glfwKeyOf(code: string): number | null {
+  if (/^Key[A-Z]$/.test(code)) return code.charCodeAt(3);
+  if (/^Digit\d$/.test(code)) return 48 + Number(code[5]);
+  if (/^F(\d|1[0-2])$/.test(code)) return 289 + Number(code.slice(1));
+  const map: Record<string, number> = {
+    Space: 32, Quote: 39, Comma: 44, Minus: 45, Period: 46, Slash: 47, Semicolon: 59, Equal: 61, BracketLeft: 91, Backslash: 92, BracketRight: 93, Backquote: 96,
+    Escape: 256, Enter: 257, Tab: 258, Backspace: 259, Insert: 260, Delete: 261, ArrowRight: 262, ArrowLeft: 263, ArrowDown: 264, ArrowUp: 265,
+    PageUp: 266, PageDown: 267, Home: 268, End: 269, CapsLock: 280,
+    ShiftLeft: 340, ControlLeft: 341, AltLeft: 342, MetaLeft: 343, ShiftRight: 344, ControlRight: 345, AltRight: 346, MetaRight: 347,
+  };
+  return map[code] ?? null;
 }
 
 export interface Listener {

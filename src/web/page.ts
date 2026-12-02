@@ -12,7 +12,7 @@ import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
 import type { HookTable } from "../runtime/hooktable.ts";
 import { ModLibrary, type SavedMod } from "./library.ts";
-import { FABRIC_PROVIDED } from "../runtime/fabric.ts";
+import { FABRIC_PROVIDED, glfwKeyOf } from "../runtime/fabric.ts";
 import { ZipArchive } from "../zip.ts";
 import { parseLenientJson } from "../jar.ts";
 
@@ -100,6 +100,19 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     console.log(`[modlab] ${s}`);
   };
   let glue: HookGlue | null = null;
+  // Key state for mods that read input through GLFW (fabric.ts glfwInvokeStatic).
+  const held = new Set<number>();
+  if (typeof addEventListener === "function") {
+    const key = (down: boolean) => (e: KeyboardEvent) => {
+      const k = glfwKeyOf(e.code);
+      if (k !== null) down ? held.add(k) : held.delete(k);
+    };
+    addEventListener("keydown", key(true), true);
+    addEventListener("keyup", key(false), true);
+    addEventListener("mousedown", (e) => held.add(-1 - e.button), true);
+    addEventListener("mouseup", (e) => held.delete(-1 - e.button), true);
+    addEventListener("blur", () => held.clear());
+  }
   let resolveReady!: () => void;
   const readyP = new Promise<void>((r) => (resolveReady = r));
   const need = () => {
@@ -246,6 +259,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         bridge: handleBridge({ methods, fields }, refs),
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
+        keyDown: (k) => held.has(k),
         minecraft: () => {
           const get = config.bridge.methods[`${MC}.getInstance()L${MC};`];
           if (!get || typeof game[get] !== "function") return null;
