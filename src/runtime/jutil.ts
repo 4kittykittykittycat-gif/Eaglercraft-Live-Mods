@@ -513,6 +513,26 @@ def(S("java/lang/String", "format", "(Ljava/lang/String;[Ljava/lang/Object;)Ljav
 def(S("java/lang/String", "format", "(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"), ([_l, f, arr], vm) => javaFormat(vm.str(f), arr === null ? [] : items(arr, vm), vm));
 def(S("java/lang/String", "valueOf", "([CII)Ljava/lang/String;"), ([arr, o, n]) => String.fromCharCode(...((arr as JArray).data as Uint16Array).subarray(o as number, (o as number) + (n as number))));
 def(S("java/lang/String", "copyValueOf", "([C)Ljava/lang/String;"), ([arr]) => String.fromCharCode(...((arr as JArray).data as Uint16Array)));
+// System properties: fixed, harmless values (nothing about the device or the player).
+const PROPS: Record<string, string> = {
+  "line.separator": "\n",
+  "file.separator": "/",
+  "path.separator": ":",
+  "java.version": "25",
+  "java.specification.version": "25",
+  "java.vendor": "Eaglercraft Live Mods",
+  "os.name": "Browser",
+  "os.arch": "wasm",
+  "user.dir": "/",
+  "user.home": "/",
+  "java.io.tmpdir": "/tmp",
+  "file.encoding": "UTF-8",
+  "user.language": "en",
+};
+def(S("java/lang/System", "getProperty", "(Ljava/lang/String;)Ljava/lang/String;"), ([k], vm) => PROPS[vm.str(k)] ?? null);
+def(S("java/lang/System", "getProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"), ([k, d], vm) => PROPS[vm.str(k)] ?? d);
+def(S("java/lang/Boolean", "getBoolean", "(Ljava/lang/String;)Z"), () => 0);
+def(S("java/lang/Integer", "getInteger", "(Ljava/lang/String;I)Ljava/lang/Integer;"), ([, d]) => box("I", d));
 // Charsets, Locale, UUID, Pattern
 def(S("java/nio/charset/Charset", "forName", "(Ljava/lang/String;)Ljava/nio/charset/Charset;"), ([n], vm) => charsetFor(vm.str(n), vm));
 def(S("java/nio/charset/Charset", "defaultCharset", "()Ljava/nio/charset/Charset;"), () => new JCharset("UTF-8"));
