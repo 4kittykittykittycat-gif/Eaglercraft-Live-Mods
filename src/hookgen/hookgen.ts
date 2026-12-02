@@ -32,6 +32,13 @@ export interface GenOptions {
   entry?: string;
   /** Emit TeaVM @JSExport on Exports (only valid when Exports is TeaVM's main class). Default true. */
   jsExports?: boolean;
+  /**
+   * Skip (and report) hooks and bridge members that don't resolve against these classes, instead of
+   * failing. For bulk lists (census hook points, members real mods use). Default false.
+   */
+  lenient?: boolean;
+  /** Bridge members to leave out ("owner.name(desc)" / "owner.name:desc"), e.g. ones Java can't call. */
+  excludeBridge?: ReadonlySet<string>;
 }
 
 export interface BridgeJson {
@@ -69,7 +76,22 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   }
   // Name-only declarations ("tick" instead of "tick()V") are resolved against the real classes, so a
   // hook list can be written before anyone has the exact descriptors. Ambiguity is an error, never a guess.
-  decl = { ...decl, hooks: decl.hooks.map((h) => resolveHookDecl(h, cls, report)) };
+  const lenient = opts.lenient ?? false;
+  const skip = (what: string, err: unknown) => {
+    if (!lenient) throw err;
+    report.push(`skipped ${what}: ${(err as Error).message}`);
+  };
+  decl = {
+    ...decl,
+    hooks: decl.hooks.flatMap((h) => {
+      try {
+        return [resolveHookDecl(h, cls, report)];
+      } catch (e) {
+        skip(`hook ${h.id} (${h.owner}.${h.method} @${h.at})`, e);
+        return [];
+      }
+    }),
+  };
   const javaHooks = (decl.javaHooks ?? []).map((j) => {
     if (j.at !== "HEAD" && j.at !== "TAIL" && j.at !== "RETURN") throw new FormatError("HOOKGEN", `java hook ${j.owner}.${j.method}: only HEAD/TAIL/RETURN`);
     const r = resolveHookDecl({ id: -1, owner: j.owner, method: j.method, at: j.at }, cls, report);
@@ -92,55 +114,80 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   const methods: GenMethod[] = [];
   const resolved: HookDecl[] = [];
   let k = 0;
-  for (const [key, hooks] of byMethod) {
+  for (const [key, declared] of byMethod) {
     const owner = key.slice(0, key.indexOf("."));
-    const c = cls(owner);
     const full = key.slice(key.indexOf(".") + 1);
     const name = full.slice(0, full.indexOf("("));
     const desc = full.slice(full.indexOf("("));
-    const m = c.findMethod(name, desc);
-    if (!m) throw new FormatError("HOOKGEN", `${key}: method not found`);
-    if (name === "<init>" || name === "<clinit>") throw new FormatError("HOOKGEN", `${key}: hooks in constructors aren't supported yet`);
-    if (m.access & (ACC_ABSTRACT | ACC_NATIVE)) throw new FormatError("HOOKGEN", `${key}: abstract or native method has no body to hook`);
+    const java = javaByMethod.get(key);
+    let c: RawClass, m: RawMember;
+    try {
+      c = cls(owner);
+      const found = c.findMethod(name, desc);
+      if (!found) throw new FormatError("HOOKGEN", `${key}: method not found`);
+      m = found;
+      if (name === "<init>" || name === "<clinit>") throw new FormatError("HOOKGEN", `${key}: hooks in constructors aren't supported yet`);
+      if (m.access & (ACC_ABSTRACT | ACC_NATIVE)) throw new FormatError("HOOKGEN", `${key}: abstract or native method has no body to hook`);
+      if (c.findMethod(`${name}$vanilla`, desc)) throw new FormatError("HOOKGEN", `${key}: ${name}$vanilla already exists`);
+    } catch (e) {
+      skip(`method ${key} (hooks ${declared.map((h) => h.id).join(",")})`, e);
+      continue;
+    }
     const isStatic = (m.access & ACC_STATIC) !== 0;
-    const index = k++;
 
-    // Body edits: call sites and constants, in the method's own code.
+    // Body edits: call sites and constants, in the method's own code. A site that can't be found
+    // drops only that hook (lenient).
     const codeAttr = m.attrs.find((a) => a.name === "Code")!;
     const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
     const edits: Edits = new Map();
     const sites: GenMethod["sites"] = [];
-    for (const h of hooks) {
+    const kept: HookDecl[] = [];
+    const widen: { owner: string; name: string; desc: string }[] = [];
+    for (const h of declared) {
       const out: HookDecl = { ...h, static: isStatic };
-      if (h.at === "INVOKE") {
-        const site = findCallSite(c, code.code, h);
-        const t = parseTarget(h.target!);
-        out.targetStatic = site.opcode === 0xb8;
-        const sig = parseMethodDesc(t.desc);
-        const helperDesc = `(${out.targetStatic ? "" : `L${t.owner};`}${sig.params.join("")})${sig.ret}`;
-        edits.set(site.pc, invokestatic(c, HOOKS, `c${h.id}`, helperDesc));
-        sites.push({ kind: "call", hook: out, targetOwner: t.owner, targetName: t.name, targetDesc: t.desc, targetStatic: out.targetStatic, targetItf: site.opcode === 0xb9 });
-        widenTarget(t, cls, input, touched);
-      } else if (h.at === "CONSTANT") {
-        const site = findConstant(c, code.code, h);
-        const tail = invokestatic(c, HOOKS, `k${h.id}`, `(${site.type})${site.type}`);
-        const orig = code.code.subarray(site.pc, site.pc + insnLength(code.code, site.pc));
-        const e = new Uint8Array(orig.length + tail.length);
-        e.set(orig);
-        e.set(tail, orig.length);
-        edits.set(site.pc, e);
-        sites.push({ kind: "const", hook: out, constType: site.type });
-      } else if (h.at === "ARG") {
-        const p = parseMethodDesc(desc).params;
-        if (h.param === undefined || h.param < 0 || h.param >= p.length) throw new FormatError("HOOKGEN", `${key}: ARG hook ${h.id} has no parameter ${h.param}`);
+      try {
+        if (h.at === "INVOKE") {
+          const site = findCallSite(c, code.code, h);
+          if (edits.has(site.pc)) throw new FormatError("HOOKGEN", `hook ${h.id}: call site already hooked by another id`);
+          const t = parseTarget(h.target!);
+          out.targetStatic = site.opcode === 0xb8;
+          const sig = parseMethodDesc(t.desc);
+          const helperDesc = `(${out.targetStatic ? "" : `L${t.owner};`}${sig.params.join("")})${sig.ret}`;
+          edits.set(site.pc, invokestatic(c, HOOKS, `c${h.id}`, helperDesc));
+          sites.push({ kind: "call", hook: out, targetOwner: t.owner, targetName: t.name, targetDesc: t.desc, targetStatic: out.targetStatic, targetItf: site.opcode === 0xb9 });
+          widen.push(t);
+        } else if (h.at === "CONSTANT") {
+          const site = findConstant(c, code.code, h);
+          if (edits.has(site.pc)) throw new FormatError("HOOKGEN", `hook ${h.id}: constant already hooked by another id`);
+          const tail = invokestatic(c, HOOKS, `k${h.id}`, `(${site.type})${site.type}`);
+          const orig = code.code.subarray(site.pc, site.pc + insnLength(code.code, site.pc));
+          const e = new Uint8Array(orig.length + tail.length);
+          e.set(orig);
+          e.set(tail, orig.length);
+          edits.set(site.pc, e);
+          sites.push({ kind: "const", hook: out, constType: site.type });
+        } else if (h.at === "ARG") {
+          const p = parseMethodDesc(desc).params;
+          if (h.param === undefined || h.param < 0 || h.param >= p.length) throw new FormatError("HOOKGEN", `${key}: ARG hook ${h.id} has no parameter ${h.param}`);
+        }
+        kept.push(out);
+      } catch (e) {
+        skip(`hook ${h.id} (${key} @${h.at})`, e);
       }
-      resolved.push(out);
     }
-    if (edits.size) codeAttr.data = writeCode(rewriteCode(code, edits, c.cp));
+    if (!kept.length && !java?.length) continue;
+    try {
+      if (edits.size) codeAttr.data = writeCode(rewriteCode(code, edits, c.cp));
+    } catch (e) {
+      skip(`method ${key} (code rewrite)`, e);
+      continue;
+    }
+    for (const t of widen) widenTarget(t, cls, input, touched);
+    resolved.push(...kept);
+    const index = k++;
 
     // Rename the original and add the stub.
     const vanilla = `${name}$vanilla`;
-    if (c.findMethod(vanilla, desc)) throw new FormatError("HOOKGEN", `${key}: ${vanilla} already exists`);
     const stub: RawMember = {
       access: m.access,
       nameIdx: m.nameIdx,
@@ -152,15 +199,39 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     c.methods.push(stub);
     c.access = toPublic(c.access);
     touched.add(owner);
-    const java = javaByMethod.get(key);
-    methods.push({ index, owner, name, desc, vanilla, isStatic, hooks: resolved.filter((x) => hooks.some((h) => h.id === x.id)), sites, java });
-    report.push(`hooked ${owner}.${name}${desc}: ${[...hooks.map((h) => `${h.id}:${h.at}`), ...(java ?? []).map((j) => `java:${j.at}->${j.call}`)].join(" ")}`);
+    methods.push({ index, owner, name, desc, vanilla, isStatic, hooks: kept, sites, java });
+    report.push(`hooked ${owner}.${name}${desc}: ${[...kept.map((h) => `${h.id}:${h.at}`), ...(java ?? []).map((j) => `java:${j.at}->${j.call}`)].join(" ")}`);
   }
 
   // Bridge: make listed members reachable and export them.
   const bridgeList: GenBridge[] = [];
   const bridge: BridgeJson = { methods: {}, fields: {} };
   let n = 0;
+  // Members may be declared in a superclass or interface of the class mods name (player.getFoodData()
+  // is declared in Player). The bridge key keeps the owner the mod's bytecode uses.
+  const ancestors = (name: string): RawClass[] => {
+    const out: RawClass[] = [];
+    const seen = new Set<string>();
+    const walk = (n: string | null) => {
+      if (!n || seen.has(n) || !input.has(n)) return;
+      seen.add(n);
+      const c = cls(n);
+      out.push(c);
+      walk(c.superName());
+      for (const i of c.interfaceNames()) walk(i);
+    };
+    walk(name);
+    return out;
+  };
+  const findMember = (owner: string, name: string, desc: string, isMethod: boolean) => {
+    for (const c of ancestors(owner)) {
+      const mem = (isMethod ? c.methods : c.fields).find((x) => c.memberName(x) === name && c.memberDesc(x) === desc);
+      if (mem) return { c, mem };
+    }
+    return null;
+  };
+  const excluded = opts.excludeBridge ?? new Set<string>();
+  const bridgedKeys = new Map<string, string[]>();
   for (const [owner, members] of Object.entries(decl.classes)) {
     if (!input.has(owner)) {
       report.push(`bridge: ${owner} is not in the input (skipped)`);
@@ -169,22 +240,47 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const c = cls(owner);
     c.access = toPublic(c.access);
     touched.add(owner);
-    for (const key of expandMembers(c, owner, members, report)) {
+    let keys: string[];
+    try {
+      keys = expandMembers(c, owner, members, report, (k) => {
+        const isMethod = k.includes("(");
+        return isMethod ? ancestors(owner).flatMap((a) => a.methods.filter((x) => a.memberName(x) === k.slice(0, k.indexOf("("))).map((x) => `${a.memberName(x)}${a.memberDesc(x)}`)) : [];
+      }, lenient);
+    } catch (e) {
+      skip(`bridge class ${owner}`, e);
+      continue;
+    }
+    for (const key of keys) {
+      if (excluded.has(`${owner}.${key}`)) {
+        report.push(`bridge ${owner}.${key}: excluded`);
+        continue;
+      }
       const isMethod = key.includes("(");
       const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
       const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
-      const list = isMethod ? c.methods : c.fields;
-      const mem = list.find((x) => c.memberName(x) === name && c.memberDesc(x) === desc && (isMethod ? true : true));
-      if (!mem) throw new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`);
-      // A hooked method keeps its public stub; widening applies to the stub (same name) as well.
-      for (const x of list) if (c.memberName(x) === name && c.memberDesc(x) === desc) x.access = toPublic(x.access);
-      const isStatic = (mem.access & ACC_STATIC) !== 0;
+      if (name === "<init>" || name === "<clinit>") {
+        report.push(`bridge ${owner}.${key}: constructors aren't bridged yet (skipped)`);
+        continue;
+      }
+      const found = findMember(owner, name, desc, isMethod);
+      if (!found) {
+        skip(`bridge member ${owner}.${key}`, new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`));
+        continue;
+      }
+      // Make the member (and its declaring class) reachable from the generated package. A hooked
+      // method keeps its public stub; widening applies to the stub (same name) as well.
+      const d = found.c;
+      d.access = toPublic(d.access);
+      touched.add(d.name);
+      for (const x of isMethod ? d.methods : d.fields) if (d.memberName(x) === name && d.memberDesc(x) === desc) x.access = toPublic(x.access);
+      const isStatic = (found.mem.access & ACC_STATIC) !== 0;
       const id = n++;
+      (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
       if (isMethod) {
         bridge.methods[`${owner}.${key}`] = `b${id}`;
         bridgeList.push({ kind: "method", id, owner, name, desc, isStatic });
       } else {
-        const final = (mem.access & ACC_FINAL) !== 0;
+        const final = (found.mem.access & ACC_FINAL) !== 0;
         bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };
         bridgeList.push({ kind: "field", id, owner, name, desc, isStatic, final });
       }
@@ -208,7 +304,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   for (const name of touched) classes.set(name, parsed.get(name)!.write());
   // Every hooked class is a valid mixin target, even with no bridge members.
   const tableClasses: Record<string, string[]> = {};
-  for (const [owner, members] of Object.entries(decl.classes)) tableClasses[owner] = input.has(owner) ? expandMembers(cls(owner), owner, members, []) : members;
+  for (const owner of Object.keys(decl.classes)) if (input.has(owner)) tableClasses[owner] = bridgedKeys.get(owner) ?? [];
   for (const h of resolved) tableClasses[h.owner] ??= [];
   const { javaHooks: _j, widen: _w, ...publicDecl } = decl;
   const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };
@@ -262,18 +358,25 @@ function resolveHookDecl(h: HookDecl, cls: (n: string) => RawClass, report: stri
 }
 
 /** Bridge entries may be bare names: "font" or "drawString" expands to the field and every overload of that name. */
-function expandMembers(c: RawClass, owner: string, members: string[], report: string[]): string[] {
+function expandMembers(c: RawClass, owner: string, members: string[], report: string[], inherited?: (key: string) => string[], lenient = false): string[] {
   const out: string[] = [];
   for (const key of members) {
     if (key.includes("(") || key.includes(":")) {
       out.push(key);
       continue;
     }
-    const found = [
+    let found = [
       ...c.methods.filter((m) => c.memberName(m) === key && !(m.access & ACC_BRIDGE_SYNTH)).map((m) => `${key}${c.memberDesc(m)}`),
       ...c.fields.filter((f) => c.memberName(f) === key).map((f) => `${key}:${c.memberDesc(f)}`),
     ];
-    if (!found.length) throw new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`);
+    if (!found.length && inherited) found = [...new Set(inherited(`${key}(`))];
+    if (!found.length) {
+      if (lenient) {
+        report.push(`skipped bridge member ${owner}.${key}: not found`);
+        continue;
+      }
+      throw new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`);
+    }
     report.push(`bridge ${owner}.${key} -> ${found.join(", ")}`);
     out.push(...found);
   }

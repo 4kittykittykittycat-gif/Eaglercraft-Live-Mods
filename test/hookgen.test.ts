@@ -126,3 +126,32 @@ public class Probe {
   const out = execFileSync("java", ["-cp", [join(dir, "jh"), join(dir, "jhout")].join(":"), "probe.Probe"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   assert.match(out, /before=3 after=3 fps=1234/);
 });
+
+test("hookgen bridges inherited members under the owner mods use, and lenient mode skips what doesn't resolve", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-inh-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "src/g/Base.java"), "package g; public class Base { protected int hunger = 7; int food() { return hunger; } }");
+  put(join(dir, "src/g/Player.java"), "package g; public class Player extends Base { public void tick() {} }");
+  run("javac", ["--release", "21", "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "classes"), ".class")) classes.set(relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f)));
+  const d: HookTable = {
+    ...decl,
+    hooks: [
+      { id: 0, owner: "g/Player", method: "tick", at: "HEAD" },
+      { id: 1, owner: "g/Player", method: "nope", at: "HEAD" },
+      { id: 2, owner: "g/Missing", method: "x", at: "HEAD" },
+    ],
+    classes: { "g/Player": ["food()I", "hunger:I", "food", "gone()V"] },
+  };
+  assert.throws(() => generateHooks(classes, d, { backend: "jvm" }), /nope|no such method/);
+  const r = generateHooks(classes, d, { backend: "jvm", lenient: true });
+  assert.deepEqual(r.table.hooks.map((h) => h.id), [0]);
+  assert.ok(r.bridge.methods["g/Player.food()I"]);
+  assert.ok(r.bridge.fields["g/Player.hunger:I"]);
+  assert.ok(!Object.keys(r.bridge.methods).some((k) => k.includes("gone")));
+  assert.ok(r.report.some((l) => l.startsWith("skipped hook 1")) && r.report.some((l) => l.startsWith("skipped hook 2")) && r.report.some((l) => l.includes("gone()V")));
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
+  run("javac", ["--release", "21", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
+});

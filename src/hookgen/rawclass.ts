@@ -73,6 +73,14 @@ export class RawClass {
     return this.cp.className(this.thisClass);
   }
 
+  superName(): string | null {
+    return this.superClass ? this.cp.className(this.superClass) : null;
+  }
+
+  interfaceNames(): string[] {
+    return this.interfaces.map((i) => this.cp.className(i));
+  }
+
   memberName(m: RawMember): string {
     return this.cp.utf8(m.nameIdx);
   }

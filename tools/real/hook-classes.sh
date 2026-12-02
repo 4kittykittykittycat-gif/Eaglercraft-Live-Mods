@@ -12,13 +12,43 @@ classes=$(cd "$1" && pwd); decl=$2; out=$3; jso=${4:-}; libs=${5:-}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 if [ -f "$classes/.modlab-hooked" ]; then echo "hook-classes: $classes is already hooked, skipping"; exit 0; fi
-(cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place --no-js-exports)
-touch "$classes/.modlab-hooked"
+# Keep pristine copies of the classes hookgen rewrites, so a retry starts from vanilla bytes.
+pristine="$out/pristine"; rm -rf "$pristine"; mkdir -p "$pristine"; (cd "$classes" && tar cf - .) | (cd "$pristine" && tar xf -)
 if [ -z "$jso" ]; then
   rm -rf "$out/jso-stubs" && javac -nowarn -d "$out/jso-stubs" $(find "$here/tools/real/jso-stubs" -name '*.java')
   jso="$out/jso-stubs"
 fi
 release=$(javac -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -1)
-# Generated glue + our built-in UI (tools/real/ui-src), compiled into the game classes.
-javac -nowarn -proc:none --release "$release" -cp "$classes:$jso${libs:+:$libs}" -d "$classes" $(find "$out/src" "$here/tools/real/ui-src" -name '*.java')
-echo "hook-classes: generated glue compiled into $classes (javac --release $release, jso: $jso)"
+: > "$out/excluded-bridge.txt"
+# Our built-in UI (tools/real/ui-src) goes in when the hook list calls into it (javaHooks).
+ui=""; python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("javaHooks") else 1)' "$decl" && ui="$here/tools/real/ui-src"
+for attempt in 1 2 3 4; do
+  (cd "$pristine" && tar cf - .) | (cd "$classes" && tar xf -)
+  (cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place --no-js-exports --lenient --exclude-bridge "$out/excluded-bridge.txt")
+  # Generated glue + our built-in UI (tools/real/ui-src), compiled into the game classes.
+  if javac -nowarn -proc:none --release "$release" -Xmaxerrs 1000 -cp "$classes:$jso${libs:+:$libs}" -d "$classes" $(find "$out/src" $ui -name '*.java') 2> "$out/javac.log"; then
+    touch "$classes/.modlab-hooked"
+    echo "hook-classes: generated glue compiled into $classes (javac --release $release, jso: $jso, attempt $attempt, $(wc -l < "$out/excluded-bridge.txt") bridge members excluded)"
+    exit 0
+  fi
+  # Bridge exports Java can't express (e.g. generic intersection bounds): exclude them and retry.
+  bad=$(python3 - "$out" <<'PY'
+import re, sys, pathlib
+out = pathlib.Path(sys.argv[1])
+lines = (out / "src/modlab/gen/Exports.java").read_text().splitlines()
+members = dict(l.split(" ", 1) for l in (out / "bridge-members.txt").read_text().splitlines() if " " in l)
+bad = set()
+for m in re.finditer(r"Exports\.java:(\d+): error", (out / "javac.log").read_text()):
+    i = int(m.group(1)) - 1
+    while i >= 0 and not re.search(r"public static \S+ ([bgs]\d+)\(", lines[i]): i -= 1
+    if i >= 0:
+        fn = re.search(r"public static \S+ ([bgs]\d+)\(", lines[i]).group(1)
+        if fn in members: bad.add(members[fn])
+print("\n".join(sorted(bad)))
+PY
+)
+  if [ -z "$bad" ]; then echo "hook-classes: javac failed outside the bridge:"; head -40 "$out/javac.log"; exit 1; fi
+  echo "$bad" >> "$out/excluded-bridge.txt"
+  echo "hook-classes: excluding $(echo "$bad" | wc -l) bridge member(s) Java can't call; retrying"
+done
+echo "hook-classes: still failing after retries"; head -40 "$out/javac.log"; exit 1
