@@ -62,7 +62,22 @@ async function thumb(label) {
     lines.push(`thumb failed: ${e.message}`);
   }
 }
-const corner = () => page.screenshot({ clip: { x: 0, y: 0, width: 520, height: 40 } });
+// The mod draws yellow (#FFFF55) text at GUI (4,4); at any GUI scale that lands in this strip.
+const corner = () => page.screenshot({ clip: { x: 0, y: 0, width: 800, height: 60 } });
+/** Pixels close to the mod's text colour (#FFFF55). The panorama behind the text moves, so a plain diff is not proof. */
+async function yellowCount(png) {
+  const t = await ctx.newPage();
+  const n = await t.evaluate(async (s) => {
+    const i = new Image(); i.src = "data:image/png;base64," + s; await i.decode();
+    const c = new OffscreenCanvas(i.width, i.height); const g = c.getContext("2d"); g.drawImage(i, 0, 0);
+    const d = g.getImageData(0, 0, i.width, i.height).data;
+    let n = 0;
+    for (let k = 0; k < d.length; k += 4) if (d[k] > 220 && d[k + 1] > 220 && d[k + 2] > 40 && d[k + 2] < 130) n++;
+    return n;
+  }, png.toString("base64"));
+  await t.close();
+  return n;
+}
 async function diffCount(a, b) {
   const t = await ctx.newPage();
   const n = await t.evaluate(async ([a, b]) => {
@@ -89,11 +104,12 @@ try {
   await page.goto(url, { waitUntil: "load", timeout: 120000 });
   check("client page loads", true, url);
   check("page runtime installed before the game", await page.evaluate(() => typeof window.modlab === "object"));
-  // Some builds wait for a click (audio / fullscreen). Click the middle a few times while waiting.
+  // Some builds wait for a click (audio / fullscreen). Click the top-left corner (nothing clickable
+  // there on the title screen; the middle is the Multiplayer button) only until the game is ready.
   let ready = false;
   for (let i = 0; i < 60 && !ready; i++) {
     if (i % 6 === 0) await thumb(`wait${i * 5}s`);
-    if (i % 4 === 1) await page.mouse.click(640, 360).catch(() => {});
+    if (i % 4 === 1) await page.mouse.click(20, 20).catch(() => {});
     ready = await page.evaluate(() => window.modlab?.ready === true).catch(() => false);
     if (!ready) await page.waitForTimeout(5000);
   }
@@ -117,12 +133,19 @@ try {
   if (existsSync(join(modsDir, "hello-title.jar"))) {
     title = await load("hello-title.jar");
     check("hello-title.jar loads live: active", title.status === "active", JSON.stringify(title));
-    check("title mod runs inside TitleScreen.render", await waitLog(/\[hello-title\] drew on the title screen/, 60000), lines.filter((l) => l.includes("hello-title")).slice(-5).join("\n"));
+    let drew = await waitLog(/\[hello-title\] drew on the title screen/, 30000);
+    if (!drew) {
+      // First launch can show another screen (e.g. accessibility onboarding); Escape closes it.
+      await thumb("no-title-yet");
+      await page.keyboard.press("Escape").catch(() => {});
+      drew = await waitLog(/\[hello-title\] drew on the title screen/, 30000);
+    }
+    check("title mod runs inside TitleScreen.extractRenderState", drew, lines.filter((l) => l.includes("hello-title")).slice(-5).join("\n"));
     await page.waitForTimeout(2000);
     const after = await corner();
     writeFileSync(join(outDir, "corner-after.png"), after);
-    const changed = await diffCount(before, after);
-    check("the mod's text shows up on screen (top-left corner changed)", changed > 150, `${changed} pixels changed`);
+    const yb = await yellowCount(before), ya = await yellowCount(after), changed = await diffCount(before, after);
+    check("the mod's yellow text shows up on screen", ya > 80 && ya > 4 * yb, `yellow pixels before=${yb} after=${ya}, changed=${changed}`);
   } else check("hello-title.jar was built", false, "missing (compile failed against the real jar; see build log)");
   await thumb("with-mods");
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
