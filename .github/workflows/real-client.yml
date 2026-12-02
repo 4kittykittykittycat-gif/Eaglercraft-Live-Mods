@@ -107,9 +107,10 @@ jobs:
           path: |
             work/out
             work/web-built
-          # v2: real files (the build's web folder is mostly symlinks into uncached dirs). The merged hook
-          # list (base + real mods, whose latest versions can change) is part of the key.
-          key: built-client-v2-${{ hashFiles('work/hooks.full.decl.json', 'tools/real/modrinth-fetch.py', 'tools/real/real-mods.sh', 'tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'tools/real/mods.txt', 'tools/real/decl-from-refs.ts', 'tools/mod-refs.ts', 'src/hookgen/**', 'tools/hookgen.ts') }}
+          # Real files (the build's web folder is mostly symlinks into uncached dirs). The key is what
+          # decides the hooked game: the merged hook list (base + real mods; it already reflects the
+          # mod download and report scripts), the kit/build scripts, our UI sources and hookgen.
+          key: built-client-v3-${{ hashFiles('work/hooks.full.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'src/hookgen/**', 'tools/hookgen.ts') }}
 
       - name: Build the hooked client (slow)
         id: client
