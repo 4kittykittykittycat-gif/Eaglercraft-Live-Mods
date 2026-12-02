@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "hooktable",
-  "baseBuildId": "eaglercraft-26.2-u1+livemods-1",
+  "baseBuildId": "eaglercraft-26.2-u1+livemods-2",
   "minecraftVersion": "26.2",
   "hooks": [
     {
@@ -15,6 +15,12 @@
       "id": 1,
       "owner": "net/minecraft/client/gui/screens/TitleScreen",
       "method": "extractRenderState",
+      "at": "TAIL"
+    },
+    {
+      "id": 2,
+      "owner": "net/minecraft/client/Minecraft",
+      "method": "tick",
       "at": "TAIL"
     }
   ],

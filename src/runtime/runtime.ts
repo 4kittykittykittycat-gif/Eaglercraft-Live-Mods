@@ -21,6 +21,7 @@ import { openJar, type Jar } from "../jar.ts";
 import { readMixin, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JOperation, CI, CIR } from "./classlib.ts";
+import { eventsForHook, JFabricEvent, type FabricServices } from "./fabric.ts";
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
 import { argTarget, atsOf, baseIndexOf, matchHooks, parseTarget, type HookDecl, type HookTable } from "./hooktable.ts";
 import { HostError, HostRef, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
@@ -91,6 +92,8 @@ interface Binding {
 }
 
 export interface RuntimeOptions {
+  /** The game's Minecraft instance as a handle (for Fabric's CLIENT_STARTED). */
+  minecraft?: () => HostRef | null;
   table: HookTable;
   bridge: Bridge;
   minecraftVersion: string;
@@ -135,10 +138,49 @@ export class ModRuntime {
   private active = new Set<number>();
   private order = 0;
   private readonly now: () => number;
+  /** Fabric API events (fabric.ts), shared by all mods; and which hook fires which built-in event. */
+  private readonly fabricEvents = new Map<string, JFabricEvent>();
+  private readonly eventHooks = new Map<number, { key: string; at: "HEAD" | "TAIL" }[]>();
 
   constructor(readonly opts: RuntimeOptions) {
-    for (const h of opts.table.hooks) this.hooks.set(h.id, h);
+    for (const h of opts.table.hooks) {
+      this.hooks.set(h.id, h);
+      if (h.at === "HEAD" || h.at === "TAIL" || h.at === "RETURN") {
+        const at = h.at === "HEAD" ? "HEAD" : "TAIL";
+        const keys = eventsForHook(h.owner, h.method, at);
+        if (keys.length) this.eventHooks.set(h.id, keys.map((key) => ({ key, at })));
+      }
+    }
     this.now = opts.now ?? (() => performance.now());
+  }
+
+  /** What Fabric API calls in one mod's code can reach (fabric.ts). */
+  private fabricServices(mod: ModState): FabricServices {
+    return {
+      modId: mod.id,
+      events: this.fabricEvents,
+      isModLoaded: (id) => this.opts.providedMods.has(id) || this.mods.some((m) => m.id === id && m.status === "active"),
+      listenersChanged: () => this.refreshActive(),
+      minecraft: () => this.opts.minecraft?.() ?? null,
+      call: (modId, run) => {
+        const m = this.mods.find((x) => x.id === modId) ?? mod;
+        this.guardMod(m, `Fabric event listener`, run);
+      },
+    };
+  }
+
+  /** Built-in Fabric events attached to this hook, at this end of the method. */
+  private fireEvents(hookId: number, at: "HEAD" | "TAIL", self: HostRef | null): void {
+    for (const { key, at: when } of this.eventHooks.get(hookId) ?? []) {
+      if (when !== at) continue;
+      const e = this.fabricEvents.get(key);
+      if (!e?.builtin) continue;
+      for (const l of e.listeners) {
+        const m = this.mods.find((x) => x.id === l.modId);
+        if (!m || m.status !== "active") continue;
+        this.guardMod(m, `${key.slice(key.lastIndexOf("/") + 1)} listener`, () => l.vm.callVirtual(l.fn, e.builtin!.sam, e.builtin!.desc, [self]));
+      }
+    }
   }
 
   list(): ModInfo[] {
@@ -190,6 +232,7 @@ export class ModRuntime {
       slowFrames: 0,
     };
     mod.vm = new Interp(this.opts.bridge, this.opts.limits ?? DEFAULT_LIMITS, (t) => this.log(mod, t));
+    mod.vm.fabric = this.fabricServices(mod);
 
     if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
       mod.reason = `a mod with id "${id}" is already loaded`;
@@ -329,6 +372,22 @@ export class ModRuntime {
     return list ? list.filter((b) => b.mod.status === "active") : [];
   }
 
+  /** Run mod code outside a mixin binding (event listeners) with the same accounting and strikes. */
+  private guardMod(mod: ModState, where: string, run: () => unknown): void {
+    if (mod.status !== "active") return;
+    const t0 = this.now();
+    try {
+      run();
+    } catch (err) {
+      this.strike(mod, err, where);
+    } finally {
+      const dt = this.now() - t0;
+      mod.calls++;
+      mod.totalMs += dt;
+      mod.frameMs += dt;
+    }
+  }
+
   /** Run one handler; on any engine error strike the mod and return the fail-open fallback. */
   private guard<T>(b: Binding, run: () => T, fallback: () => T): T {
     const t0 = this.now();
@@ -356,10 +415,18 @@ export class ModRuntime {
   // HEAD / RETURN / TAIL
 
   fire(hookId: number, self: HostRef | null, args: unknown[], ret?: unknown): FireResult {
+    const hook = this.hooks.get(hookId)!;
+    const events = this.eventHooks.has(hookId);
+    if (events && hook.at === "HEAD") this.fireEvents(hookId, "HEAD", self);
+    const r = this.fireBindings(hookId, hook, self, args, ret);
+    if (events && hook.at !== "HEAD" && !r.cancel) this.fireEvents(hookId, "TAIL", self);
+    return r;
+  }
+
+  private fireBindings(hookId: number, hook: HookDecl, self: HostRef | null, args: unknown[], ret?: unknown): FireResult {
     let value = ret;
     const list = this.bindingsFor(hookId);
     if (!list.length) return { cancel: false, value };
-    const hook = this.hooks.get(hookId)!;
     const targetRet = parseMethodDesc(descOf(hook.method)).ret;
     for (const b of list) {
       if (b.mod.status !== "active") continue;
@@ -572,6 +639,10 @@ export class ModRuntime {
   private refreshActive(): void {
     const next = new Set<number>();
     for (const [id, list] of this.byHook) if (list.some((b) => b.mod.status === "active")) next.add(id);
+    for (const [id, evs] of this.eventHooks) {
+      const live = evs.some(({ key }) => this.fabricEvents.get(key)?.listeners.some((l) => this.mods.some((m) => m.id === l.modId && m.status === "active")));
+      if (live) next.add(id);
+    }
     const changed = next.size !== this.active.size || [...next].some((x) => !this.active.has(x));
     this.active = next;
     if (changed) this.opts.onHooksChanged?.(next);

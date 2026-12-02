@@ -56,6 +56,7 @@ Annotations are read from **both** `RuntimeVisibleAnnotations` and `RuntimeInvis
 | `INSTRUMENTATION` | unsupported | `java/lang/instrument/`, attach API |
 | `VULKAN` | unsupported | `org/lwjgl/vulkan/` |
 | `UNSAFE` | catalog | `sun/misc/Unsafe`, `jdk/internal/` |
+| `FABRIC_API_MEMBER` | catalog | A `net/fabricmc/` member the live Fabric layer (`src/runtime/fabric.ts`) doesn't provide yet. Provided: events (`EventFactory`, `Event`), client tick and lifecycle events, server/networking events and payload registration (accepted, never fire), `FabricLoader` basics. |
 | `DIRECT_LWJGL` | limit | Other `org/lwjgl/` (needs the GL/input shim) |
 | `REFLECTION` | limit | `Class.forName`, `getDeclared*`, `Method.invoke`, `Field.get/set*`, `Lookup.find*` |
 | `SERVICE_LOADER` | limit | `java/util/ServiceLoader` |

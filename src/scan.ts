@@ -2,6 +2,7 @@
  * Verdict engine: static scan of a jar -> one verdict + reasons. Never executes jar code.
  * Rules are documented in specs/scan-rules.md; keep the two in sync (each rule id appears in both).
  */
+import { fabricMemberSupported } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
 import { type ClassFile } from "./classfile.ts";
 import { clientMixins, mixinClassEntry, openJar, DEFAULT_JAR_LIMITS, type Jar, type JarLimits } from "./jar.ts";
@@ -442,7 +443,8 @@ interface ApiRule {
   alternative?: string;
 }
 
-const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "["];
+// Fabric API / Loader references are judged by the FABRIC_API_MEMBER rule (runtime/fabric.ts), not the bridge.
+const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "["];
 
 /** Every game/library member a class references must exist in the base build's bridge (C2). */
 function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>): void {
@@ -465,6 +467,13 @@ export const API_RULES: ApiRule[] = [
   { rule: "INSTRUMENTATION", severity: "unsupported", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "uses JVM instrumentation/attach" },
   { rule: "VULKAN", severity: "unsupported", cls: startsWithAny("org/lwjgl/vulkan/"), message: "calls Vulkan directly (no browser equivalent)", alternative: "WebGPU port or a catalog substitute." },
   { rule: "UNSAFE", severity: "catalog", cls: startsWithAny("sun/misc/Unsafe", "jdk/internal/"), message: "uses JVM internals (Unsafe / jdk.internal)" },
+  {
+    rule: "FABRIC_API_MEMBER",
+    severity: "catalog",
+    member: (o, n) => o.startsWith("net/fabricmc/") && !fabricMemberSupported(o, n),
+    message: "uses a part of Fabric API / Fabric Loader not provided live yet",
+    alternative: "Live Mods provides Fabric events, client tick/lifecycle events and loader basics so far.",
+  },
   { rule: "DIRECT_LWJGL", severity: "limit", cls: (c) => c.startsWith("org/lwjgl/") && !c.startsWith("org/lwjgl/vulkan/"), message: "calls LWJGL directly; needs the GL/input shim" },
   { rule: "REFLECTION", severity: "limit", member: (o, n) => (o === "java/lang/Class" && (n === "forName" || n.startsWith("getDeclared") || n === "getMethod" || n === "getField")) || (o === "java/lang/reflect/Method" && n === "invoke") || (o === "java/lang/reflect/Field" && (n.startsWith("get") || n.startsWith("set"))) || (o === "java/lang/invoke/MethodHandles$Lookup" && n.startsWith("find")), message: "uses reflection; may fail where the base build has no metadata" },
   { rule: "SERVICE_LOADER", severity: "limit", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader" },

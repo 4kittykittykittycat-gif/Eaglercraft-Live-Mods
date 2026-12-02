@@ -17,6 +17,7 @@ import {
   dotted,
   type RClass,
 } from "./values.ts";
+import * as fabric from "./fabric.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -93,6 +94,10 @@ export interface VM {
   alloc(bytes: number): void;
   enumValueOf(cls: string, name: string): unknown;
   identityHash(o: object): number;
+  /** A java.util.List of these values (for library code returning lists). */
+  newList(items: unknown[]): unknown;
+  /** Fabric API / Loader services for this mod (see fabric.ts); absent outside a ModRuntime. */
+  fabric?: import("./fabric.ts").FabricServices;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -701,9 +706,17 @@ function asList(v: unknown, vm: VM): unknown[] {
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   checkBlocked(owner, name);
   const fn = STATIC[`${owner}.${name}${desc}`];
-  if (!fn) return NO;
+  if (!fn) {
+    if (isFabricOwner(owner)) {
+      const r = fabric.fabricInvokeStatic(owner, name, desc, args, vm);
+      if (r !== fabric.NOT_FABRIC) return r;
+    }
+    return NO;
+  }
   return fn(args, vm);
 }
+
+const isFabricOwner = (o: string) => o.startsWith("net/fabricmc/");
 
 // ---------------------------------------------------------------------------------------------
 // Virtual methods on built-in kinds
@@ -1032,6 +1045,10 @@ function ciMethod(ci: JCallbackInfo, key: string, a: unknown[], vm: VM): unknown
  * For JObjects this is only the fallback after mod-class lookup failed (Throwable/Enum/Object methods).
  */
 export function invokeVirtual(self: unknown, owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof fabric.JFabricEvent || self instanceof fabric.JFabricLoader || self instanceof fabric.JFabricStub || self instanceof fabric.JEnvType) {
+    const r = fabric.fabricInvokeVirtual(self, name, desc, args, vm);
+    if (r !== fabric.NOT_FABRIC) return r;
+  }
   checkBlocked(owner, name);
   const key = name + desc;
   let r: unknown = NO;
@@ -1238,7 +1255,11 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
   return false;
 }
 
-export function getStatic(owner: string, name: string): unknown {
+export function getStatic(owner: string, name: string, vm?: VM): unknown {
+  if (vm && isFabricOwner(owner)) {
+    const r = fabric.fabricGetStatic(owner, name, vm);
+    if (r !== fabric.NOT_FABRIC) return r;
+  }
   if (owner === "java/lang/System" && name === "out") return OUT;
   if (owner === "java/lang/System" && name === "err") return ERR;
   if (owner === "java/lang/Boolean" && name === "TRUE") return TRUE;

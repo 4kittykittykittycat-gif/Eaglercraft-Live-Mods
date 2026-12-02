@@ -29,7 +29,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         stub_src = [str(p) for p in sorted((ROOT / "test/fixtures/java/stubs").rglob("*.java")) if "net/minecraft" not in p.as_posix()]
-        subprocess.run(["javac", "--release", release, "-nowarn", "-d", str(tmp / "stubs"), *stub_src], check=True)
+        subprocess.run(["javac", "--release", release, "-nowarn", "-cp", mc_cp, "-d", str(tmp / "stubs"), *stub_src], check=True)
         for mod in sorted(p for p in (ROOT / "mods").iterdir() if (p / "src").is_dir()):
             src = mod / "src"
             classes = tmp / mod.name

@@ -12,6 +12,7 @@ import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
 import type { HookTable } from "../runtime/hooktable.ts";
 import { ModLibrary, type SavedMod } from "./library.ts";
+import { FABRIC_PROVIDED } from "../runtime/fabric.ts";
 import { ZipArchive } from "../zip.ts";
 import { parseLenientJson } from "../jar.ts";
 
@@ -88,7 +89,8 @@ export interface Modlab {
   cancelValue: HookGlue["cancelValue"];
 }
 
-const DEFAULT_PROVIDED: Record<string, string> = { fabricloader: "0.19.3", java: "25", minecraft: "26.2" };
+const DEFAULT_PROVIDED: Record<string, string> = { fabricloader: "0.19.3", java: "25", minecraft: "26.2", ...FABRIC_PROVIDED };
+const MC = "net/minecraft/client/Minecraft";
 
 export function installModlab(config: PageConfig, g: Record<string, unknown> = globalThis as never): Modlab {
   const existing = (g.modlab ?? {}) as Partial<Modlab>;
@@ -244,6 +246,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         bridge: handleBridge({ methods, fields }, refs),
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
+        minecraft: () => {
+          const get = config.bridge.methods[`${MC}.getInstance()L${MC};`];
+          if (!get || typeof game[get] !== "function") return null;
+          return refs.ref(MC, Number(game[get](0)));
+        },
         onHooksChanged: (active) => {
           const set = fn("setHook");
           for (const h of config.table.hooks) set(h.id, active.has(h.id) ? 1 : 0);

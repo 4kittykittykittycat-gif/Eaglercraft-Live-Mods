@@ -269,6 +269,13 @@ export class Interp implements lib.VM {
     this.allocated += bytes;
     if (this.allocated > this.limits.maxAllocBytes) throw new HostError("ALLOC", `allocation budget exceeded (${this.limits.maxAllocBytes} bytes per call)`);
   }
+  /** Set by ModRuntime: Fabric API / Loader services for this mod. */
+  fabric?: import("./fabric.ts").FabricServices;
+
+  newList(items: unknown[]): unknown {
+    return new lib.JList(items);
+  }
+
   identityHash(o: object): number {
     let h = this.hashes.get(o);
     if (h === undefined) {
@@ -1059,7 +1066,7 @@ export class Interp implements lib.VM {
       }
       case "external": {
         if (isStatic && isGet) {
-          const v = lib.getStatic(ref.owner, ref.name);
+          const v = lib.getStatic(ref.owner, ref.name, this);
           if (v !== NO) {
             out = v;
             break;
