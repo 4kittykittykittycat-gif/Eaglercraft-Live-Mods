@@ -1,0 +1,1550 @@
+/**
+ * More of java.util / java.lang for mod code: streams and collectors, sets, deques, Collections /
+ * Objects / Arrays helpers, Comparator factories, Character and number helpers, String.format,
+ * regex Pattern/Matcher, UUID, charsets. Chosen from what real 26.2 mods call (tools/mod-refs.ts
+ * lists the java library calls the runtime lacks, by number of mods).
+ *
+ * Streams are eager (each step makes a list): fine for mod-sized data, no infinite streams.
+ * Set iteration is insertion order (TreeSet: sorted), like HashMap here.
+ *
+ * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
+ */
+import { HostError, JArray, JBox, JLambda, JObject, JOptional } from "./values.ts";
+import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, type VM } from "./classlib.ts";
+
+export const NOT_UTIL = Symbol("not util");
+
+// ---------------------------------------------------------------------------------------------
+// Objects
+
+/** A function made by the class library (Comparator.comparing, Function.identity, ...). */
+export class JNativeFn {
+  constructor(
+    readonly iface: string,
+    readonly f: (args: unknown[]) => unknown,
+  ) {}
+}
+export class JSet {
+  readonly m = new Map<unknown, unknown>();
+  constructor(
+    readonly kind: "hash" | "linked" | "tree",
+    readonly cmp: unknown = null,
+    readonly immutable = false,
+  ) {}
+}
+export class JStream {
+  constructor(
+    public items: unknown[],
+    /** null: objects; "I"/"J"/"D": IntStream/LongStream/DoubleStream (primitive values). */
+    readonly prim: "I" | "J" | "D" | null = null,
+  ) {}
+}
+export class JCollector {
+  constructor(
+    readonly kind: string,
+    readonly args: unknown[],
+  ) {}
+}
+export class JOptionalPrim {
+  constructor(
+    readonly prim: "I" | "J" | "D",
+    readonly v: number | bigint | null,
+  ) {}
+}
+export class JListIter {
+  last = -1;
+  constructor(
+    readonly l: JList,
+    public i: number,
+  ) {}
+}
+export class JPattern {
+  constructor(
+    readonly src: string,
+    readonly re: RegExp,
+  ) {}
+}
+export class JMatcher {
+  m: RegExpExecArray | null = null;
+  pos = 0;
+  constructor(
+    readonly p: JPattern,
+    public s: string,
+  ) {}
+}
+export class JUuid {
+  constructor(
+    readonly hi: bigint,
+    readonly lo: bigint,
+  ) {}
+}
+export class JCharset {
+  constructor(readonly name: string) {}
+}
+export class JLocale {
+  constructor(readonly tag: string) {}
+}
+
+const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale];
+export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
+
+const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
+export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JNativeFn) return cls === v.iface;
+  if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
+  if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
+  if (v instanceof JCollector) return cls === "java/util/stream/Collector";
+  if (v instanceof JOptionalPrim) return cls === `java/util/Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}`;
+  if (v instanceof JListIter) return cls === "java/util/ListIterator" || cls === "java/util/Iterator";
+  if (v instanceof JPattern) return cls === "java/util/regex/Pattern";
+  if (v instanceof JMatcher) return cls === "java/util/regex/Matcher" || cls === "java/util/regex/MatchResult";
+  if (v instanceof JUuid) return cls === "java/util/UUID" || cls === "java/lang/Comparable";
+  if (v instanceof JCharset) return cls === "java/nio/charset/Charset";
+  if (v instanceof JLocale) return cls === "java/util/Locale";
+  return undefined;
+}
+
+export function utilToString(v: unknown, vm: VM): string | null {
+  if (v instanceof JSet) return `[${setItems(v, vm).map((x) => vm.str(x)).join(", ")}]`;
+  if (v instanceof JOptionalPrim) return v.v === null ? `Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}.empty` : `Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}[${String(v.v)}]`;
+  if (v instanceof JUuid) return uuidString(v);
+  if (v instanceof JCharset) return v.name;
+  if (v instanceof JLocale) return v.tag;
+  if (v instanceof JPattern) return v.src;
+  return null;
+}
+
+export function utilEquals(a: unknown, b: unknown, vm: VM): boolean | null {
+  if (a instanceof JSet) {
+    if (!(b instanceof JSet) || a.m.size !== b.m.size) return false;
+    for (const x of a.m.values()) if (!setHas(b, x, vm)) return false;
+    return true;
+  }
+  if (a instanceof JUuid) return b instanceof JUuid && a.hi === b.hi && a.lo === b.lo;
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Calling functional objects (lambdas, class-library functions, mod classes implementing them)
+
+interface Sam {
+  name: string;
+  desc: string;
+}
+const SAM: Record<string, Sam> = {
+  Function: { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;" },
+  BiFunction: { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" },
+  Predicate: { name: "test", desc: "(Ljava/lang/Object;)Z" },
+  BiPredicate: { name: "test", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Z" },
+  Consumer: { name: "accept", desc: "(Ljava/lang/Object;)V" },
+  BiConsumer: { name: "accept", desc: "(Ljava/lang/Object;Ljava/lang/Object;)V" },
+  Supplier: { name: "get", desc: "()Ljava/lang/Object;" },
+  Comparator: { name: "compare", desc: "(Ljava/lang/Object;Ljava/lang/Object;)I" },
+  ToIntFunction: { name: "applyAsInt", desc: "(Ljava/lang/Object;)I" },
+  ToLongFunction: { name: "applyAsLong", desc: "(Ljava/lang/Object;)J" },
+  ToDoubleFunction: { name: "applyAsDouble", desc: "(Ljava/lang/Object;)D" },
+  IntFunction: { name: "apply", desc: "(I)Ljava/lang/Object;" },
+  IntPredicate: { name: "test", desc: "(I)Z" },
+  IntUnaryOperator: { name: "applyAsInt", desc: "(I)I" },
+  IntBinaryOperator: { name: "applyAsInt", desc: "(II)I" },
+  IntConsumer: { name: "accept", desc: "(I)V" },
+  BinaryOperator: { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" },
+  UnaryOperator: { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;" },
+  Runnable: { name: "run", desc: "()V" },
+};
+
+/** The single abstract method of a well-known functional interface. */
+export function samFor(iface: string): Sam | null {
+  const short = iface.slice(iface.lastIndexOf("/") + 1);
+  if (!(iface.startsWith("java/util/function/") || iface === "java/lang/Runnable" || iface === "java/util/Comparator")) return null;
+  return SAM[short] ?? null;
+}
+
+/** Default methods (reversed, thenComparing, andThen, negate...) on a mod's lambda. */
+export function lambdaDefaultMethod(l: JLambda, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (!samFor(l.iface) && l.iface !== "java/util/Comparator") return NOT_UTIL;
+  return nativeFnMethod(new JNativeFn(l.iface, (a) => vm.callLambda(l, a)), name, desc, args, vm);
+}
+
+/** Calls `fn` (any functional object) with `args`. */
+export function call(vm: VM, fn: unknown, kind: keyof typeof SAM, args: unknown[]): unknown {
+  if (fn instanceof JNativeFn) return fn.f(args);
+  if (fn instanceof JLambda) return vm.callLambda(fn, args);
+  if (fn === null || fn === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  const s = SAM[kind];
+  return vm.callVirtual(fn, s.name, s.desc, args);
+}
+const truthy = (v: unknown) => v === 1 || v === true;
+
+/** Natural order (Comparable): strings, boxes, UUIDs, mod objects with compareTo. */
+export function naturalCompare(a: unknown, b: unknown, vm: VM): number {
+  if (a === null || b === null || a === undefined || b === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
+  if (typeof a === "number" && typeof b === "number") return a < b ? -1 : a > b ? 1 : 0;
+  if (typeof a === "bigint" && typeof b === "bigint") return a < b ? -1 : a > b ? 1 : 0;
+  if (a instanceof JBox && b instanceof JBox) {
+    const x = a.v, y = b.v;
+    if (typeof x === "number" && typeof y === "number" && (Number.isNaN(x) || Number.isNaN(y))) return Number.isNaN(x) ? (Number.isNaN(y) ? 0 : 1) : -1;
+    return x < y ? -1 : x > y ? 1 : 0;
+  }
+  if (a instanceof JUuid && b instanceof JUuid) return a.hi !== b.hi ? (a.hi < b.hi ? -1 : 1) : a.lo < b.lo ? -1 : a.lo > b.lo ? 1 : 0;
+  return Number(vm.callVirtual(a, "compareTo", "(Ljava/lang/Object;)I", [b]));
+}
+const cmpWith = (vm: VM, cmp: unknown) => (a: unknown, b: unknown) => (cmp === null || cmp === undefined ? naturalCompare(a, b, vm) : Number(call(vm, cmp, "Comparator", [a, b])));
+/** Stable sort (Java's object sorts are stable). */
+function sortItems(items: unknown[], vm: VM, cmp: unknown): unknown[] {
+  return items.map((v, i) => [v, i] as const).sort((x, y) => cmpWith(vm, cmp)(x[0], y[0]) || x[1] - y[1]).map((x) => x[0]);
+}
+const comparator = (f: (a: unknown, b: unknown) => number) => new JNativeFn("java/util/Comparator", ([a, b]) => f(a, b));
+
+// ---------------------------------------------------------------------------------------------
+// Collections as arrays
+
+/** Items of any collection, array or stream (a snapshot). */
+export function items(v: unknown, vm: VM): unknown[] {
+  if (v instanceof JList) return v.items;
+  if (v instanceof JSet) return setItems(v, vm);
+  if (v instanceof JArray) return Array.from(v.data as ArrayLike<unknown>);
+  if (v instanceof JStream) return v.items;
+  if (v instanceof JMap) return [...v.m.values()].map(([k, x]) => new JEntry(k, x));
+  if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  // A mod-defined Iterable or a game collection: walk its iterator.
+  const out: unknown[] = [];
+  const it = vm.callVirtual(v, "iterator", "()Ljava/util/Iterator;", []);
+  while (truthy(vm.callVirtual(it, "hasNext", "()Z", []))) out.push(vm.callVirtual(it, "next", "()Ljava/lang/Object;", []));
+  return out;
+}
+function setKey(v: unknown): unknown {
+  if (typeof v === "string") return "S" + v;
+  if (v instanceof JBox) return `B${v.cls}:${typeof v.v === "bigint" ? v.v.toString() : Object.is(v.v, -0) ? "-0" : String(v.v)}`;
+  if (v instanceof JUuid) return `U${v.hi}:${v.lo}`;
+  return v;
+}
+function setHas(s: JSet, v: unknown, vm: VM): boolean {
+  if (s.m.has(setKey(v))) return true;
+  if (v instanceof JObject) for (const x of s.m.values()) if (javaEquals(x, v, vm)) return true;
+  return false;
+}
+function setAdd(s: JSet, v: unknown, vm: VM): boolean {
+  if (setHas(s, v, vm)) return false;
+  if (s.kind === "tree" && (v === null || v === undefined)) vm.throwJava("java/lang/NullPointerException", null);
+  s.m.set(setKey(v), v);
+  return true;
+}
+function setDelete(s: JSet, v: unknown, vm: VM): boolean {
+  if (s.m.delete(setKey(v))) return true;
+  if (v instanceof JObject) for (const [k, x] of s.m) if (javaEquals(x, v, vm)) return s.m.delete(k);
+  return false;
+}
+function setItems(s: JSet, vm: VM): unknown[] {
+  const xs = [...s.m.values()];
+  return s.kind === "tree" ? sortItems(xs, vm, s.cmp) : xs;
+}
+function newSet(kind: JSet["kind"], from: unknown[], vm: VM, immutable = false, cmp: unknown = null): JSet {
+  const s = new JSet(kind, cmp);
+  for (const x of from) setAdd(s, x, vm);
+  return immutable ? Object.assign(new JSet(kind, cmp, true), { m: s.m }) : s;
+}
+const list = (xs: unknown[], immutable = false) => new JList(xs, immutable);
+function mutableSet(s: JSet, vm: VM): void {
+  if (s.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Static members
+
+const S = (owner: string, name: string, desc: string) => `${owner}.${name}${desc}`;
+type Fn = (a: unknown[], vm: VM) => unknown;
+const STATIC: Record<string, Fn> = {};
+const def = (key: string, f: Fn) => (STATIC[key] = f);
+
+// Collections
+const C = "java/util/Collections";
+def(S(C, "emptyList", "()Ljava/util/List;"), () => list([], true));
+def(S(C, "emptySet", "()Ljava/util/Set;"), (_a, vm) => newSet("hash", [], vm, true));
+def(S(C, "emptyMap", "()Ljava/util/Map;"), () => new JMap(true));
+def(S(C, "singletonList", "(Ljava/lang/Object;)Ljava/util/List;"), ([x]) => list([x], true));
+def(S(C, "singleton", "(Ljava/lang/Object;)Ljava/util/Set;"), ([x], vm) => newSet("hash", [x], vm, true));
+def(S(C, "singletonMap", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map;"), ([k, v], vm) => mapOf([[k, v]], vm, true));
+for (const [n, d] of [["unmodifiableList", "(Ljava/util/List;)Ljava/util/List;"], ["unmodifiableCollection", "(Ljava/util/Collection;)Ljava/util/Collection;"]] as const) def(S(C, n, d), ([l], vm) => list([...items(l, vm)], true));
+def(S(C, "unmodifiableSet", "(Ljava/util/Set;)Ljava/util/Set;"), ([s], vm) => newSet(s instanceof JSet ? s.kind : "linked", items(s, vm), vm, true, s instanceof JSet ? s.cmp : null));
+def(S(C, "unmodifiableMap", "(Ljava/util/Map;)Ljava/util/Map;"), ([m], vm) => (m instanceof JMap ? Object.assign(new JMap(true), { m: m.m }) : vm.throwJava("java/lang/UnsupportedOperationException", "unmodifiableMap of a game map")));
+def(S(C, "sort", "(Ljava/util/List;)V"), ([l], vm) => void sortList(l, null, vm));
+def(S(C, "sort", "(Ljava/util/List;Ljava/util/Comparator;)V"), ([l, c], vm) => void sortList(l, c, vm));
+def(S(C, "reverse", "(Ljava/util/List;)V"), ([l], vm) => void (asJList(l, vm).items.reverse()));
+def(S(C, "shuffle", "(Ljava/util/List;)V"), ([l], vm) => {
+  const xs = asJList(l, vm).items;
+  for (let i = xs.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [xs[i], xs[j]] = [xs[j], xs[i]];
+  }
+});
+def(S(C, "swap", "(Ljava/util/List;II)V"), ([l, i, j], vm) => {
+  const xs = asJList(l, vm).items;
+  [xs[i as number], xs[j as number]] = [xs[j as number], xs[i as number]];
+});
+def(S(C, "max", "(Ljava/util/Collection;)Ljava/lang/Object;"), ([c], vm) => extreme(items(c, vm), null, 1, vm));
+def(S(C, "min", "(Ljava/util/Collection;)Ljava/lang/Object;"), ([c], vm) => extreme(items(c, vm), null, -1, vm));
+def(S(C, "max", "(Ljava/util/Collection;Ljava/util/Comparator;)Ljava/lang/Object;"), ([c, k], vm) => extreme(items(c, vm), k, 1, vm));
+def(S(C, "min", "(Ljava/util/Collection;Ljava/util/Comparator;)Ljava/lang/Object;"), ([c, k], vm) => extreme(items(c, vm), k, -1, vm));
+def(S(C, "addAll", "(Ljava/util/Collection;[Ljava/lang/Object;)Z"), ([c, arr], vm) => {
+  let changed = false;
+  for (const x of items(arr, vm)) changed = truthy(vm.callVirtual(c, "add", "(Ljava/lang/Object;)Z", [x])) || changed;
+  return changed ? 1 : 0;
+});
+def(S(C, "nCopies", "(ILjava/lang/Object;)Ljava/util/List;"), ([n, x]) => list(Array.from({ length: n as number }, () => x), true));
+def(S(C, "frequency", "(Ljava/util/Collection;Ljava/lang/Object;)I"), ([c, x], vm) => items(c, vm).filter((y) => javaEquals(y, x, vm) || (x === null && y === null)).length);
+def(S(C, "reverseOrder", "()Ljava/util/Comparator;"), (_a, vm) => comparator((a, b) => naturalCompare(b, a, vm)));
+def(S(C, "reverseOrder", "(Ljava/util/Comparator;)Ljava/util/Comparator;"), ([c], vm) => comparator((a, b) => cmpWith(vm, c)(b, a)));
+// List / Set / Map factories (immutable)
+for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  const os = "Ljava/lang/Object;".repeat(n);
+  def(S("java/util/Set", "of", `(${os})Ljava/util/Set;`), (a, vm) => setOf(a, vm));
+}
+def(S("java/util/Set", "of", "()Ljava/util/Set;"), (_a, vm) => newSet("linked", [], vm, true));
+def(S("java/util/Set", "of", "([Ljava/lang/Object;)Ljava/util/Set;"), ([arr], vm) => setOf(items(arr, vm), vm));
+def(S("java/util/Set", "copyOf", "(Ljava/util/Collection;)Ljava/util/Set;"), ([c], vm) => newSet("linked", items(c, vm), vm, true));
+def(S("java/util/List", "copyOf", "(Ljava/util/Collection;)Ljava/util/List;"), ([c], vm) => list([...items(c, vm)], true));
+for (const n of [1, 2, 3, 4, 5, 6]) {
+  def(S("java/util/List", "of", `(${"Ljava/lang/Object;".repeat(n)})Ljava/util/List;`), (a) => list([...a], true));
+  def(S("java/util/Map", "of", `(${"Ljava/lang/Object;".repeat(2 * n)})Ljava/util/Map;`), (a, vm) => mapOf(Array.from({ length: n }, (_, i) => [a[2 * i], a[2 * i + 1]] as [unknown, unknown]), vm, true));
+}
+def(S("java/util/Map", "of", "()Ljava/util/Map;"), () => new JMap(true));
+def(S("java/util/Map", "entry", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map$Entry;"), ([k, v]) => new JEntry(k, v));
+def(S("java/util/Map", "copyOf", "(Ljava/util/Map;)Ljava/util/Map;"), ([m], vm) => (m instanceof JMap ? Object.assign(new JMap(true), { m: new Map(m.m) }) : vm.throwJava("java/lang/UnsupportedOperationException", null)));
+// Objects
+const O = "java/util/Objects";
+def(S(O, "hash", "([Ljava/lang/Object;)I"), ([arr], vm) => {
+  let h = 1;
+  for (const x of items(arr, vm)) h = (Math.imul(31, h) + (x === null ? 0 : javaHash(x, vm))) | 0;
+  return h;
+});
+def(S(O, "hashCode", "(Ljava/lang/Object;)I"), ([x], vm) => (x === null ? 0 : javaHash(x, vm)));
+def(S(O, "isNull", "(Ljava/lang/Object;)Z"), ([x]) => (x === null ? 1 : 0));
+def(S(O, "nonNull", "(Ljava/lang/Object;)Z"), ([x]) => (x === null ? 0 : 1));
+def(S(O, "toString", "(Ljava/lang/Object;)Ljava/lang/String;"), ([x], vm) => vm.str(x));
+def(S(O, "toString", "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;"), ([x, d], vm) => (x === null ? d : vm.str(x)));
+def(S(O, "requireNonNullElseGet", "(Ljava/lang/Object;Ljava/util/function/Supplier;)Ljava/lang/Object;"), ([x, s], vm) => (x !== null ? x : call(vm, s, "Supplier", [])));
+def(S(O, "requireNonNull", "(Ljava/lang/Object;Ljava/util/function/Supplier;)Ljava/lang/Object;"), ([x, s], vm) => (x !== null ? x : vm.throwJava("java/lang/NullPointerException", vm.str(call(vm, s, "Supplier", [])))));
+def(S(O, "compare", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/Comparator;)I"), ([a, b, c], vm) => (a === b ? 0 : cmpWith(vm, c)(a, b)));
+def(S(O, "checkIndex", "(II)I"), ([i, n], vm) => ((i as number) < 0 || (i as number) >= (n as number) ? vm.throwJava("java/lang/IndexOutOfBoundsException", `Index ${i} out of bounds for length ${n}`) : i));
+// Arrays
+const A = "java/util/Arrays";
+def(S(A, "stream", "([Ljava/lang/Object;)Ljava/util/stream/Stream;"), ([arr], vm) => new JStream(items(arr, vm)));
+def(S(A, "stream", "([I)Ljava/util/stream/IntStream;"), ([arr], vm) => new JStream(items(arr, vm), "I"));
+def(S(A, "stream", "([D)Ljava/util/stream/DoubleStream;"), ([arr], vm) => new JStream(items(arr, vm), "D"));
+def(S(A, "stream", "([J)Ljava/util/stream/LongStream;"), ([arr], vm) => new JStream(items(arr, vm), "J"));
+def(S(A, "sort", "([Ljava/lang/Object;)V"), ([arr], vm) => void sortArray(arr as JArray, null, vm));
+def(S(A, "sort", "([Ljava/lang/Object;Ljava/util/Comparator;)V"), ([arr, c], vm) => void sortArray(arr as JArray, c, vm));
+for (const t of ["I", "J", "D", "F", "S", "B", "C"]) {
+  def(S(A, "sort", `([${t})V`), ([arr]) => {
+    const d = (arr as JArray).data as unknown as { sort(f?: (a: never, b: never) => number): void };
+    d.sort(t === "D" || t === "F" ? ((a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0)) as never : undefined);
+  });
+  def(S(A, "fill", `([${t}${t})V`), ([arr, v]) => void ((arr as JArray).data as { fill(v: never): void }).fill(v as never));
+  def(S(A, "equals", `([${t}[${t})Z`), ([a, b]) => (a === b || (a instanceof JArray && b instanceof JArray && a.length === b.length && Array.from(a.data as ArrayLike<unknown>).every((x, i) => x === (b.data as ArrayLike<unknown>)[i])) ? 1 : 0));
+  def(S(A, "copyOf", `([${t}I)[${t}`), ([arr, n], vm) => copyArray(arr as JArray, 0, n as number, vm));
+  def(S(A, "copyOfRange", `([${t}II)[${t}`), ([arr, from, to], vm) => copyArray(arr as JArray, from as number, to as number, vm));
+  def(S(A, "hashCode", `([${t})I`), ([arr], vm) => (arr === null ? 0 : Array.from((arr as JArray).data as ArrayLike<unknown>).reduce<number>((h, x) => (Math.imul(31, h) + javaHash(box(t, x), vm)) | 0, 1)));
+}
+def(S(A, "fill", "([Ljava/lang/Object;Ljava/lang/Object;)V"), ([arr, v]) => void ((arr as JArray).data as unknown[]).fill(v));
+def(S(A, "copyOf", "([Ljava/lang/Object;I)[Ljava/lang/Object;"), ([arr, n], vm) => copyArray(arr as JArray, 0, n as number, vm));
+def(S(A, "copyOfRange", "([Ljava/lang/Object;II)[Ljava/lang/Object;"), ([arr, f, t], vm) => copyArray(arr as JArray, f as number, t as number, vm));
+def(S(A, "equals", "([Ljava/lang/Object;[Ljava/lang/Object;)Z"), ([a, b], vm) => (a === b || (a instanceof JArray && b instanceof JArray && a.length === b.length && items(a, vm).every((x, i) => (x === null ? (b.data as unknown[])[i] === null : javaEquals(x, (b.data as unknown[])[i], vm)))) ? 1 : 0));
+def(S(A, "hashCode", "([Ljava/lang/Object;)I"), ([arr], vm) => (arr === null ? 0 : items(arr, vm).reduce<number>((h, x) => (Math.imul(31, h) + (x === null ? 0 : javaHash(x, vm))) | 0, 1)));
+def(S(A, "toString", "([Ljava/lang/Object;)Ljava/lang/String;"), ([arr], vm) => (arr === null ? "null" : `[${items(arr, vm).map((x) => vm.str(x)).join(", ")}]`));
+for (const t of ["J", "D", "F", "Z", "C", "S", "B"]) def(S(A, "toString", `([${t})Ljava/lang/String;`), ([arr], vm) => (arr === null ? "null" : `[${items(arr, vm).map((x) => (t === "C" ? String.fromCharCode(x as number) : t === "Z" ? (x ? "true" : "false") : vm.str(box(t, x)))).join(", ")}]`));
+// Streams
+const ST = "java/util/stream/Stream";
+def(S(ST, "of", "(Ljava/lang/Object;)Ljava/util/stream/Stream;"), ([x]) => new JStream([x]));
+def(S(ST, "of", "([Ljava/lang/Object;)Ljava/util/stream/Stream;"), ([arr], vm) => new JStream(items(arr, vm)));
+def(S(ST, "empty", "()Ljava/util/stream/Stream;"), () => new JStream([]));
+def(S(ST, "ofNullable", "(Ljava/lang/Object;)Ljava/util/stream/Stream;"), ([x]) => new JStream(x === null ? [] : [x]));
+def(S(ST, "concat", "(Ljava/util/stream/Stream;Ljava/util/stream/Stream;)Ljava/util/stream/Stream;"), ([a, b]) => new JStream([...(a as JStream).items, ...(b as JStream).items]));
+def(S(ST, "iterate", "(Ljava/lang/Object;Ljava/util/function/Predicate;Ljava/util/function/UnaryOperator;)Ljava/util/stream/Stream;"), ([seed, has, next], vm) => {
+  const out: unknown[] = [];
+  for (let x = seed; truthy(call(vm, has, "Predicate", [x])); x = call(vm, next, "UnaryOperator", [x])) {
+    out.push(x);
+    if (out.length > 1_000_000) throw new HostError("ALLOC", "Stream.iterate produced over a million items");
+  }
+  return new JStream(out);
+});
+const IS = "java/util/stream/IntStream";
+def(S(IS, "range", "(II)Ljava/util/stream/IntStream;"), ([a, b]) => new JStream(rangeOf(a as number, b as number), "I"));
+def(S(IS, "rangeClosed", "(II)Ljava/util/stream/IntStream;"), ([a, b]) => new JStream(rangeOf(a as number, (b as number) + 1), "I"));
+def(S(IS, "of", "([I)Ljava/util/stream/IntStream;"), ([arr], vm) => new JStream(items(arr, vm), "I"));
+def(S(IS, "of", "(I)Ljava/util/stream/IntStream;"), ([x]) => new JStream([x], "I"));
+def(S(IS, "empty", "()Ljava/util/stream/IntStream;"), () => new JStream([], "I"));
+def(S("java/util/stream/StreamSupport", "stream", "(Ljava/util/Spliterator;Z)Ljava/util/stream/Stream;"), () => NOT_UTIL);
+// Collectors
+const CO = "java/util/stream/Collectors";
+const coll = (kind: string) => (a: unknown[]) => new JCollector(kind, a);
+for (const [n, d] of [
+  ["toList", "()Ljava/util/stream/Collector;"],
+  ["toUnmodifiableList", "()Ljava/util/stream/Collector;"],
+  ["toSet", "()Ljava/util/stream/Collector;"],
+  ["toUnmodifiableSet", "()Ljava/util/stream/Collector;"],
+  ["joining", "()Ljava/util/stream/Collector;"],
+  ["joining", "(Ljava/lang/CharSequence;)Ljava/util/stream/Collector;"],
+  ["joining", "(Ljava/lang/CharSequence;Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/util/stream/Collector;"],
+  ["toMap", "(Ljava/util/function/Function;Ljava/util/function/Function;)Ljava/util/stream/Collector;"],
+  ["toMap", "(Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/function/BinaryOperator;)Ljava/util/stream/Collector;"],
+  ["toMap", "(Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/function/BinaryOperator;Ljava/util/function/Supplier;)Ljava/util/stream/Collector;"],
+  ["groupingBy", "(Ljava/util/function/Function;)Ljava/util/stream/Collector;"],
+  ["groupingBy", "(Ljava/util/function/Function;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["partitioningBy", "(Ljava/util/function/Predicate;)Ljava/util/stream/Collector;"],
+  ["counting", "()Ljava/util/stream/Collector;"],
+  ["toCollection", "(Ljava/util/function/Supplier;)Ljava/util/stream/Collector;"],
+  ["mapping", "(Ljava/util/function/Function;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["summingInt", "(Ljava/util/function/ToIntFunction;)Ljava/util/stream/Collector;"],
+] as const)
+  def(S(CO, n, d), coll(n));
+// Comparator / Function factories
+const CMP = "java/util/Comparator";
+def(S(CMP, "naturalOrder", "()Ljava/util/Comparator;"), (_a, vm) => comparator((a, b) => naturalCompare(a, b, vm)));
+def(S(CMP, "reverseOrder", "()Ljava/util/Comparator;"), (_a, vm) => comparator((a, b) => naturalCompare(b, a, vm)));
+def(S(CMP, "comparing", "(Ljava/util/function/Function;)Ljava/util/Comparator;"), ([f], vm) => comparator((a, b) => naturalCompare(call(vm, f, "Function", [a]), call(vm, f, "Function", [b]), vm)));
+def(S(CMP, "comparing", "(Ljava/util/function/Function;Ljava/util/Comparator;)Ljava/util/Comparator;"), ([f, c], vm) => comparator((a, b) => cmpWith(vm, c)(call(vm, f, "Function", [a]), call(vm, f, "Function", [b]))));
+def(S(CMP, "comparingInt", "(Ljava/util/function/ToIntFunction;)Ljava/util/Comparator;"), ([f], vm) => comparator((a, b) => Math.sign(Number(call(vm, f, "ToIntFunction", [a])) - Number(call(vm, f, "ToIntFunction", [b])))));
+def(S(CMP, "comparingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util/Comparator;"), ([f], vm) => comparator((a, b) => naturalCompare(call(vm, f, "ToDoubleFunction", [a]), call(vm, f, "ToDoubleFunction", [b]), vm)));
+def(S(CMP, "comparingLong", "(Ljava/util/function/ToLongFunction;)Ljava/util/Comparator;"), ([f], vm) => comparator((a, b) => naturalCompare(call(vm, f, "ToLongFunction", [a]), call(vm, f, "ToLongFunction", [b]), vm)));
+def(S("java/util/function/Function", "identity", "()Ljava/util/function/Function;"), () => new JNativeFn("java/util/function/Function", ([x]) => x));
+def(S("java/util/function/UnaryOperator", "identity", "()Ljava/util/function/UnaryOperator;"), () => new JNativeFn("java/util/function/UnaryOperator", ([x]) => x));
+// Character
+const CH = "java/lang/Character";
+const cp = (x: unknown) => String.fromCodePoint(Number(x));
+for (const t of ["I", "C"]) {
+  const pred = (n: string, re: RegExp) => def(S(CH, n, `(${t})Z`), ([x]) => (re.test(cp(x)) ? 1 : 0));
+  pred("isDigit", /^\p{Nd}$/u);
+  pred("isLetter", /^\p{L}$/u);
+  pred("isLetterOrDigit", /^[\p{L}\p{Nd}]$/u);
+  pred("isAlphabetic", /^\p{Alphabetic}$/u);
+  pred("isUpperCase", /^\p{Lu}$/u);
+  pred("isLowerCase", /^\p{Ll}$/u);
+  pred("isSpaceChar", /^\p{Zs}|\p{Zl}|\p{Zp}$/u);
+  pred("isISOControl", /^[\u0000-\u001f\u007f-\u009f]$/);
+  pred("isUnicodeIdentifierPart", /^[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}\u0000-\u0008\u000e-\u001b\u007f-\u009f]$/u);
+  pred("isJavaIdentifierPart", /^[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}\p{Sc}]$/u);
+  pred("isJavaIdentifierStart", /^[\p{L}\p{Nl}\p{Pc}\p{Sc}]$/u);
+  def(S(CH, "isWhitespace", `(${t})Z`), ([x]) => ([9, 10, 11, 12, 13, 28, 29, 30, 31].includes(Number(x)) || (/^[\p{Zs}\p{Zl}\p{Zp}]$/u.test(cp(x)) && ![0xa0, 0x2007, 0x202f].includes(Number(x))) ? 1 : 0));
+  def(S(CH, "toUpperCase", `(${t})${t}`), ([x]) => (cp(x).toUpperCase().length === cp(x).length ? cp(x).toUpperCase().codePointAt(0) : x));
+  def(S(CH, "toLowerCase", `(${t})${t}`), ([x]) => (cp(x).toLowerCase().length === cp(x).length ? cp(x).toLowerCase().codePointAt(0) : x));
+  def(S(CH, "getNumericValue", `(${t})I`), ([x]) => {
+    const n = Number.parseInt(cp(x), 36);
+    return Number.isNaN(n) ? -1 : n;
+  });
+  def(S(CH, "digit", `(${t}I)I`), ([x, r]) => {
+    const n = Number.parseInt(cp(x), r as number);
+    return Number.isNaN(n) || n >= (r as number) ? -1 : n;
+  });
+}
+def(S(CH, "forDigit", "(II)C"), ([d, r]) => ((d as number) < 0 || (d as number) >= (r as number) ? 0 : (d as number).toString(r as number).charCodeAt(0)));
+def(S(CH, "toChars", "(I)[C"), ([x]) => {
+  const s = cp(x);
+  return new JArray("[C", Uint16Array.from({ length: s.length }, (_, i) => s.charCodeAt(i)));
+});
+def(S(CH, "toChars", "(I[CI)I"), ([x, arr, at]) => {
+  const s = cp(x);
+  for (let i = 0; i < s.length; i++) ((arr as JArray).data as Uint16Array)[(at as number) + i] = s.charCodeAt(i);
+  return s.length;
+});
+def(S(CH, "charCount", "(I)I"), ([x]) => ((x as number) >= 0x10000 ? 2 : 1));
+def(S(CH, "isBmpCodePoint", "(I)Z"), ([x]) => ((x as number) >>> 16 === 0 ? 1 : 0));
+def(S(CH, "isSupplementaryCodePoint", "(I)Z"), ([x]) => ((x as number) >= 0x10000 && (x as number) <= 0x10ffff ? 1 : 0));
+def(S(CH, "isValidCodePoint", "(I)Z"), ([x]) => ((x as number) >= 0 && (x as number) <= 0x10ffff ? 1 : 0));
+def(S(CH, "isHighSurrogate", "(C)Z"), ([x]) => ((x as number) >= 0xd800 && (x as number) <= 0xdbff ? 1 : 0));
+def(S(CH, "isLowSurrogate", "(C)Z"), ([x]) => ((x as number) >= 0xdc00 && (x as number) <= 0xdfff ? 1 : 0));
+def(S(CH, "isSurrogate", "(C)Z"), ([x]) => ((x as number) >= 0xd800 && (x as number) <= 0xdfff ? 1 : 0));
+def(S(CH, "toCodePoint", "(CC)I"), ([h, l]) => (((h as number) - 0xd800) << 10) + ((l as number) - 0xdc00) + 0x10000);
+def(S(CH, "codePointAt", "([CI)I"), ([arr, i]) => String.fromCharCode(...((arr as JArray).data as Uint16Array)).codePointAt(i as number));
+def(S(CH, "codePointAt", "(Ljava/lang/CharSequence;I)I"), ([s, i], vm) => vm.str(s).codePointAt(i as number));
+def(S(CH, "codePointCount", "([CII)I"), ([arr, o, n]) => [...String.fromCharCode(...((arr as JArray).data as Uint16Array).subarray(o as number, (o as number) + (n as number)))].length);
+def(S(CH, "isEmoji", "(I)Z"), ([x]) => (/^\p{Emoji}$/u.test(cp(x)) ? 1 : 0));
+def(S(CH, "valueOf", "(C)Ljava/lang/Character;"), ([x]) => box("C", x));
+def(S(CH, "compare", "(CC)I"), ([a, b]) => (a as number) - (b as number));
+// Numbers
+const javaNum = (s: string, vm: VM): number => {
+  const t = s.trim();
+  if (!/^[+-]?(NaN|Infinity|((\d+\.?\d*|\.\d+)([eE][+-]?\d+)?)[fFdD]?)$/.test(t)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${s}"`);
+  return Number(t.replace(/[fFdD]$/, ""));
+};
+def(S("java/lang/Double", "valueOf", "(Ljava/lang/String;)Ljava/lang/Double;"), ([s], vm) => box("D", javaNum(vm.str(s), vm)));
+def(S("java/lang/Float", "valueOf", "(Ljava/lang/String;)Ljava/lang/Float;"), ([s], vm) => box("F", Math.fround(javaNum(vm.str(s), vm))));
+def(S("java/lang/Float", "parseFloat", "(Ljava/lang/String;)F"), ([s], vm) => Math.fround(javaNum(vm.str(s), vm)));
+def(S("java/lang/Byte", "valueOf", "(B)Ljava/lang/Byte;"), ([x]) => box("B", x));
+def(S("java/lang/Short", "valueOf", "(S)Ljava/lang/Short;"), ([x]) => box("S", x));
+const parseLong = (s: string, radix: number, vm: VM, unsigned = false): bigint => {
+  const t = s;
+  const ok = new RegExp(`^[+-]?[${"0123456789abcdefghijklmnopqrstuvwxyz".slice(0, radix)}]+$`, "i").test(t);
+  if (!ok) vm.throwJava("java/lang/NumberFormatException", `For input string: "${s}"${radix !== 10 ? ` under radix ${radix}` : ""}`);
+  const neg = t.startsWith("-");
+  let v = 0n;
+  for (const c of t.replace(/^[+-]/, "")) v = v * BigInt(radix) + BigInt(Number.parseInt(c, 36));
+  if (neg) v = -v;
+  const max = unsigned ? (1n << 64n) - 1n : (1n << 63n) - 1n, min = unsigned ? 0n : -(1n << 63n);
+  if (v > max || v < min) vm.throwJava("java/lang/NumberFormatException", `For input string: "${s}"`);
+  return BigInt.asIntN(64, v);
+};
+def(S("java/lang/Long", "parseLong", "(Ljava/lang/String;I)J"), ([s, r], vm) => parseLong(vm.str(s), r as number, vm));
+def(S("java/lang/Long", "parseUnsignedLong", "(Ljava/lang/String;I)J"), ([s, r], vm) => parseLong(vm.str(s), r as number, vm, true));
+def(S("java/lang/Long", "valueOf", "(Ljava/lang/String;)Ljava/lang/Long;"), ([s], vm) => box("J", parseLong(vm.str(s), 10, vm)));
+def(S("java/lang/Long", "toHexString", "(J)Ljava/lang/String;"), ([x]) => BigInt.asUintN(64, x as bigint).toString(16));
+def(S("java/lang/Long", "toBinaryString", "(J)Ljava/lang/String;"), ([x]) => BigInt.asUintN(64, x as bigint).toString(2));
+def(S("java/lang/Long", "toString", "(JI)Ljava/lang/String;"), ([x, r]) => (x as bigint).toString(r as number));
+def(S("java/lang/Integer", "parseUnsignedInt", "(Ljava/lang/String;I)I"), ([s, r], vm) => Number(BigInt.asIntN(32, parseLong(vm.str(s), r as number, vm, true))));
+def(S("java/lang/Integer", "toString", "(II)Ljava/lang/String;"), ([x, r]) => (x as number).toString(r as number));
+def(S("java/lang/Integer", "toOctalString", "(I)Ljava/lang/String;"), ([x]) => ((x as number) >>> 0).toString(8));
+def(S("java/lang/Integer", "reverse", "(I)I"), ([x]) => {
+  let v = x as number, r = 0;
+  for (let i = 0; i < 32; i++) (r = (r << 1) | (v & 1)), (v >>>= 1);
+  return r | 0;
+});
+def(S("java/lang/Integer", "numberOfLeadingZeros", "(I)I"), ([x]) => Math.clz32(x as number));
+def(S("java/lang/Integer", "numberOfTrailingZeros", "(I)I"), ([x]) => ((x as number) === 0 ? 32 : 31 - Math.clz32((x as number) & -(x as number))));
+def(S("java/lang/Integer", "highestOneBit", "(I)I"), ([x]) => ((x as number) === 0 ? 0 : (1 << (31 - Math.clz32(x as number))) | 0));
+def(S("java/lang/Integer", "rotateLeft", "(II)I"), ([x, d]) => (((x as number) << ((d as number) & 31)) | ((x as number) >>> (32 - ((d as number) & 31)))) | 0);
+def(S("java/lang/Integer", "divideUnsigned", "(II)I"), ([a, b]) => (((a as number) >>> 0) / ((b as number) >>> 0)) | 0);
+def(S("java/lang/Integer", "toUnsignedLong", "(I)J"), ([x]) => BigInt((x as number) >>> 0));
+def(S("java/lang/Boolean", "parseBoolean", "(Ljava/lang/String;)Z"), ([s]) => (typeof s === "string" && s.toLowerCase() === "true" ? 1 : 0));
+def(S("java/lang/Boolean", "valueOf", "(Ljava/lang/String;)Ljava/lang/Boolean;"), ([s]) => box("Z", typeof s === "string" && s.toLowerCase() === "true" ? 1 : 0));
+def(S("java/lang/Boolean", "logicalXor", "(ZZ)Z"), ([a, b]) => (truthy(a) !== truthy(b) ? 1 : 0));
+// String statics
+def(S("java/lang/String", "format", "(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"), ([f, arr], vm) => javaFormat(vm.str(f), arr === null ? [] : items(arr, vm), vm));
+def(S("java/lang/String", "format", "(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"), ([_l, f, arr], vm) => javaFormat(vm.str(f), arr === null ? [] : items(arr, vm), vm));
+def(S("java/lang/String", "valueOf", "([CII)Ljava/lang/String;"), ([arr, o, n]) => String.fromCharCode(...((arr as JArray).data as Uint16Array).subarray(o as number, (o as number) + (n as number))));
+def(S("java/lang/String", "copyValueOf", "([C)Ljava/lang/String;"), ([arr]) => String.fromCharCode(...((arr as JArray).data as Uint16Array)));
+// Charsets, Locale, UUID, Pattern
+def(S("java/nio/charset/Charset", "forName", "(Ljava/lang/String;)Ljava/nio/charset/Charset;"), ([n], vm) => charsetFor(vm.str(n), vm));
+def(S("java/nio/charset/Charset", "defaultCharset", "()Ljava/nio/charset/Charset;"), () => new JCharset("UTF-8"));
+def(S("java/util/Locale", "getDefault", "()Ljava/util/Locale;"), () => new JLocale("en_US"));
+def(S("java/util/UUID", "randomUUID", "()Ljava/util/UUID;"), () => {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return new JUuid(BigInt.asIntN(64, BigInt(`0x${hex.slice(0, 16)}`)), BigInt.asIntN(64, BigInt(`0x${hex.slice(16)}`)));
+});
+def(S("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;"), ([s], vm) => {
+  const t = vm.str(s);
+  if (!/^[0-9a-fA-F]{1,8}-[0-9a-fA-F]{1,4}-[0-9a-fA-F]{1,4}-[0-9a-fA-F]{1,4}-[0-9a-fA-F]{1,12}$/.test(t)) vm.throwJava("java/lang/IllegalArgumentException", `Invalid UUID string: ${t}`);
+  const [a, b, c, d, e] = t.split("-").map((x) => BigInt(`0x${x}`));
+  return new JUuid(BigInt.asIntN(64, (a << 32n) | (b << 16n) | c), BigInt.asIntN(64, (d << 48n) | e));
+});
+def(S("java/util/UUID", "nameUUIDFromBytes", "([B)Ljava/util/UUID;"), () => NOT_UTIL);
+def(S("java/util/regex/Pattern", "compile", "(Ljava/lang/String;)Ljava/util/regex/Pattern;"), ([s], vm) => newPattern(vm.str(s), 0, vm));
+def(S("java/util/regex/Pattern", "compile", "(Ljava/lang/String;I)Ljava/util/regex/Pattern;"), ([s, f], vm) => newPattern(vm.str(s), f as number, vm));
+def(S("java/util/regex/Pattern", "matches", "(Ljava/lang/String;Ljava/lang/CharSequence;)Z"), ([r, s], vm) => (wholeMatch(newPattern(vm.str(r), 0, vm), vm.str(s)) ? 1 : 0));
+def(S("java/util/regex/Pattern", "quote", "(Ljava/lang/String;)Ljava/lang/String;"), ([s], vm) => `\\Q${vm.str(s)}\\E`);
+def(S("java/util/regex/Matcher", "quoteReplacement", "(Ljava/lang/String;)Ljava/lang/String;"), ([s], vm) => vm.str(s).replace(/[\\$]/g, (c) => `\\${c}`));
+
+export function utilInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const f = STATIC[`${owner}.${name}${desc}`];
+  return f ? f(args, vm) : NOT_UTIL;
+}
+
+export function utilGetStatic(owner: string, name: string): unknown {
+  if (owner === "java/nio/charset/StandardCharsets") return new JCharset(name.replace(/_/g, "-"));
+  if (owner === "java/util/Locale") {
+    const tags: Record<string, string> = { ROOT: "", ENGLISH: "en", US: "en_US", UK: "en_GB" };
+    return name in tags ? new JLocale(tags[name]) : NOT_UTIL;
+  }
+  if (owner === "java/util/regex/Pattern") {
+    const flags: Record<string, number> = { CASE_INSENSITIVE: 2, MULTILINE: 8, DOTALL: 32, UNICODE_CASE: 64, COMMENTS: 4, LITERAL: 16, UNICODE_CHARACTER_CLASS: 256 };
+    return name in flags ? flags[name] : NOT_UTIL;
+  }
+  if (owner === "java/lang/String" && name === "CASE_INSENSITIVE_ORDER") return new JNativeFn("java/util/Comparator", ([a, b]) => {
+    const x = String(a).toLowerCase(), y = String(b).toLowerCase();
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  return NOT_UTIL;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Constructors
+
+export function utilConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  switch (`${owner}${desc}`) {
+    case "java/util/HashSet()V":
+    case "java/util/HashSet(I)V":
+    case "java/util/HashSet(IF)V":
+      vm.alloc(32);
+      return new JSet("hash");
+    case "java/util/LinkedHashSet()V":
+    case "java/util/LinkedHashSet(I)V":
+      vm.alloc(32);
+      return new JSet("linked");
+    case "java/util/TreeSet()V":
+      return new JSet("tree");
+    case "java/util/TreeSet(Ljava/util/Comparator;)V":
+      return new JSet("tree", args[0]);
+    case "java/util/HashSet(Ljava/util/Collection;)V":
+      return newSet("hash", items(args[0], vm), vm);
+    case "java/util/LinkedHashSet(Ljava/util/Collection;)V":
+      return newSet("linked", items(args[0], vm), vm);
+    case "java/util/TreeSet(Ljava/util/Collection;)V":
+      return newSet("tree", items(args[0], vm), vm);
+    case "java/util/LinkedList()V":
+    case "java/util/ArrayDeque()V":
+    case "java/util/ArrayDeque(I)V":
+    case "java/util/concurrent/CopyOnWriteArrayList()V":
+      vm.alloc(32);
+      return new JList();
+    case "java/util/LinkedList(Ljava/util/Collection;)V":
+    case "java/util/ArrayDeque(Ljava/util/Collection;)V":
+    case "java/util/concurrent/CopyOnWriteArrayList(Ljava/util/Collection;)V":
+      return new JList([...items(args[0], vm)]);
+    case "java/util/TreeMap()V":
+    case "java/util/concurrent/ConcurrentHashMap()V":
+    case "java/util/concurrent/ConcurrentHashMap(I)V":
+    case "java/util/IdentityHashMap()V":
+    case "java/util/WeakHashMap()V":
+      vm.alloc(48);
+      return new JMap();
+    case "java/util/HashMap(Ljava/util/Map;)V":
+    case "java/util/LinkedHashMap(Ljava/util/Map;)V":
+    case "java/util/TreeMap(Ljava/util/Map;)V":
+      return args[0] instanceof JMap ? Object.assign(new JMap(), { m: new Map(args[0].m) }) : NOT_UTIL;
+    case "java/lang/String([CII)V":
+      return String.fromCharCode(...((args[0] as JArray).data as Uint16Array).subarray(args[1] as number, (args[1] as number) + (args[2] as number)));
+    case "java/lang/String([B)V":
+    case "java/lang/String([BLjava/nio/charset/Charset;)V":
+      return new TextDecoder(args[1] instanceof JCharset && /8859|latin/i.test(args[1].name) ? "latin1" : "utf-8").decode(Uint8Array.from((args[0] as JArray).data as Int8Array, (b) => b & 0xff));
+    case "java/lang/String([BIILjava/nio/charset/Charset;)V": {
+      const d = Uint8Array.from((args[0] as JArray).data as Int8Array, (b) => b & 0xff).subarray(args[1] as number, (args[1] as number) + (args[2] as number));
+      return new TextDecoder().decode(d);
+    }
+    case "java/util/UUID(JJ)V":
+      return new JUuid(args[0] as bigint, args[1] as bigint);
+  }
+  return NOT_UTIL;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Instance methods
+
+export function utilInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const key = name + desc;
+  if (self instanceof JNativeFn) return nativeFnMethod(self, name, desc, args, vm);
+  if (self instanceof JSet) return setMethod(self, key, args, vm);
+  if (self instanceof JStream) return streamMethod(self, name, desc, args, vm);
+  if (self instanceof JOptionalPrim) return optPrimMethod(self, name, args, vm);
+  if (self instanceof JListIter) return listIterMethod(self, key, args, vm);
+  if (self instanceof JPattern) return patternMethod(self, key, args, vm);
+  if (self instanceof JMatcher) return matcherMethod(self, key, args, vm);
+  if (self instanceof JUuid) return uuidMethod(self, key, args);
+  if (self instanceof JCharset) return key === "name()Ljava/lang/String;" || key === "displayName()Ljava/lang/String;" || key === "toString()Ljava/lang/String;" ? self.name : NOT_UTIL;
+  if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
+  if (self instanceof JCollector) return NOT_UTIL;
+  return NOT_UTIL;
+}
+
+/** More methods for lists (deques, sub-lists, list iterators, streams, arrays). */
+export function utilListMethod(l: JList, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const xs = l.items;
+  const mut = () => {
+    if (l.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
+  };
+  const empty = () => vm.throwJava("java/util/NoSuchElementException", null);
+  switch (name + desc) {
+    case "stream()Ljava/util/stream/Stream;":
+    case "parallelStream()Ljava/util/stream/Stream;":
+      return new JStream([...xs]);
+    case "push(Ljava/lang/Object;)V":
+    case "addFirst(Ljava/lang/Object;)V":
+      mut();
+      xs.unshift(a[0]);
+      return undefined;
+    case "offerFirst(Ljava/lang/Object;)Z":
+      mut();
+      xs.unshift(a[0]);
+      return 1;
+    case "addLast(Ljava/lang/Object;)V":
+      mut();
+      xs.push(a[0]);
+      return undefined;
+    case "offer(Ljava/lang/Object;)Z":
+    case "offerLast(Ljava/lang/Object;)Z":
+      mut();
+      xs.push(a[0]);
+      return 1;
+    case "pop()Ljava/lang/Object;":
+    case "removeFirst()Ljava/lang/Object;":
+    case "remove()Ljava/lang/Object;":
+    case "element()Ljava/lang/Object;":
+    case "getFirst()Ljava/lang/Object;":
+      if (!xs.length) empty();
+      if (name === "element" || name === "getFirst") return xs[0];
+      mut();
+      return xs.shift();
+    case "removeLast()Ljava/lang/Object;":
+    case "getLast()Ljava/lang/Object;":
+      if (!xs.length) empty();
+      if (name === "getLast") return xs[xs.length - 1];
+      mut();
+      return xs.pop();
+    case "peek()Ljava/lang/Object;":
+    case "peekFirst()Ljava/lang/Object;":
+      return xs.length ? xs[0] : null;
+    case "peekLast()Ljava/lang/Object;":
+      return xs.length ? xs[xs.length - 1] : null;
+    case "poll()Ljava/lang/Object;":
+    case "pollFirst()Ljava/lang/Object;":
+      mut();
+      return xs.length ? xs.shift() : null;
+    case "pollLast()Ljava/lang/Object;":
+      mut();
+      return xs.length ? xs.pop() : null;
+    case "descendingIterator()Ljava/util/Iterator;":
+      return new JIterator([...xs].reverse());
+    case "subList(II)Ljava/util/List;": {
+      const [f, t] = a as number[];
+      if (f < 0 || t > xs.length || f > t) vm.throwJava("java/lang/IndexOutOfBoundsException", `fromIndex: ${f}, toIndex: ${t}, size: ${xs.length}`);
+      return new JList(xs.slice(f, t), l.immutable);
+    }
+    case "addAll(ILjava/util/Collection;)Z": {
+      mut();
+      const add = items(a[1], vm);
+      xs.splice(a[0] as number, 0, ...add);
+      return add.length ? 1 : 0;
+    }
+    case "listIterator()Ljava/util/ListIterator;":
+      return new JListIter(l, 0);
+    case "listIterator(I)Ljava/util/ListIterator;":
+      return new JListIter(l, a[0] as number);
+    case "toArray()[Ljava/lang/Object;":
+      return new JArray("[Ljava/lang/Object;", [...xs]);
+    case "toArray([Ljava/lang/Object;)[Ljava/lang/Object;": {
+      const arr = a[0] as JArray;
+      if (arr.length >= xs.length) {
+        (arr.data as unknown[]).splice(0, xs.length, ...xs);
+        if (arr.length > xs.length) (arr.data as unknown[])[xs.length] = null;
+        return arr;
+      }
+      return new JArray(arr.type, [...xs]);
+    }
+    case "toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;": {
+      const arr = call(vm, a[0], "IntFunction", [xs.length]) as JArray;
+      (arr.data as unknown[]).splice(0, xs.length, ...xs);
+      return arr;
+    }
+    case "lastIndexOf(Ljava/lang/Object;)I": {
+      for (let i = xs.length - 1; i >= 0; i--) if (xs[i] === a[0] || (a[0] !== null && javaEquals(xs[i], a[0], vm))) return i;
+      return -1;
+    }
+    case "removeIf(Ljava/util/function/Predicate;)Z": {
+      mut();
+      const keep = xs.filter((x) => !truthy(call(vm, a[0], "Predicate", [x])));
+      const changed = keep.length !== xs.length;
+      l.items = keep;
+      return changed ? 1 : 0;
+    }
+    case "replaceAll(Ljava/util/function/UnaryOperator;)V":
+      mut();
+      for (let i = 0; i < xs.length; i++) xs[i] = call(vm, a[0], "UnaryOperator", [xs[i]]);
+      return undefined;
+    case "containsAll(Ljava/util/Collection;)Z":
+      return items(a[0], vm).every((x) => xs.some((y) => y === x || (x !== null && javaEquals(y, x, vm)))) ? 1 : 0;
+    case "removeAll(Ljava/util/Collection;)Z":
+    case "retainAll(Ljava/util/Collection;)Z": {
+      mut();
+      const other = items(a[0], vm);
+      const inOther = (x: unknown) => other.some((y) => y === x || (x !== null && javaEquals(y, x, vm)));
+      const keep = xs.filter((x) => (name === "removeAll" ? !inOther(x) : inOther(x)));
+      const changed = keep.length !== xs.length;
+      l.items = keep;
+      return changed ? 1 : 0;
+    }
+    case "reversed()Ljava/util/List;":
+      return new JList([...xs].reverse(), l.immutable);
+    case "sort(Ljava/util/Comparator;)V":
+      sortList(l, a[0], vm);
+      return undefined;
+    case "descendingIterator":
+      return NOT_UTIL;
+  }
+  return NOT_UTIL;
+}
+
+/** Iterator.remove (list iterators share the list's array), Map.Entry.setValue, map extras. */
+export function utilIteratorMethod(it: JIterator, key: string, vm: VM): unknown {
+  if (key === "remove()V") {
+    if (it.i === 0) vm.throwJava("java/lang/IllegalStateException", null);
+    it.items.splice(--it.i, 1);
+    return undefined;
+  }
+  if (key === "forEachRemaining(Ljava/util/function/Consumer;)V") return NOT_UTIL;
+  return NOT_UTIL;
+}
+
+export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[], vm: VM, mapKey: (k: unknown) => unknown): unknown {
+  const mut = () => {
+    if (m.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
+  };
+  switch (name + desc) {
+    case "keySet()Ljava/util/Set;":
+      return newSet("linked", [...m.m.values()].map(([k]) => k), vm);
+    case "merge(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;": {
+      mut();
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      const v = old && old[1] !== null ? call(vm, a[2], "BiFunction", [old[1], a[1]]) : a[1];
+      if (v === null) m.m.delete(k);
+      else m.m.set(k, [a[0], v]);
+      return v;
+    }
+    case "compute(Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;": {
+      mut();
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      const v = call(vm, a[1], "BiFunction", [a[0], old ? old[1] : null]);
+      if (v === null) m.m.delete(k);
+      else m.m.set(k, [a[0], v]);
+      return v;
+    }
+    case "computeIfPresent(Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;": {
+      mut();
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (!old || old[1] === null) return null;
+      const v = call(vm, a[1], "BiFunction", [a[0], old[1]]);
+      if (v === null) m.m.delete(k);
+      else m.m.set(k, [a[0], v]);
+      return v;
+    }
+    case "putAll(Ljava/util/Map;)V":
+      mut();
+      if (!(a[0] instanceof JMap)) return NOT_UTIL;
+      for (const [k, v] of a[0].m) m.m.set(k, v);
+      return undefined;
+    case "replaceAll(Ljava/util/function/BiFunction;)V":
+      mut();
+      for (const [k, [kk, v]] of m.m) m.m.set(k, [kk, call(vm, a[0], "BiFunction", [kk, v])]);
+      return undefined;
+    case "remove(Ljava/lang/Object;Ljava/lang/Object;)Z": {
+      mut();
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (old && javaEquals(old[1], a[1], vm)) return m.m.delete(k) ? 1 : 0;
+      return 0;
+    }
+    case "replace(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
+      mut();
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (!old) return null;
+      m.m.set(k, [old[0], a[1]]);
+      return old[1];
+    }
+    case "containsValue(Ljava/lang/Object;)Z":
+      return [...m.m.values()].some(([, v]) => v === a[1 - 1] || (a[0] !== null && javaEquals(v, a[0], vm))) ? 1 : 0;
+    case "equals(Ljava/lang/Object;)Z": {
+      const o = a[0];
+      if (!(o instanceof JMap) || o.m.size !== m.m.size) return 0;
+      for (const [k, [, v]] of m.m) {
+        const x = o.m.get(k);
+        if (!x || !(x[1] === v || (v !== null && javaEquals(v, x[1], vm)))) return 0;
+      }
+      return 1;
+    }
+    case "hashCode()I": {
+      let h = 0;
+      for (const [, [k, v]] of m.m) h = (h + ((k === null ? 0 : javaHash(k, vm)) ^ (v === null ? 0 : javaHash(v, vm)))) | 0;
+      return h;
+    }
+    // TreeMap / SortedMap basics (keys sorted on demand)
+    case "firstKey()Ljava/lang/Object;":
+    case "lastKey()Ljava/lang/Object;": {
+      if (!m.m.size) vm.throwJava("java/util/NoSuchElementException", null);
+      const ks = sortItems([...m.m.values()].map(([k]) => k), vm, null);
+      return name === "firstKey" ? ks[0] : ks[ks.length - 1];
+    }
+  }
+  return NOT_UTIL;
+}
+
+export function utilEntryMethod(e: JEntry, key: string, a: unknown[]): unknown {
+  if (key === "setValue(Ljava/lang/Object;)Ljava/lang/Object;") {
+    const old = e.v;
+    e.v = a[0];
+    return old;
+  }
+  return NOT_UTIL;
+}
+
+/** Extra String methods (getBytes, getChars, chars, case with Locale, formatted). */
+export function utilStringMethod(s: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  switch (name + desc) {
+    case "getBytes()[B":
+    case "getBytes(Ljava/nio/charset/Charset;)[B":
+    case "getBytes(Ljava/lang/String;)[B": {
+      const latin = (a[0] instanceof JCharset && /8859|latin|ascii/i.test(a[0].name)) || (typeof a[0] === "string" && /8859|latin|ascii/i.test(a[0]));
+      const bytes = latin ? Uint8Array.from(s, (c) => (c.charCodeAt(0) < 256 ? c.charCodeAt(0) : 63)) : new TextEncoder().encode(s);
+      vm.alloc(bytes.length);
+      return new JArray("[B", Int8Array.from(bytes, (b) => (b << 24) >> 24));
+    }
+    case "getChars(II[CI)V": {
+      const [b, e, arr, at] = a as [number, number, JArray, number];
+      for (let i = b; i < e; i++) (arr.data as Uint16Array)[at + i - b] = s.charCodeAt(i);
+      return undefined;
+    }
+    case "toLowerCase(Ljava/util/Locale;)Ljava/lang/String;":
+      return s.toLowerCase();
+    case "toUpperCase(Ljava/util/Locale;)Ljava/lang/String;":
+      return s.toUpperCase();
+    case "chars()Ljava/util/stream/IntStream;":
+      return new JStream(Array.from(s, (_c, i) => s.charCodeAt(i)).slice(0, s.length), "I");
+    case "codePoints()Ljava/util/stream/IntStream;":
+      return new JStream([...s].map((c) => c.codePointAt(0)!), "I");
+    case "formatted([Ljava/lang/Object;)Ljava/lang/String;":
+      return javaFormat(s, a[0] === null ? [] : items(a[0], vm), vm);
+    case "lines()Ljava/util/stream/Stream;":
+      return new JStream(s.split(/\r\n|\r|\n/).filter((x, i, all) => i < all.length - 1 || x !== ""));
+    case "codePointAt(I)I":
+      return s.codePointAt(a[0] as number);
+    case "codePointCount(II)I":
+      return [...s.slice(a[0] as number, a[1] as number)].length;
+    case "regionMatches(ILjava/lang/String;II)Z":
+    case "regionMatches(ZILjava/lang/String;II)Z": {
+      const ic = desc.startsWith("(Z");
+      const [to, other, oo, len] = (ic ? a.slice(1) : a) as [number, string, number, number];
+      if (to < 0 || oo < 0 || to + len > s.length || oo + len > other.length) return 0;
+      let x = s.substr(to, len), y = other.substr(oo, len);
+      if (ic && truthy(a[0])) (x = x.toLowerCase()), (y = y.toLowerCase());
+      return x === y ? 1 : 0;
+    }
+    case "describeConstable()Ljava/util/Optional;":
+      return new JOptional(s);
+  }
+  return NOT_UTIL;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Helpers for the methods above
+
+function asJList(v: unknown, vm: VM): JList {
+  if (v instanceof JList) return v;
+  if (v === null) vm.throwJava("java/lang/NullPointerException", null);
+  throw new HostError("UNSUPPORTED", "this operation on a game-owned list");
+}
+function sortList(l: unknown, cmp: unknown, vm: VM): void {
+  const jl = asJList(l, vm);
+  if (jl.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
+  jl.items = sortItems(jl.items, vm, cmp);
+}
+function sortArray(arr: JArray, cmp: unknown, vm: VM): void {
+  const d = arr.data as unknown[];
+  const sorted = sortItems([...d], vm, cmp);
+  for (let i = 0; i < sorted.length; i++) d[i] = sorted[i];
+}
+function copyArray(arr: JArray, from: number, to: number, vm: VM): JArray {
+  if (from < 0 || from > arr.length) vm.throwJava("java/lang/ArrayIndexOutOfBoundsException", String(from));
+  if (to < from) vm.throwJava("java/lang/IllegalArgumentException", `${from} > ${to}`);
+  vm.alloc((to - from) * 8);
+  const d = arr.data as unknown as { slice(a: number, b: number): ArrayLike<unknown>; constructor: { new (n: number): { set(x: ArrayLike<unknown>): void } } };
+  if (Array.isArray(arr.data)) {
+    const out = (arr.data as unknown[]).slice(from, to);
+    while (out.length < to - from) out.push(null);
+    return new JArray(arr.type, out);
+  }
+  const out = new d.constructor(to - from);
+  out.set(d.slice(from, Math.min(to, arr.length)));
+  return new JArray(arr.type, out as never);
+}
+function extreme(xs: unknown[], cmp: unknown, sign: 1 | -1, vm: VM): unknown {
+  if (!xs.length) vm.throwJava("java/util/NoSuchElementException", null);
+  let best = xs[0];
+  for (const x of xs.slice(1)) if (sign * cmpWith(vm, cmp)(x, best) > 0) best = x;
+  return best;
+}
+function setOf(xs: unknown[], vm: VM): JSet {
+  const s = new JSet("linked", null, true);
+  for (const x of xs) {
+    if (x === null) vm.throwJava("java/lang/NullPointerException", null);
+    if (setHas(s, x, vm)) vm.throwJava("java/lang/IllegalArgumentException", `duplicate element: ${vm.str(x)}`);
+    s.m.set(setKey(x), x);
+  }
+  return s;
+}
+function mapOf(pairs: [unknown, unknown][], vm: VM, immutable: boolean): JMap {
+  const m = new JMap(false);
+  for (const [k, v] of pairs) vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, v]);
+  return immutable ? Object.assign(new JMap(true), { m: m.m }) : m;
+}
+const rangeOf = (a: number, b: number): number[] => {
+  if (b - a > 10_000_000) throw new HostError("ALLOC", `IntStream.range of ${b - a} elements`);
+  return Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i);
+};
+function charsetFor(name: string, vm: VM): JCharset {
+  const n = name.toUpperCase();
+  if (["UTF-8", "UTF8", "US-ASCII", "ASCII", "ISO-8859-1", "LATIN1", "UTF-16", "UTF-16LE", "UTF-16BE"].includes(n)) return new JCharset(n === "UTF8" ? "UTF-8" : n);
+  vm.throwJava("java/nio/charset/UnsupportedCharsetException", name);
+}
+const uuidString = (u: JUuid): string => {
+  const h = BigInt.asUintN(64, u.hi).toString(16).padStart(16, "0"), l = BigInt.asUintN(64, u.lo).toString(16).padStart(16, "0");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12)}-${l.slice(0, 4)}-${l.slice(4)}`;
+};
+
+function nativeFnMethod(f: JNativeFn, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (f.iface === "java/util/Comparator") {
+    if (name === "reversed") return comparator((x, y) => Number(f.f([y, x])));
+    if (name === "thenComparing" && desc === "(Ljava/util/Comparator;)Ljava/util/Comparator;") return comparator((x, y) => Number(f.f([x, y])) || cmpWith(vm, a[0])(x, y));
+    if (name === "thenComparing" && desc === "(Ljava/util/function/Function;)Ljava/util/Comparator;") return comparator((x, y) => Number(f.f([x, y])) || naturalCompare(call(vm, a[0], "Function", [x]), call(vm, a[0], "Function", [y]), vm));
+    if (name === "thenComparingInt") return comparator((x, y) => Number(f.f([x, y])) || Math.sign(Number(call(vm, a[0], "ToIntFunction", [x])) - Number(call(vm, a[0], "ToIntFunction", [y]))));
+    if (name === "thenComparingDouble") return comparator((x, y) => Number(f.f([x, y])) || naturalCompare(call(vm, a[0], "ToDoubleFunction", [x]), call(vm, a[0], "ToDoubleFunction", [y]), vm));
+  }
+  if (name === "andThen" && f.iface.startsWith("java/util/function/")) return new JNativeFn(f.iface, (args) => call(vm, a[0], "Function", [f.f(args)]));
+  if (name === "compose") return new JNativeFn(f.iface, ([x]) => f.f([call(vm, a[0], "Function", [x])]));
+  if (name === "negate") return new JNativeFn(f.iface, (args) => (truthy(f.f(args)) ? 0 : 1));
+  if (name === "equals") return f === a[0] ? 1 : 0;
+  if (name === "hashCode") return vm.identityHash(f);
+  if (name === "toString") return `${f.iface.replace(/\//g, ".")}$$Lambda`;
+  return f.f(a);
+}
+
+function setMethod(s: JSet, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "add(Ljava/lang/Object;)Z":
+      mutableSet(s, vm);
+      return setAdd(s, a[0], vm) ? 1 : 0;
+    case "remove(Ljava/lang/Object;)Z":
+      mutableSet(s, vm);
+      return setDelete(s, a[0], vm) ? 1 : 0;
+    case "contains(Ljava/lang/Object;)Z":
+      return setHas(s, a[0], vm) ? 1 : 0;
+    case "size()I":
+      return s.m.size;
+    case "isEmpty()Z":
+      return s.m.size === 0 ? 1 : 0;
+    case "clear()V":
+      mutableSet(s, vm);
+      s.m.clear();
+      return undefined;
+    case "iterator()Ljava/util/Iterator;":
+      return new JIterator(setItems(s, vm));
+    case "addAll(Ljava/util/Collection;)Z": {
+      mutableSet(s, vm);
+      let changed = false;
+      for (const x of items(a[0], vm)) changed = setAdd(s, x, vm) || changed;
+      return changed ? 1 : 0;
+    }
+    case "removeAll(Ljava/util/Collection;)Z": {
+      mutableSet(s, vm);
+      let changed = false;
+      for (const x of items(a[0], vm)) changed = setDelete(s, x, vm) || changed;
+      return changed ? 1 : 0;
+    }
+    case "retainAll(Ljava/util/Collection;)Z": {
+      mutableSet(s, vm);
+      const other = newSet("hash", items(a[0], vm), vm);
+      let changed = false;
+      for (const x of [...s.m.values()]) if (!setHas(other, x, vm)) changed = setDelete(s, x, vm) || changed;
+      return changed ? 1 : 0;
+    }
+    case "containsAll(Ljava/util/Collection;)Z":
+      return items(a[0], vm).every((x) => setHas(s, x, vm)) ? 1 : 0;
+    case "removeIf(Ljava/util/function/Predicate;)Z": {
+      mutableSet(s, vm);
+      let changed = false;
+      for (const x of [...s.m.values()]) if (truthy(call(vm, a[0], "Predicate", [x]))) changed = setDelete(s, x, vm) || changed;
+      return changed ? 1 : 0;
+    }
+    case "forEach(Ljava/util/function/Consumer;)V":
+      for (const x of setItems(s, vm)) call(vm, a[0], "Consumer", [x]);
+      return undefined;
+    case "stream()Ljava/util/stream/Stream;":
+    case "parallelStream()Ljava/util/stream/Stream;":
+      return new JStream(setItems(s, vm));
+    case "toArray()[Ljava/lang/Object;":
+      return new JArray("[Ljava/lang/Object;", setItems(s, vm));
+    case "toArray([Ljava/lang/Object;)[Ljava/lang/Object;":
+      return new JArray((a[0] as JArray).type, setItems(s, vm));
+    case "toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;": {
+      const xs = setItems(s, vm);
+      const arr = call(vm, a[0], "IntFunction", [xs.length]) as JArray;
+      (arr.data as unknown[]).splice(0, xs.length, ...xs);
+      return arr;
+    }
+    case "equals(Ljava/lang/Object;)Z":
+      return utilEquals(s, a[0], vm) ? 1 : 0;
+    case "hashCode()I":
+      return [...s.m.values()].reduce<number>((h, x) => (h + (x === null ? 0 : javaHash(x, vm))) | 0, 0);
+    case "toString()Ljava/lang/String;":
+      return utilToString(s, vm);
+    case "first()Ljava/lang/Object;":
+    case "getFirst()Ljava/lang/Object;":
+    case "last()Ljava/lang/Object;":
+    case "getLast()Ljava/lang/Object;": {
+      const xs = setItems(s, vm);
+      if (!xs.length) vm.throwJava("java/util/NoSuchElementException", null);
+      return key.startsWith("first") || key.startsWith("getFirst") ? xs[0] : xs[xs.length - 1];
+    }
+    case "pollFirst()Ljava/lang/Object;":
+    case "pollLast()Ljava/lang/Object;": {
+      mutableSet(s, vm);
+      const xs = setItems(s, vm);
+      if (!xs.length) return null;
+      const x = key.startsWith("pollFirst") ? xs[0] : xs[xs.length - 1];
+      setDelete(s, x, vm);
+      return x;
+    }
+  }
+  return NOT_UTIL;
+}
+
+function optPrimMethod(o: JOptionalPrim, name: string, a: unknown[], vm: VM): unknown {
+  switch (name) {
+    case "isPresent":
+      return o.v === null ? 0 : 1;
+    case "isEmpty":
+      return o.v === null ? 1 : 0;
+    case "getAsInt":
+    case "getAsLong":
+    case "getAsDouble":
+    case "orElseThrow":
+      if (o.v === null) vm.throwJava("java/util/NoSuchElementException", "No value present");
+      return o.v;
+    case "orElse":
+      return o.v === null ? a[0] : o.v;
+    case "ifPresent":
+      if (o.v !== null) call(vm, a[0], "IntConsumer", [o.v]);
+      return undefined;
+    case "toString":
+      return utilToString(o, vm);
+  }
+  return NOT_UTIL;
+}
+
+function listIterMethod(it: JListIter, key: string, a: unknown[], vm: VM): unknown {
+  const xs = it.l.items;
+  switch (key) {
+    case "hasNext()Z":
+      return it.i < xs.length ? 1 : 0;
+    case "next()Ljava/lang/Object;":
+      if (it.i >= xs.length) vm.throwJava("java/util/NoSuchElementException", null);
+      it.last = it.i;
+      return xs[it.i++];
+    case "hasPrevious()Z":
+      return it.i > 0 ? 1 : 0;
+    case "previous()Ljava/lang/Object;":
+      if (it.i <= 0) vm.throwJava("java/util/NoSuchElementException", null);
+      it.last = --it.i;
+      return xs[it.i];
+    case "nextIndex()I":
+      return it.i;
+    case "previousIndex()I":
+      return it.i - 1;
+    case "remove()V":
+      if (it.last < 0) vm.throwJava("java/lang/IllegalStateException", null);
+      xs.splice(it.last, 1);
+      if (it.last < it.i) it.i--;
+      it.last = -1;
+      return undefined;
+    case "set(Ljava/lang/Object;)V":
+      if (it.last < 0) vm.throwJava("java/lang/IllegalStateException", null);
+      xs[it.last] = a[0];
+      return undefined;
+    case "add(Ljava/lang/Object;)V":
+      xs.splice(it.i++, 0, a[0]);
+      it.last = -1;
+      return undefined;
+  }
+  return NOT_UTIL;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Streams
+
+const primOfDesc = (d: string): "I" | "J" | "D" | null => (d.endsWith("IntStream;") ? "I" : d.endsWith("LongStream;") ? "J" : d.endsWith("DoubleStream;") ? "D" : null);
+function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const xs = st.items;
+  const p = st.prim;
+  const fnKind = (k: string) => k as keyof typeof SAM;
+  // Lambdas get primitive values on primitive streams; the SAM kind only matters for mod classes.
+  const pred = p === "I" ? "IntPredicate" : "Predicate";
+  switch (name) {
+    case "filter":
+      return new JStream(xs.filter((x) => truthy(call(vm, a[0], fnKind(pred), [x]))), p);
+    case "map":
+      return new JStream(xs.map((x) => call(vm, a[0], fnKind(p === "I" ? "IntUnaryOperator" : "Function"), [x])), p);
+    case "mapToInt":
+      return new JStream(xs.map((x) => call(vm, a[0], "ToIntFunction", [x])), "I");
+    case "mapToLong":
+      return new JStream(xs.map((x) => call(vm, a[0], "ToLongFunction", [x])), "J");
+    case "mapToDouble":
+      return new JStream(xs.map((x) => call(vm, a[0], "ToDoubleFunction", [x])), "D");
+    case "mapToObj":
+      return new JStream(xs.map((x) => call(vm, a[0], "IntFunction", [x])));
+    case "boxed":
+      return new JStream(xs.map((x) => box(p ?? "I", x)));
+    case "asDoubleStream":
+      return new JStream(xs.map((x) => Number(x)), "D");
+    case "asLongStream":
+      return new JStream(xs.map((x) => BigInt(x as number)), "J");
+    case "flatMap":
+      return new JStream(xs.flatMap((x) => items(call(vm, a[0], "Function", [x]), vm)), primOfDesc(desc));
+    case "distinct": {
+      if (p) return new JStream([...new Set(xs)], p);
+      return new JStream([...newSet("linked", xs, vm).m.values()]);
+    }
+    case "sorted":
+      return new JStream(p ? [...xs].sort((x, y) => ((x as number) < (y as number) ? -1 : (x as number) > (y as number) ? 1 : 0)) : sortItems(xs, vm, a.length ? a[0] : null), p);
+    case "peek":
+      for (const x of xs) call(vm, a[0], "Consumer", [x]);
+      return st;
+    case "limit":
+      return new JStream(xs.slice(0, Number(a[0])), p);
+    case "skip":
+      return new JStream(xs.slice(Number(a[0])), p);
+    case "takeWhile": {
+      const out: unknown[] = [];
+      for (const x of xs) {
+        if (!truthy(call(vm, a[0], fnKind(pred), [x]))) break;
+        out.push(x);
+      }
+      return new JStream(out, p);
+    }
+    case "dropWhile": {
+      let i = 0;
+      while (i < xs.length && truthy(call(vm, a[0], fnKind(pred), [xs[i]]))) i++;
+      return new JStream(xs.slice(i), p);
+    }
+    case "forEach":
+    case "forEachOrdered":
+      for (const x of xs) call(vm, a[0], p === "I" ? "IntConsumer" : "Consumer", [x]);
+      return undefined;
+    case "collect":
+      if (a.length !== 1 || !(a[0] instanceof JCollector)) return NOT_UTIL;
+      return collect(a[0], xs, vm);
+    case "toList":
+      return new JList([...xs], true);
+    case "toArray":
+      if (p) return new JArray(`[${p}`, p === "I" ? Int32Array.from(xs as number[]) : p === "D" ? Float64Array.from(xs as number[]) : BigInt64Array.from(xs as bigint[]));
+      if (a.length) {
+        const arr = call(vm, a[0], "IntFunction", [xs.length]) as JArray;
+        (arr.data as unknown[]).splice(0, xs.length, ...xs);
+        return arr;
+      }
+      return new JArray("[Ljava/lang/Object;", [...xs]);
+    case "reduce": {
+      if (a.length === 1) {
+        if (!xs.length) return p ? new JOptionalPrim(p, null) : new JOptional(null);
+        let acc = xs[0];
+        for (const x of xs.slice(1)) acc = call(vm, a[0], p === "I" ? "IntBinaryOperator" : "BinaryOperator", [acc, x]);
+        return p ? new JOptionalPrim(p, acc as number) : new JOptional(acc);
+      }
+      let acc = a[0];
+      for (const x of xs) acc = call(vm, a[1], p === "I" ? "IntBinaryOperator" : "BiFunction", [acc, x]);
+      return acc;
+    }
+    case "count":
+      return BigInt(xs.length);
+    case "sum":
+      if (p === "J") return xs.reduce<bigint>((s, x) => BigInt.asIntN(64, s + (x as bigint)), 0n);
+      if (p === "I") return xs.reduce<number>((s, x) => (s + (x as number)) | 0, 0);
+      return xs.reduce<number>((s, x) => s + (x as number), 0);
+    case "average":
+      return new JOptionalPrim("D", xs.length ? xs.reduce<number>((s, x) => s + Number(x), 0) / xs.length : null);
+    case "min":
+    case "max": {
+      if (p) {
+        if (!xs.length) return new JOptionalPrim(p, null);
+        const v = xs.reduce((b, x) => (name === "min" ? ((x as number) < (b as number) ? x : b) : (x as number) > (b as number) ? x : b));
+        return new JOptionalPrim(p, v as number);
+      }
+      if (!xs.length) return new JOptional(null);
+      return new JOptional(extreme(xs, a[0], name === "max" ? 1 : -1, vm));
+    }
+    case "anyMatch":
+      return xs.some((x) => truthy(call(vm, a[0], fnKind(pred), [x]))) ? 1 : 0;
+    case "allMatch":
+      return xs.every((x) => truthy(call(vm, a[0], fnKind(pred), [x]))) ? 1 : 0;
+    case "noneMatch":
+      return xs.some((x) => truthy(call(vm, a[0], fnKind(pred), [x]))) ? 0 : 1;
+    case "findFirst":
+    case "findAny":
+      return p ? new JOptionalPrim(p, xs.length ? (xs[0] as number) : null) : new JOptional(xs.length ? xs[0] : null);
+    case "iterator":
+      return new JIterator([...xs]);
+    case "close":
+    case "parallel":
+    case "sequential":
+    case "unordered":
+    case "onClose":
+      return name === "close" ? undefined : st;
+  }
+  return NOT_UTIL;
+}
+
+function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
+  const a = c.args;
+  switch (c.kind) {
+    case "toList":
+      return new JList([...xs]);
+    case "toUnmodifiableList":
+      return new JList([...xs], true);
+    case "toSet":
+      return newSet("hash", xs, vm);
+    case "toUnmodifiableSet":
+      return newSet("hash", xs, vm, true);
+    case "joining": {
+      const [sep, pre, suf] = a.map((x) => vm.str(x));
+      return `${pre ?? ""}${xs.map((x) => vm.str(x)).join(sep ?? "")}${suf ?? ""}`;
+    }
+    case "toMap": {
+      const m = (a[3] ? call(vm, a[3], "Supplier", []) : new JMap()) as JMap;
+      for (const x of xs) {
+        const k = call(vm, a[0], "Function", [x]);
+        const v = call(vm, a[1], "Function", [x]);
+        const has = truthy(vm.callVirtual(m, "containsKey", "(Ljava/lang/Object;)Z", [k]));
+        if (has && !a[2]) vm.throwJava("java/lang/IllegalStateException", `Duplicate key ${vm.str(k)}`);
+        const nv = has ? call(vm, a[2], "BinaryOperator", [vm.callVirtual(m, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", [k]), v]) : v;
+        vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, nv]);
+      }
+      return m;
+    }
+    case "groupingBy": {
+      const groups = new JMap();
+      const order: [unknown, unknown[]][] = [];
+      for (const x of xs) {
+        const k = call(vm, a[0], "Function", [x]);
+        let g = order.find(([kk]) => kk === k || (k !== null && javaEquals(kk, k, vm)));
+        if (!g) order.push((g = [k, []]));
+        g[1].push(x);
+      }
+      for (const [k, g] of order) vm.callVirtual(groups, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, a[1] instanceof JCollector ? collect(a[1], g, vm) : new JList(g)]);
+      return groups;
+    }
+    case "partitioningBy": {
+      const m = new JMap();
+      const t: unknown[] = [], f: unknown[] = [];
+      for (const x of xs) (truthy(call(vm, a[0], "Predicate", [x])) ? t : f).push(x);
+      vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 0), new JList(f)]);
+      vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 1), new JList(t)]);
+      return m;
+    }
+    case "counting":
+      return box("J", BigInt(xs.length));
+    case "summingInt":
+      return box("I", xs.reduce<number>((s, x) => (s + Number(call(vm, a[0], "ToIntFunction", [x]))) | 0, 0));
+    case "toCollection": {
+      const target = call(vm, a[0], "Supplier", []);
+      for (const x of xs) vm.callVirtual(target, "add", "(Ljava/lang/Object;)Z", [x]);
+      return target;
+    }
+    case "mapping":
+      return collect(a[1] as JCollector, xs.map((x) => call(vm, a[0], "Function", [x])), vm);
+  }
+  throw new HostError("UNSUPPORTED", `Collectors.${c.kind}`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Regex
+
+function newPattern(src: string, flags: number, vm: VM): JPattern {
+  let s = src;
+  let f = "u";
+  if (flags & 2) f += "i";
+  if (flags & 8) f += "m";
+  if (flags & 32) f += "s";
+  if (flags & 16) s = s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const lead = /^\(\?([imsx]+)\)/.exec(s);
+  if (lead) {
+    s = s.slice(lead[0].length);
+    for (const c of lead[1]) if (c !== "x" && !f.includes(c)) f += c;
+  }
+  // \Q...\E quoting, possessive quantifiers and atomic groups (approximated).
+  s = s.replace(/\\Q([\s\S]*?)(\\E|$)/g, (_m, q: string) => q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  s = s.replace(/([*+?}])\+/g, "$1").replace(/\(\?>/g, "(?:");
+  try {
+    return new JPattern(src, new RegExp(s, `${f}g`));
+  } catch {
+    try {
+      return new JPattern(src, new RegExp(s, `${f.replace("u", "")}g`));
+    } catch (e) {
+      vm.throwJava("java/util/regex/PatternSyntaxException", `${(e as Error).message} near "${src}"`);
+    }
+  }
+}
+function wholeMatch(p: JPattern, s: string): RegExpExecArray | null {
+  const re = new RegExp(`^(?:${p.re.source})$`, p.re.flags.replace("g", ""));
+  return re.exec(s);
+}
+function patternMethod(p: JPattern, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;":
+      return new JMatcher(p, vm.str(a[0]));
+    case "pattern()Ljava/lang/String;":
+    case "toString()Ljava/lang/String;":
+      return p.src;
+    case "split(Ljava/lang/CharSequence;)[Ljava/lang/String;": {
+      const s = vm.str(a[0]);
+      const parts = s === "" ? [""] : s.split(new RegExp(p.re.source, p.re.flags.replace("g", "")));
+      while (parts.length > 1 && parts[parts.length - 1] === "") parts.pop();
+      if (parts.length > 1 && parts[0] === "" && s.length && new RegExp(`^(?:${p.re.source})`, p.re.flags.replace("g", "")).exec(s)?.[0] === "") parts.shift();
+      return new JArray("[Ljava/lang/String;", parts);
+    }
+    case "asPredicate()Ljava/util/function/Predicate;":
+      return new JNativeFn("java/util/function/Predicate", ([x]) => (new RegExp(p.re.source, p.re.flags.replace("g", "")).test(vm.str(x)) ? 1 : 0));
+    case "flags()I":
+      return (p.re.flags.includes("i") ? 2 : 0) | (p.re.flags.includes("m") ? 8 : 0) | (p.re.flags.includes("s") ? 32 : 0);
+  }
+  return NOT_UTIL;
+}
+function matcherMethod(m: JMatcher, key: string, a: unknown[], vm: VM): unknown {
+  const need = () => {
+    if (!m.m) vm.throwJava("java/lang/IllegalStateException", "No match found");
+    return m.m;
+  };
+  switch (key) {
+    case "matches()Z":
+      m.m = wholeMatch(m.p, m.s);
+      return m.m ? 1 : 0;
+    case "lookingAt()Z": {
+      const re = new RegExp(`^(?:${m.p.re.source})`, m.p.re.flags.replace("g", ""));
+      m.m = re.exec(m.s);
+      return m.m ? 1 : 0;
+    }
+    case "find()Z": {
+      const re = new RegExp(m.p.re.source, m.p.re.flags);
+      re.lastIndex = m.pos;
+      m.m = m.pos <= m.s.length ? re.exec(m.s) : null;
+      if (m.m) m.pos = m.m[0].length === 0 ? m.m.index + 1 : m.m.index + m.m[0].length;
+      return m.m ? 1 : 0;
+    }
+    case "find(I)Z":
+      m.pos = a[0] as number;
+      return matcherMethod(m, "find()Z", [], vm);
+    case "group()Ljava/lang/String;":
+      return need()[0];
+    case "group(I)Ljava/lang/String;": {
+      const g = need();
+      if ((a[0] as number) >= g.length) vm.throwJava("java/lang/IndexOutOfBoundsException", `No group ${a[0]}`);
+      return g[a[0] as number] ?? null;
+    }
+    case "group(Ljava/lang/String;)Ljava/lang/String;":
+      return need().groups?.[vm.str(a[0])] ?? null;
+    case "groupCount()I":
+      return new RegExp(`${m.p.re.source}|`, m.p.re.flags.replace("g", "")).exec("")!.length - 1;
+    case "start()I":
+      return need().index;
+    case "end()I":
+      return need().index + need()[0].length;
+    case "start(I)I":
+    case "end(I)I": {
+      const g = need();
+      const sub = g[a[0] as number];
+      if (sub === undefined) return -1;
+      const at = (a[0] as number) === 0 ? g.index : m.s.indexOf(sub, g.index);
+      return key.startsWith("start") ? at : at + sub.length;
+    }
+    case "reset()Ljava/util/regex/Matcher;":
+      m.pos = 0;
+      m.m = null;
+      return m;
+    case "reset(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;":
+      m.s = vm.str(a[0]);
+      m.pos = 0;
+      m.m = null;
+      return m;
+    case "replaceAll(Ljava/lang/String;)Ljava/lang/String;":
+      return m.s.replace(new RegExp(m.p.re.source, m.p.re.flags), javaRepl(vm.str(a[0])));
+    case "replaceFirst(Ljava/lang/String;)Ljava/lang/String;":
+      return m.s.replace(new RegExp(m.p.re.source, m.p.re.flags.replace("g", "")), javaRepl(vm.str(a[0])));
+    case "hitEnd()Z":
+      return m.pos >= m.s.length ? 1 : 0;
+  }
+  return NOT_UTIL;
+}
+const javaRepl = (r: string): string => r.replace(/\\(.)|\$\{(\w+)\}/g, (_m, c: string | undefined, n: string | undefined) => (n !== undefined ? `$<${n}>` : c === "$" ? "$$" : c!));
+
+function uuidMethod(u: JUuid, key: string, a: unknown[]): unknown {
+  switch (key) {
+    case "toString()Ljava/lang/String;":
+      return uuidString(u);
+    case "getMostSignificantBits()J":
+      return u.hi;
+    case "getLeastSignificantBits()J":
+      return u.lo;
+    case "equals(Ljava/lang/Object;)Z":
+      return a[0] instanceof JUuid && a[0].hi === u.hi && a[0].lo === u.lo ? 1 : 0;
+    case "hashCode()I": {
+      const x = u.hi ^ u.lo;
+      return Number(BigInt.asIntN(32, (x >> 32n) ^ x));
+    }
+    case "version()I":
+      return Number((u.hi >> 12n) & 0xfn);
+  }
+  return NOT_UTIL;
+}
+
+// ---------------------------------------------------------------------------------------------
+// String.format (java.util.Formatter subset: %s %S %d %x %X %o %f %e %g %c %b %n %% with flags,
+// width, precision and argument indexes)
+
+export function javaFormat(fmt: string, args: unknown[], vm: VM): string {
+  let next = 0;
+  return fmt.replace(/%(\d+\$)?([-#+ 0,(<]*)(\d+)?(\.\d+)?([a-zA-Z%])/g, (all, idx: string | undefined, flags: string, width: string | undefined, prec: string | undefined, conv: string) => {
+    if (conv === "%") return pad("%", flags, width);
+    if (conv === "n") return "\n";
+    const argI = flags.includes("<") ? next - 1 : idx ? Number(idx.slice(0, -1)) - 1 : next++;
+    if (argI >= args.length) vm.throwJava("java/util/MissingFormatArgumentException", `Format specifier '${all}'`);
+    let v = args[argI];
+    if (v instanceof JBox) v = v.cls === "java/lang/Character" ? String.fromCharCode(v.v as number) : v.cls === "java/lang/Boolean" ? v.v === 1 : v.v;
+    const p = prec ? Number(prec.slice(1)) : undefined;
+    let out: string;
+    switch (conv.toLowerCase()) {
+      case "s":
+        out = v === null ? "null" : typeof v === "boolean" ? String(v) : typeof v === "number" || typeof v === "bigint" ? String(v) : vm.str(v);
+        if (p !== undefined) out = out.slice(0, p);
+        break;
+      case "b":
+        out = v === null ? "false" : typeof v === "boolean" ? String(v) : "true";
+        break;
+      case "c":
+        out = typeof v === "number" ? String.fromCodePoint(v) : String(v);
+        break;
+      case "d": {
+        if (typeof v !== "number" && typeof v !== "bigint") vm.throwJava("java/util/IllegalFormatConversionException", `d != ${typeof v}`);
+        const neg = typeof v === "bigint" ? v < 0n : v < 0;
+        let digits = (typeof v === "bigint" ? (neg ? -v : v) : Math.abs(Math.trunc(v))).toString();
+        if (flags.includes(",")) digits = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        out = (neg ? "-" : flags.includes("+") ? "+" : flags.includes(" ") ? " " : "") + digits;
+        if (flags.includes("0") && width && out.length < Number(width)) out = out.replace(/^([+\- ]?)/, (s) => s + "0".repeat(Number(width) - out.length));
+        break;
+      }
+      case "x":
+      case "o": {
+        const radix = conv.toLowerCase() === "x" ? 16 : 8;
+        out = typeof v === "bigint" ? BigInt.asUintN(64, v).toString(radix) : ((v as number) >>> 0).toString(radix);
+        if (flags.includes("#")) out = (radix === 16 ? "0x" : "0") + out;
+        if (flags.includes("0") && width && out.length < Number(width)) out = "0".repeat(Number(width) - out.length) + out;
+        break;
+      }
+      case "f":
+      case "e":
+      case "g": {
+        const n = Number(v);
+        const pp = p ?? 6;
+        out = Number.isNaN(n) ? "NaN" : !Number.isFinite(n) ? (n > 0 ? "Infinity" : "-Infinity") : conv.toLowerCase() === "f" ? n.toFixed(pp) : conv.toLowerCase() === "e" ? n.toExponential(pp).replace(/e([+-])(\d)$/, "e$10$2") : n.toPrecision(pp === 0 ? 1 : pp);
+        if (flags.includes(",") && conv.toLowerCase() === "f") out = out.replace(/^(-?\d+)/, (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, ","));
+        if (flags.includes("+") && n >= 0) out = "+" + out;
+        if (flags.includes("0") && width && out.length < Number(width)) out = out.replace(/^([+-]?)/, (s) => s + "0".repeat(Number(width) - out.length));
+        break;
+      }
+      case "h":
+        out = v === null ? "null" : (javaHash(v, vm) >>> 0).toString(16);
+        break;
+      default:
+        vm.throwJava("java/util/UnknownFormatConversionException", `Conversion = '${conv}'`);
+    }
+    if (conv !== conv.toLowerCase()) out = out.toUpperCase();
+    return pad(out, flags, width);
+  });
+}
+function pad(s: string, flags: string, width: string | undefined): string {
+  const w = width ? Number(width) : 0;
+  if (s.length >= w) return s;
+  return flags.includes("-") ? s + " ".repeat(w - s.length) : " ".repeat(w - s.length) + s;
+}
+

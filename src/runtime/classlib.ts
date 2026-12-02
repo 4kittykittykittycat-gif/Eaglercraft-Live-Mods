@@ -21,6 +21,7 @@ import {
 } from "./values.ts";
 import * as fabric from "./fabric.ts";
 import * as vfs from "./vfs.ts";
+import * as jutil from "./jutil.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -169,8 +170,9 @@ const COLL = ["java/util/Collection", "java/lang/Iterable"];
 const KIND_TYPES = {
   string: ["java/lang/String", "java/lang/CharSequence", CMP, SERIAL],
   sb: ["java/lang/StringBuilder", "java/lang/AbstractStringBuilder", "java/lang/CharSequence", "java/lang/Appendable"],
-  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", ...COLL],
-  map: ["java/util/HashMap", "java/util/Map", "java/util/AbstractMap"],
+  // (LinkedList and ArrayDeque are lists here too: one array-backed kind)
+  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", "java/util/LinkedList", "java/util/Deque", "java/util/Queue", "java/util/ArrayDeque", "java/util/SequencedCollection", ...COLL],
+  map: ["java/util/HashMap", "java/util/Map", "java/util/AbstractMap", "java/util/LinkedHashMap", "java/util/TreeMap", "java/util/SortedMap", "java/util/concurrent/ConcurrentHashMap", "java/util/concurrent/ConcurrentMap"],
   iter: ["java/util/Iterator"],
   entry: ["java/util/Map$Entry"],
   stream: ["java/io/PrintStream"],
@@ -195,7 +197,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JOperation) return isOperationClass(cls);
   if (v instanceof JArgs) return cls === ARGS;
   if (v instanceof JOptional) return cls === "java/util/Optional";
-  return vfs.vfsInstanceOf(v, cls) ?? fabric.fabricInstanceOf(v, cls);
+  return vfs.vfsInstanceOf(v, cls) ?? jutil.utilInstanceOf(v, cls) ?? fabric.fabricInstanceOf(v, cls);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -396,7 +398,7 @@ export function builtinToString(v: unknown, vm: VM): string {
   if (v instanceof vfs.JPath || v instanceof vfs.JFile) return v.toString();
   if (v instanceof vfs.JWriter && !v.sink) return v.buf;
   if (v instanceof vfs.JOpenOption) return v.name;
-  const fs = fabric.fabricToString(v);
+  const fs = fabric.fabricToString(v) ?? jutil.utilToString(v, vm);
   if (fs !== null) return fs;
   return `${(v as object).constructor?.name ?? "Object"}@${(vm.identityHash(v as object) >>> 0).toString(16)}`;
 }
@@ -414,7 +416,8 @@ export function javaEquals(a: unknown, b: unknown, vm: VM): boolean {
   if (a instanceof vfs.JPath) return b instanceof vfs.JPath && a.p === b.p && a.rel === b.rel;
   if (a instanceof vfs.JFile) return b instanceof vfs.JFile && a.p === b.p;
   if (a instanceof JOptional) return b instanceof JOptional && javaEquals(a.v ?? null, b.v ?? null, vm);
-  return false;
+  if (a instanceof JMap) return vm.callVirtual(a, "equals", "(Ljava/lang/Object;)Z", [b]) === 1;
+  return jutil.utilEquals(a, b, vm) ?? false;
 }
 
 export function javaHash(v: unknown, vm: VM): number {
@@ -440,6 +443,7 @@ export function javaHash(v: unknown, vm: VM): number {
     return h;
   }
   if (v instanceof JObject) return vm.callVirtual(v, "hashCode", "()I", []) as number;
+  if (v instanceof jutil.JSet || v instanceof jutil.JUuid || v instanceof JMap) return vm.callVirtual(v, "hashCode", "()I", []) as number;
   return vm.identityHash(v as object);
 }
 
@@ -730,6 +734,10 @@ function asList(v: unknown, vm: VM): unknown[] {
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   checkBlocked(owner, name);
+  if (!STATIC[`${owner}.${name}${desc}`]) {
+    const u = jutil.utilInvokeStatic(owner, name, desc, args, vm);
+    if (u !== jutil.NOT_UTIL) return u;
+  }
   if (vfs.isVfsOwner(owner)) {
     const r = vfs.vfsInvokeStatic(owner, name, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;
@@ -1109,6 +1117,18 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = optionalMethod(self, name + desc, args, vm);
     if (r !== NO) return r;
   }
+  if (jutil.isUtilObject(self)) {
+    const r = jutil.utilInvokeVirtual(self, name, desc, args, vm);
+    if (r !== jutil.NOT_UTIL) return r;
+  }
+  if (self instanceof JLambda && name !== self.sam) {
+    const r = jutil.lambdaDefaultMethod(self, name, desc, args, vm);
+    if (r !== jutil.NOT_UTIL) return r;
+  }
+  if (self instanceof JMap) {
+    const r = jutil.utilMapMethod(self, name, desc, args, vm, mapKey);
+    if (r !== jutil.NOT_UTIL) return r;
+  }
   if (fabric.isFabricObject(self)) {
     const r = fabric.fabricInvokeVirtual(self, name, desc, args, vm);
     if (r !== fabric.NOT_FABRIC) return r;
@@ -1116,11 +1136,22 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
   checkBlocked(owner, name);
   const key = name + desc;
   let r: unknown = NO;
-  if (typeof self === "string") r = stringMethod(self, key, args, vm);
+  if (typeof self === "string") {
+    r = stringMethod(self, key, args, vm);
+    if (r === NO) {
+      const u = jutil.utilStringMethod(self, name, desc, args, vm);
+      if (u !== jutil.NOT_UTIL) r = u;
+    }
+  }
   else if (self instanceof JBox) r = boxMethod(self, key, args, vm);
   else if (self instanceof JStringBuilder) r = sbMethod(self, key, args, vm);
-  else if (self instanceof JList) r = listMethod(self, key, args, vm);
-  else if (self instanceof JMap) r = mapMethod(self, key, args, vm);
+  else if (self instanceof JList) {
+    r = listMethod(self, key, args, vm);
+    if (r === NO) {
+      const u = jutil.utilListMethod(self, name, desc, args, vm);
+      if (u !== jutil.NOT_UTIL) r = u;
+    }
+  } else if (self instanceof JMap) r = mapMethod(self, key, args, vm);
   else if (self instanceof JCallbackInfo) r = ciMethod(self, key, args, vm);
   else if (self instanceof JOperation && key === "call([Ljava/lang/Object;)Ljava/lang/Object;") {
     const given = args[0] === null ? [] : ((args[0] as JArray).data as unknown[]);
@@ -1142,7 +1173,11 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     } else if (key === "size()I") r = self.values.length;
   }
   else if (self instanceof JIterator) {
-    if (key === "hasNext()Z") r = self.i < self.items.length ? 1 : 0;
+    if (key === "remove()V") r = jutil.utilIteratorMethod(self, key, vm);
+    else if (key === "forEachRemaining(Ljava/util/function/Consumer;)V") {
+      while (self.i < self.items.length) jutil.call(vm, args[0], "Consumer", [self.items[self.i++]]);
+      r = undefined;
+    } else if (key === "hasNext()Z") r = self.i < self.items.length ? 1 : 0;
     else if (key === "next()Ljava/lang/Object;") {
       if (self.i >= self.items.length) vm.throwJava("java/util/NoSuchElementException", null);
       r = self.items[self.i++];
@@ -1150,6 +1185,9 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
   } else if (self instanceof JEntry) {
     if (key === "getKey()Ljava/lang/Object;") r = self.k;
     else if (key === "getValue()Ljava/lang/Object;") r = self.v;
+    else if (key === "setValue(Ljava/lang/Object;)Ljava/lang/Object;") r = jutil.utilEntryMethod(self, key, args);
+    else if (key === "toString()Ljava/lang/String;") r = builtinToString(self, vm);
+    else if (key === "equals(Ljava/lang/Object;)Z") r = args[0] instanceof JEntry && javaEquals(self.k, args[0].k, vm) && (self.v === args[0].v || javaEquals(self.v, args[0].v, vm)) ? 1 : 0;
   } else if (self instanceof JPrintStream) {
     if (name === "println" || name === "print") {
       const d = desc.slice(1, desc.indexOf(")"));
@@ -1253,6 +1291,10 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     const r = vfs.vfsConstruct(owner, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;
   }
+  {
+    const r = jutil.utilConstruct(owner, desc, args, vm);
+    if (r !== jutil.NOT_UTIL) return r;
+  }
   switch (`${owner}${desc}`) {
     case "java/lang/Object()V":
       vm.alloc(16);
@@ -1324,6 +1366,10 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
 }
 
 export function getStatic(owner: string, name: string, vm?: VM): unknown {
+  {
+    const r = jutil.utilGetStatic(owner, name);
+    if (r !== jutil.NOT_UTIL) return r;
+  }
   if (owner.startsWith("java/nio/file/")) {
     const r = vfs.vfsGetStatic(owner, name);
     if (r !== vfs.NOT_VFS) return r;

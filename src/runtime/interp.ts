@@ -12,6 +12,7 @@
 import { ACC, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
+import { JNativeFn, samFor } from "./jutil.ts";
 import {
   HostError,
   HostRef,
@@ -200,6 +201,25 @@ export class Interp implements lib.VM {
       this.ensureInit(rc);
       return rc.statics.get(name) ?? null;
     });
+  }
+
+  /** The functional-interface method a mod class implements (its class, superclasses, interfaces). */
+  private samOf(rc: RClass): { name: string; desc: string } | null {
+    const seen = new Set<string>();
+    const walk = (name: string | null): { name: string; desc: string } | null => {
+      if (!name || seen.has(name)) return null;
+      seen.add(name);
+      const sam = samFor(name);
+      if (sam) return sam;
+      const c = this.classes.get(name);
+      if (!c) return null;
+      for (const i of c.interfaces) {
+        const r = walk(i);
+        if (r) return r;
+      }
+      return walk(c.superName);
+    };
+    return walk(rc.name);
   }
 
   /** Virtual call from outside. */
@@ -553,8 +573,14 @@ export class Interp implements lib.VM {
   }
 
   callLambda(fn: unknown, args: unknown[]): unknown {
+    if (fn instanceof JNativeFn) return fn.f(args);
     if (!(fn instanceof JLambda)) {
-      if (fn instanceof JObject) throw new HostError("UNSUPPORTED", "calling a functional interface implemented by a mod class from the class library");
+      if (fn instanceof JObject) {
+        // A mod class implementing a functional interface (Comparator, Function, Runnable...).
+        const sam = this.samOf(fn.cls);
+        if (sam) return this.invokeVirtual("java/lang/Object", sam.name, sam.desc, fn, args);
+        throw new HostError("UNSUPPORTED", `calling ${dotted(fn.cls.name)} as a function from the class library`);
+      }
       this.throwJava("java/lang/NullPointerException", null);
     }
     const l = fn as JLambda;

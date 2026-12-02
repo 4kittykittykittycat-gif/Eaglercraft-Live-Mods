@@ -1,9 +1,31 @@
 package conf;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.ListIterator;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import java.nio.charset.StandardCharsets;
+import java.util.function.Predicate;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
@@ -81,6 +103,133 @@ public class Conformance {
   // ---- misc
   static String t43() { Point a = new Point(1, 2.5, "p"); Point b = new Point(1, 2.5, "p"); Point c = new Point(-7, Double.NaN, null); Pair<String> q = new Pair<>("k", 3L, true, 'z', 1.5f); return a + "|" + a.equals(b) + "|" + a.equals(c) + "|" + c.equals(new Point(-7, Double.NaN, null)) + "|" + a.hashCode() + "|" + c + "|" + c.hashCode() + "|" + a.x() + a.name() + "|" + q + "|" + q.hashCode() + "|" + a.equals("x"); }
   static String t42() { Object o = null; String s = "v=" + o; boolean b = (o == null) ? true : false; long big = 1L << 40; float f = big; double avg = (1 + 2 + 4) / 3.0; return s + "," + b + "," + f + "," + avg + "," + (5 & 3 | 8) + "," + ("ab" + 'c' == null) + "," + Integer.toHexString(-1) + "," + Character.isDigit('7') + Character.toUpperCase('q'); }
+
+  // ---- streams and collectors
+  static String t44() {
+    List<Integer> xs = List.of(5, 3, 8, 1);
+    return xs.stream().filter(x -> x > 2).map(x -> x * 10).sorted().collect(Collectors.toList())
+        + "," + IntStream.range(0, 5).sum() + "," + IntStream.rangeClosed(1, 4).boxed().map(String::valueOf).collect(Collectors.joining("-", "[", "]"))
+        + "," + Stream.of("a", "bb", "ccc").mapToInt(String::length).max().getAsInt() + "," + xs.stream().reduce(0, Integer::sum)
+        + "," + Stream.of("x", "y").count() + "," + List.of(3, 1, 2).stream().sorted(Comparator.reverseOrder()).toList()
+        + "," + Stream.of("a", "b", "c").anyMatch("b"::equals) + "," + Stream.of(1, 2, 3).allMatch(x -> x > 0) + "," + Stream.empty().findFirst().isPresent()
+        + "," + IntStream.of(4, 6).average().getAsDouble() + "," + Stream.of("q", "w").map(String::toUpperCase).toList()
+        + "," + Stream.of(List.of(1, 2), List.of(3)).flatMap(List::stream).map(String::valueOf).collect(Collectors.joining())
+        + "," + Stream.of(4, 4, 2, 4).distinct().toList() + "," + Stream.of(1, 2, 3, 4, 5).skip(1).limit(3).toList()
+        + "," + Arrays.stream(new String[] {"z", "y"}).sorted().findFirst().get() + "," + Stream.of(3, 9, 2).max(Comparator.naturalOrder()).get();
+  }
+  static String t45() {
+    List<String> words = List.of("apple", "avocado", "banana", "blueberry", "cherry");
+    Map<Character, List<String>> byFirst = words.stream().collect(Collectors.groupingBy(w -> w.charAt(0)));
+    Map<Character, Long> counts = words.stream().collect(Collectors.groupingBy(w -> w.charAt(0), Collectors.counting()));
+    Map<String, Integer> lens = words.stream().collect(Collectors.toMap(w -> w, String::length));
+    Map<Boolean, List<String>> parts = words.stream().collect(Collectors.partitioningBy(w -> w.length() > 6));
+    Set<Integer> set = Stream.of(3, 1, 3).collect(Collectors.toSet());
+    return byFirst.get('a') + "|" + byFirst.get('b') + "|" + counts.get('c') + "|" + lens.get("banana") + "|" + parts.get(true) + "|" + parts.get(false)
+        + "|" + set.size() + "|" + set.contains(1) + "|" + words.stream().collect(Collectors.toCollection(ArrayList::new)).size()
+        + "|" + Stream.of("a", "b").collect(Collectors.toMap(k -> 1, v -> v, (x, y) -> x + y)).get(1);
+  }
+  // ---- sets
+  static String t46() {
+    Set<String> s = new LinkedHashSet<>();
+    s.add("b"); s.add("a"); s.add("b"); s.add("c"); s.remove("a");
+    TreeSet<Integer> t = new TreeSet<>(List.of(5, 1, 3));
+    TreeSet<String> r = new TreeSet<>(Comparator.reverseOrder());
+    r.addAll(List.of("x", "z", "y"));
+    Set<Integer> h = new HashSet<>(List.of(1, 2, 3));
+    h.retainAll(Set.of(2, 3, 4));
+    return s + "," + s.contains("c") + "," + s.size() + "," + t + "," + t.first() + "," + t.last() + "," + r + "," + new TreeSet<>(h)
+        + "," + Set.of(1, 2).contains(2) + "," + h.equals(Set.of(3, 2)) + "," + new HashSet<>(List.of("q")).equals(Set.of("q")) + "," + t.pollFirst() + t;
+  }
+  // ---- deques
+  static String t47() {
+    Deque<Integer> d = new ArrayDeque<>();
+    d.push(1); d.push(2); d.offer(3); d.addFirst(0);
+    String a = d.peek() + "," + d.pop() + "," + d.poll() + "," + d.peekLast() + "," + d.size();
+    LinkedList<String> l = new LinkedList<>();
+    l.add("m"); l.addFirst("f"); l.addLast("z");
+    StringBuilder rev = new StringBuilder();
+    for (Iterator<String> it = l.descendingIterator(); it.hasNext();) rev.append(it.next());
+    return a + "|" + l.getFirst() + l.getLast() + "|" + l.removeLast() + l + "|" + rev + "|" + new ArrayDeque<>().poll();
+  }
+  // ---- Collections, Arrays, Objects
+  static String t48() {
+    List<Integer> xs = new ArrayList<>(List.of(4, 1, 3));
+    Collections.sort(xs);
+    String a = xs + "," + Collections.max(xs) + "," + Collections.min(xs, Comparator.reverseOrder()) + "," + Collections.frequency(List.of(1, 2, 1), 1)
+        + "," + Collections.nCopies(3, "x") + "," + Collections.emptyList().size();
+    Collections.reverse(xs);
+    String uoe;
+    try { Collections.unmodifiableList(xs).add(9); uoe = "no"; } catch (UnsupportedOperationException e) { uoe = "UOE"; }
+    Integer[] arr = {3, 1, 2};
+    Arrays.sort(arr, Comparator.reverseOrder());
+    int[] ints = {9, 2, 7};
+    Arrays.sort(ints);
+    int[] filled = new int[3];
+    Arrays.fill(filled, 5);
+    return a + "," + xs + "," + uoe + "," + Arrays.toString(arr) + "," + Arrays.toString(ints) + "," + Arrays.toString(Arrays.copyOf(ints, 5))
+        + "," + Arrays.toString(filled) + "," + Objects.hash(1, "a", null) + "," + Objects.toString(null, "d") + "," + Arrays.hashCode(ints)
+        + "," + Arrays.equals(ints, new int[] {2, 7, 9}) + "," + Objects.isNull(null) + "," + Arrays.asList(arr).indexOf(1);
+  }
+  // ---- Character, numbers
+  static String t49() {
+    return Character.isDigit('5') + "," + Character.isLetter('5') + "," + Character.toUpperCase('q') + "," + Character.digit('f', 16) + "," + Character.forDigit(11, 16)
+        + "," + Character.toChars(0x1F600).length + "," + Character.isWhitespace(' ') + "," + Character.isWhitespace('\u00a0') + "," + Character.isUpperCase('Q')
+        + "," + Long.parseLong("ff", 16) + "," + Long.toHexString(-1L) + "," + Integer.toString(255, 2) + "," + Double.valueOf("1.5e3") + "," + Float.parseFloat("2.5")
+        + "," + Boolean.parseBoolean("TRUE") + "," + Integer.numberOfLeadingZeros(1) + "," + Integer.reverse(1) + "," + Integer.highestOneBit(100)
+        + "," + Character.isLetterOrDigit('_') + "," + Character.getNumericValue('7') + "," + Integer.parseUnsignedInt("ffffffff", 16);
+  }
+  // ---- String.format and friends
+  static String t50() {
+    return String.format("%5d|%-5s|%05.2f|%x|%X|%,d|%.3s|%c|%b|%%|%08.3f|%+d|%e|%s|%2$s", 42, "ab", 3.14159, 255, 255, 1234567, "abcdef", 'z', true, -3.5, 7, 12345.678, null)
+        + "/" + "%d items".formatted(3) + "/" + String.format("%10.1f|%-6b|%o", 2.25, false, 8) + "/" + "h\u00e9llo".getBytes(StandardCharsets.UTF_8).length
+        + "/" + new String("h\u00e9llo".getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8).equals("h\u00e9llo") + "/" + "abc".chars().sum() + "/" + "a\nb\n".lines().count();
+  }
+  // ---- regex
+  static String t51() {
+    Matcher m = Pattern.compile("(\\w+)=(\\d+)").matcher("a=1, bb=22, c=x");
+    StringBuilder sb = new StringBuilder();
+    while (m.find()) sb.append(m.group(1)).append(':').append(m.group(2)).append('@').append(m.start()).append(';');
+    Matcher named = Pattern.compile("(?<key>[a-z]+)-(?<num>\\d+)").matcher("ab-12");
+    return sb + "|" + Pattern.matches("\\d+", "123") + "|" + Pattern.compile("x").matcher("axb").matches() + "|" + Arrays.toString(Pattern.compile("[,;]").split("a,b;c"))
+        + "|" + Pattern.compile("(\\d)").matcher("a1b2").replaceAll("<$1>") + "|" + (named.matches() ? named.group("key") + named.group("num") : "none")
+        + "|" + Pattern.compile("HI", Pattern.CASE_INSENSITIVE).matcher("say hi").find() + "|" + m.reset().find() + m.group();
+  }
+  // ---- UUID, Optional, comparators, functional defaults
+  static String t52() {
+    UUID u = UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+    List<String> ws = new ArrayList<>(List.of("ccc", "a", "bb", "aa"));
+    ws.sort(Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder()));
+    List<String> ws2 = new ArrayList<>(ws);
+    ws2.sort(new ByLengthDesc());
+    Predicate<String> empty = String::isEmpty;
+    Comparator<Integer> cmp = (a, b) -> a - b;
+    List<Integer> ns = new ArrayList<>(List.of(1, 3, 2));
+    ns.sort(cmp.reversed());
+    return u + "," + u.getMostSignificantBits() + "," + u.equals(UUID.fromString(u.toString())) + "," + ws + "," + ws2 + "," + empty.negate().test("x") + "," + ns
+        + "," + Optional.of(5).map(x -> x * 2).filter(x -> x > 5).orElse(0) + "," + Optional.empty().or(() -> Optional.of("alt")).get()
+        + "," + Collections.max(List.of("aa", "b"), Comparator.comparingInt(String::length)) + "," + Function.<Integer>identity().apply(7);
+  }
+  // ---- iterators and maps
+  static String t53() {
+    List<Integer> xs = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6));
+    for (Iterator<Integer> it = xs.iterator(); it.hasNext();) if (it.next() % 2 == 0) it.remove();
+    xs.removeIf(x -> x == 5);
+    ListIterator<Integer> li = xs.listIterator();
+    while (li.hasNext()) { int v = li.next(); if (v == 3) { li.set(30); li.add(31); } }
+    String back = "";
+    while (li.hasPrevious()) back += li.previous() + ".";
+    Map<String, Integer> m = new HashMap<>();
+    m.merge("a", 1, Integer::sum); m.merge("a", 5, Integer::sum);
+    m.compute("b", (k, v) -> v == null ? 10 : v + 1); m.compute("b", (k, v) -> v == null ? 10 : v + 1);
+    m.computeIfPresent("a", (k, v) -> v * 100);
+    m.putIfAbsent("c", 7);
+    return xs + "|" + back + "|" + m.get("a") + "," + m.get("b") + "," + m.getOrDefault("z", -1) + "," + m.containsValue(7) + "," + new ArrayList<>(xs.subList(1, 3)) + "," + List.copyOf(xs).size();
+  }
+}
+
+/** A mod-style Comparator class (not a lambda): the class library must call its compare(). */
+class ByLengthDesc implements Comparator<String> {
+  @Override public int compare(String a, String b) { return b.length() - a.length(); }
 }
 
 interface Named { String name(); default String describe() { return "<" + name() + ">"; } }
