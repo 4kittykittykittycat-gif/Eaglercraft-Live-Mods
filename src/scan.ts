@@ -88,7 +88,7 @@ export const CAPS_LIVE: EngineCaps = {
     "wrapMethod",
     "overwrite",
   ]),
-  injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE"]),
+  injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_STRING"]),
   kindPoints: {
     modifyReturnValue: new Set(["RETURN"]),
     redirect: INVOKE_ONLY,

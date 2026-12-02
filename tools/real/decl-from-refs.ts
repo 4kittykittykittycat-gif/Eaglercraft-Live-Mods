@@ -1,5 +1,6 @@
 /**
- * Adds what real mods need to a hook declaration: their hook points (HEAD/RETURN/TAIL/METHOD on
+ * Adds what real mods need to a hook declaration: their hook points (HEAD/RETURN/TAIL/METHOD and call
+ * sites: INVOKE, INVOKE_STRING; first call site when no ordinal is given) on
  * Minecraft classes, client side) and the game members they call or shadow (bridge).
  *
  *   npx tsx tools/real/decl-from-refs.ts <base decl.json> <mod-refs.json> <out decl.json>
@@ -17,7 +18,7 @@ const mods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | nul
 
 const isClientGame = (owner: string) => (owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/")) && !owner.startsWith("net/minecraft/server/");
 let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
-const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method.replace(/\(.*$/, "")} ${h.at}`));
+const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method.replace(/\(.*$/, "")} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
 const hooks: HookDecl[] = [...base.hooks];
 const classes: Record<string, string[]> = Object.fromEntries(Object.entries(base.classes).map(([k, v]) => [k, [...v]]));
 const add = (owner: string, member: string) => {
@@ -32,8 +33,8 @@ for (const m of mods) {
     // "owner method[desc] @POSITION [target]"
     const match = /^(\S+) (\S+) @(\S+)(?: (.*))?$/.exec(h);
     if (!match) continue;
-    const [, owner, method, pos] = match;
-    const at = pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" ? pos : null;
+    const [, owner, method, pos, rest = ""] = match;
+    const at = pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" ? pos : pos === "INVOKE" || pos === "INVOKE_STRING" ? "INVOKE" : null;
     if (!isClientGame(owner)) {
       skipped.push(`${m.modId}: ${h} (not client-side Minecraft)`);
       continue;
@@ -42,11 +43,36 @@ for (const m of mods) {
       skipped.push(`${m.modId}: ${h} (position not generated yet)`);
       continue;
     }
-    const name = method.includes("(") ? method : method;
-    const key = `${owner} ${name.replace(/\(.*$/, "")} ${at}`;
+    const name = method;
+    // Call sites: "INVOKE Lowner;name(desc)ret [#ordinal]" / "INVOKE_STRING Lowner;name(desc)ret ldc=text".
+    let target: string | undefined, ordinal: number | undefined, ldc: string | undefined;
+    if (at === "INVOKE") {
+      const li = rest.indexOf(" ldc=");
+      const head = li >= 0 ? rest.slice(0, li) : rest;
+      if (li >= 0) ldc = rest.slice(li + 5);
+      else if (rest.startsWith("ldc=")) ldc = rest.slice(4);
+      const [t, ord] = head.split(" ");
+      if (!t || !t.startsWith("L") || !t.includes(";") || !t.includes("(")) {
+        skipped.push(`${m.modId}: ${h} (call target without owner and descriptor)`);
+        continue;
+      }
+      target = t;
+      ordinal = ord?.startsWith("#") ? Number(ord.slice(1)) : 0; // no ordinal: the first call site
+      if (!isClientGame(t.slice(1, t.indexOf(";"))) && !t.startsWith("Ljava/") && !t.startsWith("Lcom/mojang/")) {
+        skipped.push(`${m.modId}: ${h} (call to a non-Minecraft method)`);
+        continue;
+      }
+    }
+    const key = `${owner} ${name.replace(/\(.*$/, "")} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""}` : ""}`;
     if (have.has(key)) continue;
     have.add(key);
     const d: HookDecl = { id: next++, owner, method: name, at: at as HookDecl["at"] };
+    if (target) {
+      d.target = target;
+      d.ordinal = ordinal;
+      if (ldc !== undefined) d.ldc = ldc;
+      d.cancellable = true;
+    }
     if (at === "HEAD" || at === "RETURN") d.cancellable = true;
     if (at === "RETURN") d.modifyReturn = true;
     hooks.push(d);

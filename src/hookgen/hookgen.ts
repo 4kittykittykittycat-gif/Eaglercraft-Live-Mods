@@ -451,16 +451,24 @@ function stubCode(c: RawClass, owner: string, isStatic: boolean, desc: string, h
 function findCallSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; opcode: number } {
   const t = parseTarget(h.target!);
   let seen = 0;
+  let prev = -1;
   for (const pc of instructions(code)) {
+    const before = prev;
+    prev = pc;
     const op = code[pc];
     if (op < 0xb6 || op > 0xb9) continue;
     const ref = c.cp.memberRef((code[pc + 1] << 8) | code[pc + 2]);
     if (ref.owner !== t.owner || ref.name !== t.name || ref.desc !== t.desc) continue;
+    if (h.ldc !== undefined) {
+      // INVOKE_STRING: the string argument is loaded right before the call.
+      const k = before >= 0 ? constantAt(c, code, before) : null;
+      if (!k || k.type !== "Ljava/lang/String;" || k.value !== h.ldc) continue;
+    }
     if (seen++ !== (h.ordinal ?? 0)) continue;
     if (op === 0xb7) throw new FormatError("HOOKGEN", `hook ${h.id}: call site is invokespecial (super/private call); can't be redirected`);
     return { pc, opcode: op };
   }
-  throw new FormatError("HOOKGEN", `hook ${h.id}: call to ${h.target} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
+  throw new FormatError("HOOKGEN", `hook ${h.id}: call to ${h.target}${h.ldc !== undefined ? ` after "${h.ldc}"` : ""} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
 }
 
 function findConstant(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; type: string } {

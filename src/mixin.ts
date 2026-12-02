@@ -324,7 +324,7 @@ export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
   for (const target of mx.targets) {
     for (const inj of mx.injectors) {
       const positions = inj.at.length
-        ? inj.at.map((a) => [a.value, a.target?.raw, a.ordinal !== undefined ? `#${a.ordinal}` : ""].filter(Boolean).join(" "))
+        ? inj.at.map((a) => [a.value, a.target?.raw, a.ordinal !== undefined ? `#${a.ordinal}` : "", ...(a.value === "INVOKE_STRING" ? a.args.filter((x) => x.startsWith("ldc=")) : [])].filter(Boolean).join(" "))
         : [inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD"];
       const methods = inj.methods.length ? inj.methods.map((m) => m.raw) : ["?"];
       for (const targetMethod of methods) {

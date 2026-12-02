@@ -38,6 +38,8 @@ export interface HookDecl {
   target?: string;
   /** INVOKE / CONSTANT: which occurrence in the method (0-based). */
   ordinal?: number;
+  /** INVOKE: only call sites right after `ldc "<this string>"` (Mixin's INVOKE_STRING). */
+  ldc?: string;
   /** INVOKE: true if the call is static (no receiver). */
   targetStatic?: boolean;
   /** CONSTANT: the constant's value. */
@@ -85,7 +87,7 @@ export const CALL_SITE_KINDS: ReadonlySet<InjectorKind> = new Set<InjectorKind>(
 /** Which hook position an injector needs, or null if it can't be expressed as a hook. */
 export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt | null {
   const v = at?.value;
-  if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : v === "INVOKE" ? "INVOKE" : null;
+  if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : v === "INVOKE" || v === "INVOKE_STRING" ? "INVOKE" : null;
   if (kind === "modifyReturnValue") return v === "RETURN" ? "RETURN" : null;
   if (CALL_SITE_KINDS.has(kind)) return v === "INVOKE" ? "INVOKE" : null;
   if (kind === "modifyVariable") return v === "HEAD" ? "ARG" : null;
@@ -153,8 +155,17 @@ export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Sele
   let found = hooks.filter((h) => h.owner === target && h.at === pos && (sel.desc ? h.method === sel.name + sel.desc : methodName(h.method) === sel.name));
   if (!sel.desc && new Set(found.map((h) => h.method)).size > 1) return []; // ambiguous overloads
   if (inj.kind === "modifyReturnValue") found = found.filter((h) => h.modifyReturn === true);
-  if (pos === "INVOKE") found = found.filter((h) => sameTarget(h.target, at?.target) && (at?.ordinal === undefined || at.ordinal < 0 || h.ordinal === at.ordinal));
+  if (pos === "INVOKE") {
+    const ldc = at?.value === "INVOKE_STRING" ? ldcOf(at) : undefined;
+    found = found.filter((h) => sameTarget(h.target, at?.target) && h.ldc === ldc && (at?.ordinal === undefined || at.ordinal < 0 || h.ordinal === at.ordinal));
+  }
   if (pos === "CONSTANT") found = found.filter((h) => constantMatches(h.constant, inj.extra.constant) && (typeof inj.extra.ordinal !== "number" || inj.extra.ordinal < 0 || h.ordinal === inj.extra.ordinal));
   if (pos === "ARG") found = found.filter((h) => h.param === argTarget(inj, h.method.slice(h.method.indexOf("(")), h.static === true));
   return found;
+}
+
+/** INVOKE_STRING's string: @At(args = "ldc=..."). */
+export function ldcOf(at: AtSpec): string | undefined {
+  const a = at.args.find((x) => x.startsWith("ldc="));
+  return a === undefined ? undefined : a.slice(4);
 }

@@ -161,3 +161,31 @@ test("hookgen bridges inherited members under the owner mods use, and lenient mo
   for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
   run("javac", ["--release", "21", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
 });
+
+test("hookgen INVOKE_STRING: the call site right after the given string constant; matching binds only that hook", { skip: !java && "no java on PATH" }, async () => {
+  const { matchHooks } = await import("../src/runtime/hooktable.ts");
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-ldc-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "src/g/Prof.java"), 'package g; public class Prof { public static final StringBuilder LOG = new StringBuilder(); public static void push(String s) { LOG.append(s).append(","); } public static void frame() { push("world"); push("hud"); push("chat"); } }');
+  run("javac", ["--release", "21", "-d", join(dir, "classes"), join(dir, "src/g/Prof.java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "classes"), ".class")) classes.set(relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f)));
+  const T = "Lg/Prof;push(Ljava/lang/String;)V";
+  const d: HookTable = {
+    ...decl,
+    hooks: [
+      { id: 1, owner: "g/Prof", method: "frame()V", at: "INVOKE", target: T, ldc: "hud", ordinal: 0 },
+      { id: 2, owner: "g/Prof", method: "frame()V", at: "INVOKE", target: T, ldc: "nothing", ordinal: 0 },
+      { id: 3, owner: "g/Prof", method: "frame()V", at: "INVOKE", target: T, ldc: "hud", ordinal: 1 },
+    ],
+    classes: {},
+  };
+  const r = generateHooks(classes, d, { backend: "jvm", lenient: true });
+  assert.deepEqual(r.table.hooks.map((h) => h.id), [1], r.report.join("\n"));
+  assert.ok(r.report.some((l) => l.includes('after "nothing"')));
+  // An @Inject at INVOKE_STRING "hud" binds hook 1; a plain INVOKE injector doesn't.
+  const sel = { raw: "frame", name: "frame" };
+  const inj = (value: string, args: string[]) => ({ kind: "inject", at: [{ value, target: { raw: T, owner: "g/Prof", name: "push", desc: "(Ljava/lang/String;)V" }, args }], extra: {} }) as never;
+  assert.deepEqual(matchHooks(r.table.hooks, "g/Prof", sel as never, inj("INVOKE_STRING", ["ldc=hud"]), (inj("INVOKE_STRING", ["ldc=hud"]) as { at: never[] }).at[0]).map((h) => h.id), [1]);
+  assert.deepEqual(matchHooks(r.table.hooks, "g/Prof", sel as never, inj("INVOKE", []), (inj("INVOKE", []) as { at: never[] }).at[0]).map((h) => h.id), []);
+});
