@@ -35,6 +35,7 @@ Status: v1, implemented in `src/scan.ts`. Every rule id here exists in code and 
 | `MIXIN_FOREIGN_TARGET` | limit | Targets a class outside `net/minecraft/` and `com/mojang/` (another mod or library) |
 | `MIXIN_TARGET_MISSING` | catalog (info if `@Pseudo`) | Base index given and the class isn't in it |
 | `MIXIN_METHOD_MISSING` | catalog | Base index given and the exact `name+desc` isn't in it |
+| `NO_HOOK` | catalog | Hook table given (C2) and no compiled hook matches the injector's target method + position. Shares `matchHooks()` with the runtime binder, so a jar that scans clean always binds. |
 | `MIXIN_ADDS_FIELDS` / `_METHODS` / `_INTERFACES` | catalog | The mixin adds those to the target and caps don't allow it |
 | `MIXIN_UNKNOWN_ANNOTATION` | limit | An unrecognised `org.spongepowered` annotation on a member |
 
@@ -60,7 +61,7 @@ Annotations are read from **both** `RuntimeVisibleAnnotations` and `RuntimeInvis
 | `DESKTOP_UI` | limit | AWT, Swing, JavaFX |
 | `SYSTEM_EXIT` | limit | `System.exit`, `Runtime.halt` |
 | `FILE_IO` | info | `java/io/File*`, `java/nio/file/` (assumes a virtual mod-storage FS, **not built yet**) |
-| `INDY_BOOTSTRAP` | limit | `invokedynamic` bootstrap other than lambdas, string concat, records and switch patterns |
+| `INDY_BOOTSTRAP` | limit | `invokedynamic` bootstrap not in `caps.bootstraps` (stage 1: lambdas and string concat; records and pattern switches are not yet implemented by the interpreter) |
 
 Severity choices for `REFLECTION`, `THREADS` and `FILE_IO` are **guesses**. They are the first rules to calibrate against the census, because they fire on many ordinary mods.
 

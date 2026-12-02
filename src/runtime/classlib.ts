@@ -1,0 +1,1211 @@
+/**
+ * The subset of the Java class library that interpreted mod code may use.
+ * This list IS the whitelist: anything not here (and not provided by the game bridge) fails with
+ * HostError UNSUPPORTED, and the dangerous families (reflection, processes, exit, threads, files,
+ * sockets) fail with HostError SECURITY. Mod code never touches a JS API directly.
+ *
+ * Behaviour is checked against a real JVM by test/conformance.test.ts.
+ */
+import {
+  HostError,
+  JArray,
+  JBox,
+  JClassRef,
+  JLambda,
+  JObject,
+  HostRef,
+  dotted,
+  type RClass,
+} from "./values.ts";
+
+// ---------------------------------------------------------------------------------------------
+// Built-in objects
+
+export class JStringBuilder {
+  s = "";
+}
+export class JList {
+  constructor(
+    public items: unknown[] = [],
+    readonly immutable = false,
+  ) {}
+}
+export class JMap {
+  readonly m = new Map<unknown, [unknown, unknown]>();
+  constructor(readonly immutable = false) {}
+}
+export class JIterator {
+  constructor(
+    readonly items: unknown[],
+    public i = 0,
+  ) {}
+}
+export class JEntry {
+  constructor(
+    readonly k: unknown,
+    public v: unknown,
+  ) {}
+}
+export class JPrintStream {
+  constructor(readonly name: "out" | "err") {}
+}
+/** org.spongepowered.asm.mixin.injection.callback.CallbackInfo(Returnable) */
+export class JCallbackInfo {
+  cancelled = false;
+  rv: unknown = null;
+  constructor(
+    readonly id: string,
+    readonly cancellable: boolean,
+    readonly returnable: boolean,
+  ) {}
+}
+
+export const CI = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
+export const CIR = "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable";
+
+/** What the class library needs from the interpreter. */
+export interface VM {
+  log(text: string): void;
+  /** Java String.valueOf(obj): calls an overridden toString() in mod code when there is one. */
+  str(v: unknown): string;
+  callVirtual(self: unknown, name: string, desc: string, args: unknown[]): unknown;
+  callLambda(fn: unknown, args: unknown[]): unknown;
+  throwJava(cls: string, message: string | null): never;
+  builtinClass(name: string): RClass;
+  alloc(bytes: number): void;
+  enumValueOf(cls: string, name: string): unknown;
+  identityHash(o: object): number;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hierarchy of built-in classes (for instanceof, catch matching, and mod classes extending them)
+
+const RE = "java/lang/RuntimeException";
+export const BUILTIN_SUPER: Record<string, string | null> = {
+  "java/lang/Object": null,
+  "java/lang/Throwable": "java/lang/Object",
+  "java/lang/Exception": "java/lang/Throwable",
+  "java/lang/Error": "java/lang/Throwable",
+  [RE]: "java/lang/Exception",
+  "java/lang/ArithmeticException": RE,
+  "java/lang/NullPointerException": RE,
+  "java/lang/ClassCastException": RE,
+  "java/lang/IllegalArgumentException": RE,
+  "java/lang/NumberFormatException": "java/lang/IllegalArgumentException",
+  "java/lang/IllegalStateException": RE,
+  "java/lang/UnsupportedOperationException": RE,
+  "java/lang/IndexOutOfBoundsException": RE,
+  "java/lang/ArrayIndexOutOfBoundsException": "java/lang/IndexOutOfBoundsException",
+  "java/lang/StringIndexOutOfBoundsException": "java/lang/IndexOutOfBoundsException",
+  "java/lang/NegativeArraySizeException": RE,
+  "java/lang/ArrayStoreException": RE,
+  "java/util/NoSuchElementException": RE,
+  "java/util/ConcurrentModificationException": RE,
+  "java/lang/AssertionError": "java/lang/Error",
+  "java/lang/NoSuchFieldError": "java/lang/Error",
+  "java/io/IOException": "java/lang/Exception",
+  "java/lang/InterruptedException": "java/lang/Exception",
+  "java/lang/CloneNotSupportedException": "java/lang/Exception",
+  "java/lang/Enum": "java/lang/Object",
+  "java/lang/Number": "java/lang/Object",
+};
+
+export const isBuiltinClass = (name: string): boolean => name in BUILTIN_SUPER;
+
+export function builtinSubclassOf(name: string, ancestor: string): boolean {
+  for (let c: string | null | undefined = name; c; c = BUILTIN_SUPER[c]) if (c === ancestor) return true;
+  return false;
+}
+
+const SERIAL = "java/io/Serializable";
+const CMP = "java/lang/Comparable";
+const BOX_SUPERS: Record<string, string[]> = {
+  "java/lang/Integer": ["java/lang/Number", CMP, SERIAL],
+  "java/lang/Long": ["java/lang/Number", CMP, SERIAL],
+  "java/lang/Float": ["java/lang/Number", CMP, SERIAL],
+  "java/lang/Double": ["java/lang/Number", CMP, SERIAL],
+  "java/lang/Short": ["java/lang/Number", CMP, SERIAL],
+  "java/lang/Byte": ["java/lang/Number", CMP, SERIAL],
+  "java/lang/Boolean": [CMP, SERIAL],
+  "java/lang/Character": [CMP, SERIAL],
+};
+const COLL = ["java/util/Collection", "java/lang/Iterable"];
+const KIND_TYPES = {
+  string: ["java/lang/String", "java/lang/CharSequence", CMP, SERIAL],
+  sb: ["java/lang/StringBuilder", "java/lang/AbstractStringBuilder", "java/lang/CharSequence", "java/lang/Appendable"],
+  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", ...COLL],
+  map: ["java/util/HashMap", "java/util/Map", "java/util/AbstractMap"],
+  iter: ["java/util/Iterator"],
+  entry: ["java/util/Map$Entry"],
+  stream: ["java/io/PrintStream"],
+  class: ["java/lang/Class"],
+  ci: [CI],
+  cir: [CIR, CI],
+};
+
+/** instanceof for non-JObject values. Returns undefined when `v` is not a built-in kind. */
+export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (cls === "java/lang/Object") return true;
+  if (typeof v === "string") return KIND_TYPES.string.includes(cls);
+  if (v instanceof JBox) return v.cls === cls || BOX_SUPERS[v.cls]?.includes(cls) === true;
+  if (v instanceof JStringBuilder) return KIND_TYPES.sb.includes(cls);
+  if (v instanceof JList) return KIND_TYPES.list.includes(cls);
+  if (v instanceof JMap) return KIND_TYPES.map.includes(cls);
+  if (v instanceof JIterator) return KIND_TYPES.iter.includes(cls);
+  if (v instanceof JEntry) return KIND_TYPES.entry.includes(cls);
+  if (v instanceof JPrintStream) return KIND_TYPES.stream.includes(cls);
+  if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
+  if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
+  return undefined;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Number formatting and hashing with Java semantics
+
+/** Java Double.toString / Float.toString (JDK 19+ shortest-repr algorithm). */
+function javaDecimal(v: number, digitsFor: (x: number) => string): string {
+  if (Number.isNaN(v)) return "NaN";
+  if (v === Infinity) return "Infinity";
+  if (v === -Infinity) return "-Infinity";
+  if (v === 0) return Object.is(v, -0) ? "-0.0" : "0.0";
+  const sign = v < 0 ? "-" : "";
+  const a = Math.abs(v);
+  const [mant, expStr] = digitsFor(a).split("e");
+  const exp = Number(expStr);
+  const digits = mant.replace(".", "");
+  if (a >= 1e-3 && a < 1e7) {
+    if (exp >= 0) {
+      const intPart = digits.slice(0, exp + 1).padEnd(exp + 1, "0");
+      const frac = digits.slice(exp + 1) || "0";
+      return `${sign}${intPart}.${frac}`;
+    }
+    return `${sign}0.${"0".repeat(-exp - 1)}${digits}`;
+  }
+  return `${sign}${digits[0]}.${digits.slice(1) || "0"}E${exp}`;
+}
+
+export const javaDoubleToString = (d: number): string => javaDecimal(d, (x) => x.toExponential());
+
+export const javaFloatToString = (f: number): string =>
+  javaDecimal(Math.fround(f), (x) => {
+    for (let p = 0; p < 9; p++) {
+      const s = x.toExponential(p);
+      if (Math.fround(Number(s)) === x) return s;
+    }
+    return x.toExponential(8);
+  });
+
+const f64 = new DataView(new ArrayBuffer(8));
+export function doubleToLongBits(d: number): bigint {
+  if (Number.isNaN(d)) return 0x7ff8000000000000n;
+  f64.setFloat64(0, d);
+  return f64.getBigInt64(0);
+}
+export function floatToIntBits(f: number): number {
+  if (Number.isNaN(f)) return 0x7fc00000;
+  f64.setFloat32(0, f);
+  return f64.getInt32(0);
+}
+export function intBitsToFloat(i: number): number {
+  f64.setInt32(0, i);
+  return f64.getFloat32(0);
+}
+export function longBitsToDouble(l: bigint): number {
+  f64.setBigInt64(0, l);
+  return f64.getFloat64(0);
+}
+
+export function stringHash(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  return h;
+}
+
+const longHash = (v: bigint): number => Number(BigInt.asIntN(32, v ^ (BigInt.asUintN(64, v) >> 32n)));
+
+export function d2i(d: number): number {
+  if (Number.isNaN(d)) return 0;
+  if (d >= 2147483647) return 2147483647;
+  if (d <= -2147483648) return -2147483648;
+  return Math.trunc(d) | 0;
+}
+export function d2l(d: number): bigint {
+  if (Number.isNaN(d)) return 0n;
+  if (d >= 9223372036854775807) return 9223372036854775807n;
+  if (d <= -9223372036854775808) return -9223372036854775808n;
+  return BigInt(Math.trunc(d));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Boxing
+
+const intCache = new Map<string, JBox[]>();
+function cached(cls: string, v: number): JBox {
+  let arr = intCache.get(cls);
+  if (!arr) intCache.set(cls, (arr = []));
+  const i = v + 128;
+  return (arr[i] ??= new JBox(cls, v));
+}
+const TRUE = new JBox("java/lang/Boolean", 1);
+const FALSE = new JBox("java/lang/Boolean", 0);
+const longCache: JBox[] = [];
+
+export function box(desc: string, v: unknown): unknown {
+  switch (desc) {
+    case "I":
+      return (v as number) >= -128 && (v as number) <= 127 ? cached("java/lang/Integer", v as number) : new JBox("java/lang/Integer", v as number);
+    case "S":
+      return (v as number) >= -128 && (v as number) <= 127 ? cached("java/lang/Short", v as number) : new JBox("java/lang/Short", v as number);
+    case "B":
+      return cached("java/lang/Byte", v as number);
+    case "C":
+      return (v as number) <= 127 ? cached("java/lang/Character", v as number) : new JBox("java/lang/Character", v as number);
+    case "Z":
+      return v ? TRUE : FALSE;
+    case "J": {
+      const b = v as bigint;
+      if (b >= -128n && b <= 127n) return (longCache[Number(b) + 128] ??= new JBox("java/lang/Long", b));
+      return new JBox("java/lang/Long", b);
+    }
+    case "F":
+      return new JBox("java/lang/Float", v as number);
+    case "D":
+      return new JBox("java/lang/Double", v as number);
+    default:
+      return v;
+  }
+}
+
+const BOX_OF: Record<string, string> = {
+  I: "java/lang/Integer",
+  J: "java/lang/Long",
+  F: "java/lang/Float",
+  D: "java/lang/Double",
+  Z: "java/lang/Boolean",
+  C: "java/lang/Character",
+  S: "java/lang/Short",
+  B: "java/lang/Byte",
+};
+export const boxClassOf = (desc: string): string | undefined => BOX_OF[desc];
+
+/** Unbox to a primitive descriptor, with Java's widening where the box type differs. */
+export function unbox(desc: string, v: unknown, vm: VM): unknown {
+  if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  if (!(v instanceof JBox)) return v;
+  const x = v.v;
+  switch (desc) {
+    case "J":
+      return typeof x === "bigint" ? x : BigInt(Math.trunc(x));
+    case "F":
+      return Math.fround(Number(x));
+    case "D":
+      return Number(x);
+    default:
+      return typeof x === "bigint" ? Number(BigInt.asIntN(32, x)) : x;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// String conversion used by concat, println, StringBuilder.append(Object)
+
+export function primitiveToString(desc: string, v: unknown): string {
+  switch (desc) {
+    case "Z":
+      return v ? "true" : "false";
+    case "C":
+      return String.fromCharCode(v as number);
+    case "F":
+      return javaFloatToString(v as number);
+    case "D":
+      return javaDoubleToString(v as number);
+    case "J":
+      return (v as bigint).toString();
+    default:
+      return String(v);
+  }
+}
+
+export function boxToString(b: JBox): string {
+  switch (b.cls) {
+    case "java/lang/Boolean":
+      return b.v ? "true" : "false";
+    case "java/lang/Character":
+      return String.fromCharCode(b.v as number);
+    case "java/lang/Float":
+      return javaFloatToString(b.v as number);
+    case "java/lang/Double":
+      return javaDoubleToString(b.v as number);
+    default:
+      return String(b.v);
+  }
+}
+
+/** Default toString for built-in kinds; JObjects are handled by the VM (they may override). */
+export function builtinToString(v: unknown, vm: VM): string {
+  if (v === null || v === undefined) return "null";
+  if (typeof v === "string") return v;
+  if (v instanceof JBox) return boxToString(v);
+  if (v instanceof JStringBuilder) return v.s;
+  if (v instanceof JList) return `[${v.items.map((x) => vm.str(x)).join(", ")}]`;
+  if (v instanceof JMap) return `{${[...v.m.values()].map(([k, x]) => `${vm.str(k)}=${vm.str(x)}`).join(", ")}}`;
+  if (v instanceof JEntry) return `${vm.str(v.k)}=${vm.str(v.v)}`;
+  if (v instanceof JClassRef) return `class ${dotted(v.name)}`;
+  if (v instanceof JArray) return `${v.type}@${(vm.identityHash(v) >>> 0).toString(16)}`;
+  if (v instanceof HostRef) return `${dotted(v.cls)}@${String(v.key)}`;
+  if (v instanceof JLambda) return `${dotted(v.iface)}$$Lambda@${(vm.identityHash(v) >>> 0).toString(16)}`;
+  return `${(v as object).constructor?.name ?? "Object"}@${(vm.identityHash(v as object) >>> 0).toString(16)}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// equals / hashCode for built-in kinds (map keys, List.contains, Objects.equals)
+
+export function javaEquals(a: unknown, b: unknown, vm: VM): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  if (typeof a === "string") return a === b;
+  if (a instanceof JBox) return b instanceof JBox && a.cls === b.cls && (typeof a.v === "bigint" ? a.v === b.v : Object.is(a.v, b.v));
+  if (a instanceof JList) return b instanceof JList && a.items.length === b.items.length && a.items.every((x, i) => javaEquals(x, b.items[i], vm));
+  if (a instanceof JObject) return vm.callVirtual(a, "equals", "(Ljava/lang/Object;)Z", [b]) === 1;
+  return false;
+}
+
+export function javaHash(v: unknown, vm: VM): number {
+  if (v === null || v === undefined) return 0;
+  if (typeof v === "string") return stringHash(v);
+  if (v instanceof JBox) {
+    switch (v.cls) {
+      case "java/lang/Long":
+        return longHash(v.v as bigint);
+      case "java/lang/Double":
+        return longHash(doubleToLongBits(v.v as number));
+      case "java/lang/Float":
+        return floatToIntBits(v.v as number);
+      case "java/lang/Boolean":
+        return v.v ? 1231 : 1237;
+      default:
+        return v.v as number;
+    }
+  }
+  if (v instanceof JList) {
+    let h = 1;
+    for (const x of v.items) h = (Math.imul(31, h) + javaHash(x, vm)) | 0;
+    return h;
+  }
+  if (v instanceof JObject) return vm.callVirtual(v, "hashCode", "()I", []) as number;
+  return vm.identityHash(v as object);
+}
+
+/** HashMap key: value identity for strings/boxes, object identity otherwise. Insertion-ordered (Java's is not). */
+function mapKey(k: unknown): unknown {
+  if (typeof k === "string") return "S" + k;
+  if (k instanceof JBox) return `B${k.cls}:${typeof k.v === "bigint" ? k.v.toString() : Object.is(k.v, -0) ? "-0" : String(k.v)}`;
+  return k;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Blocked families: any static or virtual call with these owners is a SECURITY error.
+
+const BLOCKED_PREFIXES = [
+  "java/lang/reflect/",
+  "java/lang/invoke/MethodHandles",
+  "java/lang/ClassLoader",
+  "java/lang/ProcessBuilder",
+  "java/lang/Thread",
+  "java/util/concurrent/",
+  "java/net/",
+  "java/io/File",
+  "java/nio/file/",
+  "java/nio/channels/",
+  "sun/",
+  "jdk/internal/",
+  "java/lang/foreign/",
+  "java/lang/instrument/",
+];
+const BLOCKED_MEMBERS = new Set([
+  "java/lang/System.exit",
+  "java/lang/System.load",
+  "java/lang/System.loadLibrary",
+  "java/lang/System.getenv",
+  "java/lang/System.setProperty",
+  "java/lang/System.setOut",
+  "java/lang/Runtime.getRuntime",
+  "java/lang/Class.forName",
+  "java/lang/Class.getDeclaredField",
+  "java/lang/Class.getDeclaredFields",
+  "java/lang/Class.getDeclaredMethod",
+  "java/lang/Class.getDeclaredMethods",
+  "java/lang/Class.getField",
+  "java/lang/Class.getMethod",
+  "java/lang/Class.getMethods",
+  "java/lang/Class.getDeclaredConstructor",
+  "java/lang/Class.getConstructor",
+  "java/lang/Class.newInstance",
+  "java/lang/Class.getClassLoader",
+  "java/lang/Class.getResourceAsStream",
+]);
+
+export function checkBlocked(owner: string, name: string): void {
+  const sym = `${owner}.${name}`;
+  if (BLOCKED_MEMBERS.has(sym) || BLOCKED_PREFIXES.some((p) => owner.startsWith(p))) {
+    throw new HostError("SECURITY", `blocked: ${dotted(owner)}.${name}`, sym);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Static methods
+
+type Fn = (args: unknown[], vm: VM) => unknown;
+const F = (x: number) => Math.fround(x);
+const I = (x: number) => x | 0;
+const NO = Symbol("no-such-builtin");
+
+function parseIntJava(s: unknown, radix: number, vm: VM): number {
+  if (s === null) vm.throwJava("java/lang/NumberFormatException", 'Cannot parse null string: null');
+  const str = s as string;
+  const re = radix === 16 ? /^[+-]?[0-9a-fA-F]+$/ : radix === 10 ? /^[+-]?[0-9]+$/ : null;
+  if (!re || !re.test(str)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${str}"`);
+  const n = parseInt(str, radix);
+  if (n > 2147483647 || n < -2147483648) vm.throwJava("java/lang/NumberFormatException", `For input string: "${str}"`);
+  return n;
+}
+
+function parseDoubleJava(s: unknown, vm: VM): number {
+  if (s === null) vm.throwJava("java/lang/NullPointerException", null);
+  const t = (s as string).trim().replace(/[dDfF]$/, "");
+  if (t === "NaN" || t === "+NaN" || t === "-NaN") return NaN;
+  if (/^[+-]?Infinity$/.test(t)) return t.startsWith("-") ? -Infinity : Infinity;
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${s as string}"`);
+  return Number(t);
+}
+
+function newArrayList(items: unknown[], immutable = false): JList {
+  return new JList(items, immutable);
+}
+
+const STATIC: Record<string, Fn> = {
+  // Math
+  "java/lang/Math.abs(I)I": ([a]) => I(Math.abs(a as number)),
+  "java/lang/Math.abs(J)J": ([a]) => BigInt.asIntN(64, (a as bigint) < 0n ? -(a as bigint) : (a as bigint)),
+  "java/lang/Math.abs(F)F": ([a]) => F(Math.abs(a as number)),
+  "java/lang/Math.abs(D)D": ([a]) => Math.abs(a as number),
+  "java/lang/Math.max(II)I": ([a, b]) => Math.max(a as number, b as number),
+  "java/lang/Math.min(II)I": ([a, b]) => Math.min(a as number, b as number),
+  "java/lang/Math.max(JJ)J": ([a, b]) => ((a as bigint) > (b as bigint) ? a : b),
+  "java/lang/Math.min(JJ)J": ([a, b]) => ((a as bigint) < (b as bigint) ? a : b),
+  "java/lang/Math.max(FF)F": ([a, b]) => Math.max(a as number, b as number),
+  "java/lang/Math.min(FF)F": ([a, b]) => Math.min(a as number, b as number),
+  "java/lang/Math.max(DD)D": ([a, b]) => Math.max(a as number, b as number),
+  "java/lang/Math.min(DD)D": ([a, b]) => Math.min(a as number, b as number),
+  "java/lang/Math.sqrt(D)D": ([a]) => Math.sqrt(a as number),
+  "java/lang/Math.cbrt(D)D": ([a]) => Math.cbrt(a as number),
+  "java/lang/Math.floor(D)D": ([a]) => Math.floor(a as number),
+  "java/lang/Math.ceil(D)D": ([a]) => Math.ceil(a as number),
+  "java/lang/Math.sin(D)D": ([a]) => Math.sin(a as number),
+  "java/lang/Math.cos(D)D": ([a]) => Math.cos(a as number),
+  "java/lang/Math.tan(D)D": ([a]) => Math.tan(a as number),
+  "java/lang/Math.asin(D)D": ([a]) => Math.asin(a as number),
+  "java/lang/Math.acos(D)D": ([a]) => Math.acos(a as number),
+  "java/lang/Math.atan(D)D": ([a]) => Math.atan(a as number),
+  "java/lang/Math.atan2(DD)D": ([a, b]) => Math.atan2(a as number, b as number),
+  "java/lang/Math.exp(D)D": ([a]) => Math.exp(a as number),
+  "java/lang/Math.log(D)D": ([a]) => Math.log(a as number),
+  "java/lang/Math.log10(D)D": ([a]) => Math.log10(a as number),
+  "java/lang/Math.pow(DD)D": ([a, b]) => Math.pow(a as number, b as number),
+  "java/lang/Math.hypot(DD)D": ([a, b]) => Math.hypot(a as number, b as number),
+  "java/lang/Math.signum(D)D": ([a]) => Math.sign(a as number),
+  "java/lang/Math.signum(F)F": ([a]) => Math.sign(a as number),
+  "java/lang/Math.toRadians(D)D": ([a]) => ((a as number) / 180) * Math.PI,
+  "java/lang/Math.toDegrees(D)D": ([a]) => ((a as number) * 180) / Math.PI,
+  "java/lang/Math.round(F)I": ([a]) => d2i(Math.round(a as number)),
+  "java/lang/Math.round(D)J": ([a]) => d2l(Math.round(a as number)),
+  "java/lang/Math.random()D": () => Math.random(),
+  "java/lang/Math.floorDiv(II)I": ([a, b], vm) => ((b as number) === 0 ? vm.throwJava("java/lang/ArithmeticException", "/ by zero") : I(Math.floor((a as number) / (b as number)))),
+  "java/lang/Math.floorMod(II)I": ([a, b], vm) => {
+    if ((b as number) === 0) vm.throwJava("java/lang/ArithmeticException", "/ by zero");
+    const m = (a as number) % (b as number);
+    return m !== 0 && (m ^ (b as number)) < 0 ? m + (b as number) : m;
+  },
+  "java/lang/Math.clamp(DDD)D": ([v, lo, hi]) => Math.min(hi as number, Math.max(lo as number, v as number)),
+  "java/lang/Math.clamp(FFF)F": ([v, lo, hi]) => Math.min(hi as number, Math.max(lo as number, v as number)),
+  "java/lang/Math.clamp(JII)I": ([v, lo, hi]) => Number((v as bigint) < BigInt(lo as number) ? lo : (v as bigint) > BigInt(hi as number) ? hi : v),
+  // boxes
+  "java/lang/Integer.valueOf(I)Ljava/lang/Integer;": ([a]) => box("I", a),
+  "java/lang/Integer.valueOf(Ljava/lang/String;)Ljava/lang/Integer;": ([s], vm) => box("I", parseIntJava(s, 10, vm)),
+  "java/lang/Integer.parseInt(Ljava/lang/String;)I": ([s], vm) => parseIntJava(s, 10, vm),
+  "java/lang/Integer.parseInt(Ljava/lang/String;I)I": ([s, r], vm) => parseIntJava(s, r as number, vm),
+  "java/lang/Integer.toString(I)Ljava/lang/String;": ([a]) => String(a),
+  "java/lang/Integer.toHexString(I)Ljava/lang/String;": ([a]) => ((a as number) >>> 0).toString(16),
+  "java/lang/Integer.toBinaryString(I)Ljava/lang/String;": ([a]) => ((a as number) >>> 0).toString(2),
+  "java/lang/Integer.compare(II)I": ([a, b]) => Math.sign((a as number) - (b as number)),
+  "java/lang/Integer.max(II)I": ([a, b]) => Math.max(a as number, b as number),
+  "java/lang/Integer.min(II)I": ([a, b]) => Math.min(a as number, b as number),
+  "java/lang/Integer.sum(II)I": ([a, b]) => I((a as number) + (b as number)),
+  "java/lang/Integer.signum(I)I": ([a]) => Math.sign(a as number),
+  "java/lang/Integer.hashCode(I)I": ([a]) => a,
+  "java/lang/Integer.bitCount(I)I": ([a]) => {
+    let x = (a as number) >>> 0, c = 0;
+    while (x) (x &= x - 1), c++;
+    return c;
+  },
+  "java/lang/Long.valueOf(J)Ljava/lang/Long;": ([a]) => box("J", a),
+  "java/lang/Long.parseLong(Ljava/lang/String;)J": ([s], vm) => {
+    if (typeof s !== "string" || !/^[+-]?\d+$/.test(s)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${String(s)}"`);
+    const v = BigInt(s as string);
+    if (v !== BigInt.asIntN(64, v)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${s as string}"`);
+    return v;
+  },
+  "java/lang/Long.toString(J)Ljava/lang/String;": ([a]) => (a as bigint).toString(),
+  "java/lang/Long.compare(JJ)I": ([a, b]) => ((a as bigint) < (b as bigint) ? -1 : (a as bigint) > (b as bigint) ? 1 : 0),
+  "java/lang/Long.max(JJ)J": ([a, b]) => ((a as bigint) > (b as bigint) ? a : b),
+  "java/lang/Long.min(JJ)J": ([a, b]) => ((a as bigint) < (b as bigint) ? a : b),
+  "java/lang/Long.sum(JJ)J": ([a, b]) => BigInt.asIntN(64, (a as bigint) + (b as bigint)),
+  "java/lang/Long.hashCode(J)I": ([a]) => longHash(a as bigint),
+  "java/lang/Float.valueOf(F)Ljava/lang/Float;": ([a]) => box("F", a),
+  "java/lang/Float.parseFloat(Ljava/lang/String;)F": ([s], vm) => F(parseDoubleJava(s, vm)),
+  "java/lang/Float.toString(F)Ljava/lang/String;": ([a]) => javaFloatToString(a as number),
+  "java/lang/Float.compare(FF)I": ([a, b]) => cmpFloat(a as number, b as number),
+  "java/lang/Float.isNaN(F)Z": ([a]) => (Number.isNaN(a) ? 1 : 0),
+  "java/lang/Float.floatToIntBits(F)I": ([a]) => floatToIntBits(a as number),
+  "java/lang/Float.intBitsToFloat(I)F": ([a]) => intBitsToFloat(a as number),
+  "java/lang/Float.max(FF)F": ([a, b]) => Math.max(a as number, b as number),
+  "java/lang/Float.min(FF)F": ([a, b]) => Math.min(a as number, b as number),
+  "java/lang/Double.valueOf(D)Ljava/lang/Double;": ([a]) => box("D", a),
+  "java/lang/Double.parseDouble(Ljava/lang/String;)D": ([s], vm) => parseDoubleJava(s, vm),
+  "java/lang/Double.toString(D)Ljava/lang/String;": ([a]) => javaDoubleToString(a as number),
+  "java/lang/Double.compare(DD)I": ([a, b]) => cmpFloat(a as number, b as number),
+  "java/lang/Double.isNaN(D)Z": ([a]) => (Number.isNaN(a) ? 1 : 0),
+  "java/lang/Double.isInfinite(D)Z": ([a]) => (Math.abs(a as number) === Infinity ? 1 : 0),
+  "java/lang/Double.isFinite(D)Z": ([a]) => (Number.isFinite(a) ? 1 : 0),
+  "java/lang/Double.doubleToLongBits(D)J": ([a]) => doubleToLongBits(a as number),
+  "java/lang/Double.longBitsToDouble(J)D": ([a]) => longBitsToDouble(a as bigint),
+  "java/lang/Double.max(DD)D": ([a, b]) => Math.max(a as number, b as number),
+  "java/lang/Double.min(DD)D": ([a, b]) => Math.min(a as number, b as number),
+  "java/lang/Double.sum(DD)D": ([a, b]) => (a as number) + (b as number),
+  "java/lang/Double.hashCode(D)I": ([a]) => longHash(doubleToLongBits(a as number)),
+  "java/lang/Boolean.valueOf(Z)Ljava/lang/Boolean;": ([a]) => box("Z", a),
+  "java/lang/Boolean.parseBoolean(Ljava/lang/String;)Z": ([s]) => (typeof s === "string" && s.toLowerCase() === "true" ? 1 : 0),
+  "java/lang/Boolean.toString(Z)Ljava/lang/String;": ([a]) => (a ? "true" : "false"),
+  "java/lang/Boolean.hashCode(Z)I": ([a]) => (a ? 1231 : 1237),
+  "java/lang/Character.hashCode(C)I": ([a]) => a,
+  "java/lang/Float.hashCode(F)I": ([a]) => floatToIntBits(a as number),
+  "java/lang/Short.hashCode(S)I": ([a]) => a,
+  "java/lang/Byte.hashCode(B)I": ([a]) => a,
+  "java/lang/Character.valueOf(C)Ljava/lang/Character;": ([a]) => box("C", a),
+  "java/lang/Character.toString(C)Ljava/lang/String;": ([a]) => String.fromCharCode(a as number),
+  "java/lang/Character.isDigit(C)Z": ([a]) => (/\p{Nd}/u.test(String.fromCharCode(a as number)) ? 1 : 0),
+  "java/lang/Character.isLetter(C)Z": ([a]) => (/\p{L}/u.test(String.fromCharCode(a as number)) ? 1 : 0),
+  "java/lang/Character.isLetterOrDigit(C)Z": ([a]) => (/[\p{L}\p{Nd}]/u.test(String.fromCharCode(a as number)) ? 1 : 0),
+  "java/lang/Character.isWhitespace(C)Z": ([a]) => (isJavaWhitespace(a as number) ? 1 : 0),
+  "java/lang/Character.isUpperCase(C)Z": ([a]) => (/\p{Lu}/u.test(String.fromCharCode(a as number)) ? 1 : 0),
+  "java/lang/Character.isLowerCase(C)Z": ([a]) => (/\p{Ll}/u.test(String.fromCharCode(a as number)) ? 1 : 0),
+  "java/lang/Character.toUpperCase(C)C": ([a]) => oneChar(String.fromCharCode(a as number).toUpperCase(), a as number),
+  "java/lang/Character.toLowerCase(C)C": ([a]) => oneChar(String.fromCharCode(a as number).toLowerCase(), a as number),
+  // String
+  "java/lang/String.valueOf(I)Ljava/lang/String;": ([a]) => String(a),
+  "java/lang/String.valueOf(J)Ljava/lang/String;": ([a]) => (a as bigint).toString(),
+  "java/lang/String.valueOf(F)Ljava/lang/String;": ([a]) => javaFloatToString(a as number),
+  "java/lang/String.valueOf(D)Ljava/lang/String;": ([a]) => javaDoubleToString(a as number),
+  "java/lang/String.valueOf(Z)Ljava/lang/String;": ([a]) => (a ? "true" : "false"),
+  "java/lang/String.valueOf(C)Ljava/lang/String;": ([a]) => String.fromCharCode(a as number),
+  "java/lang/String.valueOf(Ljava/lang/Object;)Ljava/lang/String;": ([a], vm) => vm.str(a),
+  "java/lang/String.valueOf([C)Ljava/lang/String;": ([a]) => String.fromCharCode(...((a as JArray).data as Uint16Array)),
+  "java/lang/String.join(Ljava/lang/CharSequence;[Ljava/lang/CharSequence;)Ljava/lang/String;": ([sep, arr], vm) =>
+    ((arr as JArray).data as unknown[]).map((x) => vm.str(x)).join(vm.str(sep)),
+  "java/lang/String.join(Ljava/lang/CharSequence;Ljava/lang/Iterable;)Ljava/lang/String;": ([sep, it], vm) =>
+    asList(it, vm).map((x) => vm.str(x)).join(vm.str(sep)),
+  // System / Objects
+  "java/lang/System.nanoTime()J": () => BigInt(Math.round(performance.now() * 1e6)),
+  "java/lang/System.currentTimeMillis()J": () => BigInt(Date.now()),
+  "java/lang/System.identityHashCode(Ljava/lang/Object;)I": ([o], vm) => (o === null ? 0 : vm.identityHash(o as object)),
+  "java/lang/System.lineSeparator()Ljava/lang/String;": () => "\n",
+  "java/lang/System.arraycopy(Ljava/lang/Object;ILjava/lang/Object;II)V": ([src, sp, dst, dp, n], vm) => {
+    if (src === null || dst === null) vm.throwJava("java/lang/NullPointerException", null);
+    const s = src as JArray, d = dst as JArray;
+    const [a, b, c] = [sp as number, dp as number, n as number];
+    if (a < 0 || b < 0 || c < 0 || a + c > s.length || b + c > d.length) vm.throwJava("java/lang/ArrayIndexOutOfBoundsException", "arraycopy: last source index out of bounds");
+    const tmp = Array.prototype.slice.call(s.data, a, a + c);
+    for (let i = 0; i < c; i++) (d.data as unknown[])[b + i] = tmp[i];
+    return undefined;
+  },
+  "java/util/Objects.requireNonNull(Ljava/lang/Object;)Ljava/lang/Object;": ([o], vm) => (o === null ? vm.throwJava("java/lang/NullPointerException", null) : o),
+  "java/util/Objects.requireNonNull(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/Object;": ([o, m], vm) =>
+    o === null ? vm.throwJava("java/lang/NullPointerException", m as string) : o,
+  "java/util/Objects.requireNonNullElse(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": ([o, d]) => (o === null ? d : o),
+  "java/util/Objects.equals(Ljava/lang/Object;Ljava/lang/Object;)Z": ([a, b], vm) => (javaEquals(a, b, vm) ? 1 : 0),
+  "java/util/Objects.hashCode(Ljava/lang/Object;)I": ([a], vm) => javaHash(a, vm),
+  "java/util/Objects.isNull(Ljava/lang/Object;)Z": ([a]) => (a === null ? 1 : 0),
+  "java/util/Objects.nonNull(Ljava/lang/Object;)Z": ([a]) => (a === null ? 0 : 1),
+  "java/util/Objects.toString(Ljava/lang/Object;)Ljava/lang/String;": ([a], vm) => vm.str(a),
+  // collections
+  "java/util/List.of()Ljava/util/List;": () => newArrayList([], true),
+  "java/util/List.of(Ljava/lang/Object;)Ljava/util/List;": (a) => newArrayList([...a], true),
+  "java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;": (a) => newArrayList([...a], true),
+  "java/util/List.of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/List;": (a) => newArrayList([...a], true),
+  "java/util/List.of([Ljava/lang/Object;)Ljava/util/List;": ([arr]) => newArrayList([...((arr as JArray).data as unknown[])], true),
+  "java/util/Arrays.asList([Ljava/lang/Object;)Ljava/util/List;": ([arr]) => newArrayList([...((arr as JArray).data as unknown[])]),
+  "java/util/Arrays.fill([II)V": ([arr, v]) => void (arr as JArray).data.fill(v as never),
+  "java/util/Arrays.toString([I)Ljava/lang/String;": ([arr]) => (arr === null ? "null" : `[${Array.from((arr as JArray).data as Int32Array).join(", ")}]`),
+  "java/util/Arrays.copyOf([II)[I": ([arr, n], vm) => {
+    vm.alloc((n as number) * 4);
+    const out = new Int32Array(n as number);
+    out.set(((arr as JArray).data as Int32Array).subarray(0, Math.min(n as number, (arr as JArray).length)));
+    return new JArray("[I", out);
+  },
+  "java/lang/Enum.valueOf(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Enum;": ([c, n], vm) => vm.enumValueOf((c as JClassRef).name, n as string),
+};
+
+function cmpFloat(a: number, b: number): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  if (a === b) return Object.is(a, -0) && b === 0 && !Object.is(b, -0) ? -1 : Object.is(b, -0) && a === 0 && !Object.is(a, -0) ? 1 : 0;
+  return Number.isNaN(a) ? (Number.isNaN(b) ? 0 : 1) : -1;
+}
+
+function oneChar(s: string, fallback: number): number {
+  return s.length === 1 ? s.charCodeAt(0) : fallback;
+}
+
+function isJavaWhitespace(c: number): boolean {
+  if (c === 0x00a0 || c === 0x2007 || c === 0x202f) return false;
+  return (c >= 0x09 && c <= 0x0d) || (c >= 0x1c && c <= 0x20) || /[\p{Zs}\p{Zl}\p{Zp}]/u.test(String.fromCharCode(c));
+}
+
+function asList(v: unknown, vm: VM): unknown[] {
+  if (v instanceof JList) return v.items;
+  if (v instanceof JArray) return [...(v.data as unknown[])];
+  if (v === null) vm.throwJava("java/lang/NullPointerException", null);
+  throw new HostError("UNSUPPORTED", `iteration over ${String(v)}`);
+}
+
+export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  checkBlocked(owner, name);
+  const fn = STATIC[`${owner}.${name}${desc}`];
+  if (!fn) return NO;
+  return fn(args, vm);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Virtual methods on built-in kinds
+
+function strIndex(s: string, i: number, vm: VM, end = false): void {
+  if (i < 0 || i > s.length || (!end && i === s.length)) vm.throwJava("java/lang/StringIndexOutOfBoundsException", `index ${i}, length ${s.length}`);
+}
+
+function javaTrim(s: string): string {
+  let a = 0, b = s.length;
+  while (a < b && s.charCodeAt(a) <= 32) a++;
+  while (b > a && s.charCodeAt(b - 1) <= 32) b--;
+  return s.slice(a, b);
+}
+
+function compareStrings(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const d = a.charCodeAt(i) - b.charCodeAt(i);
+    if (d !== 0) return d;
+  }
+  return a.length - b.length;
+}
+
+function stringMethod(s: string, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "length()I":
+      return s.length;
+    case "charAt(I)C":
+      strIndex(s, a[0] as number, vm);
+      return s.charCodeAt(a[0] as number);
+    case "isEmpty()Z":
+      return s.length === 0 ? 1 : 0;
+    case "isBlank()Z":
+      return [...s].every((c) => isJavaWhitespace(c.charCodeAt(0))) ? 1 : 0;
+    case "equals(Ljava/lang/Object;)Z":
+      return s === a[0] ? 1 : 0;
+    case "equalsIgnoreCase(Ljava/lang/String;)Z":
+      return typeof a[0] === "string" && s.toLowerCase() === a[0].toLowerCase() ? 1 : 0;
+    case "hashCode()I":
+      return stringHash(s);
+    case "toString()Ljava/lang/String;":
+    case "intern()Ljava/lang/String;":
+      return s;
+    case "toUpperCase()Ljava/lang/String;":
+      return s.toUpperCase();
+    case "toLowerCase()Ljava/lang/String;":
+      return s.toLowerCase();
+    case "trim()Ljava/lang/String;":
+      return javaTrim(s);
+    case "strip()Ljava/lang/String;":
+      return s.trim();
+    case "substring(I)Ljava/lang/String;":
+      strIndex(s, a[0] as number, vm, true);
+      return s.slice(a[0] as number);
+    case "substring(II)Ljava/lang/String;": {
+      const [b, e] = a as number[];
+      if (b < 0 || e > s.length || b > e) vm.throwJava("java/lang/StringIndexOutOfBoundsException", `begin ${b}, end ${e}, length ${s.length}`);
+      return s.slice(b, e);
+    }
+    case "indexOf(Ljava/lang/String;)I":
+      return s.indexOf(a[0] as string);
+    case "indexOf(I)I":
+      return s.indexOf(String.fromCodePoint(a[0] as number));
+    case "lastIndexOf(Ljava/lang/String;)I":
+      return s.lastIndexOf(a[0] as string);
+    case "contains(Ljava/lang/CharSequence;)Z":
+      return s.includes(vm.str(a[0])) ? 1 : 0;
+    case "startsWith(Ljava/lang/String;)Z":
+      return s.startsWith(a[0] as string) ? 1 : 0;
+    case "endsWith(Ljava/lang/String;)Z":
+      return s.endsWith(a[0] as string) ? 1 : 0;
+    case "replace(CC)Ljava/lang/String;":
+      return s.split(String.fromCharCode(a[0] as number)).join(String.fromCharCode(a[1] as number));
+    case "replace(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Ljava/lang/String;":
+      return s.split(vm.str(a[0])).join(vm.str(a[1]));
+    case "concat(Ljava/lang/String;)Ljava/lang/String;":
+      return s + (a[0] as string);
+    case "compareTo(Ljava/lang/String;)I":
+    case "compareTo(Ljava/lang/Object;)I":
+      if (a[0] === null) vm.throwJava("java/lang/NullPointerException", null);
+      return compareStrings(s, a[0] as string);
+    case "repeat(I)Ljava/lang/String;":
+      if ((a[0] as number) < 0) vm.throwJava("java/lang/IllegalArgumentException", `count is negative: ${a[0] as number}`);
+      vm.alloc(s.length * (a[0] as number) * 2);
+      return s.repeat(a[0] as number);
+    case "toCharArray()[C": {
+      const out = new Uint16Array(s.length);
+      for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+      return new JArray("[C", out);
+    }
+  }
+  return NO;
+}
+
+function boxMethod(b: JBox, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "intValue()I":
+    case "shortValue()S":
+    case "byteValue()B":
+      return typeof b.v === "bigint" ? Number(BigInt.asIntN(32, b.v)) : b.cls === "java/lang/Float" || b.cls === "java/lang/Double" ? d2i(b.v) : b.v;
+    case "longValue()J":
+      return unbox("J", b, vm);
+    case "floatValue()F":
+      return unbox("F", b, vm);
+    case "doubleValue()D":
+      return unbox("D", b, vm);
+    case "booleanValue()Z":
+    case "charValue()C":
+      return b.v;
+    case "equals(Ljava/lang/Object;)Z":
+      return javaEquals(b, a[0], vm) ? 1 : 0;
+    case "hashCode()I":
+      return javaHash(b, vm);
+    case "toString()Ljava/lang/String;":
+      return boxToString(b);
+  }
+  if (key.startsWith("compareTo(")) {
+    const o = a[0] as JBox;
+    if (b.cls === "java/lang/Float" || b.cls === "java/lang/Double") return cmpFloat(b.v as number, o.v as number);
+    return b.v < o.v ? -1 : b.v > o.v ? 1 : 0;
+  }
+  return NO;
+}
+
+function sbMethod(sb: JStringBuilder, key: string, a: unknown[], vm: VM): unknown {
+  if (key.startsWith("append(")) {
+    const d = key.slice(7, key.indexOf(")"));
+    sb.s += d.length === 1 ? primitiveToString(d, a[0]) : d === "[C" ? String.fromCharCode(...((a[0] as JArray).data as Uint16Array)) : vm.str(a[0]);
+    vm.alloc(16);
+    return sb;
+  }
+  switch (key) {
+    case "toString()Ljava/lang/String;":
+      return sb.s;
+    case "length()I":
+      return sb.s.length;
+    case "isEmpty()Z":
+      return sb.s.length === 0 ? 1 : 0;
+    case "charAt(I)C":
+      strIndex(sb.s, a[0] as number, vm);
+      return sb.s.charCodeAt(a[0] as number);
+    case "reverse()Ljava/lang/StringBuilder;":
+      sb.s = [...sb.s].reverse().join("");
+      return sb;
+    case "setLength(I)V":
+      sb.s = sb.s.slice(0, a[0] as number).padEnd(a[0] as number, "\0");
+      return undefined;
+    case "insert(ILjava/lang/String;)Ljava/lang/StringBuilder;":
+      strIndex(sb.s, a[0] as number, vm, true);
+      sb.s = sb.s.slice(0, a[0] as number) + vm.str(a[1]) + sb.s.slice(a[0] as number);
+      return sb;
+    case "deleteCharAt(I)Ljava/lang/StringBuilder;":
+      strIndex(sb.s, a[0] as number, vm);
+      sb.s = sb.s.slice(0, a[0] as number) + sb.s.slice((a[0] as number) + 1);
+      return sb;
+  }
+  return NO;
+}
+
+function mutable(l: JList | JMap, vm: VM): void {
+  if (l.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
+}
+
+function listMethod(l: JList, key: string, a: unknown[], vm: VM): unknown {
+  const idx = (i: number, size: number) => {
+    if (i < 0 || i >= size) vm.throwJava("java/lang/IndexOutOfBoundsException", `Index ${i} out of bounds for length ${size}`);
+  };
+  switch (key) {
+    case "add(Ljava/lang/Object;)Z":
+      mutable(l, vm);
+      vm.alloc(8);
+      l.items.push(a[0]);
+      return 1;
+    case "add(ILjava/lang/Object;)V":
+      mutable(l, vm);
+      if ((a[0] as number) < 0 || (a[0] as number) > l.items.length) idx(a[0] as number, l.items.length);
+      vm.alloc(8);
+      l.items.splice(a[0] as number, 0, a[1]);
+      return undefined;
+    case "get(I)Ljava/lang/Object;":
+      idx(a[0] as number, l.items.length);
+      return l.items[a[0] as number];
+    case "set(ILjava/lang/Object;)Ljava/lang/Object;": {
+      mutable(l, vm);
+      idx(a[0] as number, l.items.length);
+      const old = l.items[a[0] as number];
+      l.items[a[0] as number] = a[1];
+      return old;
+    }
+    case "size()I":
+      return l.items.length;
+    case "isEmpty()Z":
+      return l.items.length === 0 ? 1 : 0;
+    case "remove(I)Ljava/lang/Object;":
+      mutable(l, vm);
+      idx(a[0] as number, l.items.length);
+      return l.items.splice(a[0] as number, 1)[0];
+    case "remove(Ljava/lang/Object;)Z": {
+      mutable(l, vm);
+      const i = l.items.findIndex((x) => javaEquals(a[0], x, vm));
+      if (i >= 0) l.items.splice(i, 1);
+      return i >= 0 ? 1 : 0;
+    }
+    case "clear()V":
+      mutable(l, vm);
+      l.items.length = 0;
+      return undefined;
+    case "contains(Ljava/lang/Object;)Z":
+      return l.items.some((x) => javaEquals(a[0], x, vm)) ? 1 : 0;
+    case "indexOf(Ljava/lang/Object;)I":
+      return l.items.findIndex((x) => javaEquals(a[0], x, vm));
+    case "iterator()Ljava/util/Iterator;":
+      return new JIterator(l.items);
+    case "addAll(Ljava/util/Collection;)Z":
+      mutable(l, vm);
+      l.items.push(...asList(a[0], vm));
+      return 1;
+    case "forEach(Ljava/util/function/Consumer;)V":
+      for (const x of [...l.items]) vm.callLambda(a[0], [x]);
+      return undefined;
+    case "equals(Ljava/lang/Object;)Z":
+      return javaEquals(l, a[0], vm) ? 1 : 0;
+    case "hashCode()I":
+      return javaHash(l, vm);
+    case "toString()Ljava/lang/String;":
+      return builtinToString(l, vm);
+  }
+  return NO;
+}
+
+function mapMethod(m: JMap, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
+      mutable(m, vm);
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (!old) vm.alloc(32);
+      m.m.set(k, [a[0], a[1]]);
+      return old ? old[1] : null;
+    }
+    case "get(Ljava/lang/Object;)Ljava/lang/Object;":
+      return m.m.get(mapKey(a[0]))?.[1] ?? null;
+    case "getOrDefault(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
+      const e = m.m.get(mapKey(a[0]));
+      return e ? e[1] : a[1];
+    }
+    case "containsKey(Ljava/lang/Object;)Z":
+      return m.m.has(mapKey(a[0])) ? 1 : 0;
+    case "remove(Ljava/lang/Object;)Ljava/lang/Object;": {
+      mutable(m, vm);
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      m.m.delete(k);
+      return old ? old[1] : null;
+    }
+    case "size()I":
+      return m.m.size;
+    case "isEmpty()Z":
+      return m.m.size === 0 ? 1 : 0;
+    case "clear()V":
+      mutable(m, vm);
+      m.m.clear();
+      return undefined;
+    case "putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (old && old[1] !== null) return old[1];
+      mutable(m, vm);
+      m.m.set(k, [a[0], a[1]]);
+      return null;
+    }
+    case "computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;": {
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (old && old[1] !== null) return old[1];
+      const v = vm.callLambda(a[1], [a[0]]);
+      if (v !== null) {
+        mutable(m, vm);
+        m.m.set(k, [a[0], v]);
+      }
+      return v;
+    }
+    case "keySet()Ljava/util/Set;":
+      return new JList([...m.m.values()].map((e) => e[0]), true);
+    case "values()Ljava/util/Collection;":
+      return new JList([...m.m.values()].map((e) => e[1]), true);
+    case "entrySet()Ljava/util/Set;":
+      return new JList([...m.m.values()].map((e) => new JEntry(e[0], e[1])), true);
+    case "forEach(Ljava/util/function/BiConsumer;)V":
+      for (const [k, v] of [...m.m.values()]) vm.callLambda(a[0], [k, v]);
+      return undefined;
+    case "toString()Ljava/lang/String;":
+      return builtinToString(m, vm);
+  }
+  return NO;
+}
+
+function ciMethod(ci: JCallbackInfo, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "cancel()V":
+      if (!ci.cancellable) throw new HostError("MIXIN", `cancel() called on non-cancellable injector ${ci.id}`);
+      ci.cancelled = true;
+      return undefined;
+    case "isCancelled()Z":
+      return ci.cancelled ? 1 : 0;
+    case "isCancellable()Z":
+      return ci.cancellable ? 1 : 0;
+    case "getId()Ljava/lang/String;":
+      return ci.id;
+    case "setReturnValue(Ljava/lang/Object;)V":
+      if (!ci.cancellable) throw new HostError("MIXIN", `setReturnValue() on non-cancellable injector ${ci.id}`);
+      ci.rv = a[0];
+      ci.cancelled = true;
+      return undefined;
+    case "getReturnValue()Ljava/lang/Object;":
+      return ci.rv;
+  }
+  const m = /^getReturnValue([ZBCDFIJS])\(\)/.exec(key);
+  if (m) return unbox(m[1], ci.rv, vm);
+  return NO;
+}
+
+/**
+ * Virtual call on a built-in kind. Returns NO if not handled (caller reports UNSUPPORTED).
+ * For JObjects this is only the fallback after mod-class lookup failed (Throwable/Enum/Object methods).
+ */
+export function invokeVirtual(self: unknown, owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  checkBlocked(owner, name);
+  const key = name + desc;
+  let r: unknown = NO;
+  if (typeof self === "string") r = stringMethod(self, key, args, vm);
+  else if (self instanceof JBox) r = boxMethod(self, key, args, vm);
+  else if (self instanceof JStringBuilder) r = sbMethod(self, key, args, vm);
+  else if (self instanceof JList) r = listMethod(self, key, args, vm);
+  else if (self instanceof JMap) r = mapMethod(self, key, args, vm);
+  else if (self instanceof JCallbackInfo) r = ciMethod(self, key, args, vm);
+  else if (self instanceof JIterator) {
+    if (key === "hasNext()Z") r = self.i < self.items.length ? 1 : 0;
+    else if (key === "next()Ljava/lang/Object;") {
+      if (self.i >= self.items.length) vm.throwJava("java/util/NoSuchElementException", null);
+      r = self.items[self.i++];
+    }
+  } else if (self instanceof JEntry) {
+    if (key === "getKey()Ljava/lang/Object;") r = self.k;
+    else if (key === "getValue()Ljava/lang/Object;") r = self.v;
+  } else if (self instanceof JPrintStream) {
+    if (name === "println" || name === "print") {
+      const d = desc.slice(1, desc.indexOf(")"));
+      const text = d === "" ? "" : d.length === 1 ? primitiveToString(d, args[0]) : vm.str(args[0]);
+      vm.log(text);
+      r = undefined;
+    }
+  } else if (self instanceof JClassRef) {
+    if (key === "getName()Ljava/lang/String;") r = dotted(self.name);
+    else if (key === "getSimpleName()Ljava/lang/String;") r = self.name.slice(self.name.lastIndexOf("/") + 1).replace(/^.*\$/, "");
+    else if (key === "desiredAssertionStatus()Z") r = 0;
+  } else if (self instanceof JArray && key === "clone()Ljava/lang/Object;") {
+    vm.alloc(self.length * 8);
+    const d = self.data;
+    r = new JArray(self.type, Array.isArray(d) ? [...d] : (d.slice() as typeof d));
+  } else if (self instanceof JObject) {
+    r = objectFallback(self, key, args, vm);
+  }
+  if (r !== NO) return r;
+  // java.lang.Object methods for everything
+  switch (key) {
+    case "hashCode()I":
+      return javaHash(self, vm);
+    case "equals(Ljava/lang/Object;)Z":
+      return javaEquals(self, args[0], vm) ? 1 : 0;
+    case "toString()Ljava/lang/String;":
+      return builtinToString(self, vm);
+    case "getClass()Ljava/lang/Class;":
+      if (self instanceof JObject) return new JClassRef(self.cls.name);
+      if (typeof self === "string") return new JClassRef("java/lang/String");
+      if (self instanceof JBox) return new JClassRef(self.cls);
+      if (self instanceof HostRef) return new JClassRef(self.cls);
+      break;
+  }
+  return NO;
+}
+
+/** Methods a mod class inherits from built-in classes: Object, Throwable, Enum. */
+function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown {
+  const name = o.cls.name;
+  const ancestor = (c: string) => {
+    for (let r: RClass | null = o.cls; r; r = r.superName ? vm.builtinClass(r.superName) : null) {
+      if (r.name === c) return true;
+      if (!r.cf) return builtinSubclassOf(r.name, c);
+    }
+    return false;
+  };
+  if (ancestor("java/lang/Throwable")) {
+    switch (key) {
+      case "getMessage()Ljava/lang/String;":
+      case "getLocalizedMessage()Ljava/lang/String;":
+        return o.fields.get("@message") ?? null;
+      case "getCause()Ljava/lang/Throwable;":
+        return o.fields.get("@cause") ?? null;
+      case "toString()Ljava/lang/String;": {
+        const msg = vm.callVirtual(o, "getLocalizedMessage", "()Ljava/lang/String;", []);
+        return msg === null ? dotted(name) : `${dotted(name)}: ${msg as string}`;
+      }
+      case "printStackTrace()V":
+        vm.log(vm.str(o));
+        return undefined;
+      case "addSuppressed(Ljava/lang/Throwable;)V":
+        return undefined;
+      case "initCause(Ljava/lang/Throwable;)Ljava/lang/Throwable;":
+        o.fields.set("@cause", a[0]);
+        return o;
+    }
+  }
+  if (ancestor("java/lang/Enum")) {
+    switch (key) {
+      case "name()Ljava/lang/String;":
+      case "toString()Ljava/lang/String;":
+        return o.fields.get("@name");
+      case "ordinal()I":
+        return o.fields.get("@ordinal");
+      case "compareTo(Ljava/lang/Enum;)I":
+      case "compareTo(Ljava/lang/Object;)I":
+        return (o.fields.get("@ordinal") as number) - ((a[0] as JObject).fields.get("@ordinal") as number);
+      case "getDeclaringClass()Ljava/lang/Class;":
+        return new JClassRef(o.cls.superName === "java/lang/Enum" ? name : (o.cls.superName as string));
+    }
+  }
+  switch (key) {
+    case "hashCode()I":
+      return vm.identityHash(o);
+    case "equals(Ljava/lang/Object;)Z":
+      return o === a[0] ? 1 : 0;
+    case "toString()Ljava/lang/String;":
+      return `${dotted(name)}@${(vm.identityHash(o) >>> 0).toString(16)}`;
+  }
+  return NO;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Constructors
+
+/** `new BuiltinType(args)`: returns the object, or NO if this constructor isn't provided. */
+export function construct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  checkBlocked(owner, "<init>");
+  switch (`${owner}${desc}`) {
+    case "java/lang/Object()V":
+      vm.alloc(16);
+      return new JObject(vm.builtinClass("java/lang/Object"));
+    case "java/lang/StringBuilder()V":
+    case "java/lang/StringBuilder(I)V":
+      vm.alloc(32);
+      return new JStringBuilder();
+    case "java/lang/StringBuilder(Ljava/lang/String;)V":
+    case "java/lang/StringBuilder(Ljava/lang/CharSequence;)V": {
+      const sb = new JStringBuilder();
+      sb.s = vm.str(args[0]);
+      return sb;
+    }
+    case "java/util/ArrayList()V":
+    case "java/util/ArrayList(I)V":
+      vm.alloc(32);
+      return new JList();
+    case "java/util/ArrayList(Ljava/util/Collection;)V":
+      return new JList([...asList(args[0], vm)]);
+    case "java/util/HashMap()V":
+    case "java/util/HashMap(I)V":
+    case "java/util/LinkedHashMap()V":
+      vm.alloc(48);
+      return new JMap();
+    case "java/lang/String()V":
+      return "";
+    case "java/lang/String(Ljava/lang/String;)V":
+      return args[0];
+    case "java/lang/String([C)V":
+      return String.fromCharCode(...((args[0] as JArray).data as Uint16Array));
+  }
+  if (owner in BUILTIN_SUPER && builtinSubclassOf(owner, "java/lang/Throwable")) {
+    vm.alloc(64);
+    const o = new JObject(vm.builtinClass(owner));
+    initSuper(owner, desc, o, args, vm);
+    return o;
+  }
+  return NO;
+}
+
+/** super(...) call from a mod class into a built-in superclass constructor. Returns false if not provided. */
+export function initSuper(owner: string, desc: string, self: JObject, args: unknown[], vm: VM): boolean {
+  if (owner === "java/lang/Object" || owner === "java/lang/Record" || owner === "java/lang/Number") return desc === "()V";
+  if (owner === "java/lang/Enum" && desc === "(Ljava/lang/String;I)V") {
+    self.fields.set("@name", args[0]);
+    self.fields.set("@ordinal", args[1]);
+    return true;
+  }
+  if (builtinSubclassOf(owner, "java/lang/Throwable")) {
+    switch (desc) {
+      case "()V":
+        self.fields.set("@message", null);
+        return true;
+      case "(Ljava/lang/String;)V":
+        self.fields.set("@message", args[0]);
+        return true;
+      case "(Ljava/lang/String;Ljava/lang/Throwable;)V":
+        self.fields.set("@message", args[0]);
+        self.fields.set("@cause", args[1]);
+        return true;
+      case "(Ljava/lang/Throwable;)V":
+        self.fields.set("@cause", args[0]);
+        self.fields.set("@message", args[0] === null ? null : vm.str(args[0]));
+        return true;
+    }
+  }
+  return false;
+}
+
+export function getStatic(owner: string, name: string): unknown {
+  if (owner === "java/lang/System" && name === "out") return OUT;
+  if (owner === "java/lang/System" && name === "err") return ERR;
+  if (owner === "java/lang/Boolean" && name === "TRUE") return TRUE;
+  if (owner === "java/lang/Boolean" && name === "FALSE") return FALSE;
+  return NO;
+}
+const OUT = new JPrintStream("out");
+const ERR = new JPrintStream("err");
+
+export const NOT_BUILTIN = NO;

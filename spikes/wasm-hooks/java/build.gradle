@@ -1,0 +1,29 @@
+// Toy game compiled to WebAssembly GC with TeaVM, to prove the C2 design:
+// hook sites compiled into the game, mod handlers running in JS (interpreted from real jars), no rebuild.
+plugins {
+    id "java"
+    id "org.teavm" version "0.17.0"
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation teavm.libs.jso
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+teavm {
+    all {
+        mainClass = "spike.Main"
+    }
+    wasmGC {
+        targetFileName = "spike.wasm"
+        obfuscated = false
+    }
+}

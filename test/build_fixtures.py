@@ -53,13 +53,23 @@ def main() -> None:
         stubs = tmp / "stubs"
         javac(SRC / "stubs", stubs)
         jars: dict[str, bytes] = {}
-        for mod in ["good", "advanced", "evil"]:
+        for mod in ["good", "advanced", "evil", "hud", "cancel", "loop", "throwing", "flood", "escape"]:
             classes = tmp / mod
             javac(SRC / mod, classes, stubs)
             entries = collect([classes, SRC / mod])
             if mod == "evil":
                 entries["natives/linux/libevil.so"] = b"\x7fELF not really"
             jars[mod] = zip_bytes(entries)
+
+        # Conformance: compiled once, run on the real JVM for the reference output.
+        conf_cls = tmp / "conformance"
+        javac(ROOT / "conformance" / "conf", conf_cls)
+        jars["conformance"] = zip_bytes(collect([conf_cls]))
+        runner = tmp / "runner"
+        javac(ROOT / "conformance" / "runner", runner, conf_cls)
+        ref = subprocess.run(["java", "-cp", f"{conf_cls}{':'}{runner}", "ConfMain"], check=True, capture_output=True, text=True)
+        (ROOT / "conformance" / "expected.txt").write_text(ref.stdout)
+        print(f"conformance expected: {len(ref.stdout.splitlines())} results from {subprocess.run(['java', '-version'], capture_output=True, text=True).stderr.splitlines()[-3]}")
 
         # Not Fabric: a Forge-style jar.
         jars["forge"] = zip_bytes({"META-INF/mods.toml": b'modLoader="javafml"\n', "a/B.txt": b"x"})

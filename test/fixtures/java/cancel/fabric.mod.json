@@ -1,0 +1,3 @@
+{ "schemaVersion": 1, "id": "cancelmod", "version": "1.0.0", "environment": "client",
+  "mixins": [ { "config": "cancelmod.mixins.json", "environment": "client" } ],
+  "depends": { "minecraft": "~26.2" } }

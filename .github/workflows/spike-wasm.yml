@@ -1,0 +1,86 @@
+name: wasm-spike
+# Builds the toy game with TeaVM (Wasm GC), loads real mod jars into it live, and publishes
+# results.json + logs to the `spike-results` branch (force-pushed, one commit) so they can be read
+# without logging in.
+on:
+  push:
+    paths:
+      - "spikes/wasm-hooks/**"
+      - "src/**"
+      - "test/fixtures/jars/**"
+      - ".github/workflows/spike-wasm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wasm-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm install --no-audit --no-fund
+
+      - name: Build the toy game with TeaVM (Wasm GC)
+        id: build
+        continue-on-error: true
+        shell: bash
+        working-directory: spikes/wasm-hooks/java
+        run: gradle buildWasmGC --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Run the live-mod scenario against the Wasm build
+        id: run
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: npx tsx spikes/wasm-hooks/run-wasm.ts spikes/wasm-hooks/java/build spike-out 2>&1 | tee run.log
+
+      - name: Publish results to the spike-results branch
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p publish
+          cp -f spike-out/results.json publish/ 2>/dev/null || echo '{"ok":false,"error":"scenario did not run"}' > publish/results.json
+          tail -n 400 build.log > publish/build.log 2>/dev/null || true
+          cp -f run.log publish/ 2>/dev/null || true
+          find spikes/wasm-hooks/java/build -name '*wasm*' -exec ls -l {} \; > publish/build-files.txt 2>/dev/null || true
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "ref: $GITHUB_REF"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "build: ${{ steps.build.outcome }}"
+            echo "scenario: ${{ steps.run.outcome }}"
+            java -version 2>&1 | head -1
+            node --version
+          } > publish/STATUS.txt
+          cd publish
+          git init -q
+          git checkout -q -b spike-results
+          git add -A
+          git -c user.name="spike-ci" -c user.email="spike-ci@users.noreply.github.com" commit -q -m "wasm spike results for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" spike-results
+
+      - name: Fail the job if the spike failed
+        if: steps.build.outcome != 'success' || steps.run.outcome != 'success'
+        run: exit 1

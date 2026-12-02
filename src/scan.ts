@@ -8,6 +8,7 @@ import { clientMixins, mixinClassEntry, openJar, DEFAULT_JAR_LIMITS, type Jar, t
 import { censusRecords, readMixin, type CensusRecord, type InjectorKind, type MixinClass } from "./mixin.ts";
 import { satisfies } from "./version.ts";
 import { sha256Hex } from "./sha256.ts";
+import { matchHooks, hookPositionFor, type HookDecl } from "./runtime/hooktable.ts";
 
 export type Verdict = "WORKS" | "WORKS_WITH_LIMITS" | "NEEDS_CATALOG_BUILD" | "NOT_SUPPORTED";
 export type Severity = "info" | "limit" | "catalog" | "unsupported";
@@ -40,6 +41,8 @@ export interface EngineCaps {
   addedInterfaces: boolean;
   mixinPlugins: boolean;
   languageAdapters: ReadonlySet<string>;
+  /** invokedynamic bootstrap classes the engine implements. */
+  bootstraps: ReadonlySet<string>;
 }
 
 /** Stage 1 of the mixin roadmap. */
@@ -53,6 +56,7 @@ export const CAPS_STAGE1: EngineCaps = {
   addedInterfaces: false,
   mixinPlugins: false,
   languageAdapters: new Set(["default"]),
+  bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory"]),
 };
 
 /** Optional: what exists in the base build (from the name map or hook table). Without it, target checks are skipped. */
@@ -68,6 +72,8 @@ export interface ScanEnv {
   providedMods: ReadonlyMap<string, string>;
   caps: EngineCaps;
   base?: BaseIndex;
+  /** Hooks compiled into the base build (C2). When given, injectors without a matching hook -> NO_HOOK. */
+  hooks?: readonly HookDecl[];
   limits?: JarLimits;
 }
 
@@ -243,7 +249,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       ctx.add({ rule: "CLASS_UNREADABLE", severity: "unsupported", message: `${entry}: ${err.message}`, where: { jar: J, entry } });
       continue;
     }
-    checkApis(cf, J, ctx);
+    checkApis(cf, J, ctx, env.caps);
     if (mixinEntries.has(entry)) {
       const mx = readMixin(cf);
       if (!mx) {
@@ -296,6 +302,19 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
       for (const at of inj.at) {
         if (!caps.injectPoints.has(at.value)) {
           ctx.add({ rule: "INJECT_POINT", severity: "catalog", message: `@Inject at ${at.value} is not supported live yet`, where: { ...where, member } });
+        }
+      }
+    }
+    if (env.hooks && (inj.kind === "inject" || inj.kind === "modifyReturnValue")) {
+      for (const t of mx.targets) {
+        for (const sel of inj.methods) {
+          for (const at of inj.at) {
+            if (!hookPositionFor(inj.kind, at.value)) continue; // already reported by INJECT_POINT / MIXIN_KIND
+            if (matchHooks(env.hooks, t, sel, inj.kind, at.value).length === 0) {
+              ctx.add({ rule: "NO_HOOK", severity: "catalog", message: `no hook for ${t}.${sel.raw} at ${at.value} in this build`, where: { ...where, member } });
+              ctx.missing.add(`hook:${t}.${sel.raw}@${at.value}`);
+            }
+          }
         }
       }
     }
@@ -362,14 +381,7 @@ export const API_RULES: ApiRule[] = [
   { rule: "FILE_IO", severity: "info", cls: startsWithAny("java/io/File", "java/nio/file/"), message: "reads or writes files (served from the virtual mod storage)" },
 ];
 
-const KNOWN_BOOTSTRAPS = new Set([
-  "java/lang/invoke/LambdaMetafactory",
-  "java/lang/invoke/StringConcatFactory",
-  "java/lang/runtime/ObjectMethods",
-  "java/lang/runtime/SwitchBootstraps",
-]);
-
-function checkApis(cf: ClassFile, J: string, ctx: Ctx): void {
+function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps): void {
   const where = { jar: J, cls: cf.name };
   for (const m of cf.methods) {
     if (m.access & 0x0100) {
@@ -388,7 +400,7 @@ function checkApis(cf: ClassFile, J: string, ctx: Ctx): void {
   }
   for (const b of cf.bootstrapMethods) {
     const owner = b.method?.owner ?? "?";
-    if (!KNOWN_BOOTSTRAPS.has(owner)) {
+    if (!caps.bootstraps.has(owner)) {
       ctx.add({ rule: "INDY_BOOTSTRAP", severity: "limit", message: `uses invokedynamic bootstrap ${owner}.${b.method?.name}`, where });
     }
   }

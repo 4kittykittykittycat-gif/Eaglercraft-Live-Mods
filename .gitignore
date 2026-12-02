@@ -5,3 +5,6 @@ scan-out/
 # Never commit Minecraft code or assets, decompiled or otherwise.
 decompiled/
 mc-src/
+spike-out/
+spikes/wasm-hooks/java/build/
+spikes/wasm-hooks/java/.gradle/

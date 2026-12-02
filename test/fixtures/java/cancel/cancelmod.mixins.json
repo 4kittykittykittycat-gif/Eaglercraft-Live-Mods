@@ -1,0 +1,1 @@
+{ "required": true, "package": "com.example.cancelmod.mixin", "client": ["CancelMixin"] }

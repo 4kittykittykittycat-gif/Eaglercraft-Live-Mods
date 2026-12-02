@@ -68,10 +68,19 @@ export type CodeRef =
   | { op: "class"; opcode: number; cls: string } // new, anewarray, checkcast, instanceof, multianewarray
   | { op: "ldc"; kind: "string" | "class" | "methodtype" | "methodhandle" | "number" | "dynamic"; value: string };
 
+export interface ExceptionHandler {
+  start: number;
+  end: number; // exclusive
+  handler: number;
+  catchType: string | null; // null = catch everything (finally)
+}
+
 export interface Code {
   maxStack: number;
   maxLocals: number;
   length: number;
+  bytes: Uint8Array;
+  handlers: ExceptionHandler[];
   refs: CodeRef[];
 }
 
@@ -99,6 +108,7 @@ export interface ClassFile {
   cpMembers: MemberRef[];
   bootstrapMethods: { method: MemberRef | null; args: number[] }[];
   pool: CpEntry[];
+  cp: ConstantPool;
 }
 
 export interface ParseOptions {
@@ -120,7 +130,7 @@ export function parseClass(bytes: Uint8Array, opts: ParseOptions = {}): ClassFil
   }
 
   const pool = readPool(r);
-  const cp = new Pool(pool);
+  const cp = new ConstantPool(pool);
 
   const access = r.u2();
   const name = cp.className(r.u2());
@@ -178,6 +188,7 @@ export function parseClass(bytes: Uint8Array, opts: ParseOptions = {}): ClassFil
     cpMembers,
     bootstrapMethods,
     pool,
+    cp,
   };
 }
 
@@ -241,7 +252,7 @@ function readPool(r: ByteReader): CpEntry[] {
 }
 
 /** Typed, bounds-checked accessors over the pool. */
-class Pool {
+export class ConstantPool {
   constructor(private readonly p: CpEntry[]) {}
 
   private at(i: number): CpEntry {
@@ -279,6 +290,13 @@ class Pool {
   entry(i: number): CpEntry {
     return this.at(i);
   }
+  /** MethodHandle with its reference kind (JVMS 5.4.3.5): 5 virtual, 6 static, 7 special, 8 newInvokeSpecial, 9 interface. */
+  methodHandle(i: number): MemberRef & { kind: number; itf: boolean } {
+    const e = this.at(i);
+    if (e.tag !== 15) throw new FormatError("BAD_POOL", `index ${i} is tag ${e.tag}, expected MethodHandle`);
+    const m = this.memberRef(e.ref);
+    return { kind: e.kind, owner: m.owner, name: m.name, desc: m.desc, itf: m.itf };
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -292,7 +310,7 @@ interface RawMember {
   codeBytes: Uint8Array | null;
 }
 
-function readMembers(r: ByteReader, cp: Pool): RawMember[] {
+function readMembers(r: ByteReader, cp: ConstantPool): RawMember[] {
   const out: RawMember[] = [];
   for (let n = r.u2(); n > 0; n--) {
     const access = r.u2();
@@ -305,7 +323,7 @@ function readMembers(r: ByteReader, cp: Pool): RawMember[] {
 }
 
 /** Reads an attribute table. Unknown attributes are kept as raw bytes (and ignored by callers). */
-function readAttributes(r: ByteReader, cp: Pool): Map<string, Uint8Array> {
+function readAttributes(r: ByteReader, cp: ConstantPool): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
   for (let n = r.u2(); n > 0; n--) {
     const name = cp.utf8(r.u2());
@@ -322,7 +340,7 @@ const INVISIBLE = "RuntimeInvisibleAnnotations";
  * Reads BOTH annotation tables. Mixin-style annotations may use CLASS retention (invisible) or
  * RUNTIME retention (visible) depending on the annotation; consumers should not care which.
  */
-function annotationsFrom(attrs: Map<string, Uint8Array>, cp: Pool): Annotation[] {
+function annotationsFrom(attrs: Map<string, Uint8Array>, cp: ConstantPool): Annotation[] {
   const out: Annotation[] = [];
   for (const [attr, visible] of [[VISIBLE, true], [INVISIBLE, false]] as const) {
     const raw = attrs.get(attr);
@@ -335,7 +353,7 @@ function annotationsFrom(attrs: Map<string, Uint8Array>, cp: Pool): Annotation[]
 
 const MAX_ANNOTATION_DEPTH = 32;
 
-function readAnnotation(r: ByteReader, cp: Pool, visible: boolean, depth: number): Annotation {
+function readAnnotation(r: ByteReader, cp: ConstantPool, visible: boolean, depth: number): Annotation {
   if (depth > MAX_ANNOTATION_DEPTH) throw new FormatError("TOO_DEEP", "annotation nesting too deep");
   const type = cp.utf8(r.u2());
   const values: Record<string, ElementValue> = {};
@@ -346,7 +364,7 @@ function readAnnotation(r: ByteReader, cp: Pool, visible: boolean, depth: number
   return { type, values, visible };
 }
 
-function readElementValue(r: ByteReader, cp: Pool, visible: boolean, depth: number): ElementValue {
+function readElementValue(r: ByteReader, cp: ConstantPool, visible: boolean, depth: number): ElementValue {
   if (depth > MAX_ANNOTATION_DEPTH) throw new FormatError("TOO_DEEP", "element_value nesting too deep");
   const tag = String.fromCharCode(r.u1());
   switch (tag) {
@@ -390,17 +408,24 @@ function bad(msg: string): never {
 // ---------------------------------------------------------------------------------------------
 // Code attribute and bytecode walk
 
-function parseCode(raw: Uint8Array, cp: Pool, bsms: ClassFile["bootstrapMethods"], walk: boolean): Code {
+function parseCode(raw: Uint8Array, cp: ConstantPool, bsms: ClassFile["bootstrapMethods"], walk: boolean): Code {
   const r = new ByteReader(raw, "Code");
   const maxStack = r.u2();
   const maxLocals = r.u2();
   const len = r.u4();
   if (len === 0 || len > 65535) throw new FormatError("BAD_CODE", `code_length ${len} invalid`);
   const code = r.take(len);
-  // exception table and nested attributes are validated for length but not needed for scanning
-  r.skip(r.u2() * 8);
+  const handlers: ExceptionHandler[] = [];
+  for (let n = r.u2(); n > 0; n--) {
+    const start = r.u2();
+    const end = r.u2();
+    const handler = r.u2();
+    const ct = r.u2();
+    if (start >= end || end > len || handler >= len) throw new FormatError("BAD_CODE", "exception table entry out of range");
+    handlers.push({ start, end, handler, catchType: ct === 0 ? null : cp.className(ct) });
+  }
   readAttributes(r, cp);
-  return { maxStack, maxLocals, length: len, refs: walk ? walkCode(code, cp, bsms) : [] };
+  return { maxStack, maxLocals, length: len, bytes: code, handlers, refs: walk ? walkCode(code, cp, bsms) : [] };
 }
 
 /** Instruction lengths for fixed-size opcodes (JVMS 6.5). 0 = invalid, -1 = variable. */
@@ -440,7 +465,7 @@ const LEN = new Int8Array(256);
   set(0xc8, 0xc9, 5); // goto_w, jsr_w
 })();
 
-function walkCode(code: Uint8Array, cp: Pool, bsms: ClassFile["bootstrapMethods"]): CodeRef[] {
+function walkCode(code: Uint8Array, cp: ConstantPool, bsms: ClassFile["bootstrapMethods"]): CodeRef[] {
   const refs: CodeRef[] = [];
   const r = new ByteReader(code, "bytecode");
   while (r.remaining > 0) {
@@ -519,7 +544,7 @@ function walkCode(code: Uint8Array, cp: Pool, bsms: ClassFile["bootstrapMethods"
   return refs;
 }
 
-function ldcRef(cp: Pool, i: number): CodeRef {
+function ldcRef(cp: ConstantPool, i: number): CodeRef {
   const e = cp.entry(i);
   switch (e.tag) {
     case 8:

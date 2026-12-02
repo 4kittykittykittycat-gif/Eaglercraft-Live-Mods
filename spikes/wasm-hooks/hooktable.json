@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "kind": "hooktable",
+  "baseBuildId": "toy-26.2-spike-1",
+  "minecraftVersion": "26.2",
+  "hooks": [
+    { "id": 0, "owner": "net/minecraft/client/gui/Gui", "method": "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", "at": "HEAD", "cancellable": true },
+    { "id": 1, "owner": "net/minecraft/client/gui/Gui", "method": "render(Lnet/minecraft/client/gui/GuiGraphics;F)V", "at": "TAIL" },
+    { "id": 2, "owner": "net/minecraft/client/Minecraft", "method": "getFps()I", "at": "RETURN", "modifyReturn": true, "cancellable": true },
+    { "id": 3, "owner": "net/minecraft/client/Minecraft", "method": "tick()V", "at": "HEAD", "cancellable": true }
+  ],
+  "classes": {
+    "net/minecraft/client/gui/Gui": ["render(Lnet/minecraft/client/gui/GuiGraphics;F)V"],
+    "net/minecraft/client/gui/GuiGraphics": ["drawString(Ljava/lang/String;III)V"],
+    "net/minecraft/client/Minecraft": ["getInstance()Lnet/minecraft/client/Minecraft;", "getFps()I", "tick()V", "fps:I"]
+  }
+}

@@ -1,0 +1,1191 @@
+/**
+ * v0 back-end: a JVM bytecode interpreter for mod handler code, written in TypeScript.
+ *
+ * Correct first, fast later (v1 = translator). It runs on the main thread next to the game.
+ * Safety properties, enforced here rather than trusted to the mod:
+ *  - No JS interop: mod code reaches only the class-library subset (classlib.ts) and the game
+ *    bridge. There is no path to eval, fetch, DOM, storage or cookies.
+ *  - Instruction budget per call (endless loops), call-depth limit (runaway recursion),
+ *    allocation budget per call and array-length cap (memory floods).
+ *  - Engine errors (HostError) cannot be caught by mod code.
+ */
+import { ACC, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
+import type { MixinClass } from "../mixin.ts";
+import * as lib from "./classlib.ts";
+import {
+  HostError,
+  HostRef,
+  JArray,
+  JBox,
+  JClassRef,
+  JLambda,
+  JObject,
+  JavaThrow,
+  PendingNew,
+  TOP,
+  defaultValue,
+  dotted,
+  isWide,
+  parseMethodDesc,
+  type ArrayData,
+  type MethodHandleRef,
+  type RClass,
+} from "./values.ts";
+
+/** How mod code reaches the game. Implemented by the client build (generated) or by a test double. */
+export interface Bridge {
+  /** Call a game method. self is null for static methods. Throw HostError("UNSUPPORTED") if not provided. */
+  invoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown;
+  getField(owner: string, name: string, desc: string, self: HostRef | null): unknown;
+  setField(owner: string, name: string, desc: string, self: HostRef | null, value: unknown): void;
+  /** Optional: game-side instanceof for host objects. */
+  isInstance?(ref: HostRef, cls: string): boolean;
+  /** Optional: `new GameClass(...)` from mod code. */
+  construct?(owner: string, desc: string, args: unknown[]): unknown;
+}
+
+export interface InterpLimits {
+  maxInstructions: number; // per top-level call
+  maxDepth: number;
+  maxArrayLength: number;
+  maxAllocBytes: number; // per top-level call (approximate)
+}
+
+export const DEFAULT_LIMITS: InterpLimits = {
+  maxInstructions: 250_000,
+  maxDepth: 200,
+  maxArrayLength: 1 << 24,
+  maxAllocBytes: 32 * 1024 * 1024,
+};
+
+export interface MixinView {
+  name: string;
+  targets: string[];
+  shadowFields: Set<string>; // field names
+  shadowMethods: Set<string>; // name+desc
+  accessors: Map<string, { kind: "get" | "set" | "invoke"; member: string }>; // handler name+desc
+  interfaces: string[];
+}
+
+export function mixinView(mx: MixinClass): MixinView {
+  const accessors = new Map<string, { kind: "get" | "set" | "invoke"; member: string }>();
+  for (const inj of mx.injectors) {
+    if (inj.kind !== "accessor" && inj.kind !== "invoker") continue;
+    const sig = parseMethodDesc(inj.handler.desc);
+    const kind = inj.kind === "invoker" ? "invoke" : sig.params.length === 0 ? "get" : "set";
+    accessors.set(inj.handler.name + inj.handler.desc, { kind, member: inj.methods[0].name });
+  }
+  return {
+    name: mx.className,
+    targets: mx.targets,
+    shadowFields: new Set(mx.shadows.filter((s) => s.kind === "field").map((s) => s.name)),
+    shadowMethods: new Set(mx.shadows.filter((s) => s.kind === "method").map((s) => s.name + s.desc)),
+    accessors,
+    interfaces: mx.addedInterfaces,
+  };
+}
+
+const NO = lib.NOT_BUILTIN;
+const JDK_PREFIXES = ["java/", "javax/", "jdk/", "sun/", "com/sun/"];
+const isJdk = (owner: string) => JDK_PREFIXES.some((p) => owner.startsWith(p));
+const dvCache = new WeakMap<Uint8Array, DataView>();
+
+type FieldPlan =
+  | { kind: "mod"; ref: { owner: string; name: string; desc: string }; wide: boolean; rc: RClass; sideKey: string }
+  | { kind: "mixin"; ref: { owner: string; name: string; desc: string }; wide: boolean; mv: MixinView; rc: RClass; sideKey: string }
+  | { kind: "shadow"; ref: { owner: string; name: string; desc: string }; wide: boolean; mv: MixinView }
+  | { kind: "external"; ref: { owner: string; name: string; desc: string }; wide: boolean };
+
+interface IndySite {
+  desc: string;
+  kind: "lambda" | "concat";
+  iface?: string;
+  sam?: string;
+  samDesc?: string;
+  impl?: MethodHandleRef;
+  recipe?: string;
+  consts?: unknown[];
+}
+
+export class Interp implements lib.VM {
+  private readonly classes = new Map<string, RClass>();
+  private readonly builtins = new Map<string, RClass>();
+  private readonly mixins = new Map<string, MixinView>();
+  /** Fields that mixins add to game objects: HostRef.key -> (mixinClass.field -> value). */
+  private readonly side = new Map<string | number, Map<string, unknown>>();
+  private readonly hashes = new WeakMap<object, number>();
+  private hashState = 0x2545f491;
+  private budget = 0;
+  private depth = 0;
+  private allocated = 0;
+  private active = false;
+  /** Total instructions executed (for stats). */
+  instructions = 0;
+
+  constructor(
+    readonly bridge: Bridge,
+    readonly limits: InterpLimits = DEFAULT_LIMITS,
+    readonly logSink: (text: string) => void = () => {},
+  ) {}
+
+  // ------------------------------------------------------------------------------------------
+  // Loading
+
+  addClass(cf: ClassFile): void {
+    const methods = new Map<string, Member>();
+    for (const m of cf.methods) methods.set(m.name + m.desc, m);
+    const fieldDescs = new Map<string, string>();
+    for (const f of cf.fields) fieldDescs.set(f.name, f.desc);
+    this.classes.set(cf.name, {
+      name: cf.name,
+      superName: cf.superName,
+      interfaces: cf.interfaces,
+      cf,
+      isInterface: (cf.access & ACC.INTERFACE) !== 0,
+      methods,
+      fieldDescs,
+      statics: new Map(),
+      init: 0,
+      cpCache: new Map(),
+    });
+  }
+
+  addMixin(view: MixinView): void {
+    this.mixins.set(view.name, view);
+  }
+
+  hasClass(name: string): boolean {
+    return this.classes.has(name);
+  }
+
+  /** Forget side-table fields for a game object that no longer exists. */
+  forget(key: string | number): void {
+    this.side.delete(key);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Entry points (each one is a "top-level call" with fresh budgets)
+
+  /** Call a method declared in `owner` non-virtually. self = undefined for static methods. */
+  call(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
+    return this.topLevel(() => {
+      const rc = this.classes.get(owner);
+      const m = rc?.methods.get(name + desc);
+      if (!rc || !m || !m.code) throw new HostError("INTERNAL", `no method ${owner}.${name}${desc}`);
+      if (m.access & ACC.STATIC) this.ensureInit(rc);
+      return this.execute(rc, m, this.makeLocals(m, self, args));
+    });
+  }
+
+  /** `new cls()` from outside (entrypoints). */
+  newInstance(cls: string): JObject {
+    return this.topLevel(() => {
+      const rc = this.classes.get(cls);
+      if (!rc) throw new HostError("UNSUPPORTED", `class ${dotted(cls)} is not in the jar`);
+      this.ensureInit(rc);
+      const o = new JObject(rc);
+      this.construct(cls, "()V", o, [], [], []);
+      return o;
+    });
+  }
+
+  /** Virtual call from outside. */
+  invokeTop(self: unknown, name: string, desc: string, args: unknown[]): unknown {
+    return this.topLevel(() => this.invokeVirtual("java/lang/Object", name, desc, self, args));
+  }
+
+  /** Call a lambda or any object's method from outside (e.g. game invoking a mod callback). */
+  callLambdaTop(fn: unknown, args: unknown[]): unknown {
+    return this.topLevel(() => this.callLambda(fn, args));
+  }
+
+  private topLevel<T>(fn: () => T): T {
+    if (this.active) return fn(); // re-entrant (game called back into mod code): share the budget
+    this.active = true;
+    this.budget = this.limits.maxInstructions;
+    this.depth = 0;
+    this.allocated = 0;
+    try {
+      return fn();
+    } catch (err) {
+      if (err instanceof JavaThrow) {
+        const o = err.obj;
+        throw new HostError("UNCAUGHT", `uncaught ${dotted(o.cls.name)}${o.fields.get("@message") ? `: ${String(o.fields.get("@message"))}` : ""}`);
+      }
+      if (err instanceof RangeError && /call stack/i.test(err.message)) throw new HostError("DEPTH", "JS stack exhausted");
+      throw err;
+    } finally {
+      this.instructions += this.limits.maxInstructions - this.budget;
+      this.active = false;
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // VM interface used by the class library
+
+  log(text: string): void {
+    this.logSink(text);
+  }
+  str(v: unknown): string {
+    if (v instanceof JObject) {
+      const s = this.invokeVirtual("java/lang/Object", "toString", "()Ljava/lang/String;", v, []);
+      return s === null ? "null" : (s as string);
+    }
+    return lib.builtinToString(v, this);
+  }
+  callVirtual(self: unknown, name: string, desc: string, args: unknown[]): unknown {
+    return this.invokeVirtual("java/lang/Object", name, desc, self, args);
+  }
+  throwJava(cls: string, message: string | null): never {
+    const o = new JObject(this.builtinClass(cls));
+    o.fields.set("@message", message);
+    throw new JavaThrow(o);
+  }
+  builtinClass(name: string): RClass {
+    const mod = this.classes.get(name);
+    if (mod) return mod;
+    let rc = this.builtins.get(name);
+    if (!rc) {
+      rc = {
+        name,
+        superName: lib.BUILTIN_SUPER[name] === undefined ? (name === "java/lang/Object" ? null : "java/lang/Object") : lib.BUILTIN_SUPER[name],
+        interfaces: [],
+        cf: null,
+        isInterface: false,
+        methods: new Map(),
+        fieldDescs: new Map(),
+        statics: new Map(),
+        init: 2,
+        cpCache: new Map(),
+      };
+      this.builtins.set(name, rc);
+    }
+    return rc;
+  }
+  alloc(bytes: number): void {
+    this.allocated += bytes;
+    if (this.allocated > this.limits.maxAllocBytes) throw new HostError("ALLOC", `allocation budget exceeded (${this.limits.maxAllocBytes} bytes per call)`);
+  }
+  identityHash(o: object): number {
+    let h = this.hashes.get(o);
+    if (h === undefined) {
+      let x = this.hashState;
+      x ^= x << 13;
+      x ^= x >>> 17;
+      x ^= x << 5;
+      this.hashState = x | 0;
+      h = x & 0x7fffffff;
+      this.hashes.set(o, h);
+    }
+    return h;
+  }
+  enumValueOf(cls: string, name: string): unknown {
+    const rc = this.classes.get(cls);
+    if (!rc) throw new HostError("UNSUPPORTED", `Enum.valueOf on non-mod class ${cls}`);
+    this.ensureInit(rc);
+    const values = rc.statics.get("$VALUES");
+    if (values instanceof JArray) {
+      for (const v of values.data as unknown[]) if (v instanceof JObject && v.fields.get("@name") === name) return v;
+    }
+    this.throwJava("java/lang/IllegalArgumentException", `No enum constant ${dotted(cls)}.${name}`);
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Class model
+
+  private ensureInit(rc: RClass): void {
+    if (rc.init !== 0 || !rc.cf) return;
+    rc.init = 1;
+    const sup = rc.superName ? this.classes.get(rc.superName) : undefined;
+    if (sup) this.ensureInit(sup);
+    const clinit = rc.methods.get("<clinit>()V");
+    if (clinit?.code) this.execute(rc, clinit, new Array(clinit.code.maxLocals));
+    rc.init = 2;
+  }
+
+  private superOf(rc: RClass): RClass | null {
+    if (!rc.superName) return null;
+    return this.classes.get(rc.superName) ?? this.builtinClass(rc.superName);
+  }
+
+  /** Method lookup starting at rc, walking superclasses, then default methods in interfaces. */
+  private findMethod(start: RClass, key: string, virtual: boolean): { rc: RClass; m: Member } | null {
+    for (let rc: RClass | null = start; rc && rc.cf; rc = this.superOf(rc)) {
+      const m = rc.methods.get(key);
+      if (m && (!virtual || m.code)) return { rc, m };
+    }
+    // default methods
+    const seen = new Set<string>();
+    const queue: string[] = [];
+    for (let rc: RClass | null = start; rc && rc.cf; rc = this.superOf(rc)) queue.push(...rc.interfaces);
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const irc = this.classes.get(n);
+      if (!irc) continue;
+      const m = irc.methods.get(key);
+      if (m && m.code && !(m.access & ACC.STATIC)) return { rc: irc, m };
+      queue.push(...irc.interfaces);
+    }
+    return null;
+  }
+
+  /** Class that declares field `name`, searching from `owner` (mod classes only). */
+  private fieldOwner(owner: string, name: string): RClass | null {
+    const queue = [owner];
+    while (queue.length) {
+      const rc = this.classes.get(queue.shift()!);
+      if (!rc) continue;
+      if (rc.fieldDescs.has(name)) return rc;
+      queue.push(...rc.interfaces);
+      if (rc.superName) queue.push(rc.superName);
+    }
+    return null;
+  }
+
+  private classAssignable(rc: RClass, target: string): boolean {
+    const seen = new Set<string>();
+    const queue: string[] = [rc.name];
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (n === target) return true;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const c = this.classes.get(n);
+      if (c) {
+        queue.push(...c.interfaces);
+        if (c.superName) queue.push(c.superName);
+      } else {
+        if (lib.builtinSubclassOf(n, target)) return true;
+        if ((n === "java/lang/Enum" || lib.builtinSubclassOf(n, "java/lang/Throwable")) && target === "java/io/Serializable") return true;
+        if (n === "java/lang/Enum" && target === "java/lang/Comparable") return true;
+        const s = lib.BUILTIN_SUPER[n];
+        if (s) queue.push(s);
+      }
+    }
+    return false;
+  }
+
+  isInstance(v: unknown, cls: string): boolean {
+    if (v === null || v === undefined) return false;
+    if (cls === "java/lang/Object") return true;
+    if (v instanceof JObject) return this.classAssignable(v.cls, cls);
+    if (v instanceof JArray) {
+      if (cls === v.type || cls === "java/lang/Cloneable" || cls === "java/io/Serializable") return true;
+      return cls === "[Ljava/lang/Object;" && (v.type.startsWith("[L") || v.type.startsWith("[["));
+    }
+    if (v instanceof HostRef) {
+      if (v.cls === cls) return true;
+      for (const mv of this.mixins.values()) {
+        if (!mv.targets.includes(v.cls)) continue;
+        if (mv.name === cls || mv.interfaces.includes(cls)) return true;
+      }
+      return this.bridge.isInstance?.(v, cls) ?? false;
+    }
+    if (v instanceof JLambda) return v.iface === cls;
+    return lib.builtinInstanceOf(v, cls) ?? false;
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Invocation
+
+  private makeLocals(m: Member, self: unknown, args: unknown[]): unknown[] {
+    const locals = new Array<unknown>(m.code!.maxLocals);
+    let i = 0;
+    if (!(m.access & ACC.STATIC)) locals[i++] = self;
+    const { params } = parseMethodDesc(m.desc);
+    for (let k = 0; k < params.length; k++) {
+      locals[i++] = args[k];
+      if (isWide(params[k])) locals[i++] = TOP;
+    }
+    return locals;
+  }
+
+  private fromHost(desc: string, v: unknown): unknown {
+    switch (desc[0]) {
+      case "V":
+        return undefined;
+      case "Z":
+        return v ? 1 : 0;
+      case "I":
+      case "S":
+      case "B":
+      case "C":
+        return Number(v) | 0;
+      case "F":
+        return Math.fround(Number(v));
+      case "D":
+        return Number(v);
+      case "J":
+        return typeof v === "bigint" ? BigInt.asIntN(64, v) : BigInt(Math.trunc(Number(v)));
+      default:
+        return v === undefined ? null : v;
+    }
+  }
+
+  private bridgeInvoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown {
+    lib.checkBlocked(owner, name);
+    if (isJdk(owner)) throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+    return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args));
+  }
+
+  invokeStatic(owner: string, name: string, desc: string, args: unknown[]): unknown {
+    if (this.mixins.has(owner)) return this.invokeMixinMember(owner, name, desc, undefined, args);
+    const rc = this.classes.get(owner);
+    if (rc) {
+      this.ensureInit(rc);
+      const t = this.findMethod(rc, name + desc, false);
+      if (t?.m.code) return this.execute(t.rc, t.m, this.makeLocals(t.m, undefined, args));
+      throw new HostError("INTERNAL", `no static method ${owner}.${name}${desc}`);
+    }
+    const r = lib.invokeStatic(owner, name, desc, args, this);
+    if (r !== NO) return r;
+    return this.bridgeInvoke(owner, name, desc, null, args);
+  }
+
+  invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
+    if (self === null || self === undefined) this.throwJava("java/lang/NullPointerException", `Cannot invoke "${dotted(owner)}.${name}()" because value is null`);
+    if (this.mixins.has(owner)) return this.invokeMixinMember(owner, name, desc, self, args);
+    if (self instanceof JObject && self.cls.cf) {
+      const t = this.findMethod(self.cls, name + desc, true);
+      if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+    }
+    if (self instanceof JLambda && name === self.sam) return this.callLambda(self, args);
+    if (self instanceof HostRef) {
+      const added = this.findAddedMethod(self.cls, name + desc);
+      if (added) return this.execute(added.rc, added.m, this.makeLocals(added.m, self, args));
+      return this.bridgeInvoke(owner, name, desc, self, args);
+    }
+    const r = lib.invokeVirtual(self, owner, name, desc, args, this);
+    if (r !== NO) return r;
+    throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+  }
+
+  /** invokespecial (not <init>): private methods and super.foo() calls. */
+  private invokeExact(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
+    if (self === null || self === undefined) this.throwJava("java/lang/NullPointerException", null);
+    if (this.mixins.has(owner)) return this.invokeMixinMember(owner, name, desc, self, args);
+    const rc = this.classes.get(owner);
+    if (rc) {
+      const t = this.findMethod(rc, name + desc, true);
+      if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+    }
+    if (self instanceof HostRef) return this.bridgeInvoke(owner, name, desc, self, args);
+    const r = lib.invokeVirtual(self, owner, name, desc, args, this);
+    if (r !== NO) return r;
+    throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+  }
+
+  /** A method that one of our mixins merged into the game class `cls`. */
+  private findAddedMethod(cls: string, key: string): { rc: RClass; m: Member } | null {
+    for (const mv of this.mixins.values()) {
+      if (!mv.targets.includes(cls) || mv.shadowMethods.has(key) || mv.accessors.has(key)) continue;
+      const rc = this.classes.get(mv.name);
+      const m = rc?.methods.get(key);
+      if (rc && m?.code && !(m.access & ACC.STATIC)) return { rc, m };
+    }
+    return null;
+  }
+
+  private invokeMixinMember(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
+    const mv = this.mixins.get(owner)!;
+    const key = name + desc;
+    const target = self instanceof HostRef ? self.cls : mv.targets[0];
+    const host = self instanceof HostRef ? self : null;
+    if (mv.shadowMethods.has(key)) return this.bridgeInvoke(target, name, desc, host, args);
+    const acc = mv.accessors.get(key);
+    if (acc) {
+      const sig = parseMethodDesc(desc);
+      if (acc.kind === "get") return this.fromHost(sig.ret, this.bridge.getField(target, acc.member, sig.ret, host));
+      if (acc.kind === "set") {
+        this.bridge.setField(target, acc.member, sig.params[0], host, args[0]);
+        return undefined;
+      }
+      return this.bridgeInvoke(target, acc.member, desc, host, args);
+    }
+    const rc = this.classes.get(owner);
+    const m = rc?.methods.get(key);
+    if (rc && m?.code) return this.execute(rc, m, this.makeLocals(m, self, args));
+    // Inherited from the target's own hierarchy.
+    return this.bridgeInvoke(target, name, desc, host, args);
+  }
+
+  callLambda(fn: unknown, args: unknown[]): unknown {
+    if (!(fn instanceof JLambda)) {
+      if (fn instanceof JObject) throw new HostError("UNSUPPORTED", "calling a functional interface implemented by a mod class from the class library");
+      this.throwJava("java/lang/NullPointerException", null);
+    }
+    const l = fn as JLambda;
+    const impl = l.impl;
+    const samSig = parseMethodDesc(l.samDesc);
+    const implSig = parseMethodDesc(impl.desc);
+    const all = [...l.captured, ...args];
+    // Types we have (captured: erased to their value; call args: SAM param types) vs. types impl wants.
+    const haveTypes = [...l.captured.map(() => "?"), ...samSig.params];
+    const receiver = impl.kind === 5 || impl.kind === 9 || impl.kind === 7;
+    const wantTypes = receiver ? [`L${impl.owner};`, ...implSig.params] : implSig.params;
+    const adapted = all.map((v, i) => this.adapt(v, haveTypes[i] ?? "?", wantTypes[i] ?? "Ljava/lang/Object;"));
+    let r: unknown;
+    switch (impl.kind) {
+      case 6:
+        r = this.invokeStatic(impl.owner, impl.name, impl.desc, adapted);
+        break;
+      case 5:
+      case 9:
+        r = this.invokeVirtual(impl.owner, impl.name, impl.desc, adapted[0], adapted.slice(1));
+        break;
+      case 7:
+        r = this.invokeExact(impl.owner, impl.name, impl.desc, adapted[0], adapted.slice(1));
+        break;
+      case 8: {
+        const rc = this.classes.get(impl.owner);
+        if (rc) {
+          this.ensureInit(rc);
+          const o = new JObject(rc);
+          this.alloc(16);
+          this.invokeExact(impl.owner, "<init>", impl.desc, o, adapted);
+          r = o;
+        } else {
+          r = lib.construct(impl.owner, impl.desc, adapted, this);
+          if (r === NO) throw new HostError("UNSUPPORTED", `constructor reference ${dotted(impl.owner)}::new`);
+        }
+        return r;
+      }
+      default:
+        throw new HostError("UNSUPPORTED", `method handle kind ${impl.kind}`);
+    }
+    return this.adapt(r, implSig.ret, samSig.ret);
+  }
+
+  /** Box/unbox/widen between a value's static type and the type a callee expects. */
+  private adapt(v: unknown, have: string, want: string): unknown {
+    if (want === "V") return undefined;
+    const wantPrim = want.length === 1;
+    if (wantPrim) {
+      if (v instanceof JBox) return lib.unbox(want, v, this);
+      if (have.length === 1 && have !== want) {
+        if (want === "J") return typeof v === "bigint" ? v : BigInt(v as number);
+        if (want === "D" || want === "F") return typeof v === "bigint" ? Number(v) : v;
+      }
+      return v;
+    }
+    if (have.length === 1 && have !== "?" && have !== "V") return lib.box(have, v);
+    return v;
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // The interpreter loop
+
+  private execute(rc: RClass, m: Member, locals: unknown[]): unknown {
+    const code = m.code;
+    if (!code) throw new HostError("INTERNAL", `${rc.name}.${m.name} has no code (abstract or native)`);
+    if (++this.depth > this.limits.maxDepth) {
+      this.depth--;
+      throw new HostError("DEPTH", `call depth above ${this.limits.maxDepth} in ${dotted(rc.name)}.${m.name}`);
+    }
+    const b = code.bytes;
+    let dv = dvCache.get(b);
+    if (!dv) dvCache.set(b, (dv = new DataView(b.buffer, b.byteOffset, b.byteLength)));
+    const cf = rc.cf!;
+    const cp = cf.cp;
+    const st: unknown[] = [];
+    let pc = 0;
+    let ipc = 0;
+
+    const u1 = (o: number) => b[o];
+    const u2 = (o: number) => (b[o] << 8) | b[o + 1];
+    const s2 = (o: number) => (((b[o] << 8) | b[o + 1]) << 16) >> 16;
+    const push2 = (v: unknown) => st.push(v, TOP);
+    const pop2 = () => {
+      st.pop();
+      return st.pop();
+    };
+    const popI = () => st.pop() as number;
+    const popL = () => pop2() as bigint;
+    const popD = () => pop2() as number;
+    const npe = (what: string): never => this.throwJava("java/lang/NullPointerException", `Cannot ${what} because value is null`);
+    const arr = (ref: unknown, i: number): JArray => {
+      if (ref === null) npe("load from array");
+      const a = ref as JArray;
+      if (i < 0 || i >= a.length) this.throwJava("java/lang/ArrayIndexOutOfBoundsException", `Index ${i} out of bounds for length ${a.length}`);
+      return a;
+    };
+    const idiv = (x: number, y: number, rem: boolean) => {
+      if (y === 0) this.throwJava("java/lang/ArithmeticException", "/ by zero");
+      return rem ? x % y | 0 : (x / y) | 0;
+    };
+    const ldiv = (x: bigint, y: bigint, rem: boolean) => {
+      if (y === 0n) this.throwJava("java/lang/ArithmeticException", "/ by zero");
+      return BigInt.asIntN(64, rem ? x % y : x / y);
+    };
+    const fcmp = (x: number, y: number, nan: number) => (x > y ? 1 : x === y ? 0 : x < y ? -1 : nan);
+    const L = (x: bigint) => BigInt.asIntN(64, x);
+
+    try {
+      for (;;) {
+        try {
+          for (;;) {
+            if (--this.budget < 0) throw new HostError("BUDGET", `instruction budget (${this.limits.maxInstructions}) exceeded in ${dotted(rc.name)}.${m.name}`);
+            ipc = pc;
+            const op = b[pc];
+            switch (op) {
+              case 0x00: pc += 1; break; // nop
+              case 0x01: st.push(null); pc += 1; break;
+              case 0x02: case 0x03: case 0x04: case 0x05: case 0x06: case 0x07: case 0x08:
+                st.push(op - 0x03); pc += 1; break; // iconst_m1..5
+              case 0x09: case 0x0a: push2(BigInt(op - 0x09)); pc += 1; break;
+              case 0x0b: case 0x0c: case 0x0d: st.push(op - 0x0b); pc += 1; break; // fconst
+              case 0x0e: case 0x0f: push2(op - 0x0e); pc += 1; break; // dconst
+              case 0x10: st.push((u1(pc + 1) << 24) >> 24); pc += 2; break; // bipush
+              case 0x11: st.push(s2(pc + 1)); pc += 3; break; // sipush
+              case 0x12: this.ldc(cp, u1(pc + 1), st); pc += 2; break;
+              case 0x13: case 0x14: this.ldc(cp, u2(pc + 1), st); pc += 3; break;
+              // loads
+              case 0x15: case 0x17: case 0x19: st.push(locals[u1(pc + 1)]); pc += 2; break;
+              case 0x16: case 0x18: push2(locals[u1(pc + 1)]); pc += 2; break;
+              case 0x1a: case 0x1b: case 0x1c: case 0x1d: st.push(locals[op - 0x1a]); pc += 1; break;
+              case 0x1e: case 0x1f: case 0x20: case 0x21: push2(locals[op - 0x1e]); pc += 1; break;
+              case 0x22: case 0x23: case 0x24: case 0x25: st.push(locals[op - 0x22]); pc += 1; break;
+              case 0x26: case 0x27: case 0x28: case 0x29: push2(locals[op - 0x26]); pc += 1; break;
+              case 0x2a: case 0x2b: case 0x2c: case 0x2d: st.push(locals[op - 0x2a]); pc += 1; break;
+              case 0x2e: case 0x30: case 0x32: case 0x33: case 0x34: case 0x35: { // iaload faload aaload baload caload saload
+                const i = popI();
+                st.push(arr(st.pop(), i).data[i]);
+                pc += 1;
+                break;
+              }
+              case 0x2f: case 0x31: { // laload daload
+                const i = popI();
+                push2(arr(st.pop(), i).data[i]);
+                pc += 1;
+                break;
+              }
+              // stores
+              case 0x36: case 0x38: case 0x3a: locals[u1(pc + 1)] = st.pop(); pc += 2; break;
+              case 0x37: case 0x39: { const i = u1(pc + 1); locals[i] = pop2(); locals[i + 1] = TOP; pc += 2; break; }
+              case 0x3b: case 0x3c: case 0x3d: case 0x3e: locals[op - 0x3b] = st.pop(); pc += 1; break;
+              case 0x3f: case 0x40: case 0x41: case 0x42: { const i = op - 0x3f; locals[i] = pop2(); locals[i + 1] = TOP; pc += 1; break; }
+              case 0x43: case 0x44: case 0x45: case 0x46: locals[op - 0x43] = st.pop(); pc += 1; break;
+              case 0x47: case 0x48: case 0x49: case 0x4a: { const i = op - 0x47; locals[i] = pop2(); locals[i + 1] = TOP; pc += 1; break; }
+              case 0x4b: case 0x4c: case 0x4d: case 0x4e: locals[op - 0x4b] = st.pop(); pc += 1; break;
+              case 0x4f: case 0x51: case 0x53: case 0x54: case 0x55: case 0x56: { // iastore fastore aastore bastore castore sastore
+                const v = st.pop();
+                const i = popI();
+                const a = arr(st.pop(), i);
+                (a.data as unknown[])[i] = op === 0x51 ? Math.fround(v as number) : v;
+                pc += 1;
+                break;
+              }
+              case 0x50: case 0x52: { // lastore dastore
+                const v = pop2();
+                const i = popI();
+                (arr(st.pop(), i).data as unknown[])[i] = v;
+                pc += 1;
+                break;
+              }
+              // stack
+              case 0x57: st.pop(); pc += 1; break;
+              case 0x58: st.pop(); st.pop(); pc += 1; break;
+              case 0x59: st.push(st[st.length - 1]); pc += 1; break;
+              case 0x5a: { const v1 = st.pop(), v2 = st.pop(); st.push(v1, v2, v1); pc += 1; break; }
+              case 0x5b: { const v1 = st.pop(), v2 = st.pop(), v3 = st.pop(); st.push(v1, v3, v2, v1); pc += 1; break; }
+              case 0x5c: { const n = st.length; st.push(st[n - 2], st[n - 1]); pc += 1; break; }
+              case 0x5d: { const v1 = st.pop(), v2 = st.pop(), v3 = st.pop(); st.push(v2, v1, v3, v2, v1); pc += 1; break; }
+              case 0x5e: { const v1 = st.pop(), v2 = st.pop(), v3 = st.pop(), v4 = st.pop(); st.push(v2, v1, v4, v3, v2, v1); pc += 1; break; }
+              case 0x5f: { const v1 = st.pop(), v2 = st.pop(); st.push(v1, v2); pc += 1; break; }
+              // int arithmetic
+              case 0x60: { const y = popI(); st.push((popI() + y) | 0); pc += 1; break; }
+              case 0x64: { const y = popI(); st.push((popI() - y) | 0); pc += 1; break; }
+              case 0x68: { const y = popI(); st.push(Math.imul(popI(), y)); pc += 1; break; }
+              case 0x6c: { const y = popI(); st.push(idiv(popI(), y, false)); pc += 1; break; }
+              case 0x70: { const y = popI(); st.push(idiv(popI(), y, true)); pc += 1; break; }
+              case 0x74: st.push(-popI() | 0); pc += 1; break;
+              case 0x78: { const y = popI(); st.push(popI() << y); pc += 1; break; }
+              case 0x7a: { const y = popI(); st.push(popI() >> y); pc += 1; break; }
+              case 0x7c: { const y = popI(); st.push((popI() >>> y) | 0); pc += 1; break; }
+              case 0x7e: { const y = popI(); st.push(popI() & y); pc += 1; break; }
+              case 0x80: { const y = popI(); st.push(popI() | y); pc += 1; break; }
+              case 0x82: { const y = popI(); st.push(popI() ^ y); pc += 1; break; }
+              // long arithmetic
+              case 0x61: { const y = popL(); push2(L(popL() + y)); pc += 1; break; }
+              case 0x65: { const y = popL(); push2(L(popL() - y)); pc += 1; break; }
+              case 0x69: { const y = popL(); push2(L(popL() * y)); pc += 1; break; }
+              case 0x6d: { const y = popL(); push2(ldiv(popL(), y, false)); pc += 1; break; }
+              case 0x71: { const y = popL(); push2(ldiv(popL(), y, true)); pc += 1; break; }
+              case 0x75: push2(L(-popL())); pc += 1; break;
+              case 0x79: { const s = BigInt(popI() & 63); push2(L(popL() << s)); pc += 1; break; }
+              case 0x7b: { const s = BigInt(popI() & 63); push2(popL() >> s); pc += 1; break; }
+              case 0x7d: { const s = BigInt(popI() & 63); push2(L(BigInt.asUintN(64, popL()) >> s)); pc += 1; break; }
+              case 0x7f: { const y = popL(); push2(L(popL() & y)); pc += 1; break; }
+              case 0x81: { const y = popL(); push2(L(popL() | y)); pc += 1; break; }
+              case 0x83: { const y = popL(); push2(L(popL() ^ y)); pc += 1; break; }
+              // float arithmetic
+              case 0x62: { const y = popI(); st.push(Math.fround(popI() + y)); pc += 1; break; }
+              case 0x66: { const y = popI(); st.push(Math.fround(popI() - y)); pc += 1; break; }
+              case 0x6a: { const y = popI(); st.push(Math.fround(popI() * y)); pc += 1; break; }
+              case 0x6e: { const y = popI(); st.push(Math.fround(popI() / y)); pc += 1; break; }
+              case 0x72: { const y = popI(); st.push(Math.fround(popI() % y)); pc += 1; break; }
+              case 0x76: st.push(-popI()); pc += 1; break;
+              // double arithmetic
+              case 0x63: { const y = popD(); push2(popD() + y); pc += 1; break; }
+              case 0x67: { const y = popD(); push2(popD() - y); pc += 1; break; }
+              case 0x6b: { const y = popD(); push2(popD() * y); pc += 1; break; }
+              case 0x6f: { const y = popD(); push2(popD() / y); pc += 1; break; }
+              case 0x73: { const y = popD(); push2(popD() % y); pc += 1; break; }
+              case 0x77: push2(-popD()); pc += 1; break;
+              case 0x84: { const i = u1(pc + 1); locals[i] = ((locals[i] as number) + ((u1(pc + 2) << 24) >> 24)) | 0; pc += 3; break; }
+              // conversions
+              case 0x85: push2(BigInt(popI())); pc += 1; break; // i2l
+              case 0x86: st.push(Math.fround(popI())); pc += 1; break; // i2f
+              case 0x87: push2(popI()); pc += 1; break; // i2d
+              case 0x88: st.push(Number(BigInt.asIntN(32, popL()))); pc += 1; break; // l2i
+              case 0x89: st.push(Math.fround(Number(popL()))); pc += 1; break; // l2f
+              case 0x8a: push2(Number(popL())); pc += 1; break; // l2d
+              case 0x8b: st.push(lib.d2i(popI())); pc += 1; break; // f2i
+              case 0x8c: push2(lib.d2l(popI())); pc += 1; break; // f2l
+              case 0x8d: push2(popI()); pc += 1; break; // f2d
+              case 0x8e: st.push(lib.d2i(popD())); pc += 1; break; // d2i
+              case 0x8f: push2(lib.d2l(popD())); pc += 1; break; // d2l
+              case 0x90: st.push(Math.fround(popD())); pc += 1; break; // d2f
+              case 0x91: st.push((popI() << 24) >> 24); pc += 1; break; // i2b
+              case 0x92: st.push(popI() & 0xffff); pc += 1; break; // i2c
+              case 0x93: st.push((popI() << 16) >> 16); pc += 1; break; // i2s
+              // comparisons
+              case 0x94: { const y = popL(), x = popL(); st.push(x < y ? -1 : x > y ? 1 : 0); pc += 1; break; }
+              case 0x95: { const y = popI(); st.push(fcmp(popI(), y, -1)); pc += 1; break; }
+              case 0x96: { const y = popI(); st.push(fcmp(popI(), y, 1)); pc += 1; break; }
+              case 0x97: { const y = popD(); st.push(fcmp(popD(), y, -1)); pc += 1; break; }
+              case 0x98: { const y = popD(); st.push(fcmp(popD(), y, 1)); pc += 1; break; }
+              case 0x99: case 0x9a: case 0x9b: case 0x9c: case 0x9d: case 0x9e: {
+                const v = popI();
+                const t = op === 0x99 ? v === 0 : op === 0x9a ? v !== 0 : op === 0x9b ? v < 0 : op === 0x9c ? v >= 0 : op === 0x9d ? v > 0 : v <= 0;
+                pc = t ? pc + s2(pc + 1) : pc + 3;
+                break;
+              }
+              case 0x9f: case 0xa0: case 0xa1: case 0xa2: case 0xa3: case 0xa4: {
+                const y = popI(), x = popI();
+                const t = op === 0x9f ? x === y : op === 0xa0 ? x !== y : op === 0xa1 ? x < y : op === 0xa2 ? x >= y : op === 0xa3 ? x > y : x <= y;
+                pc = t ? pc + s2(pc + 1) : pc + 3;
+                break;
+              }
+              case 0xa5: case 0xa6: { const y = st.pop(), x = st.pop(); pc = (x === y) === (op === 0xa5) ? pc + s2(pc + 1) : pc + 3; break; }
+              case 0xa7: pc += s2(pc + 1); break; // goto
+              case 0xc8: pc += dv.getInt32(pc + 1); break; // goto_w
+              case 0xa8: case 0xa9: case 0xc9: throw new HostError("UNSUPPORTED", "jsr/ret (pre-Java-6 bytecode)");
+              case 0xaa: { // tableswitch
+                const key = popI();
+                let p = pc + 1 + ((4 - ((pc + 1) % 4)) % 4);
+                const def = dv.getInt32(p), lo = dv.getInt32(p + 4), hi = dv.getInt32(p + 8);
+                p += 12;
+                pc = key < lo || key > hi ? pc + def : pc + dv.getInt32(p + (key - lo) * 4);
+                break;
+              }
+              case 0xab: { // lookupswitch
+                const key = popI();
+                let p = pc + 1 + ((4 - ((pc + 1) % 4)) % 4);
+                const def = dv.getInt32(p), n = dv.getInt32(p + 4);
+                p += 8;
+                let target = pc + def;
+                for (let k = 0; k < n; k++) {
+                  if (dv.getInt32(p + k * 8) === key) {
+                    target = pc + dv.getInt32(p + k * 8 + 4);
+                    break;
+                  }
+                }
+                pc = target;
+                break;
+              }
+              case 0xac: case 0xae: case 0xb0: return st.pop(); // ireturn freturn areturn
+              case 0xad: case 0xaf: return pop2(); // lreturn dreturn
+              case 0xb1: return undefined;
+              // fields
+              case 0xb2: case 0xb3: case 0xb4: case 0xb5: {
+                this.fieldOp(op, rc, u2(pc + 1), st);
+                pc += 3;
+                break;
+              }
+              // invokes
+              case 0xb6: case 0xb7: case 0xb8: case 0xb9: {
+                const ref = this.memberRef(rc, u2(pc + 1));
+                const sig = parseMethodDesc(ref.desc);
+                const args = new Array<unknown>(sig.params.length);
+                for (let k = sig.params.length - 1; k >= 0; k--) args[k] = isWide(sig.params[k]) ? pop2() : st.pop();
+                let r: unknown;
+                if (op === 0xb8) {
+                  r = this.invokeStatic(ref.owner, ref.name, ref.desc, args);
+                } else {
+                  const self = st.pop();
+                  if (op === 0xb7 && ref.name === "<init>") {
+                    this.construct(ref.owner, ref.desc, self, args, st, locals);
+                    pc += 3;
+                    break;
+                  }
+                  r = op === 0xb7 ? this.invokeExact(ref.owner, ref.name, ref.desc, self, args) : this.invokeVirtual(ref.owner, ref.name, ref.desc, self, args);
+                }
+                if (sig.ret !== "V") {
+                  if (isWide(sig.ret)) push2(r);
+                  else st.push(r);
+                }
+                pc += op === 0xb9 ? 5 : 3;
+                break;
+              }
+              case 0xba: {
+                this.invokeDynamic(rc, u2(pc + 1), st, pop2);
+                pc += 5;
+                break;
+              }
+              case 0xbb: { // new
+                const cls = cp.className(u2(pc + 1));
+                const target = this.classes.get(cls);
+                if (target && !this.mixins.has(cls)) {
+                  this.ensureInit(target);
+                  this.alloc(16 + target.fieldDescs.size * 8);
+                  st.push(new JObject(target));
+                } else {
+                  st.push(new PendingNew(cls));
+                }
+                pc += 3;
+                break;
+              }
+              case 0xbc: { // newarray
+                const n = popI();
+                const t = ["", "", "", "", "[Z", "[C", "[F", "[D", "[B", "[S", "[I", "[J"][u1(pc + 1)];
+                st.push(this.newArray(t, n));
+                pc += 2;
+                break;
+              }
+              case 0xbd: { // anewarray
+                const n = popI();
+                const c = cp.className(u2(pc + 1));
+                st.push(this.newArray(c.startsWith("[") ? `[${c}` : `[L${c};`, n));
+                pc += 3;
+                break;
+              }
+              case 0xbe: { // arraylength
+                const a = st.pop();
+                if (a === null) npe("read the array length");
+                st.push((a as JArray).length);
+                pc += 1;
+                break;
+              }
+              case 0xbf: { // athrow
+                const t = st.pop();
+                if (t === null) npe("throw exception");
+                if (!(t instanceof JObject)) throw new HostError("INTERNAL", "athrow of a non-object");
+                throw new JavaThrow(t);
+              }
+              case 0xc0: { // checkcast
+                const c = cp.className(u2(pc + 1));
+                const v = st[st.length - 1];
+                if (v !== null && !this.isInstance(v, c)) this.throwJava("java/lang/ClassCastException", `class ${this.className(v)} cannot be cast to class ${dotted(c)}`);
+                pc += 3;
+                break;
+              }
+              case 0xc1: { // instanceof
+                const c = cp.className(u2(pc + 1));
+                st.push(this.isInstance(st.pop(), c) ? 1 : 0);
+                pc += 3;
+                break;
+              }
+              case 0xc2: case 0xc3: { if (st.pop() === null) npe("enter monitor"); pc += 1; break; }
+              case 0xc4: { // wide
+                const w = b[pc + 1];
+                const i = u2(pc + 2);
+                if (w === 0x84) { locals[i] = ((locals[i] as number) + s2(pc + 4)) | 0; pc += 6; break; }
+                if (w === 0x15 || w === 0x17 || w === 0x19) st.push(locals[i]);
+                else if (w === 0x16 || w === 0x18) push2(locals[i]);
+                else if (w === 0x36 || w === 0x38 || w === 0x3a) locals[i] = st.pop();
+                else if (w === 0x37 || w === 0x39) { locals[i] = pop2(); locals[i + 1] = TOP; }
+                else throw new HostError("UNSUPPORTED", `wide ${w}`);
+                pc += 4;
+                break;
+              }
+              case 0xc5: { // multianewarray
+                const t = cp.className(u2(pc + 1));
+                const dims = u1(pc + 3);
+                const counts: number[] = [];
+                for (let k = 0; k < dims; k++) counts.unshift(popI());
+                st.push(this.multiArray(t, counts, 0));
+                pc += 4;
+                break;
+              }
+              case 0xc6: case 0xc7: { const v = st.pop(); pc = (v === null) === (op === 0xc6) ? pc + s2(pc + 1) : pc + 3; break; }
+              default:
+                throw new HostError("INTERNAL", `opcode 0x${op.toString(16)} at ${ipc} in ${dotted(rc.name)}.${m.name}`);
+            }
+          }
+        } catch (err) {
+          if (!(err instanceof JavaThrow)) throw err;
+          const h = this.findHandler(code.handlers, ipc, err.obj);
+          if (!h) throw err;
+          st.length = 0;
+          st.push(err.obj);
+          pc = h.handler;
+        }
+      }
+    } finally {
+      this.depth--;
+    }
+  }
+
+  private findHandler(handlers: ExceptionHandler[], pc: number, obj: JObject): ExceptionHandler | null {
+    for (const h of handlers) {
+      if (pc >= h.start && pc < h.end && (h.catchType === null || this.classAssignable(obj.cls, h.catchType))) return h;
+    }
+    return null;
+  }
+
+  private className(v: unknown): string {
+    if (v instanceof JObject) return dotted(v.cls.name);
+    if (v instanceof HostRef) return dotted(v.cls);
+    if (v instanceof JArray) return v.type;
+    if (v instanceof JBox) return dotted(v.cls);
+    if (typeof v === "string") return "java.lang.String";
+    return typeof v;
+  }
+
+  private ldc(cp: ClassFile["cp"], i: number, st: unknown[]): void {
+    const e = cp.entry(i);
+    switch (e.tag) {
+      case 3:
+        st.push(e.value);
+        return;
+      case 4:
+        st.push(Math.fround(e.value));
+        return;
+      case 5:
+      case 6:
+        st.push(e.value, TOP);
+        return;
+      case 8:
+        st.push(cp.utf8(e.string));
+        return;
+      case 7:
+        st.push(new JClassRef(cp.utf8(e.name)));
+        return;
+      default:
+        throw new HostError("UNSUPPORTED", `ldc of constant tag ${e.tag} (method handles/dynamic constants)`);
+    }
+  }
+
+  private memberRef(rc: RClass, i: number): { owner: string; name: string; desc: string } {
+    let r = rc.cpCache.get(i) as { owner: string; name: string; desc: string } | undefined;
+    if (!r) rc.cpCache.set(i, (r = rc.cf!.cp.memberRef(i)));
+    return r;
+  }
+
+  /** Resolution of one field-instruction constant, cached per class + constant index. */
+  private fieldPlan(rc: RClass, idx: number): FieldPlan {
+    const key = 0x40000000 + idx;
+    let plan = rc.cpCache.get(key) as FieldPlan | undefined;
+    if (plan) return plan;
+    const ref = this.memberRef(rc, idx);
+    const mv = this.mixins.get(ref.owner);
+    const wide = isWide(ref.desc);
+    if (mv) {
+      if (mv.shadowFields.has(ref.name)) plan = { kind: "shadow", ref, wide, mv };
+      else plan = { kind: "mixin", ref, wide, mv, rc: this.classes.get(ref.owner)!, sideKey: `${ref.owner}.${ref.name}` };
+    } else {
+      const decl = this.fieldOwner(ref.owner, ref.name);
+      if (decl) plan = { kind: "mod", ref, wide, rc: decl, sideKey: `${decl.name}.${ref.name}` };
+      else plan = { kind: "external", ref, wide };
+    }
+    rc.cpCache.set(key, plan);
+    return plan;
+  }
+
+  private fieldOp(op: number, rc: RClass, idx: number, st: unknown[]): void {
+    const plan = this.fieldPlan(rc, idx);
+    const { ref, wide } = plan;
+    const isStatic = op === 0xb2 || op === 0xb3;
+    const isGet = op === 0xb2 || op === 0xb4;
+    let value: unknown;
+    if (!isGet) {
+      if (wide) st.pop();
+      value = st.pop();
+    }
+    const self = isStatic ? undefined : st.pop();
+    if (!isStatic && (self === null || self === undefined)) {
+      this.throwJava("java/lang/NullPointerException", `Cannot ${isGet ? "read" : "assign"} field "${ref.name}" because value is null`);
+    }
+    let out: unknown;
+    switch (plan.kind) {
+      case "mod": {
+        if (isStatic) {
+          if (plan.rc.init !== 2) this.ensureInit(plan.rc);
+          if (isGet) out = plan.rc.statics.has(ref.name) ? plan.rc.statics.get(ref.name) : defaultValue(ref.desc);
+          else plan.rc.statics.set(ref.name, value);
+        } else {
+          if (!(self instanceof JObject)) throw new HostError("INTERNAL", `field ${ref.name} on ${this.className(self)}`);
+          if (isGet) out = self.fields.has(plan.sideKey) ? self.fields.get(plan.sideKey) : defaultValue(ref.desc);
+          else self.fields.set(plan.sideKey, value);
+        }
+        break;
+      }
+      case "mixin": {
+        // Added by the mixin: statics live on the mixin class, instance fields in a side table keyed by game object.
+        if (isStatic) {
+          if (plan.rc.init !== 2) this.ensureInit(plan.rc);
+          if (isGet) out = plan.rc.statics.has(ref.name) ? plan.rc.statics.get(ref.name) : defaultValue(ref.desc);
+          else plan.rc.statics.set(ref.name, value);
+          break;
+        }
+        if (!(self instanceof HostRef)) throw new HostError("INTERNAL", `mixin field ${ref.name} on a non-game object`);
+        let fields = this.side.get(self.key);
+        if (!fields) this.side.set(self.key, (fields = new Map()));
+        if (isGet) out = fields.has(plan.sideKey) ? fields.get(plan.sideKey) : defaultValue(ref.desc);
+        else fields.set(plan.sideKey, value);
+        break;
+      }
+      case "shadow": {
+        const host = self instanceof HostRef ? self : null;
+        const target = host ? host.cls : plan.mv.targets[0];
+        if (isGet) out = this.fromHost(ref.desc, this.bridge.getField(target, ref.name, ref.desc, host));
+        else this.bridge.setField(target, ref.name, ref.desc, host, value);
+        break;
+      }
+      case "external": {
+        if (isStatic && isGet) {
+          const v = lib.getStatic(ref.owner, ref.name);
+          if (v !== NO) {
+            out = v;
+            break;
+          }
+        }
+        lib.checkBlocked(ref.owner, ref.name);
+        if (isJdk(ref.owner)) throw new HostError("UNSUPPORTED", `Java library field ${dotted(ref.owner)}.${ref.name} is not available`, `${ref.owner}.${ref.name}`);
+        const host = self instanceof HostRef ? self : null;
+        if (!isStatic && !host) throw new HostError("UNSUPPORTED", `game field ${ref.name} on a non-game object`);
+        if (isGet) out = this.fromHost(ref.desc, this.bridge.getField(ref.owner, ref.name, ref.desc, host));
+        else this.bridge.setField(ref.owner, ref.name, ref.desc, host, value);
+        break;
+      }
+    }
+    if (isGet) {
+      st.push(out);
+      if (wide) st.push(TOP);
+    }
+  }
+
+  private construct(owner: string, desc: string, self: unknown, args: unknown[], st: unknown[], locals: unknown[]): void {
+    if (self instanceof PendingNew) {
+      let obj: unknown;
+      if (isJdk(owner)) {
+        obj = lib.construct(owner, desc, args, this);
+        if (obj === NO) throw new HostError("UNSUPPORTED", `new ${dotted(owner)}${desc} is not available`, `${owner}.<init>${desc}`);
+      } else {
+        if (!this.bridge.construct) throw new HostError("UNSUPPORTED", `new ${dotted(owner)} (game object construction)`, `${owner}.<init>${desc}`);
+        obj = this.fromHost("L", this.bridge.construct(owner, desc, args));
+      }
+      // The uninitialized reference can only live in this frame (JVM verifier rule): replace it.
+      for (let k = 0; k < st.length; k++) if (st[k] === self) st[k] = obj;
+      for (let k = 0; k < locals.length; k++) if (locals[k] === self) locals[k] = obj;
+      return;
+    }
+    if (self === null) this.throwJava("java/lang/NullPointerException", null);
+    if (!(self instanceof JObject)) throw new HostError("UNSUPPORTED", `constructor ${dotted(owner)} on ${this.className(self)}`);
+    const rc = this.classes.get(owner);
+    if (rc && !this.mixins.has(owner)) {
+      const m = rc.methods.get("<init>" + desc);
+      if (!m?.code) throw new HostError("INTERNAL", `no constructor ${owner}${desc}`);
+      this.execute(rc, m, this.makeLocals(m, self, args));
+      return;
+    }
+    if (!lib.initSuper(owner, desc, self, args, this)) {
+      throw new HostError("UNSUPPORTED", `mod class extends ${dotted(owner)}, which can't be subclassed from mod code`, `${owner}.<init>${desc}`);
+    }
+  }
+
+  private newArray(type: string, n: number): JArray {
+    if (n < 0) this.throwJava("java/lang/NegativeArraySizeException", String(n));
+    if (n > this.limits.maxArrayLength) throw new HostError("ALLOC", `array of ${n} elements (limit ${this.limits.maxArrayLength})`);
+    let data: ArrayData;
+    switch (type[1]) {
+      case "I": this.alloc(n * 4); data = new Int32Array(n); break;
+      case "J": this.alloc(n * 8); data = new BigInt64Array(n); break;
+      case "F": this.alloc(n * 4); data = new Float32Array(n); break;
+      case "D": this.alloc(n * 8); data = new Float64Array(n); break;
+      case "B": case "Z": this.alloc(n); data = new Int8Array(n); break;
+      case "S": this.alloc(n * 2); data = new Int16Array(n); break;
+      case "C": this.alloc(n * 2); data = new Uint16Array(n); break;
+      default: this.alloc(n * 8 + 16); data = new Array<unknown>(n).fill(null);
+    }
+    return new JArray(type, data);
+  }
+
+  private multiArray(type: string, counts: number[], level: number): JArray {
+    const n = counts[level];
+    if (level === counts.length - 1) return this.newArray(type, n);
+    const outer = this.newArray(type, n);
+    for (let i = 0; i < n; i++) (outer.data as unknown[])[i] = this.multiArray(type.slice(1), counts, level + 1);
+    return outer;
+  }
+
+  private indySite(rc: RClass, idx: number): IndySite {
+    const cacheKey = -idx - 1;
+    const hit = rc.cpCache.get(cacheKey) as IndySite | undefined;
+    if (hit) return hit;
+    const cf = rc.cf!;
+    const e = cf.cp.entry(idx);
+    if (e.tag !== 18) throw new HostError("INTERNAL", "invokedynamic without InvokeDynamic constant");
+    const nat = cf.cp.nat(e.nat);
+    const bsm = cf.bootstrapMethods[e.bsm];
+    const owner = bsm?.method?.owner;
+    let site: IndySite;
+    if (owner === "java/lang/invoke/LambdaMetafactory") {
+      const samType = cf.cp.entry(bsm.args[0]);
+      if (samType.tag !== 16) throw new HostError("INTERNAL", "lambda bootstrap without method type");
+      const ret = parseMethodDesc(nat.desc).ret;
+      site = {
+        desc: nat.desc,
+        kind: "lambda",
+        iface: ret.slice(1, -1),
+        sam: nat.name,
+        samDesc: cf.cp.utf8(samType.desc),
+        impl: cf.cp.methodHandle(bsm.args[1]),
+      };
+    } else if (owner === "java/lang/invoke/StringConcatFactory") {
+      const params = parseMethodDesc(nat.desc).params;
+      if (bsm.method!.name === "makeConcatWithConstants") {
+        const r = cf.cp.entry(bsm.args[0]);
+        const recipe = r.tag === 8 ? cf.cp.utf8(r.string) : "";
+        const consts = bsm.args.slice(1).map((a) => {
+          const c = cf.cp.entry(a);
+          return c.tag === 8 ? cf.cp.utf8(c.string) : c.tag === 3 || c.tag === 4 || c.tag === 5 || c.tag === 6 ? String(c.value) : "";
+        });
+        site = { desc: nat.desc, kind: "concat", recipe, consts };
+      } else {
+        site = { desc: nat.desc, kind: "concat", recipe: "\u0001".repeat(params.length), consts: [] };
+      }
+    } else {
+      throw new HostError("UNSUPPORTED", `invokedynamic bootstrap ${dotted(owner ?? "?")}.${bsm?.method?.name ?? "?"} (records, pattern switch, ...)`);
+    }
+    rc.cpCache.set(cacheKey, site);
+    return site;
+  }
+
+  private invokeDynamic(rc: RClass, idx: number, st: unknown[], pop2: () => unknown): void {
+    const site = this.indySite(rc, idx);
+    const sig = parseMethodDesc(site.desc);
+    const args = new Array<unknown>(sig.params.length);
+    for (let k = sig.params.length - 1; k >= 0; k--) args[k] = isWide(sig.params[k]) ? pop2() : st.pop();
+    if (site.kind === "lambda") {
+      this.alloc(32);
+      st.push(new JLambda(site.iface!, site.sam!, site.samDesc!, site.impl!, args));
+      return;
+    }
+    let out = "";
+    let a = 0, c = 0;
+    for (const ch of site.recipe!) {
+      if (ch === "\u0001") {
+        const p = sig.params[a];
+        const v = args[a++];
+        out += p.length === 1 ? lib.primitiveToString(p, v) : this.str(v);
+      } else if (ch === "\u0002") out += String(site.consts![c++]);
+      else out += ch;
+    }
+    this.alloc(out.length * 2 + 16);
+    st.push(out);
+  }
+}
