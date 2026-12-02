@@ -4,11 +4,27 @@
   "baseBuildId": "eaglercraft-26.2-u1+livemods-0",
   "minecraftVersion": "26.2",
   "hooks": [
-    { "id": 0, "owner": "net/minecraft/client/Minecraft", "method": "tick", "at": "HEAD", "cancellable": true },
-    { "id": 1, "owner": "net/minecraft/client/gui/screens/TitleScreen", "method": "render", "at": "TAIL" }
+    {
+      "id": 0,
+      "owner": "net/minecraft/client/Minecraft",
+      "method": "tick",
+      "at": "HEAD",
+      "cancellable": true
+    },
+    {
+      "id": 1,
+      "owner": "net/minecraft/client/gui/screens/TitleScreen",
+      "method": "extractRenderState",
+      "at": "TAIL"
+    }
   ],
   "classes": {
-    "net/minecraft/client/Minecraft": ["getInstance", "font"],
-    "net/minecraft/client/gui/GuiGraphics": ["drawString"]
+    "net/minecraft/client/Minecraft": [
+      "getInstance",
+      "font"
+    ],
+    "net/minecraft/client/gui/GuiGraphicsExtractor": [
+      "text"
+    ]
   }
 }

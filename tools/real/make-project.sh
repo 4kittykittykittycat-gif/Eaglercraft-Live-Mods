@@ -21,24 +21,46 @@ cli=$(find "$kit" -name 'eaglercraft-26.2-java-cli.jar' -print -quit); [ -z "$cl
 echo "== CLI: ${cli:-none found}"
 [ -z "$cli" ] && exit 1
 cd "$(dirname "$cli")"
-for sub in "" "help" "create-dev" "create-source" "build-standalone" "create-project" "create"; do
-  echo "-- $(basename "$cli") $sub --help"
-  timeout 120 java -jar "$cli" $sub --help 2>&1 | head -80
-done
+[ -f "$kit/kit.env" ] && . "$kit/kit.env"
+echo "-- $(basename "$cli") --help"; timeout 120 java -jar "$cli" --help 2>&1 | head -60
+echo "-- create-dev --help"; timeout 120 java -jar "$cli" create-dev --help > "$kit/create-dev-help.txt" 2>&1; head -80 "$kit/create-dev-help.txt"
 
-echo "== create-dev attempts"
-for sub in create-dev create-source create-project create; do
-  for jf in --client-jar --minecraft-jar --official-jar --jar --input --client --mc-jar --vanilla-jar; do
-    for of in --output --project --out --project-dir --dir --project-output; do
-      rm -rf "$proj"
-      out=$(timeout 3600 java -jar "$cli" $sub $jf "$client" $of "$proj" 2>&1); code=$?
-      if [ $code -eq 0 ] && [ -f "$proj/settings.gradle.kts" -o -f "$proj/settings.gradle" ]; then
-        echo "$out" | tail -30; echo "created with: $sub $jf <jar> $of <dir>"; exit 0
-      fi
-      # Only print errors that are not "unknown option" noise.
-      echo "$out" | grep -qiE "unknown|unrecognized|invalid option|no such|usage" || { echo "-- $sub $jf $of -> exit $code"; echo "$out" | tail -8; }
-    done
-  done
-done
-echo "no create-dev variant worked; see --help output above"
+# Build the create-dev command from the options the CLI itself lists (usage text from --help and the
+# top-level help); unknown options are never passed.
+mapfile -t ARGS < <(python3 - "$kit" "$client" "$proj" "${JAVA_HOME_17_X64:-$JAVA_HOME}" "${skeleton:-}" "${skeleton_sha256:-}" <<'PY'
+import re, sys, pathlib
+kit, client, proj, j17, skel, skel_sha = sys.argv[1:7]
+k = pathlib.Path(kit)
+helptext = (k / "create-dev-help.txt").read_text(errors="replace")
+opts = set(re.findall(r"--[a-z0-9][a-z0-9-]*", helptext))
+args = ["create-dev"]
+def add(names, value):
+    for n in names:
+        if n in opts:
+            args.extend([n, value]); return True
+    return False
+add(["--jar", "--client-jar", "--minecraft-jar", "--official-jar"], client)
+add(["--output", "--out", "--project"], proj)
+add(["--vineflower"], str(k / "inputs/vineflower-1.12.0.jar"))
+add(["--java17", "--java-17"], j17)
+if skel:
+    add(["--project-skeleton", "--skeleton"], str(k / skel))
+    add(["--expected-skeleton-sha256"], skel_sha)
+ov = k / "inputs/resource-overlay-normal.zip"
+for n in sorted(opts):
+    if "overlay" in n and "sha" not in n: args.extend([n, str(ov)])
+    if "overlay" in n and "sha" in n: args.extend([n, "2ba7e3376891c64f8bf57f3687e05b8dbe1971a75475b6825449e5e5f96d71f3"])
+    if "bundle" in n and "sha" not in n and (k / "source-patch-bundle.zip").exists(): args.extend([n, str(k / "source-patch-bundle.zip")])
+    if "bundle" in n and "sha" in n: args.extend([n, "fd944e9cabbebbf4bddce8a39e1b233b3c7d0cd4f860f9cae37550a3fcfa8b02"])
+if len(opts) < 3:  # no usable help: the documented minimum (README of the source)
+    args = ["create-dev", "--jar", client, "--output", proj, "--vineflower", str(k / "inputs/vineflower-1.12.0.jar"), "--java17", j17]
+    if skel: args += ["--project-skeleton", str(k / skel), "--expected-skeleton-sha256", skel_sha]
+print("\n".join(args))
+PY
+)
+echo "== java -jar $(basename "$cli") ${ARGS[*]}"
+rm -rf "$proj"
+timeout 5400 java -Xmx4g -jar "$cli" "${ARGS[@]}" 2>&1 | tail -60
+if [ -f "$proj/settings.gradle.kts" ] || [ -f "$proj/settings.gradle" ]; then echo "project created at $proj"; ls "$proj"; exit 0; fi
+echo "create-dev did not produce a Gradle project"
 exit 1

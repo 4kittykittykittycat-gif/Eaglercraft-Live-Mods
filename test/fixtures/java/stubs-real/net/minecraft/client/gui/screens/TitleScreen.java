@@ -1,5 +1,5 @@
 package net.minecraft.client.gui.screens;
 
 public class TitleScreen {
-  public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+  public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {}
 }

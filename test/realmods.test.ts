@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const java = javaAvailable();
 const files = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n)) : n.endsWith(".java") ? [join(d, n)] : []));
 
-const MC = "net/minecraft/client/Minecraft", GG = "net/minecraft/client/gui/GuiGraphics", TS = "net/minecraft/client/gui/screens/TitleScreen", FONT = "Lnet/minecraft/client/gui/Font;";
+const MC = "net/minecraft/client/Minecraft", GG = "net/minecraft/client/gui/GuiGraphicsExtractor", TS = "net/minecraft/client/gui/screens/TitleScreen", FONT = "Lnet/minecraft/client/gui/Font;";
 const table: HookTable = {
   schema: 1,
   kind: "hooktable",
@@ -25,9 +25,9 @@ const table: HookTable = {
   minecraftVersion: "26.2",
   hooks: [
     { id: 0, owner: MC, method: "tick()V", at: "HEAD", cancellable: true },
-    { id: 1, owner: TS, method: `render(L${GG};IIF)V`, at: "TAIL" },
+    { id: 1, owner: TS, method: `extractRenderState(L${GG};IIF)V`, at: "TAIL" },
   ],
-  classes: { [MC]: ["getInstance()Lnet/minecraft/client/Minecraft;", `font:${FONT}`], [GG]: [`drawString(${FONT}Ljava/lang/String;III)V`], [TS]: [] },
+  classes: { [MC]: ["getInstance()Lnet/minecraft/client/Minecraft;", `font:${FONT}`], [GG]: [`text(${FONT}Ljava/lang/String;III)V`], [TS]: [] },
 } as HookTable;
 
 test("real-game test mods: tick counter and title text run through the page runtime", { skip: !java && "no java on PATH" }, async () => {
@@ -43,7 +43,7 @@ test("real-game test mods: tick counter and title text run through the page runt
     {
       table,
       bridge: {
-        methods: { [`${MC}.getInstance()L${MC};`]: "b0", [`${GG}.drawString(${FONT}Ljava/lang/String;III)V`]: "b2" },
+        methods: { [`${MC}.getInstance()L${MC};`]: "b0", [`${GG}.text(${FONT}Ljava/lang/String;III)V`]: "b2" },
         fields: { [`${MC}.font:${FONT}`]: { get: "g1" } },
       },
       ui: false,
@@ -70,7 +70,7 @@ test("real-game test mods: tick counter and title text run through the page runt
   const log = m.list().find((x) => x.id === "livemods_hello")!.log;
   assert.ok(log.includes("[hello] client ticks: 20") && log.includes("[hello] client ticks: 40"), JSON.stringify(log));
 
-  m.fireVoid(1, 3, 2, 10, 20, 0.5); // TitleScreen.render TAIL (self, graphics, mouseX, mouseY, partialTick)
+  m.fireVoid(1, 3, 2, 10, 20, 0.5); // TitleScreen.extractRenderState TAIL (self, graphics, mouseX, mouseY, partialTick)
   m.fireVoid(1, 3, 2, 10, 20, 0.5);
   assert.deepEqual(draws, [
     [2, 4, "Live Mods: mod loaded without a rebuild", 4, 4, 0xffffff55 | 0],
