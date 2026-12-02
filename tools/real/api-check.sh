@@ -21,7 +21,12 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   net.minecraft.network.chat.CommonComponents net.minecraft.network.chat.contents.TranslatableContents net.minecraft.ChatFormatting \
   net.minecraft.client.gui.layouts.HeaderAndFooterLayout net.minecraft.client.gui.layouts.LinearLayout net.minecraft.client.gui.layouts.GridLayout \
   net.minecraft.client.input.MouseButtonEvent net.minecraft.client.input.KeyEvent net.minecraft.client.Minecraft net.minecraft.util.CommonColors \
-  net.minecraft.client.gui.components.Tooltip net.minecraft.resources.Identifier net.minecraft.client.gui.screens.ConfirmScreen net.minecraft.client.gui.Gui; do
+  net.minecraft.client.gui.components.Tooltip net.minecraft.resources.Identifier net.minecraft.client.gui.screens.ConfirmScreen net.minecraft.client.gui.Gui \
+  net.minecraft.server.packs.PackResources net.minecraft.server.packs.AbstractPackResources net.minecraft.server.packs.PackType net.minecraft.server.packs.PackLocationInfo \
+  net.minecraft.server.packs.PackSelectionConfig net.minecraft.server.packs.repository.Pack 'net.minecraft.server.packs.repository.Pack$ResourcesSupplier' 'net.minecraft.server.packs.repository.Pack$Position' \
+  net.minecraft.server.packs.repository.PackRepository net.minecraft.server.packs.repository.RepositorySource net.minecraft.server.packs.repository.PackSource \
+  net.minecraft.server.packs.resources.IoSupplier net.minecraft.server.packs.metadata.MetadataSectionType 'net.minecraft.server.packs.PackResources$ResourceOutput' \
+  net.minecraft.server.packs.metadata.pack.PackMetadataSection net.minecraft.server.packs.repository.KnownPack; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
 wc -l "$out/javap.txt"
