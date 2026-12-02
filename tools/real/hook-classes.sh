@@ -2,13 +2,13 @@
 # Hooks a compiled game in place: hookgen rewrites the hooked/bridged classes inside <classes dir>, then
 # the generated glue (modlab.gen.*) is compiled into the same folder. Run after javac, before TeaVM.
 #
-#   bash tools/real/hook-classes.sh <classes dir> <hooks.decl.json> <out dir> [teavm-jso jar]
+#   bash tools/real/hook-classes.sh <classes dir> <hooks.decl.json> <out dir> [teavm-jso jar] [game classpath]
 #
 # <out dir> gets hooktable.json, bridge.json, report.txt and the generated sources (for the page).
 # Without a jso jar, the generated Java is compiled against tools/real/jso-stubs (same annotation
 # names and retention as TeaVM's; the stubs never reach TeaVM's classpath).
 set -euo pipefail
-classes=$(cd "$1" && pwd); decl=$2; out=$3; jso=${4:-}
+classes=$(cd "$1" && pwd); decl=$2; out=$3; jso=${4:-}; libs=${5:-}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 if [ -f "$classes/.modlab-hooked" ]; then echo "hook-classes: $classes is already hooked, skipping"; exit 0; fi
@@ -19,5 +19,5 @@ if [ -z "$jso" ]; then
   jso="$out/jso-stubs"
 fi
 release=$(javac -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -1)
-javac -nowarn -proc:none --release "$release" -cp "$classes:$jso" -d "$classes" $(find "$out/src" -name '*.java')
+javac -nowarn -proc:none --release "$release" -cp "$classes:$jso${libs:+:$libs}" -d "$classes" $(find "$out/src" -name '*.java')
 echo "hook-classes: generated glue compiled into $classes (javac --release $release, jso: $jso)"
