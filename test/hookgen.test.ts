@@ -137,7 +137,8 @@ test("hookgen bridges inherited members under the owner mods use, and lenient mo
   const dir = mkdtempSync(join(tmpdir(), "hookgen-inh-"));
   const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
   put(join(dir, "src/g/Base.java"), "package g; public class Base { protected int hunger = 7; int food() { return hunger; } }");
-  put(join(dir, "src/g/Player.java"), "package g; public class Player extends Base { public void tick() {} }");
+  put(join(dir, "src/g/Player.java"), "package g; public class Player extends Base { String name; Player(String name) { this.name = name; } public void tick() {} }");
+  put(join(dir, "src/g/Thing.java"), "package g; public abstract class Thing { Thing() {} }");
   run("javac", ["--release", "21", "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
   const classes = new Map<string, Uint8Array>();
   for (const f of files(join(dir, "classes"), ".class")) classes.set(relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f)));
@@ -148,7 +149,7 @@ test("hookgen bridges inherited members under the owner mods use, and lenient mo
       { id: 1, owner: "g/Player", method: "nope", at: "HEAD" },
       { id: 2, owner: "g/Missing", method: "x", at: "HEAD" },
     ],
-    classes: { "g/Player": ["food()I", "hunger:I", "food", "gone()V"] },
+    classes: { "g/Player": ["food()I", "hunger:I", "food", "gone()V", "<init>(Ljava/lang/String;)V", "<init>(I)V"], "g/Thing": ["<init>()V"] },
   };
   assert.throws(() => generateHooks(classes, d, { backend: "jvm" }), /nope|no such method/);
   const r = generateHooks(classes, d, { backend: "jvm", lenient: true });
@@ -156,6 +157,9 @@ test("hookgen bridges inherited members under the owner mods use, and lenient mo
   assert.ok(r.bridge.methods["g/Player.food()I"]);
   assert.ok(r.bridge.fields["g/Player.hunger:I"]);
   assert.ok(!Object.keys(r.bridge.methods).some((k) => k.includes("gone")));
+  // Constructors: a concrete class's own ones (widened to public); abstract classes are skipped.
+  assert.deepEqual(Object.keys(r.bridge.ctors ?? {}), ["g/Player.<init>(Ljava/lang/String;)V"]);
+  assert.ok(r.report.some((l) => l.includes("g/Thing.<init>()V: abstract")) && r.report.some((l) => l.includes("<init>(I)V")));
   assert.ok(r.report.some((l) => l.startsWith("skipped hook 1")) && r.report.some((l) => l.startsWith("skipped hook 2")) && r.report.some((l) => l.includes("gone()V")));
   for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
   for (const [p, t] of r.sources) put(join(dir, "gen", p), t);

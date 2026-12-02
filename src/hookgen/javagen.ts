@@ -39,7 +39,7 @@ export interface GenMethod {
 }
 
 export interface GenBridge {
-  kind: "method" | "field";
+  kind: "method" | "field" | "ctor";
   id: number;
   owner: string;
   name: string;
@@ -283,7 +283,10 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   for (const b of bridge) {
     const owner = jtype(`L${b.owner};`);
     const self = b.isStatic ? owner : fromRaw(`L${b.owner};`, "self");
-    if (b.kind === "method") {
+    if (b.kind === "ctor") {
+      const sig = parseMethodDesc(b.desc);
+      exports.push(...exportFn(backend, `n${b.id}`, `L${b.owner};`, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `new ${owner}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+    } else if (b.kind === "method") {
       const sig = parseMethodDesc(b.desc);
       exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
     } else {

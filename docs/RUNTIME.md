@@ -63,6 +63,13 @@ Hookgen limits (v1):
   6. Our test mods are compiled against the official jar, then `ingame-test.mjs` loads them live in headless Chromium.
   - **First real result (run 46941394267, commit ad8006d):** on a 4-CPU/16 GB runner, `build-standalone` built the hooked client in 28 minutes. In Chromium (SwiftShader WebGL2) the game booted, self-registered with the page runtime 11 s after load, `hello.jar` loaded live as WORKS, and its `@Inject(HEAD)` on `Minecraft.tick` logged every 20 ticks for a minute (20 ticks/s), with no strikes. The title-screen mod bound correctly, but the title screen never showed: first launch opens Eaglercraft's Edit Profile screen. The test now clicks past it.
   - **First full pass (run 46949579281, commit d000b01): 9/9 checks.** Build 40 min. Both jars loaded live as WORKS. The tick mod ran inside `Minecraft.tick`, and the title mod's `@Inject(TAIL)` on `TitleScreen.extractRenderState` drew its text with `GuiGraphicsExtractor.text` through the bridge. Proof on screen: 3537 text-coloured pixels in the corner with the mod on, 0 with it switched off live. No strikes.
+- **Built-in Mods menu** (`tools/real/ui-src/livemods/ui`, compiled into the client through Java hooks on `TitleScreen.init` / `PauseScreen.init`): a Mods button on the title and pause screens, a mod list with details (name, version, verdict, authors, description, reason) with Enable/Disable and Remove, and an Import Mods screen (Available / Enabled, resource-pack style). Imported jars are saved on the device (IndexedDB) and load again on the next visit. Compiles against the real 26.2 classes; in-game screenshots pending (run 6e255bd never reached the title screen: a new Eaglercraft "default username" prompt; the test now clicks through it).
+- **Mod assets** (`ModResources.java`): one resource pack on top of the others serves `assets/` of the saved, enabled jars (textures, models, sounds, translations), added by a Java hook on `PackRepository.openAllSelected` that replaces its return value. Turning a mod with assets on or off reloads resources. Data packs (`data/`) still don't load: the integrated server runs in a worker.
+- **Fabric API, Live Mods edition** (`src/runtime/fabric.ts`, clean-room from the public API surface): events (`EventFactory`, `Event.register/invoker`), `ClientTickEvents`, `ClientLifecycleEvents`, `ItemTooltipCallback` (fired after `ItemStack.getTooltipLines`; mods add lines to the game's own list). Fabric Loader: `getModContainer`, `getAllMods`, mod metadata, the mod's own entrypoint containers, `VersionPredicate`, config and game folders. Accepted but without effect here (limits): server-side events, networking, `ClientTooltipComponentCallback`, creative-tab events, resource reload listeners, `KeyMappingHelper` (a `KeyMapping` works anyway; it isn't listed in Controls).
+- **Mod storage** (`src/runtime/vfs.ts`): what mods see as files is a small folder tree in the page (`/` game folder, `/config`), saved per device in IndexedDB, never the device's disk. `java.nio.file` Path/Paths/Files, `java.io` File, readers, writers and streams work over it. Paths can't leave its root. 1 MiB a file, 8 MiB and 512 files in all; going over is an `IOException`.
+- **Dependencies:** mods loaded live count as installed for other mods. A jar turned away only because a mod it needs is missing loads itself as soon as that mod loads, so import order doesn't matter. CI fetches each Modrinth mod with its required dependencies (SHA-512 checked).
+- **Game-owned collections:** the hook list's `jdk` section bridges `java.util` methods (List, Map, Iterator, Set, Optional) and `Object.toString/equals/hashCode` on game objects, so mod code can add a line to the game's tooltip list or iterate a game map.
+- **Call-site hooks for real mods:** `@Inject`/`@Redirect`/`@WrapOperation`/`@ModifyArg`... at `INVOKE` and `@Inject` at `INVOKE_STRING` (the call right after a given string constant) become hooks in the build (first call site when the mod gives no ordinal).
 - 26.2 API names differ from 1.21: `GuiGraphics` is `GuiGraphicsExtractor` (`drawString` is `text`), and `Screen.render` is `extractRenderState`.
 
 ## Pieces
@@ -70,7 +77,9 @@ Hookgen limits (v1):
 | File | What it does |
 |---|---|
 | `src/runtime/interp.ts` | JVM bytecode interpreter (v0 back-end). Budgets per call: instructions (250k), call depth (200), allocation (32 MiB), array length. Engine errors (`HostError`) can't be caught by mod code. |
-| `src/runtime/classlib.ts` | The only Java library mod code can use: strings, boxing, Math, StringBuilder, ArrayList/HashMap, exceptions, enums, lambdas, `System.out`. Reflection, threads, processes, files, sockets and `System.exit` are blocked (`SECURITY`). |
+| `src/runtime/classlib.ts` | The only Java library mod code can use: strings (with Java regex `replaceAll`/`split`/`matches`), boxing, Math, StringBuilder, ArrayList/HashMap, Optional, exceptions, enums, lambdas, `System.out`. Reflection, threads, processes, sockets and `System.exit` are blocked (`SECURITY`); files go to the mod storage. |
+| `src/runtime/vfs.ts` | Mod storage: the files mods see (config folder), held by the page. |
+| `src/runtime/fabric.ts` | Fabric API / Fabric Loader, Live Mods edition. |
 | `src/runtime/runtime.ts` | `ModRuntime`: load, bind, fire, strikes (3 → disabled), per-frame time budget, safe mode, live enable/disable, entrypoints, `@Redirect`/`@Overwrite` conflict detection. Handler shapes are checked at load, so a bad handler is a rejection, not a mid-frame crash. |
 | `src/runtime/hooktable.ts` | Hook table format + `matchHooks()`, shared with the scanner's `NO_HOOK` rule so "scans clean" ⇒ "binds". |
 | `src/runtime/handles.ts` | Handle-based bridge and hook glue. The game only ever passes integer handles to JS. |
@@ -100,11 +109,11 @@ Hookgen limits (v1):
 
 ## Not done / known limits
 
-- Not live yet: `@At` positions other than HEAD/RETURN/TAIL/INVOKE (e.g. `FIELD`, `NEW`, `INVOKE_ASSIGN`), `@ModifyVariable` at STORE/LOAD, `@Local`/`@Share` capture, `@Slice`, field redirects, mixin config plugins.
+- Not live yet: `@At` positions other than HEAD/RETURN/TAIL/INVOKE/INVOKE_STRING (e.g. `FIELD`, `NEW`, `INVOKE_ASSIGN`), `@ModifyVariable` at STORE/LOAD, `@Local`/`@Share` capture, `@Slice`, field redirects, mixin config plugins.
 - Call-site ordering across different injector types follows a fixed order (inject-before → receiver → args → condition → wrap/redirect → expression → inject-after). Real Mixin orders by application; edge cases with several kinds on one call from different mods may differ.
 - A failing `@WrapOperation` falls back to calling the inner operation again, so if it had already called the original before throwing, that call happens twice.
-- Assets and data packs inside jars don't load yet (the `RESOURCES` rule says so in the verdict).
-- No Fabric API layer yet: entrypoints that register events fail with `UNSUPPORTED` (and are struck).
+- Data packs inside jars (`data/`: recipes, tags, worldgen, loot) don't load; assets do (see Mod assets). New items, blocks and entities need the server's registries, so mods adding them need a catalog build.
+- Fabric API beyond the parts listed above is reported by the scanner (`FABRIC_API_MEMBER`). Game objects can't be constructed from mod code yet (`new KeyMapping(...)`, `new ItemStack(...)`); mods can't implement game interfaces (e.g. custom tooltip components).
 - Mod classes can't extend game classes (e.g. custom `Screen`s). Pattern-matching switches aren't supported (`SwitchBootstraps`). Records are.
 - HashMap iteration order is insertion order, not Java's. `==` on two equal but separately built strings is true here, false in Java.
 - Mixin-added fields on game objects live in a side table, freed only when the game calls `forget(handle)`.

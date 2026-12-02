@@ -22,7 +22,7 @@ export const GEN_PKG = "modlab/gen";
 export const HOOKS = `${GEN_PKG}/Hooks`;
 
 const ACC_PUBLIC = 0x0001, ACC_PRIVATE = 0x0002, ACC_PROTECTED = 0x0004, ACC_STATIC = 0x0008, ACC_FINAL = 0x0010;
-const ACC_SYNCHRONIZED = 0x0020, ACC_NATIVE = 0x0100, ACC_ABSTRACT = 0x0400;
+const ACC_SYNCHRONIZED = 0x0020, ACC_NATIVE = 0x0100, ACC_INTERFACE = 0x0200, ACC_ABSTRACT = 0x0400;
 const ACC_BRIDGE_SYNTH = 0x0040 | 0x1000; // compiler bridge methods / synthetic members
 const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLIC;
 
@@ -44,6 +44,8 @@ export interface GenOptions {
 export interface BridgeJson {
   methods: Record<string, string>;
   fields: Record<string, { get: string; set?: string }>;
+  /** Constructors: "owner.<init>(desc)V" -> exported name (returns a handle). */
+  ctors?: Record<string, string>;
 }
 
 export interface GenResult {
@@ -258,8 +260,23 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const isMethod = key.includes("(");
       const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
       const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
-      if (name === "<init>" || name === "<clinit>") {
-        report.push(`bridge ${owner}.${key}: constructors aren't bridged yet (skipped)`);
+      if (name === "<clinit>") continue;
+      if (name === "<init>") {
+        // `new Owner(...)` from mod code: only the class's own constructors, of a concrete class.
+        const ctor = c.methods.find((x) => c.memberName(x) === "<init>" && c.memberDesc(x) === desc);
+        if (!ctor) {
+          skip(`bridge member ${owner}.${key}`, new FormatError("HOOKGEN", `constructor ${owner}.${key} not found`));
+          continue;
+        }
+        if (c.access & (ACC_ABSTRACT | ACC_INTERFACE)) {
+          report.push(`bridge ${owner}.${key}: abstract class or interface, can't be constructed (skipped)`);
+          continue;
+        }
+        ctor.access = toPublic(ctor.access);
+        const id = n++;
+        (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
+        (bridge.ctors ??= {})[`${owner}.${key}`] = `n${id}`;
+        bridgeList.push({ kind: "ctor", id, owner, name, desc, isStatic: true });
         continue;
       }
       const found = findMember(owner, name, desc, isMethod);

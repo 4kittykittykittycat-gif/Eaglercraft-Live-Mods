@@ -14,6 +14,8 @@ import { parseTarget } from "./hooktable.ts";
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
 export interface BridgeSpec {
   methods: Record<string, (self: number, args: unknown[]) => unknown>;
+  /** "owner.<init>(desc)V" -> makes the object, returns its handle. */
+  ctors?: Record<string, (args: unknown[]) => unknown>;
   fields?: Record<string, { get?: (self: number) => unknown; set?: (self: number, value: unknown) => void }>;
 }
 
@@ -52,6 +54,12 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       const f = spec.fields?.[key]?.get;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not readable in this build`, key);
       return wrap(refs, desc, f(self ? (self.handle as number) : 0));
+    },
+    construct(owner, desc, args) {
+      const key = `${owner}.<init>${desc}`;
+      const fn = spec.ctors?.[key];
+      if (!fn) throw new HostError("UNSUPPORTED", `new ${owner.replace(/\//g, ".")}${desc} is not exposed by this build`, key);
+      return refs.ref(owner, Number(fn(args.map(unwrap))));
     },
     setField(owner, name, desc, self, value) {
       const key = `${owner}.${name}:${desc}`;

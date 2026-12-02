@@ -20,6 +20,7 @@ import { parseLenientJson } from "../jar.ts";
 export interface BridgeNames {
   methods: Record<string, string>;
   fields: Record<string, { get: string; set?: string }>;
+  ctors?: Record<string, string>;
 }
 
 export interface PageConfig {
@@ -306,12 +307,14 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       for (const [key, name] of Object.entries(config.bridge.methods)) methods[key] = (self, args) => fn(name)(self, ...args);
       const fields: NonNullable<BridgeSpec["fields"]> = {};
       for (const [key, f] of Object.entries(config.bridge.fields)) fields[key] = { get: (self) => fn(f.get)(self), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
+      const ctors: NonNullable<BridgeSpec["ctors"]> = {};
+      for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) ctors[key] = (args) => fn(name)(0, ...args);
       const originals: Originals = {};
       for (const h of config.table.hooks) if (h.at === "INVOKE" || h.at === "METHOD") originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
       const refs = new HandleRefs();
       const runtime = new ModRuntime({
         table: config.table,
-        bridge: handleBridge({ methods, fields }, refs),
+        bridge: handleBridge({ methods, fields, ctors }, refs),
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
         vfs,
