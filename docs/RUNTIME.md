@@ -44,11 +44,11 @@ game frame ─► hook site:  if (Hooks.ON[id]) fire(id, handle, args...)   ← 
 
   | | ns per call |
   |---|---|
-  | no hook site | 0.90 |
-  | hook site, off | 0.96 |
-  | hook site, on, nothing bound (Wasm → JS → Wasm) | ~480 |
+  | no hook site | 0.36–0.90 |
+  | hook site, off | 0.84–0.96 |
+  | hook site, on, nothing bound (Wasm → JS → Wasm) | ~460–480 |
 
-  An unused hook is effectively free. An *active* hook pays ~0.5 µs to cross into JS before any mod code runs, so at the 1 ms/frame budget that's roughly 2,000 active hook calls per frame. Hooks on per-entity or per-block paths need a cheaper path (see "Next").
+  Ranges are across two CI runs (micro-benchmarks on shared runners are noisy). An unused hook costs well under 1 ns. An *active* hook pays ~0.5 µs to cross into JS before any mod code runs, so at the 1 ms/frame budget that's roughly 2,000 active hook calls per frame. Hooks on per-entity or per-block paths need a cheaper path (see "Next").
 - **Interpreter speed:** roughly 9M bytecode instructions/s on Node 22. That's fine for light handlers (goodmod: ~9 µs per call) but too slow for heavy per-frame logic. The worst case for an endless loop is ~27 ms per strike.
 
 ## Not done / known limits
@@ -63,10 +63,25 @@ game frame ─► hook site:  if (Hooks.ON[id]) fire(id, handle, args...)   ← 
 - Time spent in a nested hook counts for both the outer and inner mod's frame budget.
 - The interpreter runs on the main thread by design (handlers must change values mid-frame). The sandbox / origin split is still to do and is required before any user jar ships.
 
+## Census of 200 real mods (Modrinth, top client-side Fabric 26.2, run 2026-12-02)
+
+Full tables are on the `census-results` branch. Assumes Fabric API and every census mod are available.
+
+| Engine level | Live-capable mods | % of downloads | Hooks to cover all of them |
+|---|---|---|---|
+| v0.2 (this engine) | 26 | 12.1% | 27 |
+| + mixin config plugins | 30 | 15.1% | 39 |
+| + every mixin kind via call-site hooks | 104 | 46.7% | 1,932 (800 hooks → 91 mods, 40.2%) |
+
+Still blocked at the last level: mods depending on mods outside the census (43; the only blocker for 21), mods subclassing game classes via `extendable` access wideners (34; only blocker for 22), `Unsafe` (21), process exec (18), native code (~25 across rules), runtime class definition (8), Vulkan (5).
+
+The first census also found scanner bugs, now fixed: 4 top mods were wrongly rejected over raw newlines in `fabric.mod.json`, and resource-only jars scored WORKS (now `RESOURCES`, limit).
+
 ## Next
 
-1. Bytecode pass: `hooks.decl.json` → hook sites, before TeaVM. Feed it the census `hooks.candidate.json`.
-2. Cheaper active hooks: per-hook typed glue (no handle-ref lookups), batch per-frame hooks, or fire only when a bound mod's handler set changed.
-3. Translator v1 (bytecode → JS functions, cached by jar hash) for heavy mods. The interpreter stays as the reference.
-4. Fabric API layer (events, keybinds, HUD callbacks) as catalog build #1.
-5. Sandbox: game in a cross-origin iframe, accounts in the launcher origin, CSP. Evil-mod tests already exist and must keep passing.
+1. Call-site hooks + the remaining mixin kinds (the census's biggest lever: 26 → 104 mods). Start with `@WrapOperation` (84 mods), `@ModifyVariable` (70), `@ModifyArg` (60), `@Redirect` (49).
+2. Bytecode pass: `hooks.decl.json` → hook sites, before TeaVM. Feed it the census `hooks.candidate.json`.
+3. Cheaper active hooks: per-hook typed glue (no handle-ref lookups), batch per-frame hooks, or fire only when a bound mod's handler set changed.
+4. Translator v1 (bytecode → JS functions, cached by jar hash) for heavy mods. The interpreter stays as the reference.
+5. Fabric API layer (events, keybinds, HUD callbacks) as catalog build #1.
+6. Sandbox: game in a cross-origin iframe, accounts in the launcher origin, CSP. Evil-mod tests already exist and must keep passing.
