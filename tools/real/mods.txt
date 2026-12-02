@@ -1,0 +1,10 @@
+# Real Fabric mods (Modrinth slugs) whose hooks and game members go into the build, and that the
+# in-game test loads live. Each download is checked against Modrinth's SHA-512. Never committed.
+appleskin
+durability-tooltip
+advancement-plaques
+attributefix
+cloth-config
+searchables
+yosbr
+natures-compass

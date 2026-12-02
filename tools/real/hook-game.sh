@@ -1,22 +1,23 @@
 #!/usr/bin/env bash
 # Compiles the patched 26.2 game and hooks it, before the kit's builder runs:
-#   bash tools/real/hook-game.sh <project dir> <hookgen out dir>
+#   bash tools/real/hook-game.sh <project dir> <hookgen out dir> [hook decl]
 # Runs the README's own command (./gradlew :game:compileJava) with our Gradle init script, which
 # hooks the compiled classes in place (tools/real/hook-classes.sh). The kit's later Gradle runs see
 # :game:compileJava UP-TO-DATE (task history lives in the project), so the hooks survive even if the
 # builder uses another Gradle user home. Uses the same JDK (25) the builder uses.
 set -euo pipefail
-proj=$(cd "$1" && pwd); hooked=$2
+proj=$(cd "$1" && pwd); hooked=$2; decl=${3:-}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$hooked"; hooked=$(cd "$hooked" && pwd)
 J25="${JAVA_HOME_25_X64:-$JAVA_HOME}"
 jso=$(find "$proj" ~/.gradle ~/.m2 -name 'teavm-jso-[0-9]*.jar' 2>/dev/null | grep -v sources | head -1 || true)
+if [ -n "$decl" ]; then decl=$(cd "$(dirname "$decl")" && pwd)/$(basename "$decl"); else decl=$here/tools/real/hooks.decl.json; fi
 # Config for the init script as a file too, in case a build strips the environment.
 mkdir -p ~/.gradle/init.d
 cp "$here/tools/real/livemods.init.gradle" ~/.gradle/init.d/livemods.gradle
 cat > ~/.gradle/livemods.properties <<P
 root=$here
-decl=$here/tools/real/hooks.decl.json
+decl=$decl
 out=$hooked
 jso=$jso
 path=$(dirname "$(command -v node)"):$J25/bin

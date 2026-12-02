@@ -80,13 +80,22 @@ jobs:
         shell: bash
         run: bash tools/real/make-project.sh work/inputs work/kit work/project 2>&1 | tee project.log
 
+      - name: Real mods (download, what they touch, merged hook list)
+        id: realmods
+        if: steps.inputs.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: bash tools/real/real-mods.sh work/realmods tools/real/hooks.decl.json work/hooks.full.decl.json 2>&1 | tee realmods.log
+
       - name: Compile the real game and generate its hook sites
         id: hookgame
         if: steps.project.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 60
         shell: bash
-        run: bash tools/real/hook-game.sh work/project work/hooked 2>&1 | tee hookgame.log
+        run: |
+          decl=work/hooks.full.decl.json; [ -f "$decl" ] || decl=tools/real/hooks.decl.json
+          bash tools/real/hook-game.sh work/project work/hooked "$decl" 2>&1 | tee hookgame.log
 
       # Private Actions cache of the built client (never published). Key: everything that decides the
       # hooked game. A hit skips the slow build, so test-only changes rerun in minutes.
@@ -98,7 +107,7 @@ jobs:
           path: |
             work/out
             work/project/target_teavm_wasm_gc/build/web
-          key: built-client-${{ hashFiles('tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'src/hookgen/**', 'tools/hookgen.ts') }}
+          key: built-client-${{ hashFiles('tools/real/hooks.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'tools/real/mods.txt', 'tools/real/decl-from-refs.ts', 'tools/mod-refs.ts', 'src/hookgen/**', 'tools/hookgen.ts') }}
 
       - name: Build the hooked client (slow)
         id: client
@@ -131,6 +140,7 @@ jobs:
         timeout-minutes: 30
         shell: bash
         run: |
+          export REAL_MODS_DIR=work/realmods
           web=work/project/target_teavm_wasm_gc/build/web
           if [ -f "$web/index.html" ]; then
             node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame 2>&1 | tee ingame.log
@@ -143,7 +153,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p report/hooked
-          for f in inputs probe inspect project hookgame mods ingame; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          for f in inputs probe inspect project realmods hookgame mods ingame; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json report/hooked/ 2>/dev/null || true
           {

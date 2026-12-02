@@ -121,7 +121,7 @@ try {
   writeFileSync(join(outDir, "corner-before.png"), before);
 
   // Import like a player: saved to the browser library, then loaded (same path as drop / Import Mods).
-  const load = (name) =>
+  const load = (name, dir = modsDir) =>
     page.evaluate(async ([name, b64]) => {
       const ml = window.modlab;
       await ml.importFiles([{ name, bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }]);
@@ -129,7 +129,7 @@ try {
       const row = rows.find((r) => r.fileName === name) ?? {};
       const info = ml.runtime.list().find((m) => m.id === row.id) ?? {};
       return { key: row.key, id: row.id, verdict: row.verdict, status: row.status, reason: row.reason, hooks: info.hooks ?? [] };
-    }, [name, readFileSync(join(modsDir, name)).toString("base64")]);
+    }, [name, readFileSync(join(dir, name)).toString("base64")]);
   const hello = await load("hello.jar");
   check("hello.jar loads live: WORKS, active", hello.verdict === "WORKS" && hello.status === "active", JSON.stringify(hello));
   check("tick mod runs inside Minecraft.tick", await waitLog(/\[hello\] client ticks: 40/, 120000), lines.filter((l) => l.includes("hello")).slice(-5).join("\n"));
@@ -177,6 +177,30 @@ try {
     check("the mod's yellow text is on screen, and goes away when the mod is switched off", yOn > 80 && yOn > 4 * yOff, `yellow pixels on=${yOn} off=${yOff} (before any mod: ${await yellowCount(before)})`);
   } else check("hello-title.jar was built", false, "missing (compile failed against the real jar; see build log)");
   await thumb("with-mods");
+
+  // Real mods from Modrinth (tools/real/mods.txt), imported live one by one. Each is reported; the run
+  // fails only if the game itself stops (ticks stop or page errors).
+  const realDir = process.env.REAL_MODS_DIR;
+  const realResults = [];
+  if (realDir && existsSync(realDir)) {
+    const { readdirSync } = await import("node:fs");
+    for (const f of readdirSync(realDir).filter((n) => n.endsWith(".jar")).sort()) {
+      const r = await load(f, realDir).catch((e) => ({ error: String(e) }));
+      await page.waitForTimeout(3000);
+      const info = await page.evaluate((id) => {
+        const m = window.modlab.runtime.list().find((x) => x.id === id);
+        return m ? { status: m.status, strikes: m.strikes, errors: m.errors.map((e) => `${e.code} ${e.where}: ${e.message}`).slice(-3), log: m.log.slice(-5), hooks: m.hooks } : null;
+      }, r.id ?? "");
+      realResults.push({ jar: f, ...r, ...info });
+      console.log(`  real mod ${f}: ${r.verdict ?? "?"} ${info?.status ?? r.status ?? r.error} strikes=${info?.strikes ?? "-"} hooks=[${(info?.hooks ?? []).join(",")}]${r.reason ? ` (${r.reason})` : ""}`);
+    }
+    writeFileSync(join(outDir, "real-mods.json"), JSON.stringify(realResults, null, 2));
+    const before = lines.filter((l) => l.includes("[hello] client ticks")).length;
+    await page.waitForTimeout(3000);
+    const after = lines.filter((l) => l.includes("[hello] client ticks")).length;
+    const live = realResults.filter((r) => r.status === "active").length;
+    check(`real mods imported live (${live}/${realResults.length} running); the game keeps ticking`, after > before && !lines.some((l) => l.includes("pageerror")), realResults.map((r) => `${r.jar}: ${r.verdict}/${r.status}`).join(", "));
+  }
 
   // Built-in Mods menu (compiled into the client): the title screen's Java hook registered it.
   check("built-in Mods menu is in the game (title screen hook ran)", await page.evaluate(() => typeof window.modlab.ui.openMods === "function"), lines.filter((l) => /livemods|built-in/.test(l)).slice(-5).join("\n"));
