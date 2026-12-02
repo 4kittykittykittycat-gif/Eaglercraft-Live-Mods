@@ -22,9 +22,12 @@ test("good mod: WORKS, with census and mixin counts", async () => {
 test("advanced mod: NEEDS_CATALOG_BUILD with each reason", async () => {
   const r = await scan("advanced");
   assert.equal(r.verdict, "NEEDS_CATALOG_BUILD");
-  for (const rule of ["ACCESS_WIDENER", "MISSING_DEPENDENCY", "MIXIN_ADDS_INTERFACES", "MIXIN_KIND", "MIXIN_PLUGIN"]) {
+  for (const rule of ["MISSING_DEPENDENCY", "MIXIN_KIND", "MIXIN_PLUGIN"]) {
     assert.ok(rules(r).has(rule), `missing ${rule}`);
   }
+  // C2 semantics: added interfaces run live; access wideners are informational (bridge decides reachability)
+  assert.ok(!rules(r).has("MIXIN_ADDS_INTERFACES"));
+  assert.equal(r.findings.find((f) => f.rule === "ACCESS_WIDENER")?.severity, "info");
 });
 
 test("advanced mod becomes WORKS once the engine supports everything it needs", async () => {
@@ -88,11 +91,17 @@ test("base index: missing target class or method -> NEEDS_CATALOG_BUILD + missin
   assert.equal(r.baseBuildId, "test-base");
   assert.ok(r.missingSymbols.includes("net/minecraft/client/Minecraft"));
 
+  const withMc = new Map([...base.classes, ["net/minecraft/client/Minecraft", new Set(["getFps()I"])]]);
+  const noDraw = await scan("good", { ...ENV, base: { ...base, classes: withMc } });
+  assert.equal(noDraw.verdict, "NEEDS_CATALOG_BUILD", "GuiGraphics.drawString is not exposed");
+  assert.ok(rules(noDraw).has("HOST_SYMBOL_MISSING"));
+  assert.ok(noDraw.missingSymbols.includes("net/minecraft/client/gui/GuiGraphics.drawString(Ljava/lang/String;III)V"));
+
   const ok = await scan("good", {
     ...ENV,
-    base: { ...base, classes: new Map([...base.classes, ["net/minecraft/client/Minecraft", new Set(["getFps()I"])]]) },
+    base: { ...base, classes: new Map([...withMc, ["net/minecraft/client/gui/GuiGraphics", new Set(["drawString(Ljava/lang/String;III)V"])]]) },
   });
-  assert.equal(ok.verdict, "WORKS");
+  assert.equal(ok.verdict, "WORKS", JSON.stringify(ok.findings));
 });
 
 test("version predicates", () => {

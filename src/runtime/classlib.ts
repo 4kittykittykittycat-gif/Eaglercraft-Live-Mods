@@ -107,6 +107,7 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/InterruptedException": "java/lang/Exception",
   "java/lang/CloneNotSupportedException": "java/lang/Exception",
   "java/lang/Enum": "java/lang/Object",
+  "java/lang/Record": "java/lang/Object",
   "java/lang/Number": "java/lang/Object",
 };
 

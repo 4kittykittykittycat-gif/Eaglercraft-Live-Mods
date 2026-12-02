@@ -14,6 +14,7 @@ export interface JarLimits extends ZipLimits {
 
 export const DEFAULT_JAR_LIMITS: JarLimits = {
   ...DEFAULT_ZIP_LIMITS,
+  maxEntryBytes: 64 * 1024 * 1024, // nested jars can be large (census: Essential bundles a 54 MB jar)
   maxNestingDepth: 3,
   maxClasses: 10_000,
   maxClassBytes: 4 * 1024 * 1024,
@@ -152,14 +153,35 @@ function errCode(err: unknown): string {
 // ---------------------------------------------------------------------------------------------
 // fabric.mod.json
 
-/** Strips a BOM. Fabric metadata is JSON; we do not accept comments (UNVERIFIED whether Loader does). */
-function parseJson(text: string, what: string): unknown {
+/**
+ * Lenient JSON as found in real jars: strips a BOM and escapes raw control characters inside string
+ * literals (several top mods ship fabric.mod.json with literal newlines in descriptions, which Fabric
+ * Loader accepts; found by the census). Comments are still rejected.
+ */
+export function parseLenientJson(text: string, what: string): unknown {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (const ch of text.replace(/^﻿/, "")) {
+    const c = ch.charCodeAt(0);
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      else if (c < 0x20) {
+        out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : `\\u${c.toString(16).padStart(4, "0")}`;
+        continue;
+      }
+    } else if (ch === '"') inString = true;
+    out += ch;
+  }
   try {
-    return JSON.parse(text.replace(/^﻿/, ""));
+    return JSON.parse(out);
   } catch (err) {
     throw new FormatError("BAD_JSON", `${what}: ${(err as Error).message}`);
   }
 }
+const parseJson = parseLenientJson;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);

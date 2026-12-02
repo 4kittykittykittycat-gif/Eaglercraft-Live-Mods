@@ -98,7 +98,10 @@ type FieldPlan =
 
 interface IndySite {
   desc: string;
-  kind: "lambda" | "concat";
+  kind: "lambda" | "concat" | "record";
+  recordMethod?: string;
+  recordClass?: string;
+  getters?: { owner: string; name: string; desc: string }[];
   iface?: string;
   sam?: string;
   samDesc?: string;
@@ -484,6 +487,15 @@ export class Interp implements lib.VM {
       const rc = this.classes.get(mv.name);
       const m = rc?.methods.get(key);
       if (rc && m?.code && !(m.access & ACC.STATIC)) return { rc, m };
+    }
+    // Default methods of interfaces that mixins add to this game class.
+    for (const mv of this.mixins.values()) {
+      if (!mv.targets.includes(cls)) continue;
+      for (const iface of mv.interfaces) {
+        const irc = this.classes.get(iface);
+        const t = irc ? this.findMethod(irc, key, true) : null;
+        if (t?.m.code && !(t.m.access & ACC.STATIC)) return t;
+      }
     }
     return null;
   }
@@ -1158,11 +1170,61 @@ export class Interp implements lib.VM {
       } else {
         site = { desc: nat.desc, kind: "concat", recipe: "\u0001".repeat(params.length), consts: [] };
       }
+    } else if (owner === "java/lang/runtime/ObjectMethods") {
+      // Records: toString / hashCode / equals generated from the component getters (JDK ObjectMethods).
+      const cls = cf.cp.entry(bsm.args[0]);
+      site = {
+        desc: nat.desc,
+        kind: "record",
+        recordMethod: nat.name,
+        recordClass: cls.tag === 7 ? cf.cp.utf8(cls.name) : rc.name,
+        getters: bsm.args.slice(2).map((a) => cf.cp.methodHandle(a)),
+      };
     } else {
       throw new HostError("UNSUPPORTED", `invokedynamic bootstrap ${dotted(owner ?? "?")}.${bsm?.method?.name ?? "?"} (records, pattern switch, ...)`);
     }
     rc.cpCache.set(cacheKey, site);
     return site;
+  }
+
+  private recordMethod(site: IndySite, args: unknown[]): unknown {
+    const self = args[0];
+    if (!(self instanceof JObject)) this.throwJava("java/lang/NullPointerException", null);
+    const o = self as JObject;
+    const get = (g: { owner: string; name: string; desc: string }, x: JObject) => {
+      const k = `${g.owner}.${g.name}`;
+      return x.fields.has(k) ? x.fields.get(k) : defaultValue(g.desc);
+    };
+    const getters = site.getters!;
+    switch (site.recordMethod) {
+      case "toString": {
+        const simple = site.recordClass!.slice(site.recordClass!.lastIndexOf("/") + 1).replace(/^.*\$/, "");
+        const parts = getters.map((g) => `${g.name}=${g.desc.length === 1 ? lib.primitiveToString(g.desc, get(g, o)) : this.str(get(g, o))}`);
+        return `${simple}[${parts.join(", ")}]`;
+      }
+      case "hashCode": {
+        let h = 0;
+        for (const g of getters) {
+          const v = get(g, o);
+          h = (Math.imul(h, 31) + (g.desc.length === 1 ? lib.javaHash(lib.box(g.desc, v), this) : lib.javaHash(v, this))) | 0;
+        }
+        return h;
+      }
+      case "equals": {
+        const other = args[1];
+        if (!(other instanceof JObject) || other.cls !== o.cls) return 0;
+        for (const g of getters) {
+          const a = get(g, o), b = get(g, other);
+          if (g.desc === "F" || g.desc === "D") {
+            if (lib.doubleToLongBits(a as number) !== lib.doubleToLongBits(b as number)) return 0;
+          } else if (g.desc.length === 1) {
+            if (a !== b) return 0;
+          } else if (!lib.javaEquals(a, b, this)) return 0;
+        }
+        return 1;
+      }
+    }
+    throw new HostError("UNSUPPORTED", `record method ${site.recordMethod}`);
   }
 
   private invokeDynamic(rc: RClass, idx: number, st: unknown[], pop2: () => unknown): void {
@@ -1173,6 +1235,10 @@ export class Interp implements lib.VM {
     if (site.kind === "lambda") {
       this.alloc(32);
       st.push(new JLambda(site.iface!, site.sam!, site.samDesc!, site.impl!, args));
+      return;
+    }
+    if (site.kind === "record") {
+      st.push(this.recordMethod(site, args));
       return;
     }
     let out = "";

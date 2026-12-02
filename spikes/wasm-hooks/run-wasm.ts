@@ -90,7 +90,7 @@ async function main(): Promise<boolean> {
   const table = JSON.parse(readFileSync(here("./hooktable.json"), "utf8")) as HookTable;
   const jarDir = here("../../test/fixtures/jars/");
   const jars = Object.fromEntries(
-    ["good", "hud", "cancel", "loop", "throwing", "flood", "escape", "advanced", "evil"].map((n) => [n, new Uint8Array(readFileSync(join(jarDir, `${n}.jar`)))]),
+    ["good", "hud", "duck", "cancel", "loop", "throwing", "flood", "escape", "advanced", "evil"].map((n) => [n, new Uint8Array(readFileSync(join(jarDir, `${n}.jar`)))]),
   );
 
   // Reference run on the JS toy game.

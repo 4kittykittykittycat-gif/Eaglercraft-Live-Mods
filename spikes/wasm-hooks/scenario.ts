@@ -89,6 +89,13 @@ export async function runScenario(game: GameApi, table: HookTable, jars: Record<
   check("hudmod reads a game field via @Accessor and re-enters the game", hudDraws.at(-1) === "slow:1234 shown=999 #10@4,20#ff0000", `last=${hudDraws.at(-1)}`);
   check("hudmod calls a private game method via @Invoker", game.ticks() === ticks0 + 1, `ticks ${ticks0} -> ${game.ticks()}`);
 
+  // 3b. duckmod: the mixin makes Gui implement a mod interface; instanceof + interface (default) methods on a game object.
+  const duck = await add("duck");
+  check("duckmod (added interface) verdict WORKS and active", duck.verdict === "WORKS" && duck.status === "active", `${duck.verdict}/${duck.status}: ${duck.reason}`);
+  frames(3);
+  const duckDraws = game.drainDraws().filter((d) => d.startsWith("duck "));
+  check("duckmod calls its interface on the game's Gui", duckDraws.at(-1) === "duck 3@0,40#ffff00", `last=${duckDraws.at(-1)}`);
+
   // 4. cancelmod: cancellable @Inject HEAD skips every other frame; the player can turn it off.
   const cancel = await add("cancel");
   check("cancelmod active", cancel.status === "active", `${cancel.verdict}/${cancel.status}: ${cancel.reason}`);

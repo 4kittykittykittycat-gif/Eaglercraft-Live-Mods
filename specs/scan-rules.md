@@ -18,7 +18,9 @@ Status: v1, implemented in `src/scan.ts`. Every rule id here exists in code and 
 | `MISSING_DEPENDENCY` | catalog | A required mod id isn't provided by the client or a nested jar | `providedMods` comes from the client build. |
 | `DEPENDENCY_VERSION` | limit | Provided, but the version doesn't match | |
 | `LANGUAGE_ADAPTER` | catalog | Entrypoint uses a non-default adapter (e.g. Kotlin) | |
-| `ACCESS_WIDENER` | catalog | `accessWidener` present and not supported | |
+| `ACCESS_WIDENER` | catalog, or info when `caps.accessWideners` | `accessWidener` present. In C2, mod code reaches game members through the bridge, so `accessible`/`mutable` entries don't matter (info). | |
+| `ACCESS_WIDENER_EXTENDABLE` | catalog | Access widener has `extendable` entries: the mod subclasses game classes, which the live engine can't do | |
+| `RESOURCES` | limit | `assets/` (other than icons) or `data/` files: the live runtime runs code only, so textures, models, sounds, translations and data packs don't load yet | Added after the census: pure resource mods were scoring WORKS. |
 | `NATIVE_RESOURCE` | limit | Bundles `.dll/.so/.dylib/.jnilib` | Becomes unsupported only together with `NATIVE_LOAD`. |
 | `SERVICE_FILE` | limit | `META-INF/services/*` | |
 
@@ -35,6 +37,7 @@ Status: v1, implemented in `src/scan.ts`. Every rule id here exists in code and 
 | `MIXIN_FOREIGN_TARGET` | limit | Targets a class outside `net/minecraft/` and `com/mojang/` (another mod or library) |
 | `MIXIN_TARGET_MISSING` | catalog (info if `@Pseudo`) | Base index given and the class isn't in it |
 | `MIXIN_METHOD_MISSING` | catalog | Base index given and the exact `name+desc` isn't in it |
+| `HOST_SYMBOL_MISSING` | catalog | Base index given: a referenced game/library member (anything not in the jar, the JDK or the Mixin API) isn't exposed by the build's bridge. All of them go to `missingSymbols`. Without this, a jar could scan clean and then fail at its first call. |
 | `NO_HOOK` | catalog | Hook table given (C2) and no compiled hook matches the injector's target method + position. Shares `matchHooks()` with the runtime binder, so a jar that scans clean always binds. |
 | `MIXIN_ADDS_FIELDS` / `_METHODS` / `_INTERFACES` | catalog | The mixin adds those to the target and caps don't allow it |
 | `MIXIN_UNKNOWN_ANNOTATION` | limit | An unrecognised `org.spongepowered` annotation on a member |

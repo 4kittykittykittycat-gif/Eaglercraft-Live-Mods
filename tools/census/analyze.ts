@@ -28,9 +28,11 @@ const manifest = JSON.parse(readFileSync(join(jarDir, "manifest.json"), "utf8"))
 const files = new Set(readdirSync(jarDir).filter((f) => f.endsWith(".jar")));
 const mods = manifest.mods.filter((m) => m.file && files.has(m.file));
 
+/** Engine roadmap levels, cumulative. Each one re-scans every jar to measure what it unlocks. */
+const CAPS_PLUGINS: EngineCaps = { ...CAPS_STAGE1, engineVersion: "census-plugins", mixinPlugins: true };
 /** A future engine that implements every mixin kind via call-site hooks (C2 end state). */
 const CAPS_ALL_KINDS: EngineCaps = {
-  ...CAPS_STAGE1,
+  ...CAPS_PLUGINS,
   engineVersion: "census-all-kinds",
   injectors: new Set([...CAPS_STAGE1.injectors, "redirect", "modifyArg", "modifyArgs", "modifyVariable", "modifyConstant", "overwrite", "modifyExpressionValue", "modifyReceiver", "wrapWithCondition", "wrapOperation", "wrapMethod", "mixinExtrasOther"]),
   injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW", "CONSTANT", "LOAD", "STORE", "JUMP", "INVOKE_STRING"]),
@@ -50,6 +52,7 @@ for (const r of pass1.values()) if (r.mod) provided.set(r.mod.id, r.mod.version)
 interface Row {
   m: ManifestMod;
   stage1: VerdictReport;
+  plugins: VerdictReport;
   all: VerdictReport;
   needsFabricApi: boolean;
 }
@@ -57,8 +60,9 @@ const rows: Row[] = [];
 for (const m of mods) {
   const bytes = new Uint8Array(readFileSync(join(jarDir, m.file!)));
   const stage1 = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_STAGE1 });
+  const plugins = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_PLUGINS });
   const all = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_ALL_KINDS });
-  rows.push({ m, stage1, all, needsFabricApi: false });
+  rows.push({ m, stage1, plugins, all, needsFabricApi: false });
 }
 // Fabric API dependency: scan once more without it, only to count.
 for (const row of rows) {
@@ -159,14 +163,35 @@ function cover(candidates: { slug: string; downloads: number; keys: Set<string> 
 }
 
 const stage1Kinds = (k: string) => k === "inject" || k === "modifyReturnValue";
-const stage1Candidates = rows
-  .filter((r) => blocking(r.stage1).every((f) => HOOKABLE.has(f.rule)) && blocking(r.stage1).every((f) => f.rule !== "MIXIN_KIND" && f.rule !== "INJECT_POINT"))
-  .map((r) => ({ slug: r.m.slug, downloads: r.m.downloads, keys: hookKeys(r.stage1, stage1Kinds) }));
-const allCandidates = rows
-  .filter((r) => blocking(r.all).every((f) => HOOKABLE.has(f.rule)))
-  .map((r) => ({ slug: r.m.slug, downloads: r.m.downloads, keys: hookKeys(r.all, () => true) }));
+const isCandidate = (r: VerdictReport, kindsImplemented: boolean) =>
+  blocking(r).every((f) => HOOKABLE.has(f.rule) && (kindsImplemented || (f.rule !== "MIXIN_KIND" && f.rule !== "INJECT_POINT")));
+const candidatesFor = (pick: (r: Row) => VerdictReport, allKinds: boolean) =>
+  rows.filter((r) => isCandidate(pick(r), allKinds)).map((r) => ({ slug: r.m.slug, downloads: r.m.downloads, keys: hookKeys(pick(r), allKinds ? () => true : stage1Kinds) }));
+const stage1Candidates = candidatesFor((r) => r.stage1, false);
+const pluginCandidates = candidatesFor((r) => r.plugins, false);
+const allCandidates = candidatesFor((r) => r.all, true);
 const stage1Cover = cover(stage1Candidates);
+const pluginCover = cover(pluginCandidates);
 const allCover = cover(allCandidates);
+
+// What still blocks mods once every mixin kind and plugin is supported: sole blockers first.
+const remainingBlockers = new Map<string, { mods: number; sole: number; downloads: number }>();
+for (const r of rows) {
+  const rules = [...new Set(blocking(r.all).filter((f) => !HOOKABLE.has(f.rule)).map((f) => f.rule))];
+  for (const rule of rules) {
+    const e = remainingBlockers.get(rule) ?? { mods: 0, sole: 0, downloads: 0 };
+    e.mods++;
+    e.downloads += r.m.downloads;
+    if (rules.length === 1) e.sole++;
+    remainingBlockers.set(rule, e);
+  }
+}
+const sumDl = (c: { downloads: number }[]) => c.reduce((s, x) => s + x.downloads, 0);
+const levels = [
+  { level: "v0.2 engine (inject HEAD/RETURN/TAIL, ModifyReturnValue, accessors, invokers, duck interfaces, records)", candidates: stage1Candidates, cover: stage1Cover },
+  { level: "+ mixin config plugins", candidates: pluginCandidates, cover: pluginCover },
+  { level: "+ every mixin kind via call-site hooks (redirect, wrap*, modify*, overwrite)", candidates: allCandidates, cover: allCover },
+].map((l) => ({ level: l.level, mods: l.candidates.length, downloadsPct: pct(sumDl(l.candidates), totalDownloads), hooksForAll: l.cover.opened.length }));
 
 const at = (c: ReturnType<typeof cover>, hooks: number) => {
   let best = c.curve[0];
@@ -196,7 +221,10 @@ const summary = {
   ),
   injectorKinds: Object.fromEntries([...kindMods.entries()].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => [k, { mods: v.size, injectors: kindCount[k] }])),
   topTargets: [...targetMods.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 40).map(([t, s]) => ({ target: t, mods: s.size })),
+  roadmap: levels,
+  remainingBlockers: Object.fromEntries([...remainingBlockers.entries()].sort((a, b) => b[1].mods - a[1].mods).map(([k, v]) => [k, { ...v, downloadsPct: pct(v.downloads, totalDownloads) }])),
   setCover: {
+    plugins: { candidates: pluginCandidates.length, hooksForAll: pluginCover.opened.length, milestones: milestones.map((h) => at(pluginCover, h)) },
     stage1: { candidates: stage1Candidates.length, hooksForAll: stage1Cover.opened.length, milestones: milestones.map((h) => at(stage1Cover, h)) },
     allKinds: { candidates: allCandidates.length, hooksForAll: allCover.opened.length, milestones: milestones.map((h) => at(allCover, h)) },
   },
@@ -241,6 +269,10 @@ md.push(`Scanned **${rows.length}** jars (${manifest.searched} search hits; skip
 md.push("Assumptions: Fabric API and every mod in this census count as available; no base build yet, so hook availability is what the set cover estimates.", "");
 md.push("## Verdicts", "", "| Verdict | Stage-1 engine | All mixin kinds |", "|---|---|---|");
 for (const v of ["WORKS", "WORKS_WITH_LIMITS", "NEEDS_CATALOG_BUILD", "NOT_SUPPORTED"]) md.push(`| ${v} | ${verdicts1[v] ?? 0} | ${verdictsAll[v] ?? 0} |`);
+md.push("", "## Roadmap: mods that become live-capable at each engine level", "", "(Assuming enough hooks are compiled in; the next table shows how many.)", "", "| Engine level | Mods | % downloads | Hooks for all of them |", "|---|---|---|---|");
+for (const l of levels) md.push(`| ${l.level} | ${l.mods} | ${l.downloadsPct}% | ${l.hooksForAll} |`);
+md.push("", "## What still blocks mods at the last level", "", "| Rule | Mods blocked | Only blocker | % downloads |", "|---|---|---|---|");
+for (const [k, v] of Object.entries(summary.remainingBlockers)) md.push(`| ${k} | ${v.mods} | ${v.sole} | ${v.downloadsPct}% |`);
 md.push("", "## Set cover: hooks needed vs. mods unblocked", "", "| Hooks opened | Stage-1 mods | % downloads | All-kinds mods | % downloads |", "|---|---|---|---|---|");
 for (const h of milestones) {
   const a = at(stage1Cover, h), b = at(allCover, h);

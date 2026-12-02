@@ -47,16 +47,16 @@ export interface EngineCaps {
 
 /** Stage 1 of the mixin roadmap. */
 export const CAPS_STAGE1: EngineCaps = {
-  engineVersion: "0.1.0-stage1",
+  engineVersion: "0.2.0-stage1",
   injectors: new Set<InjectorKind>(["inject", "modifyReturnValue", "accessor", "invoker"]),
   injectPoints: new Set(["HEAD", "RETURN", "TAIL"]),
-  accessWideners: false,
-  addedFields: true, // via WeakMap side tables / ext slot
+  accessWideners: true, // C2: mod code reaches game members through the bridge, so access levels don't apply
+  addedFields: true, // side tables keyed by game object
   addedMethods: true,
-  addedInterfaces: false,
+  addedInterfaces: true, // "duck" interfaces: instanceof/casts/calls on game objects resolve to mixin methods
   mixinPlugins: false,
   languageAdapters: new Set(["default"]),
-  bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory"]),
+  bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods"]),
 };
 
 /** Optional: what exists in the base build (from the name map or hook table). Without it, target checks are skipped. */
@@ -211,15 +211,32 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     }
   }
 
-  if (mod.accessWidener && !env.caps.accessWideners) {
-    ctx.add({ rule: "ACCESS_WIDENER", severity: "catalog", message: "uses an access widener (not supported by the live engine yet)", where: { jar: J, entry: mod.accessWidener } });
+  if (mod.accessWidener) {
+    if (!env.caps.accessWideners) {
+      ctx.add({ rule: "ACCESS_WIDENER", severity: "catalog", message: "uses an access widener (not supported by the live engine yet)", where: { jar: J, entry: mod.accessWidener } });
+    } else if (jar.zip.has(mod.accessWidener)) {
+      const lines = (await jar.zip.readText(mod.accessWidener)).split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean);
+      const extendable = lines.filter((l) => /^(transitive-)?extendable\s/.test(l));
+      if (extendable.length) {
+        ctx.add({ rule: "ACCESS_WIDENER_EXTENDABLE", severity: "catalog", message: `access widener makes ${extendable.length} game class(es)/method(s) extendable; subclassing game classes isn't supported live`, where: { jar: J, entry: mod.accessWidener } });
+      } else {
+        ctx.add({ rule: "ACCESS_WIDENER", severity: "info", message: `access widener with ${lines.length - 1} entries: members are reached through the bridge`, where: { jar: J, entry: mod.accessWidener } });
+      }
+    }
   }
 
   for (const p of jar.problems) {
     ctx.add({ rule: "JAR_PROBLEM", severity: "limit", message: `${p.entry}: ${p.code}: ${p.message}`, where: { jar: J, entry: p.entry } });
   }
 
-  // --- resources
+  // --- resources the live runtime doesn't load yet
+  const iconish = (r: string) => /(^|\/)(icon|logo)[^/]*\.png$/i.test(r) || r === "pack.png";
+  const assets = jar.resources.filter((r) => r.startsWith("assets/") && !iconish(r));
+  const data = jar.resources.filter((r) => r.startsWith("data/"));
+  if (assets.length || data.length) {
+    const what = [assets.length ? `${assets.length} asset file(s) (textures, models, sounds, translations)` : "", data.length ? `${data.length} data file(s) (recipes, tags, worldgen, loot)` : ""].filter(Boolean).join(" and ");
+    ctx.add({ rule: "RESOURCES", severity: "limit", message: `${what} won't load yet; only code runs live`, where: { jar: J } });
+  }
   for (const r of jar.resources) {
     if (/\.(dll|so|dylib|jnilib)$/i.test(r)) {
       ctx.add({ rule: "NATIVE_RESOURCE", severity: "limit", message: `bundles a native library (${r})`, where: { jar: J, entry: r } });
@@ -240,6 +257,13 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
   }
 
   // --- classes
+  const ownClasses = new Set<string>();
+  const collect = (j: Jar) => {
+    for (const e of j.classEntries) ownClasses.add(e.slice(0, -6));
+    j.nested.forEach(collect);
+  };
+  collect(jar);
+  const hostMissing = new Map<string, number>();
   for (const entry of jar.classEntries) {
     let cf: ClassFile;
     try {
@@ -250,6 +274,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       continue;
     }
     checkApis(cf, J, ctx, env.caps);
+    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing);
     if (mixinEntries.has(entry)) {
       const mx = readMixin(cf);
       if (!mx) {
@@ -259,6 +284,16 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       ctx.mixinClasses++;
       checkMixin(mx, mod.id, J, env, ctx);
     }
+  }
+  if (hostMissing.size) {
+    const top = [...hostMissing.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([o]) => o.replace(/\//g, "."));
+    ctx.add({
+      rule: "HOST_SYMBOL_MISSING",
+      severity: "catalog",
+      message: `calls ${hostMissing.size} game or library class(es) this build doesn't expose (e.g. ${top.join(", ")})`,
+      where: { jar: J },
+      alternative: "Request this mod: the missing members are listed in the report.",
+    });
   }
   for (const e of mixinEntries) {
     if (!jar.zip.has(e)) ctx.add({ rule: "MIXIN_CLASS_MISSING", severity: "limit", message: `mixin class ${e} listed but not in jar`, where: { jar: J, entry: e } });
@@ -359,6 +394,19 @@ interface ApiRule {
   member?: (owner: string, name: string) => boolean;
   message: string;
   alternative?: string;
+}
+
+const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "["];
+
+/** Every game/library member a class references must exist in the base build's bridge (C2). */
+function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>): void {
+  for (const r of cf.cpMembers) {
+    if (own.has(r.owner) || NOT_HOST.some((p) => r.owner.startsWith(p))) continue;
+    const key = r.desc.startsWith("(") ? r.name + r.desc : `${r.name}:${r.desc}`;
+    if (base.classes.get(r.owner)?.has(key)) continue;
+    ctx.missing.add(`${r.owner}.${key}`);
+    missing.set(r.owner, (missing.get(r.owner) ?? 0) + 1);
+  }
 }
 
 const startsWithAny = (...p: string[]) => (c: string) => p.some((x) => c.startsWith(x));

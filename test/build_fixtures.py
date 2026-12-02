@@ -53,7 +53,7 @@ def main() -> None:
         stubs = tmp / "stubs"
         javac(SRC / "stubs", stubs)
         jars: dict[str, bytes] = {}
-        for mod in ["good", "advanced", "evil", "hud", "cancel", "loop", "throwing", "flood", "escape"]:
+        for mod in ["good", "advanced", "evil", "hud", "cancel", "loop", "throwing", "flood", "escape", "duck"]:
             classes = tmp / mod
             javac(SRC / mod, classes, stubs)
             entries = collect([classes, SRC / mod])

@@ -85,3 +85,10 @@ test("zip: archive-wide uncompressed limit", async () => {
     (err: unknown) => err instanceof FormatError && (err.code === "ARCHIVE_TOO_LARGE" || err.code === "ENTRY_TOO_LARGE"),
   );
 });
+
+test("fabric.mod.json with raw control characters inside strings (as shipped by real mods)", () => {
+  const m = parseFabricModJson('{"schemaVersion":1,"id":"etf","version":"1","description":"line one\nline two\ttabbed","name":"q\\"uote"}');
+  assert.equal(m.id, "etf");
+  assert.equal(m.name, 'q"uote');
+  assert.throws(() => parseFabricModJson('{"id":"x","version":"1"} // trailing'), { code: "BAD_JSON" });
+});

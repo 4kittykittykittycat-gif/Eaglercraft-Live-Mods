@@ -79,6 +79,7 @@ public class Conformance {
   static String t40() { Map<String, Integer> m = new HashMap<>(); m.put("a", 1); m.put("b", 2); m.put("a", 3); return m.get("a") + "," + m.get("zz") + "," + m.getOrDefault("q", 9) + "," + m.containsKey("b") + "," + m.size() + "," + m.computeIfAbsent("k", k -> k.length() + 40); }
   static String t41() { List<Integer> l = new ArrayList<>(); l.add(3); l.add(1); final int[] acc = {0}; l.forEach(x -> acc[0] += x); try { List.of(1).add(2); return "no"; } catch (UnsupportedOperationException e) { return acc[0] + ",UOE"; } }
   // ---- misc
+  static String t43() { Point a = new Point(1, 2.5, "p"); Point b = new Point(1, 2.5, "p"); Point c = new Point(-7, Double.NaN, null); Pair<String> q = new Pair<>("k", 3L, true, 'z', 1.5f); return a + "|" + a.equals(b) + "|" + a.equals(c) + "|" + c.equals(new Point(-7, Double.NaN, null)) + "|" + a.hashCode() + "|" + c + "|" + c.hashCode() + "|" + a.x() + a.name() + "|" + q + "|" + q.hashCode() + "|" + a.equals("x"); }
   static String t42() { Object o = null; String s = "v=" + o; boolean b = (o == null) ? true : false; long big = 1L << 40; float f = big; double avg = (1 + 2 + 4) / 3.0; return s + "," + b + "," + f + "," + avg + "," + (5 & 3 | 8) + "," + ("ab" + 'c' == null) + "," + Integer.toHexString(-1) + "," + Character.isDigit('7') + Character.toUpperCase('q'); }
 }
 
@@ -125,6 +126,10 @@ class Lazy {
   static final String VALUE;
   static { Conformance.ORDER.append("L"); VALUE = "lazy"; }
 }
+
+record Point(int x, double y, String name) {}
+
+record Pair<T>(T key, long n, boolean flag, char c, float f) {}
 
 enum Color {
   RED("f00"), GREEN("0f0") { @Override String fancy() { return "!green!"; } }, BLUE("00f");
