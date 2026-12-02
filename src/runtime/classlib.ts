@@ -111,6 +111,10 @@ export interface VM {
   identityHash(o: object): number;
   /** A java.util.List of these values (for library code returning lists). */
   newList(items: unknown[]): unknown;
+  /** instanceof (mod classes, built-ins, game objects). */
+  isInstance?(v: unknown, cls: string): boolean;
+  /** A mod class's shape, or null for classes that aren't the mod's own. */
+  classInfo?(cls: string): { superName: string | null; interfaces: string[]; isInterface: boolean; isEnum: boolean; values: unknown[] | null } | null;
   /** Virtual mod storage (config folder etc.; see vfs.ts), shared by the mods of one runtime. */
   vfs?: import("./vfs.ts").Vfs;
   /** Fabric API / Loader services for this mod (see fabric.ts); absent outside a ModRuntime. */
@@ -1210,6 +1214,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     if (key === "getName()Ljava/lang/String;") r = dotted(self.name);
     else if (key === "getSimpleName()Ljava/lang/String;") r = self.name.slice(self.name.lastIndexOf("/") + 1).replace(/^.*\$/, "");
     else if (key === "desiredAssertionStatus()Z") r = 0;
+    else r = classRefMethod(self, key, args, vm);
   } else if (self instanceof JArray && key === "clone()Ljava/lang/Object;") {
     vm.alloc(self.length * 8);
     const d = self.data;
@@ -1549,4 +1554,69 @@ function javaSplit(s: string, regex: string, limit: number, vm: VM): string[] {
   if (limit === 0) while (out.length > 1 && out[out.length - 1] === "") out.pop();
   if (limit === 0 && out.length === 1 && out[0] === "" && s !== "") return [""];
   return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// java.lang.Class basics (no reflection on members: that stays blocked)
+
+const PRIMS = new Set(["int", "long", "short", "byte", "char", "boolean", "float", "double", "void"]);
+const JDK_INTERFACES = new Set(["java/lang/Runnable", "java/lang/Comparable", "java/lang/Iterable", "java/lang/CharSequence", "java/lang/AutoCloseable", "java/lang/Appendable", "java/lang/Cloneable", "java/io/Closeable", "java/io/Serializable", "java/util/Collection", "java/util/List", "java/util/Set", "java/util/Map", "java/util/Map$Entry", "java/util/Queue", "java/util/Deque", "java/util/Iterator", "java/util/ListIterator", "java/util/Comparator", "java/util/SortedMap", "java/util/SortedSet", "java/util/NavigableMap", "java/util/NavigableSet", "java/util/RandomAccess"]);
+const isJdkInterface = (n: string) => JDK_INTERFACES.has(n) || n.startsWith("java/util/function/");
+function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknown {
+  const info = () => vm.classInfo?.(c.name) ?? null;
+  switch (key) {
+    case "getCanonicalName()Ljava/lang/String;":
+    case "getTypeName()Ljava/lang/String;":
+      return c.name.startsWith("[") ? `${dotted(c.name.replace(/^\[+L?|;$/g, ""))}${"[]".repeat(c.name.match(/^\[+/)![0].length)}` : dotted(c.name).replace(key.startsWith("getCanonical") ? /\$/g : /(?!)/, ".");
+    case "isArray()Z":
+      return c.name.startsWith("[") ? 1 : 0;
+    case "isPrimitive()Z":
+      return PRIMS.has(c.name) ? 1 : 0;
+    case "isInterface()Z":
+      return info()?.isInterface || isJdkInterface(c.name) ? 1 : 0;
+    case "isEnum()Z":
+      return info()?.isEnum ? 1 : 0;
+    case "isRecord()Z":
+      return info()?.superName === "java/lang/Record" ? 1 : 0;
+    case "getEnumConstants()[Ljava/lang/Object;": {
+      const v = info()?.values;
+      return v ? new JArray(`[L${c.name};`, [...v]) : null;
+    }
+    case "isInstance(Ljava/lang/Object;)Z":
+      return vm.isInstance?.(a[0], c.name) ? 1 : 0;
+    case "cast(Ljava/lang/Object;)Ljava/lang/Object;":
+      if (a[0] !== null && !vm.isInstance?.(a[0], c.name)) vm.throwJava("java/lang/ClassCastException", `Cannot cast to ${dotted(c.name)}`);
+      return a[0];
+    case "isAssignableFrom(Ljava/lang/Class;)Z": {
+      const o = a[0] as JClassRef;
+      if (o.name === c.name || c.name === "java/lang/Object") return 1;
+      const seen = new Set<string>();
+      const q = [o.name];
+      while (q.length) {
+        const n = q.shift()!;
+        if (n === c.name) return 1;
+        if (seen.has(n)) continue;
+        seen.add(n);
+        const i = vm.classInfo?.(n);
+        if (i) q.push(...i.interfaces, ...(i.superName ? [i.superName] : []));
+        else if (builtinSubclassOf(n, c.name) || BOX_SUPERS[n]?.includes(c.name) || (KIND_TYPES.string[0] === n && KIND_TYPES.string.includes(c.name))) return 1;
+      }
+      return 0;
+    }
+    case "getComponentType()Ljava/lang/Class;":
+      return c.name.startsWith("[") ? new JClassRef(c.name.slice(1).replace(/^L(.*);$/, "$1")) : null;
+    case "getSuperclass()Ljava/lang/Class;": {
+      const sn = info()?.superName ?? BUILTIN_SUPER[c.name] ?? null;
+      return sn ? new JClassRef(sn) : null;
+    }
+    case "getPackageName()Ljava/lang/String;":
+      return dotted(c.name.slice(0, Math.max(0, c.name.lastIndexOf("/"))));
+    case "hashCode()I":
+      return stringHash(c.name);
+    case "equals(Ljava/lang/Object;)Z":
+      return a[0] instanceof JClassRef && a[0].name === c.name ? 1 : 0;
+    case "toString()Ljava/lang/String;":
+      return `${info()?.isInterface || isJdkInterface(c.name) ? "interface" : "class"} ${dotted(c.name)}`;
+  }
+  return NO;
 }

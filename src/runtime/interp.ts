@@ -329,6 +329,19 @@ export class Interp implements lib.VM {
     }
     return h;
   }
+  classInfo(cls: string): { superName: string | null; interfaces: string[]; isInterface: boolean; isEnum: boolean; values: unknown[] | null } | null {
+    const rc = this.classes.get(cls);
+    if (!rc || !rc.cf) return null;
+    const isEnum = rc.superName === "java/lang/Enum";
+    let values: unknown[] | null = null;
+    if (isEnum) {
+      this.ensureInit(rc);
+      const v = rc.statics.get("$VALUES");
+      if (v instanceof JArray) values = [...(v.data as unknown[])];
+    }
+    return { superName: rc.superName, interfaces: rc.interfaces, isInterface: rc.isInterface, isEnum, values };
+  }
+
   enumValueOf(cls: string, name: string): unknown {
     const rc = this.classes.get(cls);
     if (!rc) throw new HostError("UNSUPPORTED", `Enum.valueOf on non-mod class ${cls}`);

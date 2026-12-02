@@ -212,6 +212,12 @@ public class Conformance {
   }
   // ---- iterators and maps
   static String t54() { return Maps.run(); }
+  static String t55() {
+    return Arrays.toString(Color.class.getEnumConstants()) + "," + Color.class.isEnum() + "," + List.class.isInterface() + "," + CharSequence.class.isInstance("x")
+        + "," + Object.class.isAssignableFrom(String.class) + "," + Number.class.isAssignableFrom(Integer.class) + "," + String[].class.isArray()
+        + "," + String[].class.getComponentType().getName() + "," + Map.Entry.class.getCanonicalName() + "," + Color.class.getSuperclass().getName()
+        + "," + Point.class.isRecord() + "," + Color.class.cast(Color.RED) + "," + Color.class.isInstance(Color.GREEN) + "," + Runnable.class.isAssignableFrom(Color.class);
+  }
   static String t53() {
     List<Integer> xs = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6));
     for (Iterator<Integer> it = xs.iterator(); it.hasNext();) if (it.next() % 2 == 0) it.remove();
