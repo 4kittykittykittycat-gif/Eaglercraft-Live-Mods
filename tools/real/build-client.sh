@@ -25,4 +25,9 @@ java -jar "$kit/eaglercraft-26.2-java-cli.jar" build-standalone "${ARGS[@]}" --r
   --standalone-output "$html" --build-timeout-seconds 7200 --npm-timeout-seconds 1800
 echo "== outputs ($(date -u +%T))"
 ls -la "$html" "$proj/target_teavm_wasm_gc/build/web" 2>/dev/null | head -30
-[ -f "$hooked/report.txt" ] && { echo "== hookgen report"; cat "$hooked/report.txt"; } || { echo "FATAL: the hook step never ran (no $hooked/report.txt): the build did not go through ~/.gradle/init.d"; exit 1; }
+cls=$(find "$proj/game/build" -type d -path '*classes/java/main' | head -1)
+if [ -f "$cls/modlab/gen/Hooks.class" ] && javap -p -cp "$cls" net.minecraft.client.Minecraft 2>/dev/null | grep -q 'tick\$vanilla'; then
+  echo "== hooks present in the built game classes ($cls)"
+else
+  echo "FATAL: the built game classes are not hooked (the builder recompiled without our init script)"; exit 1
+fi
