@@ -60,6 +60,24 @@ export class JCallbackInfo {
   ) {}
 }
 
+/** MixinExtras Operation<R>: `call(Object...)` runs the wrapped call (or the next wrapper). */
+export class JOperation {
+  constructor(
+    readonly fn: (args: unknown[]) => unknown,
+    readonly types: string[], // descriptors of what call() takes, in order
+    readonly ret: string,
+  ) {}
+}
+/** Mixin Args for @ModifyArgs: typed, mutable view of a call's arguments. */
+export class JArgs {
+  constructor(
+    public values: unknown[],
+    readonly types: string[],
+  ) {}
+}
+export const ARGS = "org/spongepowered/asm/mixin/injection/invoke/arg/Args";
+export const isOperationClass = (c: string): boolean => c.startsWith("com/llamalad7/mixinextras/") && c.endsWith("/Operation");
+
 export const CI = "org/spongepowered/asm/mixin/injection/callback/CallbackInfo";
 export const CIR = "org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable";
 
@@ -157,6 +175,8 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JPrintStream) return KIND_TYPES.stream.includes(cls);
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
   if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
+  if (v instanceof JOperation) return isOperationClass(cls);
+  if (v instanceof JArgs) return cls === ARGS;
   return undefined;
 }
 
@@ -1021,6 +1041,25 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
   else if (self instanceof JList) r = listMethod(self, key, args, vm);
   else if (self instanceof JMap) r = mapMethod(self, key, args, vm);
   else if (self instanceof JCallbackInfo) r = ciMethod(self, key, args, vm);
+  else if (self instanceof JOperation && key === "call([Ljava/lang/Object;)Ljava/lang/Object;") {
+    const given = args[0] === null ? [] : ((args[0] as JArray).data as unknown[]);
+    if (given.length !== self.types.length) throw new HostError("MIXIN", `Operation.call expected ${self.types.length} argument(s), got ${given.length}`);
+    const r2 = self.fn(given.map((v, i) => (self.types[i].length === 1 ? unbox(self.types[i], v, vm) : v)));
+    r = self.ret === "V" ? null : self.ret.length === 1 ? box(self.ret, r2) : r2;
+  } else if (self instanceof JArgs) {
+    const i = args[0] as number;
+    const check = () => {
+      if (i < 0 || i >= self.values.length) vm.throwJava("java/lang/ArrayIndexOutOfBoundsException", `Index ${i} out of bounds for length ${self.values.length}`);
+    };
+    if (key === "get(I)Ljava/lang/Object;") {
+      check();
+      r = self.types[i].length === 1 ? box(self.types[i], self.values[i]) : self.values[i];
+    } else if (key === "set(ILjava/lang/Object;)V") {
+      check();
+      self.values[i] = self.types[i].length === 1 ? unbox(self.types[i], args[1], vm) : args[1];
+      r = undefined;
+    } else if (key === "size()I") r = self.values.length;
+  }
   else if (self instanceof JIterator) {
     if (key === "hasNext()Z") r = self.i < self.items.length ? 1 : 0;
     else if (key === "next()Ljava/lang/Object;") {

@@ -84,6 +84,18 @@ Two files: a hand/census-maintained **declaration** (input to the build) and a g
 
 Hooks are chosen by greedy set cover over census rows: repeatedly open the hook that unblocks the most not-yet-working mods. Change them in batches, because each change is a full rebuild.
 
+### Hook positions (implemented in `src/runtime/hooktable.ts`, v0.3)
+
+| `at` | Site in the game | Extra fields | Serves |
+|---|---|---|---|
+| `HEAD` / `RETURN` / `TAIL` | method entry / each return / last return | `cancellable`, `modifyReturn` | `@Inject`, `@ModifyReturnValue` |
+| `INVOKE` | one call inside the method; the site hands JS the receiver, arguments and the enclosing method's arguments, and the game exports an "original" function that performs the real call | `target` ("Lowner;name(desc)ret"), `ordinal`, `targetStatic`, `cancellable` | `@Redirect`, `@WrapOperation`, `@ModifyArg`, `@ModifyArgs`, `@ModifyExpressionValue`, `@WrapWithCondition`, `@ModifyReceiver`, `@Inject` at INVOKE (shift BEFORE/AFTER) |
+| `CONSTANT` | one constant load | `constant` ({int/float/double/long/string}), `ordinal` | `@ModifyConstant` |
+| `ARG` | one parameter at method entry | `param` (0-based, excluding `this`) | `@ModifyVariable` at HEAD |
+| `METHOD` | whole method; the game exports the original body | — | `@WrapMethod`, `@Overwrite` |
+
+`matchHooks()` is the single matcher used by both the scanner (`NO_HOOK`) and the runtime binder. Selectors without a descriptor must resolve to one method; `@At` ordinals and `@Constant` values must match the hook's.
+
 ### Generated table: `hooktable.json` (output)
 
 ```jsonc

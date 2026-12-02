@@ -1,0 +1,10 @@
+import { readFileSync } from "node:fs";
+import { JsToyGame } from "./wasm-hooks/game.ts";
+import { runScenario } from "./wasm-hooks/scenario.ts";
+const table = JSON.parse(readFileSync("spikes/wasm-hooks/hooktable.json", "utf8"));
+const names = ["good","hud","duck","constant","expr","arg","redirect","wrap","args","condition","invoke","method","overwrite","badwrap","redirect2","cancel","loop","throwing","flood","escape","advanced","evil"];
+const jars = Object.fromEntries(names.map(n => [n, new Uint8Array(readFileSync(`test/fixtures/jars/${n}.jar`))]));
+const r = await runScenario(new JsToyGame(), table, jars);
+for (const c of r.checks) if (!c.ok) console.log("FAIL", c.name, "--", c.detail);
+console.log(r.ok, r.checks.filter(c=>c.ok).length, "/", r.checks.length);
+for (const m of r.mods) if (m.errors.length && !["loopmod","throwmod","floodmod","escapemod","badwrapmod"].includes(m.id)) console.log(m.id, m.errors);

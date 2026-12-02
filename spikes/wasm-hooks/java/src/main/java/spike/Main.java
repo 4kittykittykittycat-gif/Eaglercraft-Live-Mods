@@ -57,6 +57,32 @@ public final class Main {
         return mc.ticks;
     }
 
+    @JSExport
+    public static void title(int x) {
+        GUI.renderTitle(GFX, x);
+    }
+
+    @JSExport
+    public static String version() {
+        return Minecraft.getInstance().getLaunchedVersion();
+    }
+
+    // ---- originals behind INVOKE / METHOD hooks
+    @JSExport
+    public static void Hook4_original(int recv, String s, int x, int y, int color) {
+        GFX.drawString(s, x, y, color);
+    }
+
+    @JSExport
+    public static String Hook6_original(int recv) {
+        return Minecraft.getInstance().getLaunchedVersion();
+    }
+
+    @JSExport
+    public static String Hook8_original(int self) {
+        return Minecraft.getInstance().getLaunchedVersionOriginal();
+    }
+
     // ---- bridge: what mod code may call
     @JSExport
     public static void GuiGraphics_drawString(int self, String s, int x, int y, int color) {
@@ -86,6 +112,16 @@ public final class Main {
     @JSExport
     public static void Minecraft_set_fps(int self, int value) {
         Minecraft.getInstance().fps = value;
+    }
+
+    @JSExport
+    public static String Minecraft_getLaunchedVersion(int self) {
+        return Minecraft.getInstance().getLaunchedVersion();
+    }
+
+    @JSExport
+    public static void Gui_renderTitle(int self, int g, int x) {
+        GUI.renderTitle(GFX, x);
     }
 
     @JSExport

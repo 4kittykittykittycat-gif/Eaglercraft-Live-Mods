@@ -28,6 +28,16 @@ public class Minecraft {
         ticks++;
     }
 
+    /** METHOD hook 8: the whole method can be wrapped or overwritten. */
+    public String getLaunchedVersion() {
+        if (Hooks.ON[8]) return Hooks.fireMethodString(8, handle);
+        return getLaunchedVersionOriginal();
+    }
+
+    public String getLaunchedVersionOriginal() {
+        return "26.2";
+    }
+
     /** Same work as tick() without a hook site, for measuring hook cost. */
     public void tickNoHook() {
         ticks++;

@@ -147,3 +147,19 @@ test("every rule id in src/scan.ts is documented in specs/scan-rules.md", async 
   const shorthand = spec.replace(/`MIXIN_ADDS_FIELDS` \/ `_METHODS` \/ `_INTERFACES`/, "`MIXIN_ADDS_FIELDS` `MIXIN_ADDS_METHODS` `MIXIN_ADDS_INTERFACES`");
   for (const id of ids) assert.ok(shorthand.includes(`\`${id}\``), `${id} missing from scan-rules.md`);
 });
+
+test("CAPS_LIVE: every kind scans clean when its hook exists, and needs a hook (NO_HOOK) when it doesn't", async () => {
+  const { CAPS_LIVE } = await import("../src/scan.ts");
+  const { baseIndexOf } = await import("../src/runtime/hooktable.ts");
+  const { readFileSync } = await import("node:fs");
+  const table = JSON.parse(readFileSync(new URL("../spikes/wasm-hooks/hooktable.json", import.meta.url), "utf8"));
+  const env = { ...ENV, caps: CAPS_LIVE, base: baseIndexOf(table), hooks: table.hooks };
+  for (const n of ["constant", "expr", "arg", "redirect", "wrap", "args", "condition", "invoke", "method", "overwrite"]) {
+    const r = await scan(n, env);
+    assert.equal(r.verdict, "WORKS", `${n}: ${JSON.stringify(r.findings)}`);
+  }
+  // advanced: @Redirect/@ModifyConstant/@Overwrite are supported kinds now, but this build has no hooks where it needs them
+  const adv = await scan("advanced", env);
+  assert.ok(!rules(adv).has("MIXIN_KIND"));
+  assert.ok(adv.findings.filter((f) => f.rule === "NO_HOOK").length >= 3, JSON.stringify(adv.findings));
+});

@@ -10,7 +10,7 @@
  */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { scanBytes, CAPS_STAGE1, type EngineCaps, type VerdictReport } from "../../src/scan.ts";
+import { scanBytes, CAPS_STAGE1, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../../src/scan.ts";
 
 const [jarDir = "census-jars", out = "census-out"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -29,13 +29,14 @@ const files = new Set(readdirSync(jarDir).filter((f) => f.endsWith(".jar")));
 const mods = manifest.mods.filter((m) => m.file && files.has(m.file));
 
 /** Engine roadmap levels, cumulative. Each one re-scans every jar to measure what it unlocks. */
-const CAPS_PLUGINS: EngineCaps = { ...CAPS_STAGE1, engineVersion: "census-plugins", mixinPlugins: true };
+const CAPS_PLUGINS: EngineCaps = { ...CAPS_LIVE, engineVersion: "census-plugins", mixinPlugins: true };
 /** A future engine that implements every mixin kind via call-site hooks (C2 end state). */
 const CAPS_ALL_KINDS: EngineCaps = {
   ...CAPS_PLUGINS,
   engineVersion: "census-all-kinds",
   injectors: new Set([...CAPS_STAGE1.injectors, "redirect", "modifyArg", "modifyArgs", "modifyVariable", "modifyConstant", "overwrite", "modifyExpressionValue", "modifyReceiver", "wrapWithCondition", "wrapOperation", "wrapMethod", "mixinExtrasOther"]),
   injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW", "CONSTANT", "LOAD", "STORE", "JUMP", "INVOKE_STRING"]),
+  kindPoints: undefined,
 };
 
 // Pass 1: learn which mod ids the census itself provides (so inter-mod dependencies count as satisfiable).
@@ -52,6 +53,7 @@ for (const r of pass1.values()) if (r.mod) provided.set(r.mod.id, r.mod.version)
 interface Row {
   m: ManifestMod;
   stage1: VerdictReport;
+  live: VerdictReport;
   plugins: VerdictReport;
   all: VerdictReport;
   needsFabricApi: boolean;
@@ -60,9 +62,10 @@ const rows: Row[] = [];
 for (const m of mods) {
   const bytes = new Uint8Array(readFileSync(join(jarDir, m.file!)));
   const stage1 = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_STAGE1 });
+  const live = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_LIVE });
   const plugins = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_PLUGINS });
   const all = await scanBytes(bytes, m.file!, { minecraftVersion: manifest.version, providedMods: provided, caps: CAPS_ALL_KINDS });
-  rows.push({ m, stage1, plugins, all, needsFabricApi: false });
+  rows.push({ m, stage1, live, plugins, all, needsFabricApi: false });
 }
 // Fabric API dependency: scan once more without it, only to count.
 for (const row of rows) {
@@ -168,9 +171,15 @@ const isCandidate = (r: VerdictReport, kindsImplemented: boolean) =>
 const candidatesFor = (pick: (r: Row) => VerdictReport, allKinds: boolean) =>
   rows.filter((r) => isCandidate(pick(r), allKinds)).map((r) => ({ slug: r.m.slug, downloads: r.m.downloads, keys: hookKeys(pick(r), allKinds ? () => true : stage1Kinds) }));
 const stage1Candidates = candidatesFor((r) => r.stage1, false);
-const pluginCandidates = candidatesFor((r) => r.plugins, false);
+const liveCandidates = rows
+  .filter((r) => isCandidate(r.live, false))
+  .map((r) => ({ slug: r.m.slug, downloads: r.m.downloads, keys: hookKeys(r.live, () => true) }));
+const pluginCandidates = rows
+  .filter((r) => isCandidate(r.plugins, false))
+  .map((r) => ({ slug: r.m.slug, downloads: r.m.downloads, keys: hookKeys(r.plugins, () => true) }));
 const allCandidates = candidatesFor((r) => r.all, true);
 const stage1Cover = cover(stage1Candidates);
+const liveCover = cover(liveCandidates);
 const pluginCover = cover(pluginCandidates);
 const allCover = cover(allCandidates);
 
@@ -188,9 +197,10 @@ for (const r of rows) {
 }
 const sumDl = (c: { downloads: number }[]) => c.reduce((s, x) => s + x.downloads, 0);
 const levels = [
-  { level: "v0.2 engine (inject HEAD/RETURN/TAIL, ModifyReturnValue, accessors, invokers, duck interfaces, records)", candidates: stage1Candidates, cover: stage1Cover },
+  { level: "v0.2: @Inject HEAD/RETURN/TAIL, @ModifyReturnValue, accessors, invokers, duck interfaces, records", candidates: stage1Candidates, cover: stage1Cover },
+  { level: "v0.3 (now): + call sites (@WrapOperation, @Redirect, @ModifyArg(s), @ModifyExpressionValue, @WrapWithCondition, @Inject at INVOKE), @ModifyConstant, @ModifyVariable at HEAD, @WrapMethod, @Overwrite", candidates: liveCandidates, cover: liveCover },
   { level: "+ mixin config plugins", candidates: pluginCandidates, cover: pluginCover },
-  { level: "+ every mixin kind via call-site hooks (redirect, wrap*, modify*, overwrite)", candidates: allCandidates, cover: allCover },
+  { level: "+ every remaining @At (FIELD, NEW, STORE/LOAD locals, ...)", candidates: allCandidates, cover: allCover },
 ].map((l) => ({ level: l.level, mods: l.candidates.length, downloadsPct: pct(sumDl(l.candidates), totalDownloads), hooksForAll: l.cover.opened.length }));
 
 const at = (c: ReturnType<typeof cover>, hooks: number) => {
@@ -224,6 +234,7 @@ const summary = {
   roadmap: levels,
   remainingBlockers: Object.fromEntries([...remainingBlockers.entries()].sort((a, b) => b[1].mods - a[1].mods).map(([k, v]) => [k, { ...v, downloadsPct: pct(v.downloads, totalDownloads) }])),
   setCover: {
+    live: { candidates: liveCandidates.length, hooksForAll: liveCover.opened.length, milestones: milestones.map((h) => at(liveCover, h)) },
     plugins: { candidates: pluginCandidates.length, hooksForAll: pluginCover.opened.length, milestones: milestones.map((h) => at(pluginCover, h)) },
     stage1: { candidates: stage1Candidates.length, hooksForAll: stage1Cover.opened.length, milestones: milestones.map((h) => at(stage1Cover, h)) },
     allKinds: { candidates: allCandidates.length, hooksForAll: allCover.opened.length, milestones: milestones.map((h) => at(allCover, h)) },
@@ -231,13 +242,14 @@ const summary = {
   scanTimeMs: { total: rows.reduce((s, r) => s + r.stage1.timingMs, 0), max: Math.max(0, ...rows.map((r) => r.stage1.timingMs)) },
 };
 writeFileSync(join(out, "summary.json"), JSON.stringify(summary, null, 2));
-writeFileSync(join(out, "setcover.json"), JSON.stringify({ stage1: stage1Cover, allKinds: allCover }, null, 2));
+writeFileSync(join(out, "setcover.json"), JSON.stringify({ stage1: stage1Cover, live: liveCover, plugins: pluginCover, allKinds: allCover }, null, 2));
 writeFileSync(
   join(out, "hooks.candidate.json"),
   JSON.stringify(
     {
       note: "Greedy order from the census. Method names only: resolve descriptors against the real base build before generating hook sites.",
       stage1: stage1Cover.opened.map((k, i) => ({ order: i, key: k })),
+      live: liveCover.opened.map((k, i) => ({ order: i, key: k })),
       allKinds: allCover.opened.map((k, i) => ({ order: i, key: k })),
     },
     null,
@@ -267,18 +279,19 @@ const md: string[] = [];
 md.push(`# Census: top client-side Fabric mods for Minecraft ${manifest.version}`, "");
 md.push(`Scanned **${rows.length}** jars (${manifest.searched} search hits; skipped: ${JSON.stringify(summary.skipped)}). ${summary.withMixins} use mixins; ${summary.needsFabricApi} require Fabric API.`, "");
 md.push("Assumptions: Fabric API and every mod in this census count as available; no base build yet, so hook availability is what the set cover estimates.", "");
-md.push("## Verdicts", "", "| Verdict | Stage-1 engine | All mixin kinds |", "|---|---|---|");
-for (const v of ["WORKS", "WORKS_WITH_LIMITS", "NEEDS_CATALOG_BUILD", "NOT_SUPPORTED"]) md.push(`| ${v} | ${verdicts1[v] ?? 0} | ${verdictsAll[v] ?? 0} |`);
+const verdictsLive = countBy(rows, (r) => r.live.verdict);
+md.push("## Verdicts (no hook table: assumes every needed hook exists)", "", "| Verdict | v0.2 | v0.3 (now) | All mixin kinds |", "|---|---|---|---|");
+for (const v of ["WORKS", "WORKS_WITH_LIMITS", "NEEDS_CATALOG_BUILD", "NOT_SUPPORTED"]) md.push(`| ${v} | ${verdicts1[v] ?? 0} | ${verdictsLive[v] ?? 0} | ${verdictsAll[v] ?? 0} |`);
 md.push("", "## Roadmap: mods that become live-capable at each engine level", "", "(Assuming enough hooks are compiled in; the next table shows how many.)", "", "| Engine level | Mods | % downloads | Hooks for all of them |", "|---|---|---|---|");
 for (const l of levels) md.push(`| ${l.level} | ${l.mods} | ${l.downloadsPct}% | ${l.hooksForAll} |`);
 md.push("", "## What still blocks mods at the last level", "", "| Rule | Mods blocked | Only blocker | % downloads |", "|---|---|---|---|");
 for (const [k, v] of Object.entries(summary.remainingBlockers)) md.push(`| ${k} | ${v.mods} | ${v.sole} | ${v.downloadsPct}% |`);
-md.push("", "## Set cover: hooks needed vs. mods unblocked", "", "| Hooks opened | Stage-1 mods | % downloads | All-kinds mods | % downloads |", "|---|---|---|---|---|");
+md.push("", "## Set cover: hooks needed vs. mods unblocked", "", "| Hooks opened | v0.3 mods | % downloads | All-kinds mods | % downloads |", "|---|---|---|---|---|");
 for (const h of milestones) {
-  const a = at(stage1Cover, h), b = at(allCover, h);
+  const a = at(liveCover, h), b = at(allCover, h);
   md.push(`| ${h} | ${a.mods} | ${a.downloadsPct}% | ${b.mods} | ${b.downloadsPct}% |`);
 }
-md.push("", `Stage-1 candidates: ${stage1Candidates.length} (need ${stage1Cover.opened.length} hooks for all). All-kinds candidates: ${allCandidates.length} (need ${allCover.opened.length} hooks for all).`);
+md.push("", `v0.3 candidates: ${liveCandidates.length} (need ${liveCover.opened.length} hooks for all). All-kinds candidates: ${allCandidates.length} (need ${allCover.opened.length} hooks for all).`);
 md.push("", "## Rules hit (stage-1 engine)", "", "| Rule | Severity | Mods | % downloads |", "|---|---|---|---|");
 for (const [k, v] of Object.entries(summary.rules)) md.push(`| ${k} | ${v.severity} | ${v.mods} | ${v.downloadsPct}% |`);
 md.push("", "## Mixin kinds", "", "| Kind | Mods | Injectors |", "|---|---|---|");

@@ -1,0 +1,3 @@
+{ "schemaVersion": 1, "id": "invokemod", "version": "1.0.0", "environment": "client",
+  "mixins": [ { "config": "invokemod.mixins.json", "environment": "client" } ],
+  "depends": { "minecraft": "~26.2" } }

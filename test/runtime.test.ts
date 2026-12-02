@@ -12,7 +12,7 @@ import { baseIndexOf } from "../src/runtime/hooktable.ts";
 import { ENV, fixture } from "./helpers.ts";
 
 const table = JSON.parse(readFileSync(fileURLToPath(new URL("../spikes/wasm-hooks/hooktable.json", import.meta.url)), "utf8")) as HookTable;
-const names = ["good", "hud", "duck", "cancel", "loop", "throwing", "flood", "escape", "advanced", "evil"];
+const names = ["good", "hud", "duck", "constant", "expr", "arg", "redirect", "wrap", "args", "condition", "invoke", "method", "overwrite", "badwrap", "redirect2", "cancel", "loop", "throwing", "flood", "escape", "advanced", "evil"];
 const jars = Object.fromEntries(names.map((n) => [n, fixture(n)]));
 
 test("end-to-end scenario on the JS toy game: real jars, live, no rebuild", async () => {
@@ -34,7 +34,7 @@ function setup(opts: Partial<ConstructorParameters<typeof ModRuntime>[0]> = {}) 
     onHooksChanged: (a) => table.hooks.forEach((h) => game.setHook(h.id, a.has(h.id))),
     ...opts,
   });
-  game.attach(hookGlue(runtime, table, refs));
+  game.attach(hookGlue(runtime, table, refs, game.originals));
   return { game, runtime };
 }
 

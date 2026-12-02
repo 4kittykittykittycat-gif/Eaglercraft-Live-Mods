@@ -4,7 +4,7 @@ Live Fabric mods for a browser Minecraft 26.2 client: drop in a `.jar`, no rebui
 
 Every jar gets a verdict first (WORKS / WORKS_WITH_LIMITS / NEEDS_CATALOG_BUILD / NOT_SUPPORTED, with reasons) **without running anything from it**. Jars that can run live are loaded into a sandboxed bytecode interpreter and bound to hook points compiled into the game (the C2 design: Wasm base + hooks). Bad mods are struck and disabled while the game keeps running.
 
-Status: **engine v0, proven end to end on a TeaVM 0.17 Wasm-GC toy game.** Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
+Status: **engine v0.3, proven end to end on a TeaVM 0.17 Wasm-GC toy game, with every common mixin kind live.** Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
 
 ## What's here
 
@@ -30,7 +30,7 @@ test/                    node:test suites; fixture jars compiled with javac from
 Node 22+. `npm install` once.
 
 ```
-npm test                       # 44 tests: parser, scanner, interpreter vs real JVM, live runtime scenario
+npm test                       # 45 tests: parser, scanner, interpreter vs real JVM, live runtime scenario (55 checks)
 npm run typecheck
 npm run scan -- ./jars ./out   # verdicts for a folder of jars
 npm run fixtures               # rebuild test jars + JVM reference output (needs a JDK 21)
@@ -48,7 +48,7 @@ The Wasm spike and the census run in GitHub Actions and publish their results to
 ## Key results so far
 
 - Interpreter output matches OpenJDK 21 on 43 conformance methods (overflow, float formatting, exceptions, enums, lambdas, records, ...).
-- On TeaVM Wasm-GC: an unused hook site costs ~0.06 ns per call; an active hook costs ~480 ns to cross into JS. Real jars bind, cancel, change return values, use accessors/invokers and added interfaces, and hostile jars (endless loop, memory flood, reflection, uncaught exception) are disabled after 3 strikes without stopping the game.
+- On TeaVM Wasm-GC: an unused hook site costs ~0.06 ns per call; an active hook costs ~480 ns to cross into JS. Real jars bind and run with `@Inject`, `@WrapOperation`, `@Redirect`, `@ModifyArg(s)`, `@ModifyVariable`, `@ModifyExpressionValue`, `@WrapWithCondition`, `@ModifyConstant`, `@WrapMethod`, `@Overwrite`, accessors/invokers and added interfaces, and hostile jars (endless loop, memory flood, reflection, uncaught exception) are disabled after 3 strikes without stopping the game.
 - Census of 200 real mods: see the `census-results` branch (`README.md` there). The honest headline: most real mods need features beyond `@Inject`, so the roadmap is driven by that data.
 
 ## Rules

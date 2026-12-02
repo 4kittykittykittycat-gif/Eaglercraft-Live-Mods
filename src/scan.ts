@@ -8,7 +8,7 @@ import { clientMixins, mixinClassEntry, openJar, DEFAULT_JAR_LIMITS, type Jar, t
 import { censusRecords, readMixin, type CensusRecord, type InjectorKind, type MixinClass } from "./mixin.ts";
 import { satisfies } from "./version.ts";
 import { sha256Hex } from "./sha256.ts";
-import { matchHooks, hookPositionFor, type HookDecl } from "./runtime/hooktable.ts";
+import { atsOf, matchHooks, hookPositionFor, type HookDecl } from "./runtime/hooktable.ts";
 
 export type Verdict = "WORKS" | "WORKS_WITH_LIMITS" | "NEEDS_CATALOG_BUILD" | "NOT_SUPPORTED";
 export type Severity = "info" | "limit" | "catalog" | "unsupported";
@@ -35,6 +35,8 @@ export interface EngineCaps {
   injectors: ReadonlySet<InjectorKind>;
   /** @At values allowed for "inject". */
   injectPoints: ReadonlySet<string>;
+  /** @At values allowed for other kinds (absent = any). */
+  kindPoints?: Readonly<Partial<Record<InjectorKind, ReadonlySet<string>>>>;
   accessWideners: boolean;
   addedFields: boolean;
   addedMethods: boolean;
@@ -57,6 +59,46 @@ export const CAPS_STAGE1: EngineCaps = {
   mixinPlugins: false,
   languageAdapters: new Set(["default"]),
   bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods"]),
+};
+
+const INVOKE_ONLY = new Set(["INVOKE"]);
+
+/**
+ * What the live engine (C2) can do now: every injector that maps to a hook position
+ * (HEAD/RETURN/TAIL, call sites, constants, HEAD arguments, whole methods).
+ */
+export const CAPS_LIVE: EngineCaps = {
+  ...CAPS_STAGE1,
+  engineVersion: "0.3.0-live",
+  injectors: new Set<InjectorKind>([
+    "inject",
+    "modifyReturnValue",
+    "accessor",
+    "invoker",
+    "redirect",
+    "wrapOperation",
+    "modifyArg",
+    "modifyArgs",
+    "modifyExpressionValue",
+    "wrapWithCondition",
+    "modifyReceiver",
+    "modifyConstant",
+    "modifyVariable",
+    "wrapMethod",
+    "overwrite",
+  ]),
+  injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE"]),
+  kindPoints: {
+    modifyReturnValue: new Set(["RETURN"]),
+    redirect: INVOKE_ONLY,
+    wrapOperation: INVOKE_ONLY,
+    modifyArg: INVOKE_ONLY,
+    modifyArgs: INVOKE_ONLY,
+    modifyExpressionValue: INVOKE_ONLY,
+    wrapWithCondition: INVOKE_ONLY,
+    modifyReceiver: INVOKE_ONLY,
+    modifyVariable: new Set(["HEAD"]),
+  },
 };
 
 /** Optional: what exists in the base build (from the name map or hook table). Without it, target checks are skipped. */
@@ -333,21 +375,25 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
       ctx.add({ rule: "MIXIN_KIND", severity: "catalog", message: `uses @${inj.annotation}, not supported live yet`, where: { ...where, member } });
       continue;
     }
-    if (inj.kind === "inject") {
+    const allowed = inj.kind === "inject" ? caps.injectPoints : caps.kindPoints?.[inj.kind];
+    let pointOk = true;
+    if (allowed) {
       for (const at of inj.at) {
-        if (!caps.injectPoints.has(at.value)) {
-          ctx.add({ rule: "INJECT_POINT", severity: "catalog", message: `@Inject at ${at.value} is not supported live yet`, where: { ...where, member } });
+        if (!allowed.has(at.value)) {
+          pointOk = false;
+          ctx.add({ rule: "INJECT_POINT", severity: "catalog", message: `@${inj.annotation} at ${at.value} is not supported live yet`, where: { ...where, member } });
         }
       }
     }
-    if (env.hooks && (inj.kind === "inject" || inj.kind === "modifyReturnValue")) {
+    if (env.hooks && pointOk && inj.kind !== "accessor" && inj.kind !== "invoker") {
       for (const t of mx.targets) {
         for (const sel of inj.methods) {
-          for (const at of inj.at) {
-            if (!hookPositionFor(inj.kind, at.value)) continue; // already reported by INJECT_POINT / MIXIN_KIND
-            if (matchHooks(env.hooks, t, sel, inj.kind, at.value).length === 0) {
-              ctx.add({ rule: "NO_HOOK", severity: "catalog", message: `no hook for ${t}.${sel.raw} at ${at.value} in this build`, where: { ...where, member } });
-              ctx.missing.add(`hook:${t}.${sel.raw}@${at.value}`);
+          for (const at of atsOf(inj)) {
+            if (!hookPositionFor(inj.kind, at)) continue;
+            if (matchHooks(env.hooks, t, sel, inj, at).length === 0) {
+              const pos = at ? `${at.value}${at.target ? ` ${at.target.raw}` : ""}` : inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD";
+              ctx.add({ rule: "NO_HOOK", severity: "catalog", message: `no hook for ${t}.${sel.raw} at ${pos} in this build`, where: { ...where, member } });
+              ctx.missing.add(`hook:${t}.${sel.raw}@${pos}`);
             }
           }
         }

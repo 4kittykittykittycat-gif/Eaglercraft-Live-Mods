@@ -42,7 +42,7 @@ export async function runScenario(game: GameApi, table: HookTable, jars: Record<
       for (const h of table.hooks) game.setHook(h.id, active.has(h.id));
     },
   });
-  game.attach(hookGlue(runtime, table, refs));
+  game.attach(hookGlue(runtime, table, refs, game.originals));
 
   let rendered = 0;
   const frames = (n: number) => {
@@ -130,7 +130,71 @@ export async function runScenario(game: GameApi, table: HookTable, jars: Record<
   const evil = await add("evil");
   check("native/exec mod rejected as NOT_SUPPORTED", evil.status === "rejected" && evil.verdict === "NOT_SUPPORTED", evil.reason);
 
-  // 7. Hook cost.
+  // 7. Every other mixin kind, through call-site / constant / argument / whole-method hooks on Gui.renderTitle.
+  const titleDraws = (x: number) => {
+    game.drainDraws();
+    game.title(x);
+    return game.drainDraws().join(" | ");
+  };
+  check("title baseline (no mods on it)", titleDraws(5) === "Minecraft 26.2@5,2#aaaaaa" && game.version() === "26.2", `${titleDraws(5)} / ${game.version()}`);
+  const kindMods: Record<string, string> = {
+    constant: "constmod",
+    expr: "exprmod",
+    arg: "argmod",
+    redirect: "redirmod",
+    wrap: "wrapmod",
+    args: "argsmod",
+    condition: "condmod",
+    invoke: "invokemod",
+    method: "methodmod",
+    overwrite: "overmod",
+    badwrap: "badwrapmod",
+  };
+  for (const jar of Object.keys(kindMods)) {
+    const info = await add(jar);
+    check(`${info.id} verdict and binding`, info.status === "active" && (info.verdict === "WORKS" || info.verdict === "WORKS_WITH_LIMITS"), `${info.verdict}/${info.status}: ${info.reason}`);
+  }
+  const second = await add("redirect2");
+  check("a second @Redirect on the same call is rejected as a conflict", second.status === "rejected" && /conflicts with redirmod/.test(second.reason), second.reason);
+  const only = (...ids: string[]) => {
+    for (const id of Object.values(kindMods)) runtime.setEnabled(id, ids.includes(id));
+  };
+  const expect = (name: string, got: string, want: string) => check(name, got === want, `got "${got}" want "${want}"`);
+  only("constmod");
+  expect("@ModifyConstant changes a constant", titleDraws(5), "Minecraft 26.2@5,2#ffaa00");
+  only("exprmod");
+  expect("@ModifyExpressionValue changes a call's result", titleDraws(5), "Minecraft 26.2-live@5,2#aaaaaa");
+  only("argmod");
+  expect("@ModifyVariable (HEAD arg) and @ModifyArg change arguments", titleDraws(5), "Minecraft 26.2@15,2#55ff55");
+  only("redirmod");
+  expect("@Redirect replaces a call (and captures enclosing args)", titleDraws(5), "Minecraft R5@5,2#aaaaaa");
+  only("wrapmod");
+  expect("@WrapOperation calls the original twice with new args", titleDraws(5), "Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa");
+  only("argsmod");
+  expect("@ModifyArgs edits several arguments", titleDraws(5), "args:Minecraft 26.2/4@5,7#aaaaaa");
+  only("condmod");
+  expect("@WrapWithCondition lets the call through", titleDraws(5), "Minecraft 26.2@5,2#aaaaaa");
+  expect("@WrapWithCondition skips the call", titleDraws(150), "");
+  only("invokemod");
+  expect("@Inject before/after a call", titleDraws(5), "Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff");
+  expect("cancellable @Inject at a call returns from the method", titleDraws(7), "");
+  only("methodmod");
+  expect("@WrapMethod wraps a whole method", game.version(), "[26.2]");
+  expect("@WrapMethod applies to calls from game code", titleDraws(5), "Minecraft [26.2]@5,2#aaaaaa");
+  only("overmod");
+  expect("@Overwrite replaces a method", game.version(), "26.2-ow");
+  only("methodmod", "overmod");
+  expect("@WrapMethod wraps an @Overwrite", game.version(), "[26.2-ow]");
+  only("badwrapmod");
+  const fallback = [titleDraws(5), titleDraws(5), titleDraws(5)];
+  const bad = byId("badwrapmod");
+  check("a crashing @WrapOperation fails open to the vanilla call, then is disabled", fallback.every((d) => d === "Minecraft 26.2@5,2#aaaaaa") && bad?.status === "disabled" && bad.strikes === 3, `${fallback.join(" / ")} | ${bad?.status} strikes=${bad?.strikes}`);
+  only("argmod", "redirmod", "exprmod", "wrapmod", "constmod");
+  expect("five mods compose on one method (arg -> redirect -> expression -> constant -> modifyArg -> wrap)", titleDraws(5), "Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55");
+  only();
+  expect("all off: vanilla again", titleDraws(5) + " / " + game.version(), "Minecraft 26.2@5,2#aaaaaa / 26.2");
+
+  // 8. Hook cost.
   let bench: ScenarioReport["bench"];
   if (opts.bench && game.bench) {
     const n = 2_000_000;
