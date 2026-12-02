@@ -60,18 +60,7 @@ PY
 else echo "(no sources yet)" >> "$out/ui-compile.txt"; fi
 
 echo "== real mods from Modrinth (fabric, 26.2)" | tee "$out/mods.txt"
-for slug in ${MODS:-}; do
-  v=$(curl -fsSL "https://api.modrinth.com/v2/project/$slug/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D" | python3 -c '
-import json,sys
-vs=json.load(sys.stdin)
-if not vs: sys.exit(0)
-f=next((f for f in vs[0]["files"] if f.get("primary")), vs[0]["files"][0])
-print(vs[0]["version_number"], f["url"], f["hashes"]["sha512"], f["filename"])' 2>/dev/null)
-  [ -z "$v" ] && { echo "$slug: no fabric 26.2 version" | tee -a "$out/mods.txt"; continue; }
-  read -r ver url sha fn <<<"$v"
-  curl -fsSL -o "work/apimods/$slug.jar" "$url" && echo "$sha  work/apimods/$slug.jar" | sha512sum -c --status \
-    && echo "$slug $ver ($fn) sha512 OK" | tee -a "$out/mods.txt" || { echo "$slug: download/hash failed"; rm -f "work/apimods/$slug.jar"; }
-done
+[ -n "${MODS:-}" ] && python3 -I tools/real/modrinth-fetch.py work/apimods $MODS | tee -a "$out/mods.txt"
 npx tsx tools/mod-refs.ts work/apimods --json "$out/mod-refs.json" > "$out/mod-refs.txt" 2>&1; tail -n +1 "$out/mod-refs.txt" | grep -E "^===|^game:|^depends" 
 
 echo "== preview: hook list + bridge for these mods, through the real hook step, on the official classes" | tee "$out/preview.txt"
