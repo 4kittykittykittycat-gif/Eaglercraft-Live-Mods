@@ -12,7 +12,7 @@ classes=$(cd "$1" && pwd); decl=$2; out=$3; jso=${4:-}; libs=${5:-}
 here=$(cd "$(dirname "$0")/../.." && pwd)
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 if [ -f "$classes/.modlab-hooked" ]; then echo "hook-classes: $classes is already hooked, skipping"; exit 0; fi
-(cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place)
+(cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place --no-js-exports)
 touch "$classes/.modlab-hooked"
 if [ -z "$jso" ]; then
   rm -rf "$out/jso-stubs" && javac -nowarn -d "$out/jso-stubs" $(find "$here/tools/real/jso-stubs" -name '*.java')

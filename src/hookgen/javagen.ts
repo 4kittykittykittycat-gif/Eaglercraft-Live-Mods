@@ -112,7 +112,10 @@ export interface GenEntry {
   methods: { name: string; desc: string }[];
 }
 
-export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCount: number, backend: "teavm" | "jvm", entry?: GenEntry): Map<string, string> {
+export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCount: number, backend: "teavm" | "jvm", entry?: GenEntry, jsExports = true): Map<string, string> {
+  // Real clients have their own TeaVM main class; there the page reaches the game only through the
+  // self-installed functions, so @JSExport (main-class only) is left out.
+  const exportBackend = jsExports ? backend : "plain";
   const natives: Native[] = [];
   const hooks: string[] = [];
   const exports: string[] = [];
@@ -120,11 +123,11 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   const installs: { name: string; ret: string; params: string[] }[] = [];
   const exportFn = (b: string, name: string, ret: string, params: string[], expr: string) => {
     installs.push({ name, ret: ret === "V" ? "void" : rawType(ret), params: params.map((p) => p.slice(0, p.lastIndexOf(" "))) });
-    return exportFnRaw(b, name, ret, params, expr);
+    return exportFnRaw(b === backend ? exportBackend : b, name, ret, params, expr);
   };
   const setterFn = (b: string, name: string, desc: string, target: string) => {
     installs.push({ name, ret: "void", params: ["int", rawType(desc)] });
-    return setterFnRaw(b, name, desc, target);
+    return setterFnRaw(b === backend ? exportBackend : b, name, desc, target);
   };
   const J = (s: string) => s;
 
@@ -287,7 +290,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     if (em.name === "main" || em.name === "<clinit>") continue;
     const sig = parseMethodDesc(em.desc);
     if ([...sig.params, sig.ret].some((d) => isObj(d))) continue; // only primitives and strings cross
-    exports.push(...exportFnRaw(backend, em.name, sig.ret, sig.params.map((p, i) => `${rawType(p)} a${i}`), `${entryJ}.${em.name}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+    exports.push(...exportFnRaw(exportBackend, em.name, sig.ret, sig.params.map((p, i) => `${rawType(p)} a${i}`), `${entryJ}.${em.name}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
   }
 
   const out = new Map<string, string>();

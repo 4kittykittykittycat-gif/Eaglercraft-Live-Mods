@@ -30,6 +30,8 @@ export interface GenOptions {
   backend: "teavm" | "jvm";
   /** Hand-written class (internal name) whose public static methods are re-exported from Exports. */
   entry?: string;
+  /** Emit TeaVM @JSExport on Exports (only valid when Exports is TeaVM's main class). Default true. */
+  jsExports?: boolean;
 }
 
 export interface BridgeJson {
@@ -192,7 +194,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       methods: e.methods.filter((m) => (m.access & (ACC_PUBLIC | ACC_STATIC)) === (ACC_PUBLIC | ACC_STATIC)).map((m) => ({ name: e.memberName(m), desc: e.memberDesc(m) })),
     };
   }
-  return { classes, sources: generateJava(methods, bridgeList, maxId + 1, opts.backend, entry), table, bridge, report };
+  return { classes, sources: generateJava(methods, bridgeList, maxId + 1, opts.backend, entry, opts.jsExports ?? true), table, bridge, report };
 }
 
 // ---------------------------------------------------------------------------------------------

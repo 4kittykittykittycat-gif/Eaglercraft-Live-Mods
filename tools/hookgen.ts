@@ -28,6 +28,7 @@ const out = arg("out");
 const backend = arg("backend", "teavm") as "teavm" | "jvm";
 const entry = arg("entry", "") || undefined;
 const inPlace = process.argv.includes("--in-place");
+const jsExports = !process.argv.includes("--no-js-exports");
 
 const input = new Map<string, Uint8Array>();
 const walk = (d: string) => {
@@ -39,7 +40,7 @@ const walk = (d: string) => {
 };
 walk(classesDir);
 
-const r = generateHooks(input, decl, { backend, entry });
+const r = generateHooks(input, decl, { backend, entry, jsExports });
 const write = (p: string, data: string | Uint8Array) => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(p, data);
