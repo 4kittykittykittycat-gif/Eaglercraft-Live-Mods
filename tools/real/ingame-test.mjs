@@ -151,6 +151,17 @@ try {
       await page.mouse.click(640, 613).catch(() => {});
       drew = await waitLog(/\[hello-title\] drew on the title screen/, 20000);
     }
+    // Then Eaglercraft may ask about the auto-generated username: "Continue Anyway" (middle button).
+    if (!drew) {
+      await thumb("not-title-3");
+      await page.mouse.click(640, 570).catch(() => {});
+      drew = await waitLog(/\[hello-title\] drew on the title screen/, 20000);
+    }
+    if (!drew) {
+      await thumb("not-title-4");
+      await page.keyboard.press("Escape").catch(() => {});
+      drew = await waitLog(/\[hello-title\] drew on the title screen/, 15000);
+    }
     check("title mod runs inside TitleScreen.extractRenderState", drew, lines.filter((l) => l.includes("hello-title")).slice(-5).join("\n"));
     // Proof on screen: the same corner with the mod switched off and back on, live.
     await page.waitForTimeout(2000);
