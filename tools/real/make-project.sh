@@ -9,18 +9,13 @@ setup="$in/Eaglercraft-26.2-u1-Setup.jar"; client=$(cd "$in" && pwd)/client-26.2
 mkdir -p "$kit"; kit=$(cd "$kit" && pwd); mkdir -p "$(dirname "$proj")"; proj=$(cd "$(dirname "$proj")" && pwd)/$(basename "$proj")
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Djava.awt.headless=true"
 
-echo "== Setup jar: headless install attempts"
-for args in "--install-dir $kit" "--headless --install-dir $kit"; do
-  echo "-- java -jar Setup.jar $args"
-  timeout 900 java -jar "$setup" $args 2>&1 | tail -15
-  [ -n "$(find "$kit" -name '*cli*.jar' -print -quit)" ] && { echo "installed via: $args"; break; }
-done
-if [ -z "$(find "$kit" -name '*cli*.jar' -print -quit)" ]; then
-  echo "-- falling back to unzip of the Setup jar (and nested kit archives)"
-  unzip -q -o "$setup" -d "$kit/setup"
-  find "$kit/setup" -type f \( -name '*.zip' -o -name '*.jar' \) | while read -r z; do echo "   nested: ${z#$kit/} ($(stat -c %s "$z") bytes)"; done
+if [ -f "$setup" ] && echo "57bfcacdf24310d48f462a9a508fe2a59acad8487a8de34bb40963c46183c1bd  $setup" | sha256sum -c --status; then
+  echo "== pinned Setup jar: official headless install"
+  timeout 900 java -jar "$setup" --install-dir "$kit" 2>&1 | tail -15
+else
+  echo "== no pinned Setup jar: kit from source + verified data files"
+  bash "$(dirname "$0")/kit-from-source.sh" "$in/Eaglercraft-26.2-u1-Setup.data-only.jar" "$kit" || exit 1
 fi
-
 echo "== installed kit"; (cd "$kit" && find . -maxdepth 2 | sort | head -60)
 cli=$(find "$kit" -name 'eaglercraft-26.2-java-cli.jar' -print -quit); [ -z "$cli" ] && cli=$(find "$kit" -name '*cli*.jar' -print -quit)
 echo "== CLI: ${cli:-none found}"

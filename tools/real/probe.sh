@@ -3,7 +3,7 @@
 # Output is listings and short excerpts only (no kit or Minecraft source is published).
 set -uo pipefail
 in=${1:-work/inputs}
-setup="$in/Eaglercraft-26.2-u1-Setup.jar"
+setup="$in/Eaglercraft-26.2-u1-Setup.jar"; [ -f "$setup" ] || setup="$in/Eaglercraft-26.2-u1-Setup.data-only.jar"
 w=work/probe; rm -rf "$w"; mkdir -p "$w/setup"
 unzip -q -o "$setup" -d "$w/setup"
 
@@ -18,15 +18,8 @@ for a in $(find "$w/setup" -type f \( -name '*.zip' -o -name '*.jar' \) -size +2
   unzip -l "$a" 2>/dev/null | awk 'NR>3 {print $4}' | awk -F/ 'NF<=3' | grep -v '/$' | head -40
 done
 
-echo; echo "== Main class help"
-main=$(grep -i '^Main-Class' "$w/setup/META-INF/MANIFEST.MF" | cut -d' ' -f2 | tr -d '\r')
-echo "main: $main"
-timeout 60 java -Djava.awt.headless=true -jar "$setup" --help 2>&1 | head -60
-for cli in $(find "$w/setup" -name '*cli*.jar' -o -name '*patcher*.jar' | head -4); do
-  echo; echo "== $(basename "$cli") --help"
-  timeout 60 java -Djava.awt.headless=true -jar "$cli" --help 2>&1 | head -120
-done
-
+echo; echo "== Nested zip hashes (inspection only; nothing in the kit is executed here)"
+find "$w/setup" -type f -name '*.zip' -exec sha256sum {} \; | sed "s#$w/setup/##"
 echo; echo "== Skeleton Gradle layout"
 for z in $(find "$w/setup" -iname '*skeleton*' -type f); do
   d="$w/skel/$(basename "$z")"; mkdir -p "$d"; unzip -q -o "$z" -d "$d" 2>/dev/null || continue

@@ -37,8 +37,17 @@ if ! verify_setup "$SETUP" 2>/dev/null; then
     fi
     echo "setup: rejected ($url)"
   done
+  if [ "$ok" != 1 ]; then
+    # No pinned copy exists any more. Keep the CDN's current upload as DATA ONLY: nothing in it is
+    # executed. tools/real/kit-from-source.sh takes the patch bundle / skeleton / overlay out of it with
+    # unzip and accepts them only if they match their own pinned SHA-256s; the patcher itself is built
+    # from source at the pinned commit.
+    DATA="$out/Eaglercraft-26.2-u1-Setup.data-only.jar"
+    curl -fsSL --retry 3 -o "$DATA" "${SETUP_URLS[0]}" && unzip -tq "$DATA" >/dev/null 2>&1 \
+      || { rm -f "$DATA"; echo "FATAL: no usable copy of the Setup jar"; exit 1; }
+    echo "setup: no pinned copy; saved the CDN upload as data only: $(stat -c %s "$DATA") bytes, sha256 $(sha256sum "$DATA" | cut -d' ' -f1)"
+  fi
   rm -f "$SETUP.part"
-  [ "$ok" = 1 ] || { echo "FATAL: no copy of the Setup jar matched the pinned SHA-256"; exit 1; }
 fi
 
 CLIENT="$out/client-26.2.jar"
