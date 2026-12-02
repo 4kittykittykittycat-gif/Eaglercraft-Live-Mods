@@ -1,0 +1,70 @@
+name: census
+# Downloads the top client-side Fabric mods for Minecraft 26.2 from Modrinth, scans them with the
+# verdict engine, and computes the hook set-cover curve. Publishes reports (never the jars) to the
+# `census-results` branch.
+on:
+  push:
+    paths:
+      - "tools/census/**"
+      - "src/scan.ts"
+      - "src/mixin.ts"
+      - "src/jar.ts"
+      - "src/classfile.ts"
+      - ".github/workflows/census.yml"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "How many mods to download"
+        default: "200"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: census
+  cancel-in-progress: true
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+
+      - name: Download mods from Modrinth
+        id: fetch
+        shell: bash
+        run: npx tsx tools/census/fetch.ts --version 26.2 --limit "${{ github.event.inputs.limit || '200' }}" --out census-jars 2>&1 | tee fetch.log
+
+      - name: Scan and compute the hook set cover
+        id: analyze
+        shell: bash
+        run: npx tsx tools/census/analyze.ts census-jars census-out 2>&1 | tee analyze.log
+
+      - name: Publish results to the census-results branch
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p publish
+          cp -f census-out/* publish/ 2>/dev/null || true
+          cp -f census-jars/manifest.json publish/ 2>/dev/null || true
+          tail -n 300 fetch.log > publish/fetch.log 2>/dev/null || true
+          tail -n 300 analyze.log > publish/analyze.log 2>/dev/null || true
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "fetch: ${{ steps.fetch.outcome }}"
+            echo "analyze: ${{ steps.analyze.outcome }}"
+          } > publish/STATUS.txt
+          cd publish
+          git init -q
+          git checkout -q -b census-results
+          git add -A
+          git -c user.name="census-ci" -c user.email="census-ci@users.noreply.github.com" commit -q -m "census results for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" census-results
