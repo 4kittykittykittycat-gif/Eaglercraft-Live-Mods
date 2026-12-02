@@ -68,3 +68,16 @@ print(vs[0]["version_number"], f["url"], f["hashes"]["sha512"], f["filename"])' 
     && echo "$slug $ver ($fn) sha512 OK" | tee -a "$out/mods.txt" || { echo "$slug: download/hash failed"; rm -f "work/apimods/$slug.jar"; }
 done
 npx tsx tools/mod-refs.ts work/apimods --json "$out/mod-refs.json" > "$out/mod-refs.txt" 2>&1; tail -n +1 "$out/mod-refs.txt" | grep -E "^===|^game:|^depends" 
+
+echo "== preview: hook list + bridge for these mods, through the real hook step, on the official classes" | tee "$out/preview.txt"
+if [ -s "$out/mod-refs.json" ]; then
+  npx tsx tools/real/decl-from-refs.ts tools/real/hooks.decl.json "$out/mod-refs.json" "$out/hooks.mods.decl.json" >> "$out/preview.txt" 2>&1
+  rm -rf work/allclasses && mkdir -p work/allclasses && (cd work/allclasses && unzip -q -o "$OLDPWD/$jar" '*.class')
+  libs=$(ls work/libs/*.jar 2>/dev/null | tr '\n' ':')
+  bash tools/real/hook-classes.sh work/allclasses "$out/hooks.mods.decl.json" work/full-out "" "$libs" >> "$out/preview.txt" 2>&1 && echo "PREVIEW OK" | tee -a "$out/preview.txt" || echo "PREVIEW FAILED" | tee -a "$out/preview.txt"
+  grep -cE "^hooked " work/full-out/report.txt | sed 's/^/hooked methods: /' >> "$out/preview.txt"
+  grep -cE "^skipped " work/full-out/report.txt | sed 's/^/skipped entries: /' >> "$out/preview.txt"
+  python3 -c "import json;b=json.load(open('work/full-out/bridge.json'));print('bridge methods:',len(b['methods']),'fields:',len(b['fields']))" >> "$out/preview.txt"
+  cp work/full-out/report.txt "$out/preview-report.txt" 2>/dev/null || true
+  tail -5 "$out/preview.txt"
+fi
