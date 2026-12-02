@@ -78,6 +78,7 @@ Hookgen limits (v1):
 |---|---|
 | `src/runtime/interp.ts` | JVM bytecode interpreter (v0 back-end). Budgets per call: instructions (250k), call depth (200), allocation (32 MiB), array length. Engine errors (`HostError`) can't be caught by mod code. |
 | `src/runtime/classlib.ts` | The only Java library mod code can use: strings (with Java regex `replaceAll`/`split`/`matches`), boxing, Math, StringBuilder, ArrayList/HashMap, Optional, exceptions, enums, lambdas, `System.out`. Reflection, threads, processes, sockets and `System.exit` are blocked (`SECURITY`); files go to the mod storage. |
+| `src/runtime/jutil.ts` | More of java.util/java.lang, chosen from what real mods call: streams and collectors (eager), HashSet/LinkedHashSet/TreeSet, TreeMap order, deques, Collections/Arrays/Objects, Comparator factories (also default methods on mod lambdas, and mod classes implementing functional interfaces), Character and number helpers, `String.format`, regex `Pattern`/`Matcher`, UUID, charsets. `tools/mod-refs.ts` lists the java calls real mods make that the class library still lacks. |
 | `src/runtime/vfs.ts` | Mod storage: the files mods see (config folder), held by the page. |
 | `src/runtime/fabric.ts` | Fabric API / Fabric Loader, Live Mods edition. |
 | `src/runtime/runtime.ts` | `ModRuntime`: load, bind, fire, strikes (3 → disabled), per-frame time budget, safe mode, live enable/disable, entrypoints, `@Redirect`/`@Overwrite` conflict detection. Handler shapes are checked at load, so a bad handler is a rejection, not a mid-frame crash. |
@@ -87,7 +88,7 @@ Hookgen limits (v1):
 
 ## Verified
 
-- **Interpreter correctness:** 43 conformance methods (int/long overflow, float formatting, NaN rules, casts, string switch, exceptions + finally, inheritance and default methods, enums, lambdas and method refs, boxing caches, static init order, collections, records) produce output identical to OpenJDK 21. See `test/conformance.test.ts`.
+- **Interpreter correctness:** 54 conformance methods (t44–t54 cover streams, collectors, sets, deques, TreeMap, Collections/Arrays, regex, `String.format`, UUID, comparators) (int/long overflow, float formatting, NaN rules, casts, string switch, exceptions + finally, inheritance and default methods, enums, lambdas and method refs, boxing caches, static init order, collections, records) produce output identical to OpenJDK 21. See `test/conformance.test.ts`.
 - **End to end on TeaVM 0.17.0 Wasm-GC** (GitHub Actions, Node 22): every scenario check passes (55 as of v0.3) with real javac-compiled mod jars:
   - `@Inject` HEAD (cancellable) and TAIL, `@ModifyReturnValue`, `@Accessor` get, `@Invoker`, mixin-added fields, mixin statics, Fabric client entrypoint.
   - A mixin that makes the game's `Gui` implement a mod interface ("duck interface"), used via `instanceof` and a default method.
