@@ -492,6 +492,12 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         const tv = gsig?.startsWith("<") && !hasSameArityOverload(found.c, name, desc) ? (typeVarParams(gsig) ?? undefined) : undefined;
         bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv, ...(decl ? { decl } : {}) });
       } else {
+        // Instance fields of game classes lose `final` so mods can set them, as Mixin's @Mutable
+        // accessors do (run e37f941: Cloth Config replaces Button.onPress). Statics and library fields keep it.
+        if ((found.mem.access & ACC_FINAL) && !(found.mem.access & ACC_STATIC) && !isLib(d.name)) {
+          for (const x of d.fields) if (d.memberName(x) === name && d.memberDesc(x) === desc) x.access &= ~ACC_FINAL;
+          touched.add(d.name);
+        }
         const final = (found.mem.access & ACC_FINAL) !== 0;
         bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };
         bridgeList.push({ kind: "field", id, owner, name, desc, isStatic, final });

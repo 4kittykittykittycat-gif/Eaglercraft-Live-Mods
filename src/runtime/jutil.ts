@@ -796,7 +796,7 @@ const EMULATED_VIRTUAL: Record<string, string[]> = {
 EMULATED_VIRTUAL["java/util/Random"] = ["nextInt", "nextLong", "nextBoolean", "nextFloat", "nextDouble", "nextGaussian", "setSeed", "nextBytes"];
 EMULATED_VIRTUAL["java/util/concurrent/ThreadLocalRandom"] = EMULATED_VIRTUAL["java/util/Random"];
 EMULATED_VIRTUAL["java/util/Properties"] = ["getProperty", "setProperty", "stringPropertyNames", "load", "store", "get", "put", "containsKey", "remove", "keySet", "entrySet", "isEmpty", "size"];
-const EMULATED_CTORS = new Set(["java/util/Properties()V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
+const EMULATED_CTORS = new Set(["java/util/Properties()V", "java/util/Properties(Ljava/util/Properties;)V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
 export function utilProvides(owner: string, name: string, desc: string): boolean {
   if (`${owner}.${name}${desc}` in STATIC) return true;
   if (name === "<init>") return EMULATED_CTORS.has(`${owner}${desc}`);
@@ -958,10 +958,14 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
       return new JRandom(randomSeed());
     case "java/util/Random(J)V":
       return new JRandom(BigInt(args[0] as bigint));
-    case "java/util/Properties()V": {
+    case "java/util/Properties()V":
+    case "java/util/Properties(I)V":
+    case "java/util/Properties(Ljava/util/Properties;)V": {
       vm.alloc(32);
       const m = new JMap();
       PROPERTIES.add(m);
+      // Defaults: copied in (lookups then find them; Java keeps them separate, store() differs).
+      if (args[0] instanceof JMap) for (const [k, v] of mapEntries(args[0], vm)) vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, v]);
       return m;
     }
     case "java/util/EnumMap(Ljava/lang/Class;)V":
