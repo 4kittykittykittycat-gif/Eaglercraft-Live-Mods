@@ -1400,7 +1400,7 @@ export function getStatic(owner: string, name: string, vm?: VM): unknown {
     const r = jutil.utilGetStatic(owner, name);
     if (r !== jutil.NOT_UTIL) return r;
   }
-  if (owner.startsWith("java/nio/file/")) {
+  if (owner.startsWith("java/nio/file/") || owner === "java/io/File") {
     const r = vfs.vfsGetStatic(owner, name);
     if (r !== vfs.NOT_VFS) return r;
   }

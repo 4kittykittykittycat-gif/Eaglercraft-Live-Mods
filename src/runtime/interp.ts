@@ -1147,7 +1147,10 @@ export class Interp implements lib.VM {
               case 0xc0: { // checkcast
                 const c = cp.className(u2(pc + 1));
                 const v = st[st.length - 1];
-                if (v !== null && !this.isInstance(v, c)) this.throwJava("java/lang/ClassCastException", `class ${this.className(v)} cannot be cast to class ${dotted(c)}`);
+                // A game object's HostRef only knows its declared type, not its class: casts to other
+                // game types are let through (a wrong one fails safely where the game uses it).
+                const hostCast = v instanceof HostRef && !this.classes.has(c);
+                if (v !== null && !hostCast && !this.isInstance(v, c)) this.throwJava("java/lang/ClassCastException", `class ${this.className(v)} cannot be cast to class ${dotted(c)}`);
                 pc += 3;
                 break;
               }
