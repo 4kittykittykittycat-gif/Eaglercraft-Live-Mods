@@ -163,6 +163,7 @@ jobs:
           for f in inputs probe inspect project realmods hookgame mods ingame; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json report/hooked/ 2>/dev/null || true
+          cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true
           {
             echo "commit: $GITHUB_SHA"
             echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

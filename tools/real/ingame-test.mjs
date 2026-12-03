@@ -288,7 +288,8 @@ try {
   const cmd = await page.evaluate(() => {
     const ui = window.modlab.ui;
     const names = ui.commandNames ? ui.commandNames() : "";
-    const first = names.split(",").filter(Boolean)[0];
+    const list = names.split(",").filter(Boolean);
+    const first = list.includes("livemods") ? "livemods" : list[0];
     let handled = null;
     try {
       handled = first && ui.runCommand ? ui.runCommand(first) : null;
@@ -300,6 +301,22 @@ try {
   writeFileSync(join(outDir, "client-commands.json"), JSON.stringify(cmd, null, 2));
   console.log(`  client commands: ${JSON.stringify(cmd)}`);
   if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
+
+  // The feature test mod (tools/real/features-mod.ts): each beta feature logs "[features] ok <name>".
+  const feat = await page.evaluate(() => {
+    const m = window.modlab.runtime.list().find((x) => x.id === "livemods_features");
+    return m ? { status: m.status, strikes: m.strikes, hooks: m.hooks, reason: m.reason, errors: m.errors.map((e) => `${e.code} ${e.where}: ${e.message}`).slice(-5), log: m.log.filter((l) => l.startsWith("[features]")) } : null;
+  });
+  if (feat) {
+    const want = (feat.log.find((l) => l.startsWith("[features] expect ")) ?? "").slice(18).split(",").filter(Boolean);
+    const bonus = (feat.log.find((l) => l.startsWith("[features] bonus ")) ?? "").slice(17).split(",").filter(Boolean);
+    if (cmd.names && cmd.names.split(",").includes("livemods")) want.push("command-ran");
+    const done = new Set(feat.log.filter((l) => l.startsWith("[features] ok ")).map((l) => l.slice(14)));
+    const missing = want.filter((w) => !done.has(w));
+    writeFileSync(join(outDir, "features.json"), JSON.stringify({ ...feat, want, bonus, done: [...done], missing }, null, 2));
+    console.log(`  features: ${feat.status} strikes=${feat.strikes} done=[${[...done].join(",")}] missing=[${missing.join(",")}] bonus=[${bonus.filter((b) => done.has(b)).join(",")}]`);
+    check(`feature test mod: ${want.length - missing.length}/${want.length} beta features work live (${want.join(", ")})`, feat.status === "active" && feat.strikes === 0 && missing.length === 0, JSON.stringify({ missing, errors: feat.errors, reason: feat.reason }));
+  }
 
   const trail = [];
   let st = await state();

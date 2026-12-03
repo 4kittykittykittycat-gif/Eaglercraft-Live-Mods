@@ -81,6 +81,8 @@ echo "== real mods from Modrinth (fabric, 26.2)" | tee "$out/mods.txt"
 # The mods the real build compiles hooks for (tools/real/mods.txt), unless MODS names others.
 MODS=${MODS:-$(grep -vE '^\s*(#|$)' tools/real/mods.txt | tr '\n' ' ')}
 [ -n "${MODS:-}" ] && python3 -I tools/real/modrinth-fetch.py work/apimods $MODS | tee -a "$out/mods.txt"
+# Our feature test mod, generated against the official jar (tools/real/features-mod.ts).
+bash tools/real/features-mod.sh "$jar" work/apimods/livemods-features.jar "$out/features.txt" 2>&1 | tail -15 | tee -a "$out/mods.txt"
 npx tsx tools/mod-refs.ts work/apimods --json "$out/mod-refs.json" > "$out/mod-refs.txt" 2>&1; tail -n +1 "$out/mod-refs.txt" | grep -E "^===|^game:|^depends" 
 
 echo "== preview: hook list + bridge for these mods, through the real hook step, on the official classes" | tee "$out/preview.txt"

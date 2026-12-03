@@ -6,5 +6,9 @@ out=$1; base=$2; merged=$3
 mkdir -p "$out"
 # Each mod plus its required dependencies (SHA-512 checked; Fabric API is provided live).
 python3 -I tools/real/modrinth-fetch.py "$out" $(grep -vE '^\s*(#|$)' tools/real/mods.txt)
+# Our feature test mod, generated against the official jar: its hooks, peers and access widener go
+# into the build like a real mod's, and the in-game test loads it with the real mods.
+jar=${4:-work/inputs/client-26.2.jar}
+[ -f "$jar" ] && bash tools/real/features-mod.sh "$jar" "$out/livemods-features.jar" "$out/features.txt"
 npx tsx tools/mod-refs.ts "$out" --json "$out/mod-refs.json" | grep -E "^===|^game:"
 npx tsx tools/real/decl-from-refs.ts "$base" "$out/mod-refs.json" "$merged"
