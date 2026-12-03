@@ -129,6 +129,8 @@ export class GameThrow extends Error {
   constructor(
     readonly cls: string,
     readonly msg: string | null,
+    /** The game member that threw, for reports ("net.minecraft.client.gui.components.Button$Builder.build"). */
+    readonly where: string | null = null,
   ) {
     super(`${cls.replace(/\//g, ".")}${msg ? `: ${msg}` : ""}`);
   }

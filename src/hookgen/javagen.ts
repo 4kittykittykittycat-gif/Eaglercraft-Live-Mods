@@ -433,6 +433,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   // The last Java exception a bridge export saw: "class\nmessage" (the page turns it into a Java
   // exception mod code can catch), then forgotten.
   exports.push(`  static Throwable lastError;`, ``, `  static String lastErrorText() {`, `    Throwable t = lastError;`, `    lastError = null;`, `    if (t == null) return null;`, `    String m = t.getMessage();`, `    return t.getClass().getName() + (m != null ? "\\n" + m : "");`, `  }`, ``);
+  // (TeaVM's Wasm builds keep no stack traces: the page names the game member it called instead.)
   exports.push(...exportFn(backend, "lmLastError", "Ljava/lang/String;", [], "lastErrorText()"));
   const installed = [...installs];
   const entryJ = entry ? jtype(`L${entry.name};`) : null;

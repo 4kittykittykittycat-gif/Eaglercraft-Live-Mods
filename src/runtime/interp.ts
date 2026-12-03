@@ -1465,7 +1465,7 @@ export class Interp implements lib.VM {
     const o = new JObject(this.builtinClass(cls));
     o.fields.set("@message", known ? g.msg : g.message);
     const t = new JavaThrow(o);
-    t.trace.push(`(game) ${dotted(g.cls)}`);
+    t.trace.push(`(game) ${dotted(g.cls)}${g.where ? ` in ${g.where}` : ""}`);
     return t;
   }
 

@@ -135,7 +135,7 @@ export class PeerHost implements PeerBridge {
     let h: number;
     try {
       const raw = args.map((a, i) => unwrapValue(this.refs, a, params[i], vm));
-      h = Number(gameCall(this.refs, () => ctor(o, raw)));
+      h = Number(gameCall(this.refs, () => ctor(o, raw), `new ${dotted(spec.super)}${target instanceof JObject ? ` (for ${dotted(target.cls.name)})` : ""}`));
     } catch (err) {
       this.entries.delete(o);
       throw err;
@@ -240,7 +240,7 @@ export class PeerHost implements PeerBridge {
     const sig = parseMethodDesc(m.desc);
     const raw = args.map((a, j) => unwrapValue(this.refs, a, sig.params[j], vm));
     const sup = m.sup;
-    const r = gameCall(this.refs, () => sup(e.handle, raw));
+    const r = gameCall(this.refs, () => sup(e.handle, raw), `${dotted(e.spec.super)}.${name} (super)`);
     return sig.ret.length === 1 ? prim(sig.ret, r) : wrapValue(this.refs, sig.ret, r);
   }
 
