@@ -7,7 +7,7 @@ Every jar gets a verdict first (WORKS / WORKS_WITH_LIMITS / NEEDS_CATALOG_BUILD 
 Status (2026-12-03):
 
 - **Verified in the real game** (o_xer's Eaglercraft 26.2 kit, hook-generated and built in CI, headless Chromium): our test jars load live without a rebuild, run inside `Minecraft.tick` and draw on the title screen, and switch off and on live. The **built-in Mods menu** works: a Mods button on the title and pause screens, a mod list with details, and an Import Mods screen (Available / Enabled). Imported jars stay on the device (IndexedDB). See [`docs/RUNTIME.md`](docs/RUNTIME.md).
-- **Real Modrinth mods:** 10 of 11 tested now pass the same scan the browser applies (AppleSkin, Cloth Config, Nature's Compass, Searchables, AttributeFix, YOSBR, Prickle, Advancement Plaques, Durability Tooltip, a config library), mostly with stated limits. Running them in a world is the next in-game test; until it passes, treat "runs" as unverified.
+- **Real Modrinth mods** (run 2026-12-03, commit fb310ba): 10 of 11 pass the browser's scan, and **7 load and run their startup code live in the real game** (Cloth Config, Searchables, YOSBR, Prickle, AttributeFix after Prickle, the config library, Durability Tooltip after it). AppleSkin, Nature's Compass and Advancement Plaques still fail to load, and so does Iceberg (it hooks constructors). Mod assets (a lang file) load in the real game. Nothing has been checked inside a world yet.
 - Live runtime: Fabric API / Loader (Live Mods edition), mod storage for config files, library mods shared between mods, game libraries bridged, a larger Java class library (checked against OpenJDK 21), mod assets through a built-in resource pack.
 
 ## What's here
