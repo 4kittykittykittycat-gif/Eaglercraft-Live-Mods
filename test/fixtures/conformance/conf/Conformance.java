@@ -212,6 +212,20 @@ public class Conformance {
   }
   // ---- iterators and maps
   static String t54() { return Maps.run(); }
+  static String t57() throws Exception {
+    java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newSingleThreadExecutor();
+    java.util.concurrent.Future<Integer> f = ex.submit(() -> 6 * 7);
+    java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+    ex.execute(n::incrementAndGet);
+    ex.shutdown();
+    String cf = java.util.concurrent.CompletableFuture.supplyAsync(() -> "a").thenApply(s -> s + "b").thenApply(String::toUpperCase).join();
+    java.util.concurrent.ConcurrentHashMap<String, Integer> m = new java.util.concurrent.ConcurrentHashMap<>();
+    m.merge("k", 2, Integer::sum);
+    java.util.concurrent.atomic.AtomicReference<String> ref = new java.util.concurrent.atomic.AtomicReference<>("x");
+    java.util.concurrent.atomic.AtomicLong l = new java.util.concurrent.atomic.AtomicLong(5);
+    return f.get() + "," + n.get() + "," + ex.isShutdown() + "," + cf + "," + m.get("k") + "," + ref.compareAndSet("x", "y") + ref.get() + "," + l.addAndGet(10) + "," + n.getAndIncrement() + n.get()
+        + "," + java.util.concurrent.CompletableFuture.supplyAsync(() -> { if (true) throw new IllegalStateException("bad"); return 1; }).exceptionally(e -> -1).join();
+  }
   static String t56() {
     java.math.BigInteger a = new java.math.BigInteger("123456789012345678901234567890"), b = java.math.BigInteger.valueOf(-97);
     StringBuilder sb = new StringBuilder("x").appendCodePoint(0x1F600).appendCodePoint(65);

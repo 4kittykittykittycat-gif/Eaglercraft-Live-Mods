@@ -91,6 +91,24 @@ export class JWatch {
 export class JLocale {
   constructor(readonly tag: string) {}
 }
+/** Executors: tasks run at once on the game thread (no real threads in mod code). */
+export class JExecutor {
+  shut = false;
+}
+/** A finished CompletableFuture / Future: a value or an exception. */
+export class JFuture {
+  constructor(
+    public value: unknown,
+    public error: unknown = null,
+  ) {}
+}
+/** AtomicInteger / AtomicLong / AtomicBoolean / AtomicReference (one thread: a plain cell). */
+export class JAtomic {
+  constructor(
+    readonly kind: "I" | "J" | "Z" | "L",
+    public v: unknown,
+  ) {}
+}
 /** commons-lang Pair / ImmutablePair. */
 export class JPair {
   constructor(
@@ -110,7 +128,7 @@ export class JLogger {
   ) {}
 }
 
-const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable];
+const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -130,6 +148,9 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JBigInt) return ["java/math/BigInteger", "java/lang/Number", "java/lang/Comparable"].includes(cls);
   if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
   if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
+  if (v instanceof JExecutor) return ["java/util/concurrent/Executor", "java/util/concurrent/ExecutorService", "java/util/concurrent/ScheduledExecutorService", "java/lang/AutoCloseable"].includes(cls);
+  if (v instanceof JFuture) return ["java/util/concurrent/Future", "java/util/concurrent/CompletableFuture", "java/util/concurrent/CompletionStage", "java/util/concurrent/ScheduledFuture"].includes(cls);
+  if (v instanceof JAtomic) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", Z: "Boolean", L: "Reference" }[v.kind]}` || (v.kind !== "Z" && v.kind !== "L" && cls === "java/lang/Number");
   if (v instanceof JWatch) return cls === (v.kind === "fs" ? "java/nio/file/FileSystem" : v.kind === "service" ? "java/nio/file/WatchService" : "java/nio/file/WatchKey");
   return undefined;
 }
@@ -186,12 +207,13 @@ const SAM: Record<string, Sam> = {
   BinaryOperator: { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" },
   UnaryOperator: { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;" },
   Runnable: { name: "run", desc: "()V" },
+  Callable: { name: "call", desc: "()Ljava/lang/Object;" },
 };
 
 /** The single abstract method of a well-known functional interface. */
 export function samFor(iface: string): Sam | null {
   const short = iface.slice(iface.lastIndexOf("/") + 1);
-  if (!(iface.startsWith("java/util/function/") || iface === "java/lang/Runnable" || iface === "java/util/Comparator")) return null;
+  if (!(iface.startsWith("java/util/function/") || iface === "java/lang/Runnable" || iface === "java/util/Comparator" || iface === "java/util/concurrent/Callable")) return null;
   return SAM[short] ?? null;
 }
 
@@ -693,6 +715,35 @@ export function utilProvides(owner: string, name: string, desc: string): boolean
 }
 const eqN = (a: unknown, b: unknown, vm: VM) => (a === null || a === undefined ? b === null || b === undefined : javaEquals(a, b, vm));
 
+// ---- java.util.concurrent, single-threaded: executors run tasks at once; futures are finished.
+const EX = "java/util/concurrent/Executors";
+for (const [n, d] of [
+  ["newSingleThreadExecutor", "()Ljava/util/concurrent/ExecutorService;"],
+  ["newSingleThreadExecutor", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"],
+  ["newFixedThreadPool", "(I)Ljava/util/concurrent/ExecutorService;"],
+  ["newFixedThreadPool", "(ILjava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"],
+  ["newCachedThreadPool", "()Ljava/util/concurrent/ExecutorService;"],
+  ["newWorkStealingPool", "()Ljava/util/concurrent/ExecutorService;"],
+  ["newVirtualThreadPerTaskExecutor", "()Ljava/util/concurrent/ExecutorService;"],
+  ["newSingleThreadScheduledExecutor", "()Ljava/util/concurrent/ScheduledExecutorService;"],
+  ["newSingleThreadScheduledExecutor", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ScheduledExecutorService;"],
+  ["newScheduledThreadPool", "(I)Ljava/util/concurrent/ScheduledExecutorService;"],
+] as const)
+  def(S(EX, n, d), () => new JExecutor());
+const CF = "java/util/concurrent/CompletableFuture";
+const runNow = (vm: VM, fn: unknown, kind: keyof typeof SAM): JFuture => {
+  try {
+    return new JFuture(call(vm, fn, kind, []));
+  } catch (e) {
+    if (e instanceof HostError) throw e; // engine errors (budget, security) stay strikes
+    return new JFuture(null, e);
+  }
+};
+for (const d of ["(Ljava/lang/Runnable;)Ljava/util/concurrent/CompletableFuture;", "(Ljava/lang/Runnable;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"]) def(S(CF, "runAsync", d), ([r], vm) => runNow(vm, r, "Runnable"));
+for (const d of ["(Ljava/util/function/Supplier;)Ljava/util/concurrent/CompletableFuture;", "(Ljava/util/function/Supplier;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;"]) def(S(CF, "supplyAsync", d), ([f], vm) => runNow(vm, f, "Supplier"));
+def(S(CF, "completedFuture", "(Ljava/lang/Object;)Ljava/util/concurrent/CompletableFuture;"), ([v]) => new JFuture(v));
+def(S(CF, "allOf", "([Ljava/util/concurrent/CompletableFuture;)Ljava/util/concurrent/CompletableFuture;"), () => new JFuture(null));
+
 // System properties: fixed, harmless values (nothing about the device or the player).
 const PROPS: Record<string, string> = {
   "line.separator": "\n",
@@ -832,6 +883,24 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
       for (const c of t.replace(/^[+-]/, "")) v = v * BigInt(radix) + BigInt(Number.parseInt(c, 36));
       return new JBigInt(neg ? -v : v);
     }
+    case "java/util/concurrent/CompletableFuture()V":
+      return new JFuture(null);
+    case "java/util/concurrent/atomic/AtomicInteger()V":
+      return new JAtomic("I", 0);
+    case "java/util/concurrent/atomic/AtomicInteger(I)V":
+      return new JAtomic("I", args[0]);
+    case "java/util/concurrent/atomic/AtomicLong()V":
+      return new JAtomic("J", 0n);
+    case "java/util/concurrent/atomic/AtomicLong(J)V":
+      return new JAtomic("J", args[0]);
+    case "java/util/concurrent/atomic/AtomicBoolean()V":
+      return new JAtomic("Z", 0);
+    case "java/util/concurrent/atomic/AtomicBoolean(Z)V":
+      return new JAtomic("Z", args[0] ? 1 : 0);
+    case "java/util/concurrent/atomic/AtomicReference()V":
+      return new JAtomic("L", null);
+    case "java/util/concurrent/atomic/AtomicReference(Ljava/lang/Object;)V":
+      return new JAtomic("L", args[0]);
     case "org/apache/commons/lang3/mutable/MutableObject()V":
       return new JMutable(null);
     case "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V":
@@ -865,6 +934,9 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
   if (self instanceof JBigInt) return bigIntMethod(self, name, desc, args, vm);
+  if (self instanceof JExecutor) return executorMethod(self, name, desc, args, vm);
+  if (self instanceof JFuture) return futureMethod(self, name, args, vm);
+  if (self instanceof JAtomic) return atomicMethod(self, name, args, vm);
   if (self instanceof JPair) {
     if (name === "getLeft" || name === "getKey") return self.l;
     if (name === "getRight" || name === "getValue") return self.r;
@@ -879,6 +951,169 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   }
   if (self instanceof JWatch) return watchMethod(self, name, vm);
   if (self instanceof JCollector) return NOT_UTIL;
+  return NOT_UTIL;
+}
+
+function executorMethod(x: JExecutor, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const reject = () => vm.throwJava("java/util/concurrent/RejectedExecutionException", "executor was shut down");
+  switch (name) {
+    case "execute":
+      if (x.shut) reject();
+      call(vm, a[0], "Runnable", []);
+      return undefined;
+    case "submit":
+      if (x.shut) reject();
+      // submit(Runnable) / submit(Callable): a lambda's SAM decides; both run now.
+      return runNow(vm, a[0], desc.startsWith("(Ljava/util/concurrent/Callable;") ? "Callable" : "Runnable");
+    case "schedule":
+    case "scheduleAtFixedRate":
+    case "scheduleWithFixedDelay":
+      // Delayed and repeating tasks need a clock and threads: they don't run here (a limit).
+      vm.log("scheduled task ignored (no background threads in live mods)");
+      return new JFuture(null);
+    case "shutdown":
+    case "close":
+      x.shut = true;
+      return undefined;
+    case "shutdownNow":
+      x.shut = true;
+      return new JList([]);
+    case "isShutdown":
+    case "isTerminated":
+      return x.shut ? 1 : 0;
+    case "awaitTermination":
+      return 1;
+  }
+  return NOT_UTIL;
+}
+
+function futureMethod(f: JFuture, name: string, a: unknown[], vm: VM): unknown {
+  const rethrow = () => {
+    if (f.error !== null) vm.throwJava("java/util/concurrent/ExecutionException", vm.str(f.error));
+  };
+  const then = (fn: () => unknown) => {
+    if (f.error !== null) return f;
+    try {
+      return new JFuture(fn());
+    } catch (e) {
+      if (e instanceof HostError) throw e;
+      return new JFuture(null, e);
+    }
+  };
+  switch (name) {
+    case "get":
+    case "join":
+    case "getNow":
+    case "resultNow":
+      rethrow();
+      return f.value;
+    case "isDone":
+      return 1;
+    case "isCancelled":
+    case "cancel":
+      return 0;
+    case "isCompletedExceptionally":
+      return f.error !== null ? 1 : 0;
+    case "complete":
+      f.value = a[0];
+      return 1;
+    case "completeExceptionally":
+      f.error = a[0];
+      return 1;
+    case "thenApply":
+    case "thenApplyAsync":
+      return then(() => call(vm, a[0], "Function", [f.value]));
+    case "thenAccept":
+    case "thenAcceptAsync":
+      return then(() => void call(vm, a[0], "Consumer", [f.value]));
+    case "thenRun":
+    case "thenRunAsync":
+      return then(() => void call(vm, a[0], "Runnable", []));
+    case "thenCompose":
+    case "thenComposeAsync":
+      return then(() => {
+        const g = call(vm, a[0], "Function", [f.value]);
+        return g instanceof JFuture ? g.value : g;
+      });
+    case "exceptionally":
+      return f.error === null ? f : new JFuture(call(vm, a[0], "Function", [f.error]));
+    case "whenComplete":
+    case "whenCompleteAsync":
+      call(vm, a[0], "BiConsumer", [f.value, f.error]);
+      return f;
+    case "handle":
+    case "handleAsync":
+      return new JFuture(call(vm, a[0], "BiFunction", [f.value, f.error]));
+    case "toCompletableFuture":
+      return f;
+  }
+  return NOT_UTIL;
+}
+
+function atomicMethod(x: JAtomic, name: string, a: unknown[], vm: VM): unknown {
+  const num = x.kind === "I" || x.kind === "J";
+  const add = (d: unknown) => (x.kind === "J" ? BigInt.asIntN(64, (x.v as bigint) + (d as bigint)) : ((x.v as number) + (d as number)) | 0);
+  const one = x.kind === "J" ? 1n : 1;
+  switch (name) {
+    case "get":
+    case "getPlain":
+    case "getAcquire":
+    case "intValue":
+    case "longValue":
+      return name === "intValue" && x.kind === "J" ? Number(BigInt.asIntN(32, x.v as bigint)) : name === "longValue" && x.kind === "I" ? BigInt(x.v as number) : x.v;
+    case "set":
+    case "lazySet":
+    case "setPlain":
+    case "setRelease":
+      x.v = a[0];
+      return undefined;
+    case "getAndSet": {
+      const old = x.v;
+      x.v = a[0];
+      return old;
+    }
+    case "compareAndSet":
+    case "weakCompareAndSet": {
+      const same = x.kind === "L" ? x.v === a[0] : x.v === a[0] || (x.kind === "Z" && !!x.v === !!a[0]);
+      if (same) x.v = a[1];
+      return same ? 1 : 0;
+    }
+  }
+  if (num) {
+    switch (name) {
+      case "incrementAndGet":
+        return (x.v = add(one));
+      case "decrementAndGet":
+        return (x.v = add(x.kind === "J" ? -1n : -1));
+      case "getAndIncrement": {
+        const old = x.v;
+        x.v = add(one);
+        return old;
+      }
+      case "getAndDecrement": {
+        const old = x.v;
+        x.v = add(x.kind === "J" ? -1n : -1);
+        return old;
+      }
+      case "addAndGet":
+        return (x.v = add(a[0]));
+      case "getAndAdd": {
+        const old = x.v;
+        x.v = add(a[0]);
+        return old;
+      }
+      case "updateAndGet":
+        return (x.v = call(vm, a[0], "UnaryOperator", [x.v]));
+      case "doubleValue":
+        return Number(x.v);
+    }
+  }
+  if (x.kind === "L" && (name === "updateAndGet" || name === "getAndUpdate")) {
+    const old = x.v;
+    x.v = call(vm, a[0], "UnaryOperator", [x.v]);
+    return name === "updateAndGet" ? x.v : old;
+  }
+  if (name === "toString") return x.kind === "L" ? vm.str(x.v) : x.kind === "Z" ? (x.v ? "true" : "false") : String(x.v);
   return NOT_UTIL;
 }
 

@@ -478,7 +478,12 @@ const BLOCKED_PREFIXES = [
   "java/lang/ClassLoader",
   "java/lang/ProcessBuilder",
   "java/lang/Thread",
-  "java/util/concurrent/",
+  // Real thread pools stay blocked; executors, futures, concurrent maps and atomics are emulated
+  // single-threaded in runtime/jutil.ts (tasks run at once, on the game thread, within the budget).
+  "java/util/concurrent/ForkJoinPool",
+  "java/util/concurrent/ThreadPoolExecutor",
+  "java/util/concurrent/ScheduledThreadPoolExecutor",
+  "java/util/concurrent/ThreadFactory",
   "java/net/",
   // java/io/File* and java/nio/file are served by the virtual mod storage (vfs.ts); the rest of the
   // file system API (FileSystems, channels, watch services) has nothing to reach here.

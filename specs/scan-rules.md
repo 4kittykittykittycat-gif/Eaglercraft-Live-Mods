@@ -63,7 +63,7 @@ Annotations are read from **both** `RuntimeVisibleAnnotations` and `RuntimeInvis
 | `DIRECT_LWJGL` | limit | Other `org/lwjgl/` (needs the GL/input shim) |
 | `REFLECTION` | limit | `Class.forName`, `getDeclared*`, `Method.invoke`, `Field.get/set*`, `Lookup.find*` |
 | `SERVICE_LOADER` | limit | `java/util/ServiceLoader` |
-| `THREADS` | limit | `Thread.start` and friends, `Executors.new*`, `CompletableFuture.*Async` |
+| `THREADS` | limit | `Thread.start` and friends (real threads stay blocked). `Executors`, `CompletableFuture`, concurrent maps and atomics are emulated single-threaded: tasks run at once on the game thread; scheduled/repeating tasks don't run |
 | `NETWORK` | limit | Sockets, `java/net/http/`, `HttpURLConnection`, `URL.openConnection/openStream` |
 | `DESKTOP_UI` | limit | AWT, Swing, JavaFX |
 | `SYSTEM_EXIT` | limit | `System.exit`, `Runtime.halt` |

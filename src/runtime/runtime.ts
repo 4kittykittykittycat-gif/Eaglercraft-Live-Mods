@@ -390,7 +390,17 @@ export class ModRuntime {
             for (const sel of inj.methods) {
               for (const at of atsOf(inj)) {
                 const hooks = matchHooks(this.opts.table.hooks, target, sel, inj, at);
-                if (!hooks.length) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
+                if (!hooks.length) {
+                  // Mixins into other mods (optional integrations) and into the integrated server
+                  // (it runs in a worker) have nothing to bind to here: those parts stay off, as the
+                  // verdict says (MIXIN_FOREIGN_TARGET / SERVER_SIDE_CODE). Game targets must bind.
+                  const clientGame = (target.startsWith("net/minecraft/") || target.startsWith("com/mojang/")) && !target.startsWith("net/minecraft/server/");
+                  if (!clientGame) {
+                    this.log(mod, `skipped ${target}.${sel.raw}: ${target.startsWith("net/minecraft/server/") ? "integrated-server code" : "another mod's class"} (not loaded here)`);
+                    continue;
+                  }
+                  throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
+                }
                 for (const hook of hooks) {
                   const role = roleOf(inj, hook, at?.shift);
                   bindings.push({
