@@ -266,6 +266,15 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       try {
         const raw = args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm));
         return wrap(refs, sig.ret, gameCall(refs, () => fn(self ? (self.handle as number) : 0, raw), `${owner.replace(/\//g, ".")}.${name}`));
+      } catch (e) {
+        // Content registries are frozen once the game runs (a live mod comes in later): registering
+        // a sound, particle type... gives the value back unregistered, so the mod keeps its object
+        // (sounds still play from the mod's assets). Content that needs the registry needs a catalog build.
+        if (e instanceof GameThrow && owner === "net/minecraft/core/Registry" && name === "register" && /frozen/i.test(e.msg ?? "") && args.length === 3 && sig.ret === "Ljava/lang/Object;") {
+          vm?.log(`registry ${String(args[1] instanceof HostRef ? "entry" : args[1])} not registered (the game's registries are frozen)`);
+          return args[2];
+        }
+        throw e;
       } finally {
         // Text the game wrote into a stand-in writer goes back into the mod's writer.
         for (const { h, w } of refs.pendingWriters.splice(mark)) w.buf += refs.io!.writerText(h);
