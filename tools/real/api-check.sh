@@ -27,9 +27,20 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   net.minecraft.server.packs.repository.PackRepository net.minecraft.server.packs.repository.RepositorySource net.minecraft.server.packs.repository.PackSource \
   net.minecraft.server.packs.resources.IoSupplier net.minecraft.server.packs.metadata.MetadataSectionType 'net.minecraft.server.packs.PackResources$ResourceOutput' \
   net.minecraft.server.packs.metadata.pack.PackMetadataSection net.minecraft.server.packs.repository.KnownPack \
-  net.minecraft.world.item.ItemStack 'net.minecraft.world.item.Item$TooltipContext' net.minecraft.world.item.TooltipFlag net.minecraft.client.KeyMapping net.minecraft.locale.Language; do
+  net.minecraft.world.item.ItemStack 'net.minecraft.world.item.Item$TooltipContext' net.minecraft.world.item.TooltipFlag net.minecraft.client.KeyMapping net.minecraft.locale.Language \
+  net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.client.gui.screens.ChatScreen net.minecraft.client.gui.components.ChatComponent \
+  net.minecraft.client.player.LocalPlayer net.minecraft.client.gui.components.CommandSuggestions net.minecraft.commands.SharedSuggestionProvider \
+  net.minecraft.client.multiplayer.ClientSuggestionProvider net.minecraft.commands.CommandBuildContext; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
+# Game libraries used by client commands (brigadier): signatures only, after the libraries are fetched below.
+javap_libs() {
+  for c in com.mojang.brigadier.CommandDispatcher com.mojang.brigadier.ParseResults com.mojang.brigadier.exceptions.CommandSyntaxException \
+    com.mojang.brigadier.builder.LiteralArgumentBuilder com.mojang.brigadier.builder.RequiredArgumentBuilder com.mojang.brigadier.builder.ArgumentBuilder \
+    com.mojang.brigadier.tree.CommandNode com.mojang.brigadier.tree.RootCommandNode com.mojang.brigadier.context.CommandContext com.mojang.brigadier.Command; do
+    echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$(ls work/libs/*.jar | tr '\n' ':')" "$c" >> "$out/javap.txt" 2>&1
+  done
+}
 wc -l "$out/javap.txt"
 
 echo "== compile tools/real/ui-src against the official jar (with the hook list's widening applied)" | tee "$out/ui-compile.txt"
@@ -55,6 +66,7 @@ for lib in d.get("libraries", []):
         if hashlib.sha1(data).hexdigest() != a["sha1"]: raise SystemExit("bad sha1 " + a["url"])
         open(path, "wb").write(data)
 PY
+  javap_libs
   libs=$(ls work/libs/*.jar | tr '\n' ':')
   javac -nowarn -proc:none --release 25 -cp "work/widened:$jar:work/jso:$libs" -d work/ui-classes $(find tools/real/ui-src work/widened-out/src -name '*.java') >> "$out/ui-compile.txt" 2>&1 \
     && echo "UI COMPILE OK" | tee -a "$out/ui-compile.txt" || echo "UI COMPILE FAILED" | tee -a "$out/ui-compile.txt"

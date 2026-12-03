@@ -10,7 +10,7 @@
  *  - Engine errors (HostError) cannot be caught by mod code.
  */
 import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
-import { ACC, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
+import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
 import { JNativeFn, samFor } from "./jutil.ts";
@@ -36,6 +36,73 @@ import {
 } from "./values.ts";
 
 /** How mod code reaches the game. Implemented by the client build (generated) or by a test double. */
+/**
+ * Classes Class.forName reports missing even when a mod ships them: Kotlin's full reflection
+ * (kotlin-reflect) would read every class through Java reflection; without it the Kotlin standard
+ * library uses its built-in light reflection, as on a JVM without kotlin-reflect.
+ */
+const NO_FORNAME = new Set(["kotlin/reflect/jvm/internal/ReflectionFactoryImpl", "kotlin/reflect/jvm/internal/impl/load/kotlin/reflect/ReflectKotlinClassFinder"]);
+
+/**
+ * The classes an interpreter knows: its own (parsed, or bytes parsed on first use) and, after
+ * those, other mods' classes (library mods), looked up in load order and cached here.
+ */
+class ClassTable extends Map<string, RClass> {
+  readonly pending = new Map<string, Uint8Array>();
+  readonly imports: Interp[] = [];
+  private readonly missing = new Set<string>();
+  constructor(private readonly owner: Interp) {
+    super();
+  }
+  override get(k: string): RClass | undefined {
+    const v = super.get(k);
+    return v !== undefined ? v : this.resolve(k);
+  }
+  override has(k: string): boolean {
+    return super.has(k) || this.resolve(k) !== undefined;
+  }
+  override set(k: string, v: RClass): this {
+    this.missing.clear();
+    return super.set(k, v);
+  }
+  hasOwn(k: string): boolean {
+    const v = super.get(k);
+    return (v !== undefined && v.vm === this.owner) || this.pending.has(k);
+  }
+  /** Own lookup only (parses pending bytes), no imports: what another interpreter sees. */
+  ownGet(k: string): RClass | undefined {
+    const v = super.get(k);
+    if (v !== undefined) return v.vm === this.owner ? v : undefined;
+    const bytes = this.pending.get(k);
+    if (!bytes) return undefined;
+    this.pending.delete(k);
+    this.owner.addClass(parseClass(bytes));
+    return super.get(k);
+  }
+  ownValues(): IterableIterator<RClass> {
+    return super.values();
+  }
+  private resolve(k: string): RClass | undefined {
+    if (this.missing.has(k)) return undefined;
+    const own = this.ownGet(k);
+    if (own) return own;
+    for (const other of this.imports) {
+      const rc = other.ownClass(k);
+      if (rc) {
+        super.set(k, rc);
+        return rc;
+      }
+    }
+    if (this.missing.size > 50_000) this.missing.clear();
+    this.missing.add(k);
+    return undefined;
+  }
+  /** New imports or classes: forget negative answers. */
+  changed(): void {
+    this.missing.clear();
+  }
+}
+
 export interface Bridge {
   /** Call a game method. self is null for static methods. Throw HostError("UNSUPPORTED") if not provided. */
   invoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[], vm?: Interp): unknown;
@@ -132,7 +199,7 @@ interface IndySite {
 }
 
 export class Interp implements lib.VM {
-  private readonly classes = new Map<string, RClass>();
+  private readonly classes = new ClassTable(this);
   private readonly builtins = new Map<string, RClass>();
   private readonly mixins = new Map<string, MixinView>();
   /** Fields that mixins add to game objects: HostRef.key -> (mixinClass.field -> value). */
@@ -183,16 +250,35 @@ export class Interp implements lib.VM {
     return this.classes.has(name);
   }
 
-  /** This mod's own classes (not mixins), to share with mods that call them (a library mod's API). */
-  ownClassRecords(): RClass[] {
-    return [...this.classes.values()].filter((rc) => rc.cf && !this.mixins.has(rc.name));
+  /** A class to parse on first use (big bundled libraries: most of their classes never run). */
+  addLazyClass(name: string, bytes: Uint8Array): void {
+    if (!this.classes.hasOwn(name)) this.classes.pending.set(name, bytes);
+    this.classes.changed();
   }
 
-  /** Another mod's class, callable from this mod (same record: statics are shared). Own classes win. */
-  importClass(rc: RClass): boolean {
-    if (this.classes.has(rc.name)) return false;
-    this.classes.set(rc.name, rc);
-    return true;
+  /** This mod's own classes (not mixins), parsed or not: what other mods can call (a library mod's API). */
+  ownClassNames(): string[] {
+    const out: string[] = [...this.classes.pending.keys()];
+    for (const rc of this.classes.ownValues()) if (rc.cf && rc.vm === this && !this.mixins.has(rc.name)) out.push(rc.name);
+    return out;
+  }
+
+  /** One of this mod's own classes (parsing it if needed), or undefined; never another mod's. */
+  ownClass(name: string): RClass | undefined {
+    if (this.mixins.has(name)) return undefined;
+    const rc = this.classes.ownGet(name);
+    return rc?.cf && rc.vm === this ? rc : undefined;
+  }
+
+  /** Another mod's classes become callable from this one (same records: statics are shared). Own classes win; earlier imports win. */
+  importFrom(other: Interp): void {
+    if (other !== this && !this.classes.imports.includes(other)) this.classes.imports.push(other);
+    this.classes.changed();
+  }
+
+  /** This mod's own classes (not mixins), parsed so far. */
+  ownClassRecords(): RClass[] {
+    return [...this.classes.ownValues()].filter((rc) => rc.cf && rc.vm === this && !this.mixins.has(rc.name));
   }
 
   /** Forget side-table fields for a game object that no longer exists. */
@@ -225,6 +311,30 @@ export class Interp implements lib.VM {
       return o;
     });
   }
+
+  /**
+   * Class.forName: mod classes (loaded and, by default, initialized), game classes the client has,
+   * and Java classes the class library knows give a Class; anything else is a ClassNotFoundException
+   * the mod can catch (optional-integration checks). A Class object only names a class: reflection
+   * into game and Java classes stays blocked.
+   */
+  private forName(arg: unknown, init: boolean): unknown {
+    if (arg === null || arg === undefined) this.throwJava("java/lang/NullPointerException", null);
+    const dottedName = this.str(arg);
+    const n = dottedName.replace(/\./g, "/");
+    const rc = this.classes.get(n);
+    if (rc?.cf && !this.mixins.has(n) && !NO_FORNAME.has(n)) {
+      if (init) this.ensureInit(rc);
+      return new JClassRef(n);
+    }
+    // Game classes all exist in the client (whether or not the bridge exposes them); reflection on them still strikes.
+    const game = n.startsWith("net/minecraft/") || n.startsWith("com/mojang/") || n.startsWith("com/google/") || n.startsWith("it/unimi/");
+    if (n.startsWith("[") || game || lib.knownJdkClass(n) || (!NO_FORNAME.has(n) && this.gameClass?.(n))) return new JClassRef(n);
+    this.throwJava("java/lang/ClassNotFoundException", dottedName);
+  }
+
+  /** Set by the runtime: whether the client has this game/library class (Class.forName). */
+  gameClass: ((name: string) => boolean) | null = null;
 
   /** A mod-defined class (not a mixin), for reflection; null for game, library and Java classes. */
   modClass(name: string): RClass | null {
@@ -671,6 +781,7 @@ export class Interp implements lib.VM {
 
   invokeStatic(owner: string, name: string, desc: string, args: unknown[]): unknown {
     if (this.mixins.has(owner)) return this.invokeMixinMember(owner, name, desc, undefined, args);
+    if (owner === "java/lang/Class" && name === "forName") return this.forName(args[0], desc.startsWith("(Ljava/lang/String;Z") ? !!args[1] : true);
     const rc = this.classes.get(owner);
     if (rc) {
       this.ensureInit(rc);

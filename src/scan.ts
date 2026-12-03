@@ -102,6 +102,8 @@ export const CAPS_LIVE: EngineCaps = {
     modifyReceiver: INVOKE_ONLY,
     modifyVariable: new Set(["HEAD"]),
   },
+  languageAdapters: new Set(["default", "kotlin"]), // kotlin: objects, classes and top-level functions (fabric-language-kotlin's rules)
+  mixinPlugins: true, // run as mod code: onLoad, getMixins, shouldApplyMixin (pre/postApply's ASM trees don't exist)
 };
 
 /** Optional: what exists in the base build (from the name map or hook table). Without it, target checks are skipped. */
@@ -297,11 +299,12 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
 
   // --- mixins
   const mixinEntries = new Set<string>();
+  const pluginClasses = new Map<string, string>(); // plugin class -> its mixin config
   for (const cfg of jar.mixinConfigs) {
     ctx.mixinConfigs++;
     if (cfg.plugin && !env.caps.mixinPlugins) {
       ctx.add({ rule: "MIXIN_PLUGIN", severity: "catalog", message: `mixin config ${cfg.file} runs a config plugin (${cfg.plugin})`, where: { jar: J, entry: cfg.file } });
-    }
+    } else if (cfg.plugin) pluginClasses.set(cfg.plugin.replace(/\./g, "/"), cfg.file);
     for (const simple of clientMixins(cfg)) mixinEntries.add(mixinClassEntry(cfg, simple));
   }
 
@@ -328,7 +331,12 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     const sup = cf.superName ?? "";
     const isMixinClass = mixinEntries.has(entry);
     if (!isMixinClass && sup && !ownClasses.has(sup) && ["game", "server", "library"].includes(ownerKind(sup))) gameSubclasses.set(cf.name, sup);
-    checkApis(cf, J, ctx, env.caps);
+    checkApis(cf, J, ctx, env.caps, ownClasses);
+    if (pluginClasses.has(cf.name)) {
+      // preApply/postApply edit ASM class trees; with a real body they can't run here.
+      const asm = cf.methods.filter((m) => (m.name === "preApply" || m.name === "postApply") && m.code && m.code.length > 1);
+      if (asm.length) ctx.add({ rule: "MIXIN_PLUGIN", severity: "limit", message: `mixin config plugin ${cf.name.replace(/\//g, ".")} edits classes directly in ${asm.map((m) => m.name).join("/")}; that part is skipped (its choice of mixins still runs)`, where: { jar: J, cls: cf.name } });
+    }
     // A mixin class's superclass constructor is never called (mixins aren't instantiated).
     if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing, env.providedClasses, gameSubclasses.get(cf.name) ?? (isMixinClass && sup ? sup : undefined));
     if (mixinEntries.has(entry)) {
@@ -526,7 +534,8 @@ export const API_RULES: ApiRule[] = [
   { rule: "NATIVE_BRIDGE", severity: "unsupported", cls: startsWithAny("com/sun/jna/", "jnr/", "java/lang/foreign/"), message: "calls native code through JNA/JNR/FFM" },
   { rule: "PROCESS_EXEC", severity: "unsupported", cls: (c) => c === "java/lang/ProcessBuilder", member: (o, n) => o === "java/lang/Runtime" && n === "exec", message: "starts operating-system processes" },
   { rule: "CLASS_DEFINITION", severity: "unsupported", member: (o, n) => (n === "defineClass" || n === "defineHiddenClass") && (o.startsWith("java/lang/") || o.endsWith("ClassLoader")), message: "defines classes at runtime" },
-  { rule: "INSTRUMENTATION", severity: "unsupported", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "uses JVM instrumentation/attach" },
+  // Blocked at run time like every sandbox escape; bundled libraries (Kotlin coroutines' debug agent) carry such classes unused.
+  { rule: "INSTRUMENTATION", severity: "limit", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "contains JVM instrumentation/agent code; it never runs here (blocked if reached)" },
   { rule: "VULKAN", severity: "unsupported", cls: startsWithAny("org/lwjgl/vulkan/"), message: "calls Vulkan directly (no browser equivalent)", alternative: "WebGPU port or a catalog substitute." },
   { rule: "UNSAFE", severity: "catalog", cls: startsWithAny("sun/misc/Unsafe", "jdk/internal/"), message: "uses JVM internals (Unsafe / jdk.internal)" },
   {
@@ -546,8 +555,10 @@ export const API_RULES: ApiRule[] = [
   { rule: "FILE_IO", severity: "info", cls: startsWithAny("java/io/File", "java/nio/file/"), message: "reads or writes files (served from the virtual mod storage)" },
 ];
 
-function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps): void {
+function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps, own?: ReadonlySet<string>): void {
   const where = { jar: J, cls: cf.name };
+  // A mod's own language adapter is never used: the runtime provides the adapters it supports.
+  const adapter = cf.interfaces.includes("net/fabricmc/loader/api/LanguageAdapter");
   for (const m of cf.methods) {
     if (m.access & 0x0100) {
       ctx.add({ rule: "NATIVE_METHOD", severity: "unsupported", message: `declares native method ${m.name}`, where: { ...where, member: m.name + m.desc } });
@@ -557,7 +568,7 @@ function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps): void {
   for (const rule of API_RULES) {
     let hit: string | null = null;
     if (rule.cls) for (const c of cf.cpClasses) if (rule.cls(c)) { hit = c; break; }
-    if (!hit && rule.member) for (const r of cf.cpMembers) if (rule.member(r.owner, r.name)) { hit = `${r.owner}.${r.name}`; break; }
+    if (!hit && rule.member) for (const r of cf.cpMembers) if (!own?.has(r.owner) && !(adapter && rule.rule === "FABRIC_API_MEMBER") && rule.member(r.owner, r.name)) { hit = `${r.owner}.${r.name}`; break; }
     if (hit) {
       ctx.add({ rule: rule.rule, severity: rule.severity, message: `${rule.message} (${hit})`, where, alternative: rule.alternative });
       if (rule.severity === "unsupported") ctx.missing.add(hit);

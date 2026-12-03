@@ -76,6 +76,8 @@ export interface Jar {
   /** Problems found while reading that are not fatal for the outer jar (e.g. a broken nested jar). */
   problems: { entry: string; code: string; message: string }[];
   loadClass(entry: string): Promise<ClassFile>;
+  /** An entry's bytes (inflated, size-checked), e.g. a class to parse later. */
+  readEntry(entry: string): Promise<Uint8Array>;
 }
 
 export async function openJar(
@@ -145,6 +147,11 @@ export async function openJar(
     resources,
     problems,
     loadClass: async (entry) => parseClass(await zip.read(entry), { maxClassBytes: limits.maxClassBytes }),
+    readEntry: async (entry) => {
+      const b = await zip.read(entry);
+      if (b.length > limits.maxClassBytes) throw new FormatError("TOO_LARGE", `${entry} is ${b.length} bytes (limit ${limits.maxClassBytes})`);
+      return b;
+    },
   };
 }
 

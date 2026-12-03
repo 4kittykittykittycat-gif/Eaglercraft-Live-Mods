@@ -149,7 +149,8 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/util/NoSuchElementException": RE,
   "java/util/ConcurrentModificationException": RE,
   "java/lang/AssertionError": "java/lang/Error",
-  "java/lang/NoSuchFieldError": "java/lang/Error",
+  "java/lang/NoSuchFieldError": "java/lang/LinkageError",
+  "java/lang/NoSuchMethodError": "java/lang/LinkageError",
   "java/io/IOException": "java/lang/Exception",
   "java/io/FileNotFoundException": "java/io/IOException",
   "java/io/UncheckedIOException": RE,
@@ -159,6 +160,16 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/nio/file/DirectoryNotEmptyException": "java/nio/file/FileSystemException",
   "java/lang/InterruptedException": "java/lang/Exception",
   "java/lang/CloneNotSupportedException": "java/lang/Exception",
+  "java/lang/ReflectiveOperationException": "java/lang/Exception",
+  "java/lang/ClassNotFoundException": "java/lang/ReflectiveOperationException",
+  "java/lang/NoSuchFieldException": "java/lang/ReflectiveOperationException",
+  "java/lang/NoSuchMethodException": "java/lang/ReflectiveOperationException",
+  "java/lang/InstantiationException": "java/lang/ReflectiveOperationException",
+  "java/lang/IllegalAccessException": "java/lang/ReflectiveOperationException",
+  "java/lang/reflect/InvocationTargetException": "java/lang/ReflectiveOperationException",
+  "java/lang/LinkageError": "java/lang/Error",
+  "java/lang/NoClassDefFoundError": "java/lang/LinkageError",
+  "java/lang/ExceptionInInitializerError": "java/lang/LinkageError",
   "java/lang/Enum": "java/lang/Object",
   "java/lang/Record": "java/lang/Object",
   "java/lang/Number": "java/lang/Object",
@@ -166,6 +177,8 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
 
 export { JOptional };
 export const isBuiltinClass = (name: string): boolean => name in BUILTIN_SUPER;
+/** A Java class the class library knows (Class.forName answers for these). */
+export const knownJdkClass = (name: string): boolean => name in BUILTIN_SUPER || JDK_INTERFACES.has(name) || Object.values(KIND_TYPES).some((l) => l.includes(name)) || /^java\/lang\/(String|Math|StrictMath|System|Integer|Long|Short|Byte|Character|Boolean|Float|Double|Void|StringBuilder|StringBuffer|Class|Thread)$/.test(name);
 
 export function builtinSubclassOf(name: string, ancestor: string): boolean {
   for (let c: string | null | undefined = name; c; c = BUILTIN_SUPER[c]) if (c === ancestor) return true;
@@ -562,6 +575,9 @@ function newArrayList(items: unknown[], immutable = false): JList {
 }
 
 const STATIC: Record<string, Fn> = {
+  // Mixin config plugins call these in onLoad; MixinExtras is built into the live engine.
+  "com/llamalad7/mixinextras/MixinExtrasBootstrap.init()V": () => undefined,
+  "com/llamalad7/mixinextras/MixinExtrasBootstrap.getVersion()Ljava/lang/String;": () => "0.5.0",
   // Math
   "java/lang/Math.abs(I)I": ([a]) => I(Math.abs(a as number)),
   "java/lang/Math.abs(J)J": ([a]) => BigInt.asIntN(64, (a as bigint) < 0n ? -(a as bigint) : (a as bigint)),

@@ -17,16 +17,15 @@
  * over its per-frame time budget for too many frames in a row is also struck.
  */
 import { ACC } from "../classfile.ts";
-import { openJar, type FabricModJson, type Jar } from "../jar.ts";
+import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../jar.ts";
 import { readMixin, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
-import { box, unbox, JArgs, JCallbackInfo, JOperation, CI, CIR } from "./classlib.ts";
+import { box, unbox, JArgs, JCallbackInfo, JList, JOperation, CI, CIR } from "./classlib.ts";
 import { callListener, eventsForHook, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
 import { Vfs } from "./vfs.ts";
 
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
-import type { RClass } from "./values.ts";
 import { argTarget, atsOf, baseIndexOf, matchHooks, parseTarget, type HookDecl, type HookTable } from "./hooktable.ts";
 import { HostError, HostRef, JObject, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
 
@@ -52,6 +51,12 @@ export interface ModInfo {
   totalMs: number;
   hooks: number[];
   log: string[];
+}
+
+/** A mixin config plugin's answers (see ModRuntime.mixinPlugin). */
+interface MixinPlugin {
+  extra: string[];
+  apply(target: string, mixin: string): boolean;
 }
 
 interface ModState extends ModInfo {
@@ -142,11 +147,12 @@ export class ModRuntime {
   private readonly byHook = new Map<number, Binding[]>();
   private readonly hooks = new Map<number, HookDecl>();
   private readonly pending = new Map<ModState, Binding[]>();
-  private readonly entrypoints = new Map<ModState, Record<string, string[]>>();
+  private readonly entrypoints = new Map<ModState, Record<string, EntrypointRef[]>>();
   /** Jars turned away only because a mod they need isn't loaded yet: retried when one loads. */
   private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string }>();
   /** Classes of active mods, callable by other mods (library mods' APIs). First one wins. */
-  private readonly shared = new Map<string, RClass>();
+  /** Classes mods can call across mods (library APIs) -> the interpreter that owns them. */
+  private readonly shared = new Map<string, Interp>();
   /** fabric.mod.json details by mod (for FabricLoader.getModContainer / getAllMods). */
   private readonly modJson = new Map<ModState, FabricModJson>();
   readonly vfs: Vfs;
@@ -194,12 +200,7 @@ export class ModRuntime {
       },
       ownEntrypoints: (key) => {
         const out: unknown[] = [];
-        for (const ep of this.entrypoints.get(mod)?.[key] ?? []) {
-          const [cls, member] = ep.split("::");
-          const internal = cls.replace(/\./g, "/");
-          // A static field (Fabric allows "Class::FIELD") or a fresh instance, made in this mod's VM.
-          out.push(member ? mod.vm.getStaticField(internal, member) : mod.vm.newInstance(internal));
-        }
+        for (const ep of this.entrypoints.get(mod)?.[key] ?? []) out.push(this.entrypointObject(mod, ep));
         return out;
       },
     };
@@ -246,12 +247,13 @@ export class ModRuntime {
     // Mods loaded live count as installed for other mods' dependencies (a library mod first, then its users).
     const providedMods = new Map(this.opts.providedMods);
     for (const m of this.mods) if (m.status === "active" && m.report.mod) providedMods.set(m.report.mod.id, m.report.mod.version);
+    const base = baseIndexOf(table);
     const report = await scanBytes(bytes, fileName, {
       minecraftVersion: this.opts.minecraftVersion,
       providedMods,
       providedClasses: new Set(this.shared.keys()),
       caps,
-      base: baseIndexOf(table),
+      base,
       hooks: table.hooks,
     });
     const id = report.mod?.id ?? fileName;
@@ -277,6 +279,7 @@ export class ModRuntime {
     mod.vm = new Interp(this.opts.bridge, this.opts.limits ?? DEFAULT_LIMITS, (t) => this.log(mod, t));
     mod.vm.fabric = this.fabricServices(mod);
     mod.vm.vfs = this.vfs;
+    mod.vm.gameClass = (n) => base.classes.has(n) || !!base.peers?.has(n) || this.shared.has(n);
 
     if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
       mod.reason = `a mod with id "${id}" is already loaded`;
@@ -294,10 +297,11 @@ export class ModRuntime {
 
     let bindings: Binding[];
     try {
+      // Other mods' classes this one may call, already while loading (a mixin config plugin may);
+      // its own classes win on a name clash.
+      for (const vm of new Set(this.shared.values())) mod.vm.importFrom(vm);
       bindings = await this.load(mod, await openJar(bytes, fileName));
       this.checkConflicts(bindings);
-      // Other mods' classes this one may call (its own classes win on a name clash).
-      for (const rc of this.shared.values()) mod.vm.importClass(rc);
     } catch (err) {
       mod.reason = `failed to load: ${(err as Error).message}`;
       return this.reject(mod);
@@ -345,10 +349,10 @@ export class ModRuntime {
 
   /** A mod's classes become callable by other mods (already loaded ones too). */
   private share(mod: ModState): void {
-    const fresh = mod.vm.ownClassRecords().filter((rc) => !this.shared.has(rc.name));
-    for (const rc of fresh) this.shared.set(rc.name, rc);
+    const fresh = mod.vm.ownClassNames().filter((n) => !this.shared.has(n));
+    for (const n of fresh) this.shared.set(n, mod.vm);
     if (!fresh.length) return;
-    for (const m of this.mods) if (m !== mod && m.status !== "rejected") for (const rc of fresh) m.vm.importClass(rc);
+    for (const m of this.mods) if (m !== mod && m.status !== "rejected") m.vm.importFrom(mod.vm);
   }
 
   private activate(mod: ModState, bindings: Binding[]): void {
@@ -371,17 +375,26 @@ export class ModRuntime {
   private async load(mod: ModState, root: Jar): Promise<Binding[]> {
     const bindings: Binding[] = [];
     const visit = async (jar: Jar) => {
-      const mixinNames = new Set<string>();
+      // Class bytes first, parsed when first used (a bundled library's classes mostly never run);
+      // a mixin config plugin (mod code) then decides which mixins apply.
+      for (const entry of jar.classEntries) mod.vm.addLazyClass(entry.slice(0, -6), await jar.readEntry(entry));
+      const mixinNames = new Map<string, MixinPlugin | null>();
       for (const cfg of jar.mixinConfigs) {
         if (cfg.environment === "server") continue;
-        for (const simple of [...cfg.common, ...cfg.client]) mixinNames.add((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"));
+        const plugin = cfg.plugin ? this.mixinPlugin(mod, cfg.plugin, cfg.package) : null;
+        for (const simple of [...cfg.common, ...cfg.client, ...(plugin?.extra ?? [])]) mixinNames.set((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"), plugin);
       }
-      for (const entry of jar.classEntries) {
-        const cf = await jar.loadClass(entry);
-        mod.vm.addClass(cf);
-        if (!mixinNames.has(cf.name)) continue;
-        const mx = readMixin(cf);
-        if (!mx) continue;
+      for (const name of mixinNames.keys()) {
+        const cf = mod.vm.ownClass(name)?.cf;
+        if (!cf) continue;
+        const read = readMixin(cf);
+        if (!read) continue;
+        const plugin = mixinNames.get(cf.name);
+        const mx = plugin ? { ...read, targets: read.targets.filter((t) => plugin.apply(t, cf.name)) } : read;
+        if (!mx.targets.length) {
+          this.log(mod, `mixin ${cf.name.replace(/\//g, ".")} not applied (its config plugin said no)`);
+          continue;
+        }
         mod.vm.addMixin(mixinView(mx));
         for (const inj of mx.injectors) {
           if (inj.kind === "accessor" || inj.kind === "invoker") continue; // reached through the bridge
@@ -424,7 +437,7 @@ export class ModRuntime {
       if (jar.mod) {
         if (!this.modJson.has(mod)) this.modJson.set(mod, jar.mod);
         const eps = this.entrypoints.get(mod) ?? {};
-        for (const [key, list] of Object.entries(jar.mod.entrypoints)) (eps[key] ??= []).push(...list.map((e) => e.value));
+        for (const [key, list] of Object.entries(jar.mod.entrypoints)) (eps[key] ??= []).push(...list);
         this.entrypoints.set(mod, eps);
       }
       for (const n of jar.nested) await visit(n);
@@ -433,21 +446,101 @@ export class ModRuntime {
     return bindings;
   }
 
+  /**
+   * A mixin config plugin (IMixinConfigPlugin), run as mod code: onLoad, getMixins (extra mixins) and
+   * shouldApplyMixin per target. preApply/postApply get ASM class trees, which don't exist here: not
+   * called (the scan says so). A plugin that fails to load leaves the config's mixins as listed.
+   */
+  private mixinPlugin(mod: ModState, plugin: string, pkg: string | null): MixinPlugin | null {
+    const cls = plugin.replace(/\./g, "/");
+    try {
+      const obj = mod.vm.newInstance(cls);
+      mod.vm.invokeTop(obj, "onLoad", "(Ljava/lang/String;)V", [pkg ?? ""]);
+      const list = mod.vm.invokeTop(obj, "getMixins", "()Ljava/util/List;", []);
+      const extra = list instanceof JList ? list.items.map((x) => mod.vm.str(x)) : [];
+      const answers = new Map<string, boolean>();
+      return {
+        extra,
+        apply: (target, mixin) => {
+          const key = `${target} ${mixin}`;
+          let yes = answers.get(key);
+          if (yes === undefined) {
+            try {
+              yes = !!mod.vm.invokeTop(obj, "shouldApplyMixin", "(Ljava/lang/String;Ljava/lang/String;)Z", [target.replace(/\//g, "."), mixin.replace(/\//g, ".")]);
+            } catch (err) {
+              this.log(mod, `mixin plugin ${plugin}.shouldApplyMixin failed for ${mixin} (${(err as Error).message}); not applied`);
+              yes = false;
+            }
+            answers.set(key, yes);
+          }
+          return yes;
+        },
+      };
+    } catch (err) {
+      this.log(mod, `mixin plugin ${plugin} didn't load (${(err as Error).message}); its config's mixins apply as listed`);
+      return null;
+    }
+  }
+
   /** Fabric entrypoints: all "main" (ModInitializer.onInitialize), then all "client" (ClientModInitializer.onInitializeClient). */
   private runEntrypoints(mod: ModState): void {
     const eps = this.entrypoints.get(mod) ?? {};
     for (const [key, method] of [["main", "onInitialize"], ["client", "onInitializeClient"]] as const) {
       for (const ep of eps[key] ?? []) {
-        const [cls, member] = ep.split("::");
-        const internal = cls.replace(/\./g, "/");
         try {
-          if (member) mod.vm.call(internal, member, "()V", undefined, []);
-          else mod.vm.invokeTop(mod.vm.newInstance(internal), method, "()V", []);
+          this.runEntrypoint(mod, ep, method);
         } catch (err) {
-          this.strike(mod, err, `entrypoint ${ep}`);
+          this.strike(mod, err, `entrypoint ${ep.value}`);
         }
       }
     }
+  }
+
+  /**
+   * The Kotlin language adapter's `object` (a singleton: a static INSTANCE field of its own type),
+   * or null. fabric-language-kotlin also accepts plain classes and top-level functions (FileKt::fn).
+   */
+  private kotlinObject(mod: ModState, ep: EntrypointRef, internal: string): unknown {
+    if (ep.adapter !== "kotlin") return null;
+    const cf = mod.vm.modClass(internal)?.cf;
+    const f = cf?.fields.find((x) => x.name === "INSTANCE" && x.access & ACC.STATIC && x.desc === `L${internal};`);
+    return f ? mod.vm.getStaticField(internal, "INSTANCE") : null;
+  }
+
+  /** An entrypoint as an object: a Kotlin object, a static field ("Class::FIELD"), or a new instance. */
+  private entrypointObject(mod: ModState, ep: EntrypointRef): unknown {
+    const [cls, member] = ep.value.split("::");
+    const internal = cls.replace(/\./g, "/");
+    if (!member) return this.kotlinObject(mod, ep, internal) ?? mod.vm.newInstance(internal);
+    const cf = mod.vm.modClass(internal)?.cf;
+    if (cf?.fields.some((f) => f.name === member && f.access & ACC.STATIC)) return mod.vm.getStaticField(internal, member);
+    // A Kotlin object's property (getter).
+    const obj = this.kotlinObject(mod, ep, internal);
+    const getter = `get${member[0].toUpperCase()}${member.slice(1)}`;
+    if (obj && cf?.methods.some((m) => m.name === getter && m.desc.startsWith("()"))) return mod.vm.invokeTop(obj, getter, cf.methods.find((m) => m.name === getter && m.desc.startsWith("()"))!.desc, []);
+    throw new HostError("UNSUPPORTED", `entrypoint ${ep.value} is a method reference; only "main"/"client" entrypoints can be methods here`);
+  }
+
+  /** Runs one "main"/"client" entrypoint: `method` on its object, or the named method ("Class::method"). */
+  private runEntrypoint(mod: ModState, ep: EntrypointRef, method: string): void {
+    const [cls, member] = ep.value.split("::");
+    const internal = cls.replace(/\./g, "/");
+    if (!member) {
+      mod.vm.invokeTop(this.entrypointObject(mod, ep), method, "()V", []);
+      return;
+    }
+    const cf = mod.vm.modClass(internal)?.cf;
+    const m = cf?.methods.find((x) => x.name === member && x.desc === "()V");
+    if (m && m.access & ACC.STATIC) {
+      mod.vm.call(internal, member, "()V", undefined, []);
+      return;
+    }
+    if (cf?.fields.some((f) => f.name === member && f.access & ACC.STATIC)) {
+      mod.vm.invokeTop(mod.vm.getStaticField(internal, member), method, "()V", []);
+      return;
+    }
+    // An instance method: on the Kotlin object, or on a new instance (Fabric's default adapter).
+    mod.vm.invokeTop(this.kotlinObject(mod, ep, internal) ?? mod.vm.newInstance(internal), member, "()V", []);
   }
 
   // ------------------------------------------------------------------------------------------
@@ -493,9 +586,7 @@ export class ModRuntime {
     const SCREEN = "Lnet/minecraft/client/gui/screens/Screen;";
     this.guardMod(mod, "config screen", () => {
       for (const ep of this.entrypoints.get(mod)?.modmenu ?? []) {
-        const [cls, member] = ep.split("::");
-        const internal = cls.replace(/\./g, "/");
-        const api = member ? mod.vm.getStaticField(internal, member) : mod.vm.newInstance(internal);
+        const api = this.entrypointObject(mod, ep);
         const getter = "getModConfigScreenFactory";
         const gdesc = `()L${FACTORY};`;
         if (!(api instanceof JObject) || !mod.vm.modImplements(api, getter, gdesc)) continue;
