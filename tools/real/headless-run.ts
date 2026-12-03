@@ -168,6 +168,7 @@ for (const m of rt.list()) {
   const full = m.reason.startsWith("failed to load") || m.status === "disabled";
   console.log(`${m.id}: ${m.status} ${m.verdict} strikes=${m.strikes} hooks=${m.hooks.length}${m.reason ? ` — ${full ? m.reason : m.reason.slice(0, 160)}` : ""}`);
   for (const e of m.errors.slice(-5)) console.log(`    ${e.code} ${e.where}: ${e.message.slice(0, 400)}`);
+  for (const l of m.log.filter((x) => /^engine:|^getEnumConstants/.test(x)).slice(0, 6)) console.log(`    diag: ${l.slice(0, 240)}`);
   const own = m.id.startsWith("livemods_");
   for (const l of own ? m.log : m.log.filter((x) => !/^\[/.test(x)).slice(-4)) console.log(`    log: ${l.slice(0, 200)}`);
 }

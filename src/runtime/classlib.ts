@@ -1863,6 +1863,7 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
         vm.log(`getEnumConstants: ${dotted(c.name)} is not a mod enum (null)`);
       }
       const v = i?.values;
+      if (!v && i) vm.log(`getEnumConstants: ${dotted(c.name)} is not an enum here (super ${i.superName ?? "none"}): null`);
       return v ? new JArray(`[L${c.name};`, [...v]) : null;
     }
     case "isInstance(Ljava/lang/Object;)Z":
