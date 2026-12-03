@@ -416,6 +416,13 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   exports.push(`  static Object box(int k, double v) {`, `    switch (k) {`, `      case 2: return Integer.valueOf((int) v);`, `      case 4: return Double.valueOf(v);`, `      case 5: return Float.valueOf((float) v);`, `      case 6: return Boolean.valueOf(v != 0);`, `      case 7: return Character.valueOf((char) v);`, `      case 8: return Short.valueOf((short) v);`, `      case 9: return Byte.valueOf((byte) v);`, `      default: return null;`, `    }`, `  }`, ``);
   exports.push(`  static int kind(Object o) {`, `    if (o instanceof String) return 1;`, `    if (o instanceof Integer) return 2;`, `    if (o instanceof Long) return 3;`, `    if (o instanceof Double) return 4;`, `    if (o instanceof Float) return 5;`, `    if (o instanceof Boolean) return 6;`, `    if (o instanceof Character) return 7;`, `    if (o instanceof Short) return 8;`, `    if (o instanceof Byte) return 9;`, `    return 0;`, `  }`, ``);
   exports.push(`  static double numOf(Object o) {`, `    if (o instanceof Number) return ((Number) o).doubleValue();`, `    if (o instanceof Boolean) return ((Boolean) o) ? 1 : 0;`, `    if (o instanceof Character) return ((Character) o).charValue();`, `    return 0;`, `  }`, ``);
+  // Mod collections where the game takes a List/Set/Map/Collection/Iterable: a game copy.
+  exports.push(`  static Object newColl(int k) {`, `    if (k == 1) return new java.util.ArrayList<Object>();`, `    if (k == 2) return new java.util.LinkedHashSet<Object>();`, `    return new java.util.LinkedHashMap<Object, Object>();`, `  }`, ``);
+  exports.push(`  @SuppressWarnings("unchecked")`, `  static void collAdd(Object c, Object v) {`, `    ((java.util.Collection<Object>) c).add(v);`, `  }`, ``);
+  exports.push(`  @SuppressWarnings("unchecked")`, `  static void mapPut(Object m, Object k, Object v) {`, `    ((java.util.Map<Object, Object>) m).put(k, v);`, `  }`, ``);
+  exports.push(...exportFn(backend, "lmNewColl", "Ljava/lang/Object;", ["int k"], "newColl(k)"));
+  exports.push(...exportFn(backend, "lmCollAdd", "V", ["int c", "int v"], "collAdd(H.get(c), H.get(v))"));
+  exports.push(...exportFn(backend, "lmMapPut", "V", ["int m", "int k", "int v"], "mapPut(H.get(m), H.get(k), H.get(v))"));
   exports.push(...exportFn(backend, "lmArrLen", "I", ["int a"], "arrLen(H.get(a))"));
   exports.push(...exportFn(backend, "lmArrGet", "Ljava/lang/Object;", ["int a", "int i"], "((Object[]) H.get(a))[i]"));
   exports.push(...exportFn(backend, "lmArrSet", "V", ["int a", "int i", "int v"], "((Object[]) H.get(a))[i] = H.get(v)"));

@@ -15,6 +15,8 @@ export interface OfficialLocal {
   slot: number;
   name: string;
   desc: string;
+  /** Which local of its type it is, in slot order (Mixin's @ModifyVariable/@Local ordinal). */
+  ordinal?: number;
 }
 
 const cache = new Map<string, RawClass | null>();
@@ -88,8 +90,7 @@ export function officialLocalsAt(dir: string, owner: string, method: string, sit
  * STORE/LOAD named by type (and @ModifyVariable ordinal) or slot: the official local's name, found as
  * the build does it (hookgen findLocalSite) but on the official method.
  */
-export function officialLocalName(dir: string, owner: string, method: string, at: "STORE" | "LOAD", spec: { slot: number; desc: string; name?: string }, lord: number | undefined, ordinal: number): string | null {
-  if (spec.name) return spec.name;
+export function officialLocalName(dir: string, owner: string, method: string, at: "STORE" | "LOAD", spec: { slot: number; desc: string; name?: string }, lord: number | undefined, ordinal: number): OfficialLocal | null {
   const c = classOf(dir, owner);
   if (!c) return null;
   const paren = method.indexOf("(");
@@ -111,12 +112,17 @@ export function officialLocalName(dir: string, owner: string, method: string, at
     const where = store ? pc + insnLength(code.code, pc) : pc;
     const inScope = lvt.filter((v) => v.start <= where && where < v.start + v.length);
     const v = inScope.find((x) => x.slot === a.slot);
-    if (spec.slot >= 0 ? a.slot !== spec.slot : !v || v.desc !== spec.desc) continue;
-    if (spec.slot < 0) {
-      const ofType = inScope.filter((x) => x.desc === spec.desc).sort((x, y) => x.slot - y.slot);
+    if (!v) continue;
+    const ofType = inScope.filter((x) => x.desc === v.desc).sort((x, y) => x.slot - y.slot);
+    if (spec.name) {
+      if (v.name !== spec.name) continue;
+    } else if (spec.slot >= 0) {
+      if (a.slot !== spec.slot) continue;
+    } else {
+      if (v.desc !== spec.desc) continue;
       if (lord !== undefined ? ofType[lord]?.slot !== a.slot : ofType.length !== 1) continue;
     }
-    if (seen++ === ordinal) return v?.name ?? null;
+    if (seen++ === ordinal) return { slot: v.slot, name: v.name, desc: v.desc, ordinal: ofType.indexOf(v) };
   }
   return null;
 }

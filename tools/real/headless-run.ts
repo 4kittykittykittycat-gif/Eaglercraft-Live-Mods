@@ -110,13 +110,12 @@ const jars = readdirSync(dir).filter((f) => f.endsWith(".jar")).sort();
 // Libraries first (fewer dependency waits); the runtime also loads waiting mods once their library is in.
 jars.sort((a, b) => Number(/lib|api|config|kotlin|core/i.test(b)) - Number(/lib|api|config|kotlin|core/i.test(a)));
 const t0 = Date.now();
-for (const f of jars) {
-  try {
-    const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, f))), f);
-    console.log(`load ${f}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason.slice(0, 200)})` : ""}`);
-  } catch (e) {
-    console.log(`load ${f}: threw ${(e as Error).message}`);
-  }
+// One batch, as the page imports several files (and as Fabric starts): entrypoints after all are in.
+try {
+  const infos = await rt.addJars(jars.map((f) => ({ bytes: new Uint8Array(readFileSync(join(dir, f))), fileName: f })));
+  infos.forEach((info, k) => console.log(`load ${jars[k]}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason.slice(0, 200)})` : ""}`));
+} catch (e) {
+  console.log(`load: threw ${(e as Error).message}`);
 }
 console.log(`loaded ${jars.length} jars in ${Date.now() - t0} ms`);
 

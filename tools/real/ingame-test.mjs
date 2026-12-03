@@ -199,9 +199,33 @@ try {
   const realResults = [];
   if (realDir && existsSync(realDir)) {
     const { readdirSync } = await import("node:fs");
-    for (const f of readdirSync(realDir).filter((n) => n.endsWith(".jar")).sort()) {
-      const r = await load(f, realDir).catch((e) => ({ error: String(e) }));
-      await page.waitForTimeout(3000);
+    const realJars = readdirSync(realDir).filter((n) => n.endsWith(".jar")).sort();
+    // One import of all of them, as a player selecting many files (and as Fabric starts): every mod is
+    // in before any entrypoint runs, so optional integrations (AppleSkin -> Cloth Config) see each other.
+    await page.evaluate(() => (window.__lmBatch = []));
+    for (const f of realJars)
+      await page.evaluate(([name, b64]) => window.__lmBatch.push({ name, bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }), [f, readFileSync(join(realDir, f)).toString("base64")]);
+    const batchErr = await page.evaluate(async () => {
+      try {
+        await window.modlab.importFiles(window.__lmBatch);
+        return null;
+      } catch (e) {
+        return String(e);
+      } finally {
+        window.__lmBatch = [];
+      }
+    });
+    if (batchErr) console.log(`  real mods batch import threw: ${batchErr}`);
+    await page.waitForTimeout(3000);
+    const rowOf = (name) =>
+      page.evaluate((name) => {
+        const ml = window.modlab;
+        const rows = Array.from({ length: ml.ui.count() }, (_, i) => Object.fromEntries(["key", "id", "verdict", "status", "reason", "fileName"].map((f) => [f, ml.ui.get(i, f)])));
+        const row = rows.find((r) => r.fileName === name) ?? {};
+        return { key: row.key, id: row.id, verdict: row.verdict, status: row.status, reason: row.reason };
+      }, name);
+    for (const f of realJars) {
+      const r = await rowOf(f).catch((e) => ({ error: String(e) }));
       const info = await page.evaluate((id) => {
         const m = window.modlab.runtime.list().find((x) => x.id === id);
         return m ? { status: m.status, strikes: m.strikes, errors: m.errors.map((e) => `${e.code} ${e.where}: ${e.message}`).slice(-3), log: m.log.slice(-5), hooks: m.hooks } : null;

@@ -116,6 +116,8 @@ export interface Bridge {
   construct?(owner: string, desc: string, args: unknown[], vm?: Interp): unknown;
   /** Optional: mod classes extending/implementing game types (runtime/peers.ts). */
   peer?: PeerBridge;
+  /** Optional: the mod object a game reference stands for (a peer the game handed back), if any. */
+  modObjectOf?(ref: HostRef): unknown;
 }
 
 /** Game objects behind mod objects: subclasses compiled into the client (hookgen/peers.ts). */
@@ -881,6 +883,14 @@ export class Interp implements lib.VM {
     }
     if (self instanceof JLambda && name === self.sam) return this.callLambda(self, args);
     if (self instanceof HostRef) {
+      // A mod class's method on a game reference (not a mixin, accessor or duck interface): it
+      // should be a mod object the game handed back.
+      const oc = this.classes.get(owner);
+      if (oc?.cf && !(oc.cf.access & 0x0200) && !this.mixins.has(owner)) {
+        const mine = this.bridge.modObjectOf?.(self);
+        if (mine !== undefined && mine !== null) return this.invokeVirtual(owner, name, desc, mine, args);
+        throw new HostError("UNSUPPORTED", `a game object (${dotted(self.cls)} #${String(self.handle)}) reached mod code as ${dotted(owner)}`, `${owner}.${name}${desc}`);
+      }
       const added = this.findAddedMethod(self.cls, name + desc);
       if (added) return this.execute(added.rc, added.m, this.makeLocals(added.m, self, args));
       const e = this.gameEnumMethod(owner, name, desc, self, args);

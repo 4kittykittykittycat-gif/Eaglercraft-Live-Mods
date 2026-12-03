@@ -11,6 +11,8 @@ import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
 import { GameThrow, HostError, HostRef, JArray, JBox, JLambda, JObject, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
+import { JList, JMap, mapEntries } from "./classlib.ts";
+import { JSet, items } from "./jutil.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -71,6 +73,32 @@ export interface GameValues {
   arrSetN(h: number, i: number, v: number): void;
   arrGetJ(h: number, i: number): bigint;
   arrSetJ(h: number, i: number, v: bigint): void;
+  /** A new game collection (1 ArrayList, 2 LinkedHashSet, 3 LinkedHashMap); absent in older builds. */
+  newColl?(kind: number): number;
+  collAdd?(c: number, v: number): void;
+  mapPut?(m: number, k: number, v: number): void;
+}
+
+/** JDK collection types a mod List/Set/Map can be handed to the game as (a game copy is made). */
+const AS_LIST = new Set(["Ljava/util/List;", "Ljava/util/Collection;", "Ljava/lang/Iterable;", "Ljava/util/ArrayList;", "Ljava/util/AbstractList;", "Ljava/util/AbstractCollection;", "Ljava/util/SequencedCollection;", "Ljava/lang/Object;"]);
+const AS_SET = new Set(["Ljava/util/Set;", "Ljava/util/Collection;", "Ljava/lang/Iterable;", "Ljava/util/HashSet;", "Ljava/util/LinkedHashSet;", "Ljava/util/SequencedSet;", "Ljava/util/SequencedCollection;", "Ljava/util/AbstractSet;", "Ljava/util/AbstractCollection;", "Ljava/lang/Object;"]);
+const AS_MAP = new Set(["Ljava/util/Map;", "Ljava/util/HashMap;", "Ljava/util/LinkedHashMap;", "Ljava/util/SequencedMap;", "Ljava/util/AbstractMap;", "Ljava/lang/Object;"]);
+
+/** A mod collection as a game collection (a copy, elements converted), or 0 if this type can't take one. */
+function toGameCollection(refs: HandleRefs, v: JList | JSet | JMap, desc: string, vm?: Interp): number {
+  const g = refs.values;
+  if (!g?.newColl || !g.collAdd || !g.mapPut) return 0;
+  const O = "Ljava/lang/Object;";
+  if (v instanceof JMap) {
+    if (!AS_MAP.has(desc) || !vm) return 0;
+    const h = g.newColl(3);
+    for (const [k, x] of mapEntries(v, vm)) g.mapPut(h, toGameObject(refs, k, O, vm), x === null || x === undefined ? 0 : toGameObject(refs, x, O, vm));
+    return h;
+  }
+  if (!(v instanceof JList ? AS_LIST : AS_SET).has(desc) || !vm) return 0;
+  const h = g.newColl(v instanceof JList ? 1 : 2);
+  for (const x of items(v, vm)) g.collAdd(h, x === null || x === undefined ? 0 : toGameObject(refs, x, O, vm));
+  return h;
 }
 
 /** Box kinds shared with the generated helpers (javagen box/kind). */
@@ -170,6 +198,10 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
   if (v === null || v === undefined) return desc && desc.length === 1 ? 0 : 0;
   if (v instanceof JArray && desc?.startsWith("[")) return toGameArray(refs, v, desc, vm);
   if ((typeof v === "string" || v instanceof JBox) && desc && desc.startsWith("L") && desc !== STRING) return toGameObject(refs, v, desc, vm);
+  if ((v instanceof JList || v instanceof JSet || v instanceof JMap) && desc) {
+    const h = toGameCollection(refs, v, desc, vm);
+    if (h) return h;
+  }
   if (v instanceof JObject || v instanceof JLambda) {
     if (v instanceof JObject && v.host) return v.host.handle;
     const type = desc?.startsWith("L") && desc !== STRING ? desc.slice(1, -1) : "java/lang/Object";
@@ -220,6 +252,8 @@ export function gameCall<T>(refs: HandleRefs, f: () => T, where: string | null =
 
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
   return {
+    modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
+    
     get peer() {
       return refs.peers ?? undefined;
     },

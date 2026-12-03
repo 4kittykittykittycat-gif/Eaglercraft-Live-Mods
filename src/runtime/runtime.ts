@@ -399,8 +399,35 @@ export class ModRuntime {
     mod.status = "active";
     mod.reason = bindings.length ? `bound to ${mod.hooks.length} hook(s)` : "no hooks used";
     this.event(mod, "loaded", mod.reason);
-    this.runEntrypoints(mod);
+    if (this.batch) this.batch.push(mod);
+    else this.runEntrypoints(mod);
     this.refreshActive();
+  }
+
+  /** Mods loaded in a batch wait for their entrypoints until the whole batch is in (endBatch). */
+  private batch: ModState[] | null = null;
+
+  /**
+   * Loads several jars as Fabric starts a game: every mod is in before any entrypoint runs (so
+   * isModLoaded sees optional integrations like cloth-config), then every `main` entrypoint, then
+   * every `client` one, in load order.
+   */
+  async addJars(jars: { bytes: Uint8Array; fileName: string }[]): Promise<ModInfo[]> {
+    const outer = this.batch === null;
+    if (outer) this.batch = [];
+    const infos: ModInfo[] = [];
+    try {
+      for (const j of jars) infos.push(await this.addJar(j.bytes, j.fileName));
+    } finally {
+      if (outer) {
+        const mods = this.batch ?? [];
+        this.batch = null;
+        for (const phase of ["main", "client"] as const)
+          for (const mod of mods) if (mod.status === "active") this.runEntrypoints(mod, phase);
+        this.refreshActive();
+      }
+    }
+    return infos.map((i) => this.list().find((m) => m.id === i.id) ?? i);
   }
 
   /** Load every class (outer + nested jars) into the mod's interpreter and compute bindings. */
@@ -561,9 +588,10 @@ export class ModRuntime {
   }
 
   /** Fabric entrypoints: all "main" (ModInitializer.onInitialize), then all "client" (ClientModInitializer.onInitializeClient). */
-  private runEntrypoints(mod: ModState): void {
+  private runEntrypoints(mod: ModState, only?: "main" | "client"): void {
     const eps = this.entrypoints.get(mod) ?? {};
     for (const [key, method] of [["main", "onInitialize"], ["client", "onInitializeClient"]] as const) {
+      if (only && key !== only) continue;
       for (const ep of eps[key] ?? []) {
         try {
           this.runEntrypoint(mod, ep, method);

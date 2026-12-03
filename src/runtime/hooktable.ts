@@ -75,7 +75,7 @@ export interface HookDecl {
    * their slots there. Mods count locals in the official bytecode (@Local index/ordinal, locals
    * capture); this client compiles patched sources, where slots differ and extra locals can appear.
    */
-  officialLocals?: { slot: number; name: string; desc: string }[];
+  officialLocals?: { slot: number; name: string; desc: string; ordinal?: number }[];
 }
 
 /**
@@ -194,10 +194,12 @@ function sameNew(hookTarget: string | undefined, sel: Selector | undefined): boo
 function localMatches(inj: Injector, h: HookDecl): boolean {
   const type = parseMethodDesc(inj.handler.desc).params[0];
   if (h.local!.desc !== type) return false;
-  if (typeof inj.extra.index === "number" && inj.extra.index >= 0) return inj.extra.index === h.local!.slot;
+  // Mods count in the official method; this client's may have other slots (see officialLocals).
+  const official = h.officialLocals?.length === 1 && h.officialLocals[0].name === h.local!.name ? h.officialLocals[0] : null;
+  if (typeof inj.extra.index === "number" && inj.extra.index >= 0) return inj.extra.index === (official ? official.slot : h.local!.slot);
   if (typeof inj.extra.name === "string" && inj.extra.name) return inj.extra.name === h.local!.name;
-  if (typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0) return h.localOrdinal === inj.extra.ordinal;
-  return h.localOrdinal === undefined;
+  if (typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0) return (official?.ordinal ?? h.localOrdinal) === inj.extra.ordinal;
+  return official ? official.ordinal === 0 : h.localOrdinal === undefined;
 }
 
 function sameTarget(hookTarget: string | undefined, sel: Selector | undefined): boolean {

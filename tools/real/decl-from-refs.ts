@@ -16,7 +16,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { HookDecl, HookTable } from "../../src/runtime/hooktable.ts";
 import { ownerKind } from "../../src/owners.ts";
-import { officialLocalName, officialLocalsAt } from "./official-locals.ts";
+import { type OfficialLocal, officialLocalName, officialLocalsAt } from "./official-locals.ts";
 
 const [baseFile, refsFile, outFile, officialDir] = process.argv.slice(2);
 let officialNamed = 0;
@@ -132,10 +132,11 @@ for (const m of mods) {
     const argType = at === "ARG" ? rest.replace(/ ?\+locals/, "").trim() : undefined;
     const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""} ${fieldOp ?? ""}` : ""}${argType ? ` ${argType}` : ""}${local ? ` ${JSON.stringify(local)} ${localOrdinal ?? ""} ${ordinal}` : ""}`;
     // Official locals at the site (see official-locals.ts): STORE/LOAD by name; captures line up by name.
+    let officialLocal: OfficialLocal | null = null;
     if (officialDir && local && (at === "STORE" || at === "LOAD")) {
-      const n = officialLocalName(officialDir, owner, name, at, local, localOrdinal, ordinal ?? 0);
-      if (n) {
-        local = { slot: -1, desc: local.desc, name: n };
+      officialLocal = officialLocalName(officialDir, owner, name, at, local, localOrdinal, ordinal ?? 0);
+      if (officialLocal) {
+        local = { slot: -1, desc: local.desc, name: officialLocal.name };
         localOrdinal = undefined;
         officialNamed++;
       }
@@ -161,6 +162,8 @@ for (const m of mods) {
       if (fieldOp) d.fieldOp = fieldOp;
       d.cancellable = true;
     }
+    // The official local a STORE/LOAD hook works on: mods select it by official slot or ordinal.
+    if (officialLocal) d.officialLocals = [officialLocal];
     if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) {
       d.locals = true;
       const ol = officialDir ? officialLocalsAt(officialDir, owner, name, { at, target, ordinal, fieldOp }) : null;

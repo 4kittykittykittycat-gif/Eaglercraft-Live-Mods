@@ -88,3 +88,28 @@ test("mixin config plugin: runs at load, its getMixins add mixins, shouldApplyMi
   assert.ok(log.endsWith("keep;extra;") || log.endsWith("extra;keep;"), log);
   assert.ok(!log.includes("skip;"), log);
 });
+
+test("addJars: every mod is in before any entrypoint runs (optional integrations see each other)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "batch-rt-"));
+  const mk = (id: string, cls: string, src: string) => {
+    put(join(dir, id, "src", `${cls}.java`), src);
+    execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, id, "out"), join(dir, id, "src", `${cls}.java`)], { stdio: "ignore" });
+    put(join(dir, id, "out", "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id, version: "1.0.0", environment: "client", entrypoints: { client: [cls.replace(/\//g, ".")] } }));
+    execFileSync("jar", ["--create", "--file", join(dir, `${id}.jar`), "-C", join(dir, id, "out"), "."], { stdio: "ignore" });
+    return new Uint8Array(readFileSync(join(dir, `${id}.jar`)));
+  };
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  const a = mk("aaa", "ba/A", `package ba; public class A implements net.fabricmc.api.ClientModInitializer { public static String seen; public void onInitializeClient() { seen = "zzz loaded: " + net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("zzz"); } }`);
+  const z = mk("zzz", "bz/Z", `package bz; public class Z implements net.fabricmc.api.ClientModInitializer { public void onInitializeClient() {} }`);
+  const no = () => {
+    throw new HostError("UNSUPPORTED", "no game");
+  };
+  const rt = new ModRuntime({ table, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  const infos = await rt.addJars([
+    { bytes: a, fileName: "aaa.jar" },
+    { bytes: z, fileName: "zzz.jar" },
+  ]);
+  assert.deepEqual(infos.map((i) => i.status), ["active", "active"]);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("ba/A", "seen"), "zzz loaded: true");
+});

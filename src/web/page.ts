@@ -261,6 +261,42 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       refresh();
     }
   };
+  /** Records what a loaded jar is (its id, name, verdict) in the library. */
+  const record = async (s: SavedMod, bytes: Uint8Array, info: ModInfo) => {
+    loadedId.set(s.key, info.id);
+    const meta = await modJsonMeta(bytes);
+    const patch: Partial<SavedMod> = { id: info.id, name: info.name || meta.name, version: m.runtime!.report(info.id)?.mod?.version ?? meta.version, description: meta.description, authors: meta.authors, verdict: info.verdict, reason: info.reason };
+    Object.assign(s, patch);
+    await library.update(s.key, patch);
+    log(`${s.fileName}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason})` : ""} hooks=[${info.hooks.join(",")}]`);
+  };
+  /**
+   * Loads several saved jars as one batch, as Fabric starts a game: all are in before any entrypoint
+   * runs (a mod's optional integration with another sees it loaded).
+   */
+  const activateAll = async (list: SavedMod[]) => {
+    const rt = m.runtime!;
+    const fresh: { s: SavedMod; bytes: Uint8Array }[] = [];
+    for (const s of list) {
+      const known = loadedId.get(s.key);
+      if (known && rt.list().some((x) => x.id === known)) rt.setEnabled(known, true);
+      else {
+        const bytes = await library.bytes(s.key);
+        if (bytes) fresh.push({ s, bytes });
+      }
+    }
+    if (!fresh.length) return;
+    if (fresh.length === 1) return activate(fresh[0].s);
+    for (const f of fresh) busy.add(f.s.key);
+    refresh();
+    try {
+      const infos = await rt.addJars(fresh.map((f) => ({ bytes: f.bytes, fileName: f.s.fileName })));
+      for (let k = 0; k < fresh.length; k++) if (infos[k]) await record(fresh[k].s, fresh[k].bytes, infos[k]);
+    } finally {
+      for (const f of fresh) busy.delete(f.s.key);
+      refresh();
+    }
+  };
 
   const m: Modlab = {
     library,
@@ -349,6 +385,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       },
     },
     async importFiles(files) {
+      const todo: SavedMod[] = [];
       for (const f of files) {
         const s = await library.add(f.bytes, f.name);
         const mine = saved.get(s.key) ?? s;
@@ -357,9 +394,10 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           mine.enabled = true;
           await library.update(s.key, { enabled: true });
         }
-        refresh();
-        if (m.ready) await activate(mine);
+        todo.push(mine);
       }
+      refresh();
+      if (m.ready) await activateAll(todo);
       await indexAssets(true);
     },
     game: existing.game ?? {},
@@ -424,6 +462,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           arrSetN: (h, i, v) => void g.lmArrSetN(h, i, v),
           arrGetJ: (h, i) => BigInt(g.lmArrGetJ(h, i) as bigint),
           arrSetJ: (h, i, v) => void g.lmArrSetJ(h, i, v),
+          ...(typeof g.lmNewColl === "function"
+            ? { newColl: (k: number) => Number(g.lmNewColl(k)), collAdd: (c: number, v: number) => void g.lmCollAdd(c, v), mapPut: (m: number, k: number, v: number) => void g.lmMapPut(m, k, v) }
+            : {}),
         };
       }
       if (typeof game.lmReader === "function" && typeof game.lmWriter === "function" && typeof game.lmWriterText === "function") {
@@ -469,7 +510,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         for (const s of list) if (!saved.has(s.key)) saved.set(s.key, s);
         refresh();
         await filesLoaded; // mods read their config files as they start
-        for (const s of saved.values()) if (s.enabled && !loadedId.has(s.key)) await activate(s);
+        await activateAll([...saved.values()].filter((s) => s.enabled && !loadedId.has(s.key)));
         if (list.length) log(`library: ${list.length} saved mod(s), ${list.filter((x) => x.enabled).length} enabled`);
       });
       refresh();

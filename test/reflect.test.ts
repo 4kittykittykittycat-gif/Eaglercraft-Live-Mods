@@ -557,6 +557,8 @@ test("strings, boxes and arrays cross to and from the game (varargs, Object retu
   public static int[] nums() { return null; }
   public static Dir[] dirs() { return null; }
   public static int sum(int[] xs) { return 0; }
+  public static String list(java.util.Collection<?> c) { return null; }
+  public static String map(java.util.Map<?, ?> m) { return null; }
 }`);
   put(join(dir, "src/vm/Mod.java"), `package vm;
 import net.minecraft.*;
@@ -573,6 +575,10 @@ public class Mod {
     Dir[] ds = Game.dirs();
     sb.append(';').append(ds.length).append(ds[1] == ds[1]);
     sb.append(';').append(Game.sum(new int[] {4, 5, 6}));
+    sb.append(';').append(Game.list(java.util.List.of("x", 3)));
+    java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+    m.put("k", 9);
+    sb.append(';').append(Game.map(m));
     return sb.toString();
   }
 }`);
@@ -602,6 +608,9 @@ public class Mod {
     arrSetN: (h, i, v) => void ((heap[h] as { items: number[] }).items[i] = v),
     arrGetJ: (h, i) => BigInt((heap[h] as { items: number[] }).items[i]),
     arrSetJ: (h, i, v) => void ((heap[h] as { items: unknown[] }).items[i] = v),
+    newColl: (k) => of({ coll: k, items: [] as number[] }),
+    collAdd: (c, v) => void (heap[c] as { items: number[] }).items.push(v),
+    mapPut: (m, k, v) => void (heap[m] as { items: number[] }).items.push(k, v),
   };
   const show = (h: number): string => {
     const v = heap[h] as { str?: string; box?: string; v?: unknown };
@@ -617,11 +626,13 @@ public class Mod {
         [`${G}.nums()[I`]: () => of({ arr: "[I", items: [7, 8, 9] }),
         [`${G}.dirs()[Lnet/minecraft/Dir;`]: () => of({ arr: "[Lnet/minecraft/Dir;", items: dirs }),
         [`${G}.sum([I)I`]: (_s, [a]) => (heap[a as number] as { items: number[] }).items.reduce((x, y) => x + y, 0),
+        [`${G}.list(Ljava/util/Collection;)Ljava/lang/String;`]: (_s, [c]) => `L${(heap[c as number] as { coll: number }).coll}[${(heap[c as number] as { items: number[] }).items.map(show).join(",")}]`,
+        [`${G}.map(Ljava/util/Map;)Ljava/lang/String;`]: (_s, [c]) => `M${(heap[c as number] as { coll: number }).coll}[${(heap[c as number] as { items: number[] }).items.map(show).join(",")}]`,
       },
     },
     refs,
   );
   const vm = new Interp(bridge);
   vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "vm/Mod.class")))));
-  assert.equal(vm.call("vm/Mod", "run", "()Ljava/lang/String;", undefined, []), "a-Integer(1)-Double(2.5)-Character(99)-Boolean(1)-Long(7);str:hello;int:42;39;2true;15");
+  assert.equal(vm.call("vm/Mod", "run", "()Ljava/lang/String;", undefined, []), "a-Integer(1)-Double(2.5)-Character(99)-Boolean(1)-Long(7);str:hello;int:42;39;2true;15;L1[x,Integer(3)];M3[k,Integer(9)]");
 });
