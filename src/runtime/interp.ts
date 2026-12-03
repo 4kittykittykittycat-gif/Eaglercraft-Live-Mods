@@ -9,6 +9,7 @@
  *    allocation budget per call and array-length cap (memory floods).
  *  - Engine errors (HostError) cannot be caught by mod code.
  */
+import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
 import { ACC, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
@@ -223,6 +224,29 @@ export class Interp implements lib.VM {
       this.construct(cls, "()V", o, [], [], []);
       return o;
     });
+  }
+
+  /** A mod-defined class (not a mixin), for reflection; null for game, library and Java classes. */
+  modClass(name: string): RClass | null {
+    const rc = this.classes.get(name);
+    return rc?.cf && !this.mixins.has(name) ? rc : null;
+  }
+
+  /** Reflective `new` (Constructor.newInstance, Class.newInstance) from inside running mod code. */
+  newObject(cls: string, desc: string, args: unknown[]): unknown {
+    const rc = this.modClass(cls);
+    if (!rc) throw new HostError("UNSUPPORTED", `reflective new ${dotted(cls)}`);
+    if (rc.cf!.access & (ACC.ABSTRACT | ACC.INTERFACE)) this.throwJava("java/lang/InstantiationException", dotted(cls));
+    this.ensureInit(rc);
+    const o = new JObject(rc);
+    this.construct(cls, desc, o, args, [], []);
+    return o;
+  }
+
+  /** A mod class's static fields (initialized first). */
+  statics(rc: RClass): Map<string, unknown> {
+    this.ensureInit(rc);
+    return rc.statics;
   }
 
   /** The game called a method of a mod value through its peer: run it (JObject method, lambda, or class-library object). */
@@ -624,6 +648,11 @@ export class Interp implements lib.VM {
 
   private bridgeInvoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown {
     lib.checkBlocked(owner, name);
+    if (owner === "com/google/gson/Gson" && self) {
+      // The game's Gson can't see mod classes: a mod config object is (de)serialized here.
+      const r = gsonInvoke(name, desc, args, this);
+      if (r !== NOT_GSON) return r;
+    }
     if (self && isJdk(owner) && /Map$/.test(owner) && !["get", "put", "containsKey", "remove"].includes(name)) {
       try {
         return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args, this));

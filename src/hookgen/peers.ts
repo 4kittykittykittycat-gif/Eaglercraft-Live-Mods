@@ -56,6 +56,8 @@ function jdkSamDesc(sam: (typeof JDK_PEER_SAMS)[string], own: Map<string, string
 
 /** Peers every client gets (mods' own menus), on top of what the hook list asks for. */
 export const BASE_PEERS: readonly string[] = [
+  // Any mod value the game only stores and hands back (a CycleButton value, a map entry, a command source).
+  "java/lang/Object",
   ...Object.keys(JDK_PEER_SAMS).map((i) => `java/lang/Object&${i}`),
 ];
 

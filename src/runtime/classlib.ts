@@ -22,6 +22,7 @@ import {
 import * as fabric from "./fabric.ts";
 import * as vfs from "./vfs.ts";
 import * as jutil from "./jutil.ts";
+import * as reflect from "./reflect.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -191,9 +192,9 @@ const KIND_TYPES = {
   list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", "java/util/LinkedList", "java/util/Deque", "java/util/Queue", "java/util/ArrayDeque", "java/util/SequencedCollection", ...COLL],
   map: ["java/util/HashMap", "java/util/Map", "java/util/AbstractMap", "java/util/LinkedHashMap", "java/util/TreeMap", "java/util/SortedMap", "java/util/concurrent/ConcurrentHashMap", "java/util/concurrent/ConcurrentMap"],
   iter: ["java/util/Iterator"],
-  entry: ["java/util/Map$Entry"],
+  entry: ["java/util/Map$Entry", "java/util/AbstractMap$SimpleEntry", "java/util/AbstractMap$SimpleImmutableEntry"],
   stream: ["java/io/PrintStream"],
-  class: ["java/lang/Class"],
+  class: ["java/lang/Class", "java/lang/reflect/Type", "java/lang/reflect/GenericDeclaration", "java/lang/reflect/AnnotatedElement"],
   ci: [CI],
   cir: [CIR, CI],
 };
@@ -210,6 +211,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JEntry) return KIND_TYPES.entry.includes(cls);
   if (v instanceof JPrintStream) return KIND_TYPES.stream.includes(cls);
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
+  if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
   if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
   if (v instanceof JOperation) return isOperationClass(cls);
   if (v instanceof JArgs) return cls === ARGS;
@@ -758,6 +760,10 @@ function asList(v: unknown, vm: VM): unknown[] {
 export const hasStatic = (key: string): boolean => key in STATIC || jutil.utilHasStatic(key);
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/lang/reflect/Modifier") {
+    const r = reflect.modifierStatic(name, args);
+    if (r !== reflect.NOT_REFLECT) return r;
+  }
   checkBlocked(owner, name);
   if (!STATIC[`${owner}.${name}${desc}`]) {
     const u = jutil.utilInvokeStatic(owner, name, desc, args, vm);
@@ -1162,6 +1168,21 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = fabric.fabricInvokeVirtual(self, name, desc, args, vm);
     if (r !== fabric.NOT_FABRIC) return r;
   }
+  if (reflect.isReflectObject(self)) {
+    const r = reflect.reflectInvoke(self, name, desc, args, vm as reflect.ReflectVM);
+    if (r !== reflect.NOT_REFLECT) return r;
+    throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name} (reflection) is not available`, `${owner}.${name}${desc}`);
+  }
+  if (self instanceof JClassRef) {
+    // Reflection over the mod's own classes (annotations, fields, methods). Game classes stay blocked below.
+    const rc = (vm as reflect.ReflectVM).modClass?.(self.name);
+    if (rc) {
+      const r = reflect.reflectClassMethod(self, rc, name, desc, args, vm as reflect.ReflectVM);
+      if (r !== reflect.NOT_REFLECT) return r;
+    } else if (name === "getAnnotation" || name === "getDeclaredAnnotation") return null;
+    else if (name === "isAnnotationPresent") return 0;
+    else if (name === "getAnnotations" || name === "getDeclaredAnnotations") return new JArray("[Ljava/lang/annotation/Annotation;", []);
+  }
   checkBlocked(owner, name);
   const key = name + desc;
   let r: unknown = NO;
@@ -1329,6 +1350,15 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     case "java/lang/Object()V":
       vm.alloc(16);
       return new JObject(vm.builtinClass("java/lang/Object"));
+    case "java/util/AbstractMap$SimpleEntry(Ljava/lang/Object;Ljava/lang/Object;)V":
+    case "java/util/AbstractMap$SimpleImmutableEntry(Ljava/lang/Object;Ljava/lang/Object;)V":
+      vm.alloc(24);
+      return new JEntry(args[0], args[1]);
+    case "java/util/AbstractMap$SimpleEntry(Ljava/util/Map$Entry;)V":
+    case "java/util/AbstractMap$SimpleImmutableEntry(Ljava/util/Map$Entry;)V": {
+      const e = args[0];
+      return new JEntry(vm.callVirtual(e, "getKey", "()Ljava/lang/Object;", []), vm.callVirtual(e, "getValue", "()Ljava/lang/Object;", []));
+    }
     case "java/lang/StringBuilder()V":
     case "java/lang/StringBuilder(I)V":
       vm.alloc(32);

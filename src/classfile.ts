@@ -90,6 +90,12 @@ export interface Member {
   desc: string;
   annotations: Annotation[];
   code: Code | null;
+  /** Per parameter (methods): their annotations (MixinExtras @Local, @Share...). */
+  paramAnnotations?: Annotation[][];
+  /** Annotation-type methods: the element's default value. */
+  annotationDefault?: ElementValue;
+  /** Generic signature (fields: List<String> etc.), when the compiler kept one. */
+  signature?: string;
 }
 
 export interface ClassFile {
@@ -164,6 +170,9 @@ export function parseClass(bytes: Uint8Array, opts: ParseOptions = {}): ClassFil
     desc: m.desc,
     annotations: m.annotations,
     code: m.codeBytes ? parseCode(m.codeBytes, cp, bootstrapMethods, walk) : null,
+    ...(m.paramAnnotations ? { paramAnnotations: m.paramAnnotations } : {}),
+    ...(m.annotationDefault !== undefined ? { annotationDefault: m.annotationDefault } : {}),
+    ...(m.signature !== undefined ? { signature: m.signature } : {}),
   });
 
   const cpClasses = new Set<string>();
@@ -308,6 +317,9 @@ interface RawMember {
   desc: string;
   annotations: Annotation[];
   codeBytes: Uint8Array | null;
+  paramAnnotations?: Annotation[][];
+  annotationDefault?: ElementValue;
+  signature?: string;
 }
 
 function readMembers(r: ByteReader, cp: ConstantPool): RawMember[] {
@@ -317,7 +329,24 @@ function readMembers(r: ByteReader, cp: ConstantPool): RawMember[] {
     const name = cp.utf8(r.u2());
     const desc = cp.utf8(r.u2());
     const attrs = readAttributes(r, cp);
-    out.push({ access, name, desc, annotations: annotationsFrom(attrs, cp), codeBytes: attrs.get("Code") ?? null });
+    const m: RawMember = { access, name, desc, annotations: annotationsFrom(attrs, cp), codeBytes: attrs.get("Code") ?? null };
+    // Parameter annotations (both retentions, merged per parameter).
+    for (const [attr, visible] of [["RuntimeVisibleParameterAnnotations", true], ["RuntimeInvisibleParameterAnnotations", false]] as const) {
+      const raw = attrs.get(attr);
+      if (!raw) continue;
+      const pr = new ByteReader(raw, attr);
+      const n = pr.u1();
+      m.paramAnnotations ??= [];
+      for (let i = 0; i < n; i++) {
+        const list = (m.paramAnnotations[i] ??= []);
+        for (let k = pr.u2(); k > 0; k--) list.push(readAnnotation(pr, cp, visible, 0));
+      }
+    }
+    const def = attrs.get("AnnotationDefault");
+    if (def) m.annotationDefault = readElementValue(new ByteReader(def, "AnnotationDefault"), cp, true, 0);
+    const sig = attrs.get("Signature");
+    if (sig && sig.length === 2) m.signature = cp.utf8((sig[0] << 8) | sig[1]);
+    out.push(m);
   }
   return out;
 }

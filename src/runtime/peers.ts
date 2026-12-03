@@ -162,7 +162,7 @@ export class PeerHost implements PeerBridge {
     const { superName, interfaces } = vm.gameSupertypes(self.cls);
     if (superName || !interfaces.length) return null;
     const spec = this.choose("java/lang/Object", interfaces);
-    if (!spec) return null;
+    if (!spec || !interfaces.some((i) => spec.ancestors.includes(i))) return null;
     const own = (self.cls.vm as Interp | undefined) ?? vm;
     const h = this.make(self, spec, own, interfaces[0], "()V", []);
     self.host = this.refs.ref(interfaces[0], h);
@@ -176,10 +176,11 @@ export class PeerHost implements PeerBridge {
       if (!own) return 0;
       const h = v.host ?? this.hostOf(own, v);
       if (h) return h.handle as number;
-      const spec = this.choose("java/lang/Object", [type]);
-      if (!spec || !spec.interfaces.includes(type)) return 0;
-      const n = this.make(v, spec, own, type, "()V", []);
-      v.host = this.refs.ref(type, n);
+      let spec = this.choose("java/lang/Object", [type]);
+      if (!spec || !spec.interfaces.includes(type)) spec = vm && !vm.gameSupertypes(v.cls).superName ? this.plain() : null;
+      if (!spec) return 0;
+      const n = this.make(v, spec, own, spec.interfaces[0] ?? "java/lang/Object", "()V", []);
+      v.host = this.refs.ref(spec.interfaces[0] ?? "java/lang/Object", n);
       return n;
     }
     if (typeof v !== "object" || v === null) return 0;
@@ -189,10 +190,16 @@ export class PeerHost implements PeerBridge {
     if (!own) return 0;
     let spec = this.choose("java/lang/Object", [type]);
     if ((!spec || !spec.ancestors.includes(type)) && v instanceof JLambda) spec = this.choose("java/lang/Object", [v.iface]);
-    if (!spec || !(spec.ancestors.includes(type) || type === "java/lang/Object")) return 0;
+    if (!spec || !(spec.ancestors.includes(type) || type === "java/lang/Object")) spec = this.plain();
+    if (!spec) return 0;
     const n = this.make(v, spec, own, spec.interfaces[0] ?? type, "()V", []);
     this.made.set(v, n);
     return n;
+  }
+
+  /** The plain peer (java/lang/Object, no interfaces): the game can store a mod value and hand it back. */
+  private plain(): PeerSpec | null {
+    return this.bySuper.get("java/lang/Object")?.find((s) => s.interfaces.length === 0) ?? null;
   }
 
   mask(o: number): string {

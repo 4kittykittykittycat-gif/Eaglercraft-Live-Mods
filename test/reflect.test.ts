@@ -1,0 +1,192 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { parseClass } from "../src/classfile.ts";
+import { Interp } from "../src/runtime/interp.ts";
+import { HostError, HostRef } from "../src/runtime/values.ts";
+import { javaAvailable } from "./helpers.ts";
+
+const java = javaAvailable();
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+const no = () => {
+  throw new HostError("UNSUPPORTED", "no game");
+};
+
+// A config library's pattern (AutoConfig-style): annotations on the class and fields, read and written by reflection.
+const SRC: Record<string, string> = {
+  "mod/Config.java": `package mod;
+import java.lang.annotation.*;
+@Retention(RetentionPolicy.RUNTIME) @Target(ElementType.TYPE)
+public @interface Config { String name(); int version() default 3; String[] tags() default {"a", "b"}; }`,
+  "mod/Entry.java": `package mod;
+import java.lang.annotation.*;
+@Retention(RetentionPolicy.RUNTIME) @Target(ElementType.FIELD)
+public @interface Entry { int min() default 0; int max() default 100; Kind kind() default Kind.SLIDER; }`,
+  "mod/Kind.java": `package mod;
+public enum Kind { SLIDER, TOGGLE }`,
+  "mod/Hidden.java": `package mod;
+import java.lang.annotation.*;
+@Retention(RetentionPolicy.CLASS) @Target(ElementType.FIELD)
+public @interface Hidden {}`,
+  "mod/MyConfig.java": `package mod;
+@Config(name = "mymod")
+public class MyConfig {
+  @Entry(min = 1, max = 10) public int speed = 5;
+  @Entry(kind = Kind.TOGGLE) public boolean enabled = true;
+  @Hidden public String label = "x";
+  public static transient int counter;
+  public MyConfig() {}
+  public MyConfig(int s) { speed = s; }
+  public int twice(int k) { return speed * k; }
+}`,
+  "mod/Main.java": `package mod;
+import java.lang.reflect.*;
+import java.util.*;
+public class Main {
+  public static String run() throws Exception {
+    StringBuilder sb = new StringBuilder();
+    Class<?> c = MyConfig.class;
+    Config cfg = c.getAnnotation(Config.class);
+    sb.append(cfg.name()).append(',').append(cfg.version()).append(',').append(Arrays.toString(cfg.tags()));
+    sb.append(';').append(c.isAnnotationPresent(Config.class)).append(c.isAnnotationPresent(Entry.class));
+    MyConfig obj = (MyConfig) c.getDeclaredConstructor().newInstance();
+    for (Field f : c.getDeclaredFields()) {
+      sb.append(';').append(f.getName()).append(':').append(f.getType().getSimpleName());
+      sb.append(Modifier.isStatic(f.getModifiers()) ? ":static" : "").append(Modifier.isTransient(f.getModifiers()) ? ":transient" : "");
+      Entry e = f.getAnnotation(Entry.class);
+      if (e != null) sb.append(":").append(e.min()).append('-').append(e.max()).append(':').append(e.kind());
+      sb.append(f.isAnnotationPresent(Hidden.class) ? ":hidden" : "");
+      if (!Modifier.isStatic(f.getModifiers())) sb.append('=').append(f.get(obj));
+    }
+    Field speed = c.getField("speed");
+    speed.setAccessible(true);
+    speed.set(obj, 9);
+    speed.setInt(obj, speed.getInt(obj) + 1);
+    c.getDeclaredField("enabled").set(obj, false);
+    c.getDeclaredField("counter").set(null, 4);
+    sb.append(";after=").append(obj.speed).append(',').append(obj.enabled).append(',').append(MyConfig.counter);
+    Method m = c.getMethod("twice", int.class);
+    sb.append(";twice=").append(m.invoke(obj, 3)).append(',').append(m.getReturnType() == int.class);
+    MyConfig other = (MyConfig) c.getConstructor(int.class).newInstance(7);
+    sb.append(";ctor=").append(other.speed);
+    Map.Entry<String, Integer> en = new AbstractMap.SimpleEntry<>("k", 1);
+    en.setValue(2);
+    sb.append(";entry=").append(en.getKey()).append(en.getValue());
+    try { c.getDeclaredField("nope"); } catch (NoSuchFieldException ex) { sb.append(";nsfe"); }
+    return sb.toString();
+  }
+  public static void main(String[] a) throws Exception { System.out.print(run()); }
+}`,
+};
+
+test("reflection on a mod's own classes matches the JVM (annotations, defaults, fields, methods, constructors)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "reflect-"));
+  for (const [p, t] of Object.entries(SRC)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const want = execFileSync("java", ["-cp", out, "mod.Main"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const got = vm.call("mod/Main", "run", "()Ljava/lang/String;", undefined, []);
+  // Field order is the class file's (HotSpot keeps declaration order in practice).
+  assert.equal(got, want);
+});
+
+test("reflection never reaches game or Java classes", () => {
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  assert.equal(vm.modClass("net/minecraft/client/Minecraft"), null);
+  assert.equal(vm.modClass("java/lang/String"), null);
+});
+
+// Gson for mod config objects: the game's Gson never sees mod classes; the runtime does it.
+const GSON_SRC: Record<string, string> = {
+  "com/google/gson/Gson.java": `package com.google.gson;
+public class Gson { public String toJson(Object o) { return null; } public <T> T fromJson(String s, Class<T> c) { return null; } public <T> T fromJson(java.io.Reader r, Class<T> c) { return null; } }`,
+  "com/google/gson/GsonBuilder.java": `package com.google.gson;
+public class GsonBuilder { public GsonBuilder setPrettyPrinting() { return this; } public Gson create() { return null; } }`,
+  "com/google/gson/annotations/SerializedName.java": `package com.google.gson.annotations;
+import java.lang.annotation.*;
+@Retention(RetentionPolicy.RUNTIME) public @interface SerializedName { String value(); }`,
+  "cfg/Mode.java": `package cfg; public enum Mode { FAST, SLOW }`,
+  "cfg/Inner.java": `package cfg; public class Inner { public double scale = 1.5; public String note; }`,
+  "cfg/Base.java": `package cfg; public class Base { public long seed = 42L; }`,
+  "cfg/Settings.java": `package cfg;
+import java.util.*;
+public class Settings extends Base {
+  public int speed = 5;
+  public float ratio = 0.25f;
+  public boolean on = true;
+  @com.google.gson.annotations.SerializedName("display_name") public String name = "hi <b>";
+  public Mode mode = Mode.SLOW;
+  public List<String> tags = new ArrayList<>(List.of("a", "b"));
+  public Map<String, Integer> limits = new LinkedHashMap<>();
+  public int[] nums = {1, 2};
+  public Inner inner = new Inner();
+  public transient int cache = 9;
+  public static int counter = 3;
+  public String missing;
+  public static String run() {
+    com.google.gson.Gson g = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
+    Settings s = new Settings();
+    s.limits.put("x", 7);
+    String json = g.toJson(s);
+    Settings back = g.fromJson(json.replace("\\"speed\\": 5", "\\"speed\\": 8").replace("SLOW", "FAST"), Settings.class);
+    return json + "|" + back.speed + "," + back.mode + "," + back.tags + "," + back.limits.get("x") + "," + back.inner.scale + "," + back.seed + "," + back.name + "," + back.nums[1] + "," + back.cache;
+  }
+}`,
+};
+
+test("Gson with a mod config object: pretty JSON out, typed fields back (lists, maps, enums, nested, superclass)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "gson-"));
+  for (const [p, t] of Object.entries(GSON_SRC)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  // The fake game: GsonBuilder/Gson are game objects (HostRefs); only the builder calls reach it.
+  const vm = new Interp({
+    invoke: (owner, name) => {
+      if (owner === "com/google/gson/GsonBuilder" && name === "setPrettyPrinting") return new HostRef("com/google/gson/GsonBuilder", 1, 1);
+      if (owner === "com/google/gson/GsonBuilder" && name === "create") return new HostRef("com/google/gson/Gson", 2, 2);
+      throw new HostError("UNSUPPORTED", `${owner}.${name} reached the game`);
+    },
+    getField: no,
+    setField: no,
+    construct: (owner) => {
+      if (owner === "com/google/gson/GsonBuilder") return new HostRef(owner, 1, 1);
+      throw new HostError("UNSUPPORTED", owner);
+    },
+  });
+  for (const f of files(join(out, "cfg"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const got = String(vm.call("cfg/Settings", "run", "()Ljava/lang/String;", undefined, []));
+  const [json, back] = got.split("|");
+  assert.equal(
+    json,
+    `{
+  "speed": 5,
+  "ratio": 0.25,
+  "on": true,
+  "display_name": "hi \\u003cb\\u003e",
+  "mode": "SLOW",
+  "tags": [
+    "a",
+    "b"
+  ],
+  "limits": {
+    "x": 7
+  },
+  "nums": [
+    1,
+    2
+  ],
+  "inner": {
+    "scale": 1.5
+  },
+  "seed": 42
+}`,
+  );
+  assert.equal(back, "8,FAST,[a, b],7,1.5,42,hi <b>,2,9");
+});
