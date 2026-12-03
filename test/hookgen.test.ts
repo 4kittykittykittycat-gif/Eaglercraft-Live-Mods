@@ -77,10 +77,12 @@ test("hookgen resolves name-only hooks, call targets and bridge members against 
   assert.ok(r.bridge.methods["net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;"]);
   assert.ok(r.bridge.fields["net/minecraft/client/Minecraft.fps:I"]);
   assert.ok(r.bridge.methods["net/minecraft/client/gui/GuiGraphics.drawString(Ljava/lang/String;III)V"]);
-  // Self-install: one @JSFunctor per signature shape, registered by name, then gameReady().
+  // Self-install: one @JSFunctor dispatcher per signature shape; a name table maps names to (shape, id).
   const install = r.sources.get("modlab/gen/Install.java")!;
   assert.match(install, /@org\.teavm\.jso\.JSFunctor/);
-  assert.match(install, /reg\d+\("setHook", Exports::setHook\);/);
+  assert.match(install, /case \d+: Exports\.setHook\(a0, a1\); return;/);
+  assert.match(install, /names\("[^"]*\bsetHook \d+ \d+/);
+  assert.doesNotMatch(install, /Exports::/);
   // Install runs from the first hook on a client-only class (the server build never reaches it).
   assert.match(r.sources.get("modlab/gen/Hooks.java")!, /static void install\(\) \{\s+installed = true;\s+Install\.run\(\);/);
   assert.match(r.sources.get("modlab/gen/Hooks.java")!, /m0\(net\.minecraft\.client\.Minecraft self\) \{\s+if \(!installed\) install\(\);/);

@@ -504,13 +504,16 @@ public interface JvmDispatch {
 
 /**
  * Self-install: when the game first touches Hooks, every game function the page needs is handed to
- * globalThis.modlab.game as a JS function (TeaVM @JSFunctor), then modlab.gameReady() is called.
- * So the page never has to find TeaVM's exports, whatever loader the client uses.
+ * globalThis.modlab.game, then modlab.gameReady() is called. So the page never has to find TeaVM's
+ * exports, whatever loader the client uses.
+ *
+ * One TeaVM @JSFunctor per call shape (return + parameter types), not per function: each shape gets a
+ * dispatcher `d<n>(id, args...)` switching to the export, and a name table makes `game[name](...)`
+ * call its shape's dispatcher with its id. (One functor class per function made a build with ~18k
+ * functions take hours to compile.)
  */
 function installSource(header: string, fns: { name: string; ret: string; params: string[] }[]): string {
-  const shapes = new Map<string, number>();
-  const lines: string[] = [];
-  const regs: string[] = [];
+  const shapes = new Map<string, { n: number; ret: string; params: string[]; names: string[] }>();
   const skipped: string[] = [];
   for (const f of fns) {
     if (f.ret === "long" || f.params.includes("long")) {
@@ -518,26 +521,47 @@ function installSource(header: string, fns: { name: string; ret: string; params:
       continue;
     }
     const key = `${f.ret}(${f.params.join(",")})`;
-    let n = shapes.get(key);
-    if (n === undefined) {
-      shapes.set(key, (n = shapes.size));
-      lines.push(
-        `  @org.teavm.jso.JSFunctor`,
-        `  public interface F${n} extends org.teavm.jso.JSObject {`,
-        `    ${f.ret} invoke(${f.params.map((t, i) => `${t} a${i}`).join(", ")});`,
-        `  }`,
-        ``,
-        `  @org.teavm.jso.JSBody(params = {"n", "f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.game || (m.game = {}))[n] = f;")`,
-        `  static native void reg${n}(String n, F${n} f);`,
-        ``,
-      );
-    }
-    regs.push(`    reg${n}("${f.name}", Exports::${f.name});`);
+    let sh = shapes.get(key);
+    if (!sh) shapes.set(key, (sh = { n: shapes.size, ret: f.ret, params: f.params, names: [] }));
+    sh.names.push(f.name);
   }
-  // A Java method's bytecode is capped at 64 KiB: registrations go in chunks.
-  const CHUNK = 1500;
-  const chunks: string[][] = [];
-  for (let i = 0; i < regs.length; i += CHUNK) chunks.push(regs.slice(i, i + CHUNK));
+  const lines: string[] = [];
+  const regs: string[] = [];
+  const table: string[] = [];
+  const CASES = 400;
+  for (const sh of shapes.values()) {
+    const { n, ret, params } = sh;
+    const ps = params.map((t, i) => `${t} a${i}`);
+    const args = params.map((_, i) => `a${i}`).join(", ");
+    const all = ["int id", ...ps].join(", ");
+    const pass = ["id", ...params.map((_, i) => `a${i}`)].join(", ");
+    lines.push(`  @org.teavm.jso.JSFunctor`, `  public interface D${n} extends org.teavm.jso.JSObject {`, `    ${ret} invoke(${all});`, `  }`, ``);
+    lines.push(`  @org.teavm.jso.JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); var g = m.game || (m.game = {}); (g.$d || (g.$d = {}))[${n}] = f;")`, `  static native void regD${n}(D${n} f);`, ``);
+    const parts = Math.ceil(sh.names.length / CASES);
+    for (let c = 0; c < parts; c++) {
+      const names = sh.names.slice(c * CASES, (c + 1) * CASES);
+      lines.push(`  static ${ret} d${n}_${c}(${all}) {`, `    switch (id) {`);
+      names.forEach((name, i) => lines.push(ret === "void" ? `      case ${c * CASES + i}: Exports.${name}(${args}); return;` : `      case ${c * CASES + i}: return Exports.${name}(${args});`));
+      lines.push(`      default: throw new IllegalArgumentException("no game function " + id);`, `    }`, `  }`, ``);
+    }
+    const body = Array.from({ length: parts }, (_, c) => (c < parts - 1 ? `    if (id < ${(c + 1) * CASES}) ${ret === "void" ? `{ d${n}_${c}(${pass}); return; }` : `return d${n}_${c}(${pass});`}` : `    ${ret === "void" ? "" : "return "}d${n}_${c}(${pass});`));
+    lines.push(`  static ${ret} d${n}(${all}) {`, ...body, `  }`, ``);
+    regs.push(`    regD${n}(Install::d${n});`);
+    sh.names.forEach((name, i) => table.push(`${name} ${n} ${i}`));
+  }
+  // The name table, in string constants well under the class-file limit (65535 bytes each).
+  const chunks: string[] = [];
+  let cur = "";
+  for (const e of table) {
+    if (cur.length + e.length + 1 > 20000) {
+      chunks.push(cur);
+      cur = "";
+    }
+    cur += (cur ? ";" : "") + e;
+  }
+  if (cur) chunks.push(cur);
+  const script =
+    "var g = globalThis.modlab.game, d = g.$d; s.split(';').forEach(function (e) { var p = e.split(' '); var f = d[+p[1]], id = +p[2]; g[p[0]] = function () { var a = [id]; for (var i = 0; i < arguments.length; i++) a.push(arguments[i]); return f.apply(null, a); }; });";
   return `${header}
 /** GENERATED: registers game functions with the page (see javagen.ts installSource).${skipped.length ? ` Not installed (long values): ${skipped.join(", ")}.` : ""} */
 final class Install {
@@ -546,6 +570,9 @@ final class Install {
   private static boolean done;
 
 ${lines.join("\n")}
+  @org.teavm.jso.JSBody(params = {"s"}, script = "${script}")
+  static native void names(String s);
+
   @org.teavm.jso.JSBody(script = "var m = globalThis.modlab; if (m && typeof m.gameReady === 'function') m.gameReady();")
   static native void ready();
 
@@ -553,10 +580,10 @@ ${lines.join("\n")}
     if (done) return;
     done = true;
     JavaSlots.fill();
-${chunks.map((_, i) => `    reg$${i}();`).join("\n")}
+${regs.join("\n")}
+${chunks.map((c) => `    names("${c}");`).join("\n")}
     ready();
   }
-${chunks.map((c, i) => `\n  private static void reg$${i}() {\n${c.join("\n")}\n  }`).join("\n")}
 }
 `;
 }
