@@ -11,8 +11,8 @@ import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
 import { GameThrow, HostError, HostRef, JArray, JBox, JLambda, JObject, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
-import { JList, JMap, mapEntries } from "./classlib.ts";
-import { JSet, items } from "./jutil.ts";
+import { JIterator, JList, JMap, mapEntries } from "./classlib.ts";
+import { JListIter, JSet, items } from "./jutil.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -77,6 +77,30 @@ export interface GameValues {
   newColl?(kind: number): number;
   collAdd?(c: number, v: number): void;
   mapPut?(m: number, k: number, v: number): void;
+  iterOf?(c: number): number;
+}
+
+/**
+ * A mod iterator where the game takes an Iterator (Guava's Iterators.size...): what's left of it, as a
+ * game iterator over a copy. The mod's iterator is used up, as the game would have used it up.
+ */
+function toGameIterator(refs: HandleRefs, v: unknown, vm?: Interp): number {
+  const g = refs.values;
+  if (!g?.newColl || !g.collAdd || !g.iterOf || !vm) return 0;
+  let rest: unknown[];
+  if (v instanceof JIterator) {
+    rest = v.items.slice(v.i);
+    v.i = v.items.length;
+  } else if (v instanceof JListIter) {
+    rest = v.l.items.slice(v.i);
+    v.i = v.l.items.length;
+  } else if (v instanceof JObject && vm.isInstance(v, "java/util/Iterator")) {
+    rest = [];
+    while (vm.callVirtual(v, "hasNext", "()Z", [])) rest.push(vm.callVirtual(v, "next", "()Ljava/lang/Object;", []));
+  } else return 0;
+  const h = g.newColl(1);
+  for (const x of rest) g.collAdd(h, x === null || x === undefined ? 0 : toGameObject(refs, x, "Ljava/lang/Object;", vm));
+  return g.iterOf(h);
 }
 
 /** JDK collection types a mod List/Set/Map can be handed to the game as (a game copy is made). */
@@ -198,6 +222,10 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
   if (v === null || v === undefined) return desc && desc.length === 1 ? 0 : 0;
   if (v instanceof JArray && desc?.startsWith("[")) return toGameArray(refs, v, desc, vm);
   if ((typeof v === "string" || v instanceof JBox) && desc && desc.startsWith("L") && desc !== STRING) return toGameObject(refs, v, desc, vm);
+  if (desc === "Ljava/util/Iterator;" && (v instanceof JIterator || v instanceof JListIter || (v instanceof JObject && !v.host))) {
+    const h = toGameIterator(refs, v, vm);
+    if (h) return h;
+  }
   if ((v instanceof JList || v instanceof JSet || v instanceof JMap) && desc) {
     const h = toGameCollection(refs, v, desc, vm);
     if (h) return h;

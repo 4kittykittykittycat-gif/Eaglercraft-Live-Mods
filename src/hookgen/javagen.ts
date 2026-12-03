@@ -423,6 +423,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   exports.push(...exportFn(backend, "lmNewColl", "Ljava/lang/Object;", ["int k"], "newColl(k)"));
   exports.push(...exportFn(backend, "lmCollAdd", "V", ["int c", "int v"], "collAdd(H.get(c), H.get(v))"));
   exports.push(...exportFn(backend, "lmMapPut", "V", ["int m", "int k", "int v"], "mapPut(H.get(m), H.get(k), H.get(v))"));
+  exports.push(...exportFn(backend, "lmIterOf", "Ljava/lang/Object;", ["int c"], "((java.util.Collection<?>) H.get(c)).iterator()"));
   exports.push(...exportFn(backend, "lmArrLen", "I", ["int a"], "arrLen(H.get(a))"));
   exports.push(...exportFn(backend, "lmArrGet", "Ljava/lang/Object;", ["int a", "int i"], "((Object[]) H.get(a))[i]"));
   exports.push(...exportFn(backend, "lmArrSet", "V", ["int a", "int i", "int v"], "((Object[]) H.get(a))[i] = H.get(v)"));

@@ -463,7 +463,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           arrGetJ: (h, i) => BigInt(g.lmArrGetJ(h, i) as bigint),
           arrSetJ: (h, i, v) => void g.lmArrSetJ(h, i, v),
           ...(typeof g.lmNewColl === "function"
-            ? { newColl: (k: number) => Number(g.lmNewColl(k)), collAdd: (c: number, v: number) => void g.lmCollAdd(c, v), mapPut: (m: number, k: number, v: number) => void g.lmMapPut(m, k, v) }
+            ? { newColl: (k: number) => Number(g.lmNewColl(k)), collAdd: (c: number, v: number) => void g.lmCollAdd(c, v), mapPut: (m: number, k: number, v: number) => void g.lmMapPut(m, k, v), ...(typeof g.lmIterOf === "function" ? { iterOf: (c: number) => Number(g.lmIterOf(c)) } : {}) }
             : {}),
         };
       }
