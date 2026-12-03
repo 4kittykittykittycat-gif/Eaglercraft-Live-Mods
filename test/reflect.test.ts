@@ -463,3 +463,45 @@ test("pattern-matching switches (type patterns, guards, records, enums, sealed) 
   for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("sw/Sw", "run", "()Ljava/lang/String;", undefined, []), want);
 });
+
+// Exceptions the game throws in a bridge call reach mod code as Java exceptions it can catch.
+test("game exceptions are catchable in mod code (Java classes as themselves, game classes as RuntimeException)", { skip: !java && "no java on PATH" }, async () => {
+  const { HandleRefs, handleBridge } = await import("../src/runtime/handles.ts");
+  const dir = mkdtempSync(join(tmpdir(), "gamethrow-"));
+  put(join(dir, "src/net/minecraft/Game.java"), `package net.minecraft; public class Game { public static int parse(String s) { return 0; } }`);
+  put(
+    join(dir, "src/gt/Mod.java"),
+    `package gt;
+public class Mod {
+  public static String run() {
+    StringBuilder sb = new StringBuilder();
+    try { net.minecraft.Game.parse("x"); } catch (IllegalArgumentException e) { sb.append("iae:").append(e.getMessage()); }
+    try { net.minecraft.Game.parse("crash"); } catch (RuntimeException e) { sb.append(";rt:").append(e.getMessage()); }
+    return sb.toString();
+  }
+}`,
+  );
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const refs = new HandleRefs();
+  let last: string | null = null;
+  refs.lastError = () => {
+    const t = last;
+    last = null;
+    return t;
+  };
+  const bridge = handleBridge(
+    {
+      methods: {
+        "net/minecraft/Game.parse(Ljava/lang/String;)I": (_self, [s]) => {
+          last = s === "x" ? "java.lang.NumberFormatException\nFor input string: \"x\"" : "net.minecraft.ReportedException\nboom";
+          throw new Error("(could not fetch message)");
+        },
+      },
+    },
+    refs,
+  );
+  const vm = new Interp(bridge);
+  vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "gt/Mod.class")))));
+  assert.equal(vm.call("gt/Mod", "run", "()Ljava/lang/String;", undefined, []), 'iae:For input string: "x";rt:net.minecraft.ReportedException: boom');
+});

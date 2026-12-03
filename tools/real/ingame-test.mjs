@@ -244,7 +244,15 @@ try {
 
   // Into a singleplayer world, by clicking through the menus (1280x720, GUI scale 3): real mods'
   // in-world features (HUD, tooltips) need one. The built-in UI reports where the game is.
-  const state = () => page.evaluate(() => (window.modlab.ui.state ? window.modlab.ui.state() : "?"));
+  // (A failing state() is reported, not fatal: run 47158665721 stopped on one after a mod screen.)
+  const state = () =>
+    page.evaluate(() => {
+      try {
+        return window.modlab.ui.state ? window.modlab.ui.state() : "?";
+      } catch (e) {
+        return `error: ${e && e.message}`;
+      }
+    });
   const waitState = async (want, ms) => {
     const t0 = Date.now();
     while (Date.now() - t0 < ms) {

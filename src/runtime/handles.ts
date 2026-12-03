@@ -9,7 +9,7 @@ import type { Bridge, Interp } from "./interp.ts";
 import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
-import { HostError, HostRef, JLambda, JObject, parseMethodDesc } from "./values.ts";
+import { GameThrow, HostError, HostRef, JLambda, JObject, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
@@ -29,6 +29,8 @@ export class HandleRefs {
   peers: PeerHost | null = null;
   /** Set by the page when the client has them: game-side text readers/writers for mod files (vfs.ts). */
   io: { reader(text: string): number; writer(): number; writerText(h: number): string } | null = null;
+  /** Set by the page when the build has it: the last Java exception a bridge export saw ("class\nmessage"), then cleared. */
+  lastError: (() => string | null) | null = null;
   /** Writers handed to the game during one bridge call: their text goes back into the mod's writer after it. */
   readonly pendingWriters: { h: number; w: JWriter }[] = [];
   /** Canonical HostRef per (class, handle), so side tables and identity checks are stable. 0 = null. */
@@ -92,6 +94,27 @@ export function wrapValue(refs: HandleRefs, desc: string, v: unknown): unknown {
 
 const wrap = wrapValue;
 
+/**
+ * Runs a call into the game; a Java exception the game throws comes back as a GameThrow (class and
+ * message), which mod code can catch like the JVM would let it. Runtime errors pass through.
+ */
+export function gameCall<T>(refs: HandleRefs, f: () => T): T {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof HostError || e instanceof JavaThrow || e instanceof GameThrow || !refs.lastError) throw e;
+    let text: string | null = null;
+    try {
+      text = refs.lastError();
+    } catch {
+      text = null;
+    }
+    if (!text) throw e;
+    const nl = text.indexOf("\n");
+    throw new GameThrow((nl < 0 ? text : text.slice(0, nl)).replace(/\./g, "/"), nl < 0 ? null : text.slice(nl + 1));
+  }
+}
+
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
   return {
     get peer() {
@@ -104,7 +127,8 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       const sig = parseMethodDesc(desc);
       const mark = refs.pendingWriters.length;
       try {
-        return wrap(refs, sig.ret, fn(self ? (self.handle as number) : 0, args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm))));
+        const raw = args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm));
+        return wrap(refs, sig.ret, gameCall(refs, () => fn(self ? (self.handle as number) : 0, raw)));
       } finally {
         // Text the game wrote into a stand-in writer goes back into the mod's writer.
         for (const { h, w } of refs.pendingWriters.splice(mark)) w.buf += refs.io!.writerText(h);
@@ -114,20 +138,22 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       const key = `${owner}.${name}:${desc}`;
       const f = spec.fields?.[key]?.get;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not readable in this build`, key);
-      return wrap(refs, desc, f(self ? (self.handle as number) : 0));
+      return wrap(refs, desc, gameCall(refs, () => f(self ? (self.handle as number) : 0)));
     },
     construct(owner, desc, args, vm) {
       const key = `${owner}.<init>${desc}`;
       const fn = spec.ctors?.[key];
       if (!fn) throw new HostError("UNSUPPORTED", `new ${owner.replace(/\//g, ".")}${desc} is not exposed by this build`, key);
       const ps = parseMethodDesc(desc).params;
-      return refs.ref(owner, Number(fn(args.map((a, i) => unwrapValue(refs, a, ps[i], vm)))));
+      const raw = args.map((a, i) => unwrapValue(refs, a, ps[i], vm));
+      return refs.ref(owner, Number(gameCall(refs, () => fn(raw))));
     },
     setField(owner, name, desc, self, value, vm) {
       const key = `${owner}.${name}:${desc}`;
       const f = spec.fields?.[key]?.set;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not writable in this build`, key);
-      f(self ? (self.handle as number) : 0, unwrapValue(refs, value, desc, vm));
+      const raw = unwrapValue(refs, value, desc, vm);
+      gameCall(refs, () => f(self ? (self.handle as number) : 0, raw));
     },
   };
 }

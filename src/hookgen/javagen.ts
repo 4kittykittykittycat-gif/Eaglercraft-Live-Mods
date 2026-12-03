@@ -394,6 +394,10 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   exports.push(...exportFn(backend, "lmReader", "Ljava/io/Reader;", ["String s"], "new java.io.StringReader(s)"));
   exports.push(...exportFn(backend, "lmWriter", "Ljava/io/Writer;", [], "new java.io.StringWriter()"));
   exports.push(...exportFn(backend, "lmWriterText", "Ljava/lang/String;", ["int w"], "String.valueOf(H.get(w))"));
+  // The last Java exception a bridge export saw: "class\nmessage" (the page turns it into a Java
+  // exception mod code can catch), then forgotten.
+  exports.push(`  static Throwable lastError;`, ``, `  static String lastErrorText() {`, `    Throwable t = lastError;`, `    lastError = null;`, `    if (t == null) return null;`, `    String m = t.getMessage();`, `    return t.getClass().getName() + (m != null ? "\\n" + m : "");`, `  }`, ``);
+  exports.push(...exportFn(backend, "lmLastError", "Ljava/lang/String;", [], "lastErrorText()"));
   const installed = [...installs];
   const entryJ = entry ? jtype(`L${entry.name};`) : null;
   const hasMain = entry?.methods.some((m) => m.name === "main" && m.desc === "([Ljava/lang/String;)V");
@@ -623,7 +627,8 @@ function exportFnRaw(backend: string, name: string, ret: string, params: string[
   const R = ret === "V" ? "void" : rawType(ret);
   const body = ret === "V" ? `      ${expr};` : `      return ${toRaw(ret, expr)};`;
   // Game and library methods may declare checked exceptions (IOException...): rethrown unchecked.
-  return [`${ann}  public static ${R} ${name}(${params.join(", ")}) {`, `    try {`, body, `    } catch (RuntimeException | Error e) {`, `      throw e;`, `    } catch (Throwable t) {`, `      throw new RuntimeException(t);`, `    }`, `  }`, ``];
+  // The exception is kept for lmLastError (the page reads its class and message: TeaVM can't always).
+  return [`${ann}  public static ${R} ${name}(${params.join(", ")}) {`, `    try {`, body, `    } catch (RuntimeException | Error e) {`, `      lastError = e;`, `      throw e;`, `    } catch (Throwable t) {`, `      lastError = t;`, `      throw new RuntimeException(t);`, `    }`, `  }`, ``];
 }
 
 function setterFnRaw(backend: string, name: string, desc: string, target: string): string[] {

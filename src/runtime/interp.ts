@@ -16,6 +16,7 @@ import * as lib from "./classlib.ts";
 import { JNativeFn, samFor } from "./jutil.ts";
 import { insnLength } from "../hookgen/code.ts";
 import {
+  GameThrow,
   HostError,
   HostRef,
   JArray,
@@ -1388,7 +1389,8 @@ export class Interp implements lib.VM {
                 throw new HostError("INTERNAL", `opcode 0x${op.toString(16)} at ${ipc} in ${dotted(rc.name)}.${m.name}`);
             }
           }
-        } catch (err) {
+        } catch (err0) {
+          const err = err0 instanceof GameThrow ? this.fromGame(err0) : err0;
           if (!(err instanceof JavaThrow)) {
             if (err instanceof HostError && err.trace.length < 8) err.trace.push(`${dotted(rc.name)}.${m.name}`);
             throw err;
@@ -1406,6 +1408,20 @@ export class Interp implements lib.VM {
     } finally {
       this.depth--;
     }
+  }
+
+  /**
+   * A game exception as a Java exception mod code can catch: Java's own classes as themselves; game
+   * classes as the nearest Java class (Error, IOException, or RuntimeException), named in the message.
+   */
+  private fromGame(g: GameThrow): JavaThrow {
+    const known = lib.isBuiltinClass(g.cls) && lib.builtinSubclassOf(g.cls, "java/lang/Throwable");
+    const cls = known ? g.cls : /Error$/.test(g.cls) ? "java/lang/Error" : /IOException$|^java\/io\//.test(g.cls) ? "java/io/IOException" : /^com\/mojang\/brigadier\/exceptions\//.test(g.cls) ? "java/lang/Exception" : "java/lang/RuntimeException";
+    const o = new JObject(this.builtinClass(cls));
+    o.fields.set("@message", known ? g.msg : g.message);
+    const t = new JavaThrow(o);
+    t.trace.push(`(game) ${dotted(g.cls)}`);
+    return t;
   }
 
   private findHandler(handlers: ExceptionHandler[], pc: number, obj: JObject): ExceptionHandler | null {

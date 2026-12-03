@@ -401,6 +401,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         ];
       });
       peers = new PeerHost(peerSpecs, refs);
+      if (typeof game.lmLastError === "function") refs.lastError = () => (game.lmLastError() as string | null) ?? null;
       if (typeof game.lmReader === "function" && typeof game.lmWriter === "function" && typeof game.lmWriterText === "function") {
         refs.io = { reader: (t) => Number(game.lmReader(t)), writer: () => Number(game.lmWriter()), writerText: (h) => String(game.lmWriterText(h)) };
       }

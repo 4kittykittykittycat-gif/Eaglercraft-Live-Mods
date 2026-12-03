@@ -121,6 +121,19 @@ export class JavaThrow extends Error {
   }
 }
 
+/**
+ * A Java exception the game threw during a bridge call (class name and message, read through the
+ * build's lmLastError export). The interpreter turns it into a Java exception mod code can catch.
+ */
+export class GameThrow extends Error {
+  constructor(
+    readonly cls: string,
+    readonly msg: string | null,
+  ) {
+    super(`${cls.replace(/\//g, ".")}${msg ? `: ${msg}` : ""}`);
+  }
+}
+
 export type HostErrorCode =
   | "BUDGET" // instruction budget exceeded (infinite loop guard)
   | "DEPTH" // call depth exceeded (runaway recursion)

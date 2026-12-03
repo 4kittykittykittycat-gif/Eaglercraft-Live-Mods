@@ -11,7 +11,7 @@
  * implementations of the class the mod extends; everything else still goes through the bridge.
  */
 import type { Interp, PeerBridge } from "./interp.ts";
-import { HandleRefs, unwrapValue, wrapValue } from "./handles.ts";
+import { HandleRefs, gameCall, unwrapValue, wrapValue } from "./handles.ts";
 import { HostError, HostRef, JLambda, JObject, PEER_NONE, parseMethodDesc } from "./values.ts";
 
 type RawFn = (handle: number, args: unknown[]) => unknown;
@@ -134,7 +134,8 @@ export class PeerHost implements PeerBridge {
     const params = parseMethodDesc(desc).params;
     let h: number;
     try {
-      h = Number(ctor(o, args.map((a, i) => unwrapValue(this.refs, a, params[i], vm))));
+      const raw = args.map((a, i) => unwrapValue(this.refs, a, params[i], vm));
+      h = Number(gameCall(this.refs, () => ctor(o, raw)));
     } catch (err) {
       this.entries.delete(o);
       throw err;
@@ -237,7 +238,9 @@ export class PeerHost implements PeerBridge {
     const m = i === undefined ? undefined : e.spec.methods[i];
     if (!m?.sup) return PEER_NONE;
     const sig = parseMethodDesc(m.desc);
-    const r = m.sup(e.handle, args.map((a, j) => unwrapValue(this.refs, a, sig.params[j], vm)));
+    const raw = args.map((a, j) => unwrapValue(this.refs, a, sig.params[j], vm));
+    const sup = m.sup;
+    const r = gameCall(this.refs, () => sup(e.handle, raw));
     return sig.ret.length === 1 ? prim(sig.ret, r) : wrapValue(this.refs, sig.ret, r);
   }
 
@@ -245,7 +248,7 @@ export class PeerHost implements PeerBridge {
     const e = this.entryOf(self);
     const f = e?.spec.fields[`${name}:${desc}`];
     if (!e || !f) return PEER_NONE;
-    const r = f.get(e.handle);
+    const r = gameCall(this.refs, () => f.get(e.handle));
     return desc.length === 1 ? prim(desc, r) : wrapValue(this.refs, desc, r);
   }
 
@@ -253,7 +256,9 @@ export class PeerHost implements PeerBridge {
     const e = this.entryOf(self);
     const f = e?.spec.fields[`${name}:${desc}`];
     if (!e || !f?.set) return false;
-    f.set(e.handle, unwrapValue(this.refs, value, desc, vm));
+    const raw = unwrapValue(this.refs, value, desc, vm);
+    const set = f.set;
+    gameCall(this.refs, () => set(e.handle, raw));
     return true;
   }
 
