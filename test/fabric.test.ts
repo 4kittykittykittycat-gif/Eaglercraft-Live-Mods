@@ -180,3 +180,13 @@ test("library mods: a mod calls another loaded mod's classes (shared statics, ca
   assert.ok(rt.report("optuser")!.findings.some((f) => f.rule === "OTHER_MOD_CLASSES" && f.message.includes("com.example.absent.Thing")));
   assert.deepEqual(rt.list().find((m) => m.id === "optuser")!.log, ["[optuser] absent mod not loaded, integration off"]);
 });
+
+test("commons-lang / commons-io parts mods use are provided by the class library (the libraries aren't bridged)", async () => {
+  const rt = new ModRuntime({ table, bridge: handleBridge({ methods: {} }, new HandleRefs()), minecraftVersion: "26.2", providedMods: provided });
+  const info = await rt.addJar(new Uint8Array(readFileSync(new URL("./fixtures/jars/commonsmod.jar", import.meta.url))), "commonsmod.jar");
+  assert.equal(info.verdict, "WORKS", info.reason);
+  assert.equal(info.status, "active", info.reason);
+  const m = rt.list()[0];
+  assert.deepEqual(m.errors, []);
+  assert.deepEqual(m.log, ["[commons] 007|ab  |xyxy|true|true|true|'q'|true|Steve|c|2|2.5|k3|set|gz|dir/file"]);
+});

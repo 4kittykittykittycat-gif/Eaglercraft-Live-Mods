@@ -3,6 +3,7 @@
  * Rules are documented in specs/scan-rules.md; keep the two in sync (each rule id appears in both).
  */
 import { ownerKind } from "./owners.ts";
+import { utilProvides } from "./runtime/jutil.ts";
 import { fabricMemberSupported } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
 import { type ClassFile } from "./classfile.ts";
@@ -496,6 +497,7 @@ function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx:
   for (const r of cf.cpMembers) {
     if (own.has(r.owner) || NOT_HOST.some((p) => r.owner.startsWith(p)) || provided?.has(r.owner)) continue;
     if (gameSuper && r.owner === gameSuper && r.name === "<init>") continue; // GAME_SUBCLASS reports it
+    if (utilProvides(r.owner, r.name, r.desc)) continue; // emulated by the class library (commons-lang...)
     const key = r.desc.startsWith("(") ? r.name + r.desc : `${r.name}:${r.desc}`;
     if (base.classes.get(r.owner)?.has(key)) continue;
     ctx.missing.add(`${r.owner}.${key}`);

@@ -1167,8 +1167,13 @@ export class Interp implements lib.VM {
         obj = lib.construct(owner, desc, args, this);
         if (obj === NO) throw new HostError("UNSUPPORTED", `new ${dotted(owner)}${desc} is not available`, `${owner}.<init>${desc}`);
       } else {
-        if (!this.bridge.construct) throw new HostError("UNSUPPORTED", `new ${dotted(owner)} (game object construction)`, `${owner}.<init>${desc}`);
-        obj = this.fromHost("L", this.bridge.construct(owner, desc, args));
+        // Library classes the class library emulates (commons-lang MutableObject...), else the game.
+        const emulated = lib.construct(owner, desc, args, this);
+        if (emulated !== NO) obj = emulated;
+        else {
+          if (!this.bridge.construct) throw new HostError("UNSUPPORTED", `new ${dotted(owner)} (game object construction)`, `${owner}.<init>${desc}`);
+          obj = this.fromHost("L", this.bridge.construct(owner, desc, args));
+        }
       }
       // The uninitialized reference can only live in this frame (JVM verifier rule): replace it.
       for (let k = 0; k < st.length; k++) if (st[k] === self) st[k] = obj;

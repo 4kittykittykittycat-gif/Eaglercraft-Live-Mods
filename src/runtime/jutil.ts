@@ -91,6 +91,17 @@ export class JWatch {
 export class JLocale {
   constructor(readonly tag: string) {}
 }
+/** commons-lang Pair / ImmutablePair. */
+export class JPair {
+  constructor(
+    readonly l: unknown,
+    readonly r: unknown,
+  ) {}
+}
+/** commons-lang MutableObject. */
+export class JMutable {
+  constructor(public v: unknown) {}
+}
 /** slf4j / log4j / Mojang LogUtils logger: lines go to the mod's log (strikes don't apply). */
 export class JLogger {
   constructor(
@@ -99,7 +110,7 @@ export class JLogger {
   ) {}
 }
 
-const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch];
+const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -117,6 +128,8 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JLocale) return cls === "java/util/Locale";
   if (v instanceof JLogger) return cls === (v.api === "slf4j" ? "org/slf4j/Logger" : "org/apache/logging/log4j/Logger");
   if (v instanceof JBigInt) return ["java/math/BigInteger", "java/lang/Number", "java/lang/Comparable"].includes(cls);
+  if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
+  if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
   if (v instanceof JWatch) return cls === (v.kind === "fs" ? "java/nio/file/FileSystem" : v.kind === "service" ? "java/nio/file/WatchService" : "java/nio/file/WatchKey");
   return undefined;
 }
@@ -129,6 +142,8 @@ export function utilToString(v: unknown, vm: VM): string | null {
   if (v instanceof JLocale) return v.tag;
   if (v instanceof JPattern) return v.src;
   if (v instanceof JBigInt) return v.v.toString();
+  if (v instanceof JPair) return `(${vm.str(v.l)},${vm.str(v.r)})`;
+  if (v instanceof JMutable) return vm.str(v.v);
   return null;
 }
 
@@ -140,6 +155,7 @@ export function utilEquals(a: unknown, b: unknown, vm: VM): boolean | null {
   }
   if (a instanceof JUuid) return b instanceof JUuid && a.hi === b.hi && a.lo === b.lo;
   if (a instanceof JBigInt) return b instanceof JBigInt && a.v === b.v;
+  if (a instanceof JPair) return b instanceof JPair && eqN(a.l, b.l, vm) && eqN(a.r, b.r, vm);
   return null;
 }
 
@@ -556,6 +572,127 @@ def(S("com/mojang/logging/LogUtils", "getLogger", "()Lorg/slf4j/Logger;"), () =>
 for (const d of ["()Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/Class;)Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/Object;)Lorg/apache/logging/log4j/Logger;"])
   def(S("org/apache/logging/log4j/LogManager", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "log4j"));
 def(S("org/apache/logging/log4j/LogManager", "getFormatterLogger", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;"), ([n], vm) => new JLogger(vm.str(n), "log4j"));
+// ---- commons-lang / commons-io: the parts mods use (the libraries themselves aren't bridged).
+const SU = "org/apache/commons/lang3/StringUtils";
+const CS = "Ljava/lang/CharSequence;", STR = "Ljava/lang/String;";
+const str = (v: unknown, vm: VM): string | null => (v === null || v === undefined ? null : vm.str(v));
+const padStr = (s: string | null, n: number, p: string, left: boolean) => (s === null ? null : s.length >= n || !p ? s : left ? p.repeat(Math.ceil((n - s.length) / p.length)).slice(0, n - s.length) + s : s + p.repeat(Math.ceil((n - s.length) / p.length)).slice(0, n - s.length));
+for (const [side, left] of [["leftPad", true], ["rightPad", false]] as const) {
+  def(S(SU, side, `(${STR}I)${STR}`), ([s, n], vm) => padStr(str(s, vm), n as number, " ", left));
+  def(S(SU, side, `(${STR}IC)${STR}`), ([s, n, c], vm) => padStr(str(s, vm), n as number, String.fromCharCode(c as number), left));
+  def(S(SU, side, `(${STR}I${STR})${STR}`), ([s, n, p], vm) => padStr(str(s, vm), n as number, str(p, vm) || " ", left));
+}
+def(S(SU, "repeat", `(${STR}I)${STR}`), ([s, n], vm) => (s === null ? null : vm.str(s).repeat(Math.max(0, n as number))));
+def(S(SU, "repeat", `(CI)${STR}`), ([c, n]) => String.fromCharCode(c as number).repeat(Math.max(0, n as number)));
+def(S(SU, "isEmpty", `(${CS})Z`), ([s], vm) => (!str(s, vm) ? 1 : 0));
+def(S(SU, "isNotEmpty", `(${CS})Z`), ([s], vm) => (str(s, vm) ? 1 : 0));
+def(S(SU, "isBlank", `(${CS})Z`), ([s], vm) => (!str(s, vm)?.trim() ? 1 : 0));
+def(S(SU, "isNotBlank", `(${CS})Z`), ([s], vm) => (str(s, vm)?.trim() ? 1 : 0));
+def(S(SU, "contains", `(${CS}I)Z`), ([s, c], vm) => (str(s, vm)?.includes(String.fromCodePoint(c as number)) ? 1 : 0));
+def(S(SU, "contains", `(${CS}${CS})Z`), ([s, t], vm) => (s !== null && t !== null && vm.str(s).includes(vm.str(t)) ? 1 : 0));
+def(S(SU, "containsIgnoreCase", `(${CS}${CS})Z`), ([s, t], vm) => (s !== null && t !== null && vm.str(s).toLowerCase().includes(vm.str(t).toLowerCase()) ? 1 : 0));
+def(S(SU, "containsNone", `(${CS}${STR})Z`), ([s, cs], vm) => (s === null || cs === null || ![...vm.str(cs)].some((c) => vm.str(s).includes(c)) ? 1 : 0));
+def(S(SU, "containsAny", `(${CS}${CS})Z`), ([s, cs], vm) => (s !== null && cs !== null && [...vm.str(cs)].some((c) => vm.str(s).includes(c)) ? 1 : 0));
+def(S(SU, "startsWithIgnoreCase", `(${CS}${CS})Z`), ([s, p], vm) => (s !== null && p !== null && vm.str(s).toLowerCase().startsWith(vm.str(p).toLowerCase()) ? 1 : 0));
+def(S(SU, "endsWithIgnoreCase", `(${CS}${CS})Z`), ([s, p], vm) => (s !== null && p !== null && vm.str(s).toLowerCase().endsWith(vm.str(p).toLowerCase()) ? 1 : 0));
+def(S(SU, "wrap", `(${STR}C)${STR}`), ([s, c], vm) => (s === null || !vm.str(s) || !c ? str(s, vm) : `${String.fromCharCode(c as number)}${vm.str(s)}${String.fromCharCode(c as number)}`));
+def(S(SU, "wrap", `(${STR}${STR})${STR}`), ([s, w], vm) => (s === null || !vm.str(s) || !str(w, vm) ? str(s, vm) : `${vm.str(w)}${vm.str(s)}${vm.str(w)}`));
+def(S(SU, "capitalize", `(${STR})${STR}`), ([s], vm) => (s === null ? null : vm.str(s).charAt(0).toUpperCase() + vm.str(s).slice(1)));
+def(S(SU, "uncapitalize", `(${STR})${STR}`), ([s], vm) => (s === null ? null : vm.str(s).charAt(0).toLowerCase() + vm.str(s).slice(1)));
+def(S(SU, "defaultString", `(${STR})${STR}`), ([s], vm) => str(s, vm) ?? "");
+def(S(SU, "defaultString", `(${STR}${STR})${STR}`), ([s, d], vm) => str(s, vm) ?? str(d, vm));
+def(S(SU, "equals", `(${CS}${CS})Z`), ([a, b], vm) => (str(a, vm) === str(b, vm) ? 1 : 0));
+def(S(SU, "equalsIgnoreCase", `(${CS}${CS})Z`), ([a, b], vm) => (str(a, vm)?.toLowerCase() === str(b, vm)?.toLowerCase() ? 1 : 0));
+def(S(SU, "trim", `(${STR})${STR}`), ([s], vm) => str(s, vm)?.trim() ?? null);
+def(S(SU, "strip", `(${STR})${STR}`), ([s], vm) => str(s, vm)?.trim() ?? null);
+def(S(SU, "lowerCase", `(${STR})${STR}`), ([s], vm) => str(s, vm)?.toLowerCase() ?? null);
+def(S(SU, "upperCase", `(${STR})${STR}`), ([s], vm) => str(s, vm)?.toUpperCase() ?? null);
+def(S(SU, "reverse", `(${STR})${STR}`), ([s], vm) => (s === null ? null : [...vm.str(s)].reverse().join("")));
+def(S(SU, "abbreviate", `(${STR}I)${STR}`), ([s, n], vm) => (s === null ? null : vm.str(s).length <= (n as number) ? vm.str(s) : vm.str(s).slice(0, (n as number) - 3) + "..."));
+def(S(SU, "countMatches", `(${CS}${CS})I`), ([s, t], vm) => (s === null || !str(t, vm) ? 0 : vm.str(s).split(vm.str(t)).length - 1));
+def(S(SU, "isNumeric", `(${CS})Z`), ([s], vm) => (/^\p{Nd}+$/u.test(str(s, vm) ?? "") ? 1 : 0));
+def(S(SU, "isAlpha", `(${CS})Z`), ([s], vm) => (/^\p{L}+$/u.test(str(s, vm) ?? "") ? 1 : 0));
+for (const [n, f] of [
+  ["substringBefore", (s: string, t: string) => (s.indexOf(t) < 0 ? s : s.slice(0, s.indexOf(t)))],
+  ["substringAfter", (s: string, t: string) => (s.indexOf(t) < 0 ? "" : s.slice(s.indexOf(t) + t.length))],
+  ["substringBeforeLast", (s: string, t: string) => (s.lastIndexOf(t) < 0 ? s : s.slice(0, s.lastIndexOf(t)))],
+  ["substringAfterLast", (s: string, t: string) => (s.lastIndexOf(t) < 0 ? "" : s.slice(s.lastIndexOf(t) + t.length))],
+  ["removeStart", (s: string, t: string) => (t && s.startsWith(t) ? s.slice(t.length) : s)],
+  ["removeEnd", (s: string, t: string) => (t && s.endsWith(t) ? s.slice(0, -t.length) : s)],
+] as const)
+  def(S(SU, n, `(${STR}${STR})${STR}`), ([s, t], vm) => (s === null ? null : f(vm.str(s), str(t, vm) ?? "")));
+def(S(SU, "join", `([Ljava/lang/Object;${STR})${STR}`), ([arr, sep], vm) => (arr === null ? null : items(arr, vm).map((x) => (x === null ? "" : vm.str(x))).join(str(sep, vm) ?? "")));
+def(S(SU, "join", `(Ljava/lang/Iterable;${STR})${STR}`), ([it, sep], vm) => (it === null ? null : items(it, vm).map((x) => (x === null ? "" : vm.str(x))).join(str(sep, vm) ?? "")));
+def(S("org/apache/commons/lang3/text/WordUtils", "capitalize", `(${STR})${STR}`), ([s], vm) => (s === null ? null : vm.str(s).replace(/(^|\s)(\S)/g, (_m, a: string, b: string) => a + b.toUpperCase())));
+def(S("org/apache/commons/text/WordUtils", "capitalize", `(${STR})${STR}`), ([s], vm) => (s === null ? null : vm.str(s).replace(/(^|\s)(\S)/g, (_m, a: string, b: string) => a + b.toUpperCase())));
+def(S("org/apache/commons/lang3/RandomStringUtils", "random", `(I${STR})${STR}`), ([n, chars], vm) => {
+  const cs = [...vm.str(chars)];
+  return Array.from({ length: n as number }, () => cs[Math.floor(Math.random() * cs.length)]).join("");
+});
+def(S("org/apache/commons/lang3/RandomStringUtils", "randomAlphanumeric", `(I)${STR}`), ([n]) => Array.from({ length: n as number }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 62)]).join(""));
+const AU = "org/apache/commons/lang3/ArrayUtils";
+for (const [p, w] of [["D", "Double"], ["F", "Float"], ["I", "Integer"], ["J", "Long"], ["Z", "Boolean"], ["S", "Short"], ["B", "Byte"], ["C", "Character"]] as const) {
+  def(S(AU, "toObject", `([${p})[Ljava/lang/${w};`), ([arr]) => (arr === null ? null : new JArray(`[Ljava/lang/${w};`, Array.from((arr as JArray).data as ArrayLike<unknown>, (x) => box(p, x)))));
+  def(S(AU, "toPrimitive", `([Ljava/lang/${w};)[${p}`), ([arr], vm) => {
+    if (arr === null) return null;
+    const xs = items(arr, vm).map((x) => (x instanceof JBox ? x.v : vm.throwJava("java/lang/NullPointerException", null)));
+    const T = { D: Float64Array, F: Float32Array, I: Int32Array, J: BigInt64Array, Z: Int8Array, S: Int16Array, B: Int8Array, C: Uint16Array }[p];
+    return new JArray(`[${p}`, (T as unknown as { from(x: unknown[]): never }).from(xs));
+  });
+}
+def(S(AU, "isEmpty", "([Ljava/lang/Object;)Z"), ([arr]) => (arr === null || (arr as JArray).length === 0 ? 1 : 0));
+def(S(AU, "contains", "([Ljava/lang/Object;Ljava/lang/Object;)Z"), ([arr, x], vm) => (arr !== null && items(arr, vm).some((y) => eqN(y, x, vm)) ? 1 : 0));
+def(S("org/apache/commons/lang3/exception/ExceptionUtils", "getStackTrace", `(Ljava/lang/Throwable;)${STR}`), ([t], vm) => `${vm.str(t)}\n`);
+def(S("org/apache/commons/lang3/exception/ExceptionUtils", "getMessage", `(Ljava/lang/Throwable;)${STR}`), ([t], vm) => (t === null ? "" : vm.str(t)));
+for (const [n, d] of [["of", "(Ljava/lang/Object;Ljava/lang/Object;)Lorg/apache/commons/lang3/tuple/Pair;"], ["of", "(Ljava/lang/Object;Ljava/lang/Object;)Lorg/apache/commons/lang3/tuple/ImmutablePair;"]] as const) {
+  def(S("org/apache/commons/lang3/tuple/Pair", n, d), ([l, r]) => new JPair(l, r));
+  def(S("org/apache/commons/lang3/tuple/ImmutablePair", n, d), ([l, r]) => new JPair(l, r));
+}
+const FU = "org/apache/commons/io/FilenameUtils";
+const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
+def(S(FU, "getName", `(${STR})${STR}`), ([p], vm) => (p === null ? null : baseName(vm.str(p))));
+def(S(FU, "getExtension", `(${STR})${STR}`), ([p], vm) => {
+  if (p === null) return null;
+  const n = baseName(vm.str(p));
+  return n.lastIndexOf(".") < 0 ? "" : n.slice(n.lastIndexOf(".") + 1);
+});
+def(S(FU, "getBaseName", `(${STR})${STR}`), ([p], vm) => {
+  if (p === null) return null;
+  const n = baseName(vm.str(p));
+  return n.lastIndexOf(".") < 0 ? n : n.slice(0, n.lastIndexOf("."));
+});
+def(S(FU, "removeExtension", `(${STR})${STR}`), ([p], vm) => {
+  if (p === null) return null;
+  const s = vm.str(p);
+  const dot = s.lastIndexOf("."), sep = Math.max(s.lastIndexOf("/"), s.lastIndexOf("\\"));
+  return dot > sep ? s.slice(0, dot) : s;
+});
+const EU = "org/apache/commons/lang3/EnumUtils";
+const enumNames = (c: unknown, vm: VM): string[] => {
+  const info = c instanceof JClassRef ? vm.classInfo?.(c.name) : null;
+  return (info?.values ?? []).map((v) => String((v as JObject).fields.get("@name")));
+};
+def(S(EU, "isValidEnum", `(Ljava/lang/Class;${STR})Z`), ([c, n], vm) => (n !== null && enumNames(c, vm).includes(vm.str(n)) ? 1 : 0));
+def(S(EU, "isValidEnumIgnoreCase", `(Ljava/lang/Class;${STR})Z`), ([c, n], vm) => (n !== null && enumNames(c, vm).some((x) => x.toLowerCase() === vm.str(n).toLowerCase()) ? 1 : 0));
+def(S(EU, "getEnum", `(Ljava/lang/Class;${STR})Ljava/lang/Enum;`), ([c, n], vm) => {
+  const info = c instanceof JClassRef ? vm.classInfo?.(c.name) : null;
+  return (info?.values ?? []).find((v) => n !== null && (v as JObject).fields.get("@name") === vm.str(n)) ?? null;
+});
+
+/** Members the class library provides for libraries the build doesn't bridge (the scanner asks). */
+const EMULATED_VIRTUAL: Record<string, string[]> = {
+  "org/apache/commons/lang3/tuple/Pair": ["getLeft", "getRight", "getKey", "getValue", "toString", "equals", "hashCode"],
+  "org/apache/commons/lang3/tuple/ImmutablePair": ["getLeft", "getRight", "getKey", "getValue", "toString", "equals", "hashCode"],
+  "org/apache/commons/lang3/mutable/MutableObject": ["get", "getValue", "setValue", "toString", "equals", "hashCode"],
+};
+const EMULATED_CTORS = new Set(["org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
+export function utilProvides(owner: string, name: string, desc: string): boolean {
+  if (`${owner}.${name}${desc}` in STATIC) return true;
+  if (name === "<init>") return EMULATED_CTORS.has(`${owner}${desc}`);
+  return EMULATED_VIRTUAL[owner]?.includes(name) ?? false;
+}
+const eqN = (a: unknown, b: unknown, vm: VM) => (a === null || a === undefined ? b === null || b === undefined : javaEquals(a, b, vm));
+
 // System properties: fixed, harmless values (nothing about the device or the player).
 const PROPS: Record<string, string> = {
   "line.separator": "\n",
@@ -695,6 +832,12 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
       for (const c of t.replace(/^[+-]/, "")) v = v * BigInt(radix) + BigInt(Number.parseInt(c, 36));
       return new JBigInt(neg ? -v : v);
     }
+    case "org/apache/commons/lang3/mutable/MutableObject()V":
+      return new JMutable(null);
+    case "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V":
+      return new JMutable(args[0]);
+    case "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V":
+      return new JPair(args[0], args[1]);
     case "java/lang/String([III)V": {
       const cps = ((args[0] as JArray).data as Int32Array).subarray(args[1] as number, (args[1] as number) + (args[2] as number));
       return String.fromCodePoint(...cps);
@@ -722,6 +865,18 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
   if (self instanceof JBigInt) return bigIntMethod(self, name, desc, args, vm);
+  if (self instanceof JPair) {
+    if (name === "getLeft" || name === "getKey") return self.l;
+    if (name === "getRight" || name === "getValue") return self.r;
+    if (name === "toString") return utilToString(self, vm);
+    if (name === "equals") return utilEquals(self, args[0], vm) ? 1 : 0;
+    if (name === "hashCode") return ((self.l === null ? 0 : javaHash(self.l, vm)) ^ (self.r === null ? 0 : javaHash(self.r, vm))) | 0;
+  }
+  if (self instanceof JMutable) {
+    if (name === "get" || name === "getValue") return self.v;
+    if (name === "setValue") return void (self.v = args[0]);
+    if (name === "toString") return vm.str(self.v);
+  }
   if (self instanceof JWatch) return watchMethod(self, name, vm);
   if (self instanceof JCollector) return NOT_UTIL;
   return NOT_UTIL;
