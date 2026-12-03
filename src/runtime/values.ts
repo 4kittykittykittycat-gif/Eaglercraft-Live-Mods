@@ -97,8 +97,14 @@ export class JLambda {
 }
 
 /** java.lang.Class constant (ldc Foo.class). Only identity and enum lookup are supported. */
+const CLASS_REFS = new Map<string, JClassRef>();
+/** java.lang.Class: one object per class name, as on the JVM (mods compare classes with ==). */
 export class JClassRef {
-  constructor(readonly name: string) {}
+  constructor(readonly name: string) {
+    const known = CLASS_REFS.get(name);
+    if (known) return known;
+    CLASS_REFS.set(name, this);
+  }
 }
 
 /** `new X` for a built-in or game class: the real object is created by <init>. */

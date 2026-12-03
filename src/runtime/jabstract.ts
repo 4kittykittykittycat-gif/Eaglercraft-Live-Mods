@@ -1,0 +1,187 @@
+/**
+ * Mod classes extending java.util.AbstractCollection / AbstractList / AbstractSet / AbstractMap:
+ * the JDK's skeleton implementations, built on the methods the mod class provides (get/size,
+ * iterator/size, entrySet), as the JDK does. Methods the mod overrides are never reached here.
+ */
+import { JArray, JObject, type RClass } from "./values.ts";
+import { JIterator, JList, javaEquals, javaHash, type VM } from "./classlib.ts";
+import { JStream } from "./jutil.ts";
+
+export const NOT_ABSTRACT = Symbol("not abstract");
+
+const ABSTRACTS = ["java/util/AbstractList", "java/util/AbstractSequentialList", "java/util/AbstractSet", "java/util/AbstractCollection", "java/util/AbstractMap", "java/util/AbstractQueue"];
+export const isAbstractBase = (owner: string): boolean => ABSTRACTS.includes(owner);
+
+/** Which skeleton a mod class builds on (its nearest JDK abstract superclass), or null. */
+export function abstractBase(o: JObject, vm: VM): string | null {
+  for (let r: RClass | null = o.cls, i = 0; r && i < 32; i++) {
+    if (!r.cf) return ABSTRACTS.includes(r.name) ? r.name : null;
+    r = r.superName ? vm.builtinClass(r.superName) : null;
+  }
+  return null;
+}
+
+const call = (vm: VM, o: unknown, name: string, desc: string, args: unknown[] = []) => vm.callVirtual(o, name, desc, args);
+
+/** The elements, through the mod's own methods. */
+function elements(o: JObject, base: string, vm: VM): unknown[] {
+  const out: unknown[] = [];
+  if (base === "java/util/AbstractList") {
+    const n = call(vm, o, "size", "()I") as number;
+    for (let i = 0; i < n; i++) out.push(call(vm, o, "get", "(I)Ljava/lang/Object;", [i]));
+    return out;
+  }
+  const it = call(vm, o, "iterator", "()Ljava/util/Iterator;");
+  while (call(vm, it, "hasNext", "()Z")) {
+    out.push(call(vm, it, "next", "()Ljava/lang/Object;"));
+    if (out.length > 1 << 20) break;
+  }
+  return out;
+}
+
+/** Any collection's elements (class-library list, array, or an object with an iterator). */
+function itemsOf(v: unknown, vm: VM): unknown[] {
+  if (v instanceof JList) return v.items;
+  if (v instanceof JArray) return [...(v.data as unknown[])];
+  if (v instanceof JObject) {
+    const b = abstractBase(v, vm);
+    if (b && b !== "java/util/AbstractMap") return elements(v, b, vm);
+  }
+  const out: unknown[] = [];
+  const it = call(vm, v, "iterator", "()Ljava/util/Iterator;");
+  while (call(vm, it, "hasNext", "()Z")) out.push(call(vm, it, "next", "()Ljava/lang/Object;"));
+  return out;
+}
+
+const uoe = (vm: VM): never => vm.throwJava("java/lang/UnsupportedOperationException", null);
+
+export function abstractMethod(o: JObject, base: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (base === "java/util/AbstractMap") return mapMethod(o, name, desc, a, vm);
+  const xs = () => elements(o, base, vm);
+  switch (name) {
+    case "iterator":
+    case "listIterator":
+      return new JIterator(xs());
+    case "size":
+      return xs().length;
+    case "isEmpty":
+      return (call(vm, o, "size", "()I") as number) === 0 ? 1 : 0;
+    case "contains":
+      return xs().some((x) => javaEquals(x, a[0], vm)) ? 1 : 0;
+    case "containsAll": {
+      const mine = xs();
+      return itemsOf(a[0], vm).every((y) => mine.some((x) => javaEquals(x, y, vm))) ? 1 : 0;
+    }
+    case "indexOf":
+      return xs().findIndex((x) => javaEquals(x, a[0], vm));
+    case "lastIndexOf": {
+      const l = xs();
+      for (let i = l.length - 1; i >= 0; i--) if (javaEquals(l[i], a[0], vm)) return i;
+      return -1;
+    }
+    case "toArray":
+      if (desc === "()[Ljava/lang/Object;") return new JArray("[Ljava/lang/Object;", xs());
+      if (a[0] instanceof JArray) return new JArray(a[0].type, xs());
+      return new JArray("[Ljava/lang/Object;", xs());
+    case "stream":
+    case "parallelStream":
+      return new JStream(xs());
+    case "forEach":
+      for (const x of xs()) vm.callLambda(a[0], [x]);
+      return undefined;
+    case "add":
+      if (base === "java/util/AbstractList" && desc === "(Ljava/lang/Object;)Z") {
+        call(vm, o, "add", "(ILjava/lang/Object;)V", [call(vm, o, "size", "()I"), a[0]]);
+        return 1;
+      }
+      return uoe(vm);
+    case "addAll": {
+      const items = itemsOf(a[a.length - 1], vm);
+      for (const x of items) call(vm, o, "add", "(Ljava/lang/Object;)Z", [x]);
+      return items.length ? 1 : 0;
+    }
+    case "remove":
+    case "set":
+    case "clear":
+    case "removeAll":
+    case "retainAll":
+    case "removeIf":
+      if (name === "clear" && base !== "java/util/AbstractList") return uoe(vm);
+      return uoe(vm);
+    case "subList":
+      return new JList(xs().slice(a[0] as number, a[1] as number), true);
+    case "getFirst":
+      return xs()[0] ?? vm.throwJava("java/util/NoSuchElementException", null);
+    case "getLast": {
+      const l = xs();
+      return l.length ? l[l.length - 1] : vm.throwJava("java/util/NoSuchElementException", null);
+    }
+    case "equals": {
+      if (a[0] === o) return 1;
+      if (a[0] === null || a[0] === undefined) return 0;
+      const other = a[0] instanceof JList ? a[0].items : a[0] instanceof JObject && abstractBase(a[0], vm) ? elements(a[0], abstractBase(a[0], vm)!, vm) : null;
+      if (!other) return 0;
+      const mine = xs();
+      if (base === "java/util/AbstractSet") return mine.length === other.length && mine.every((x) => other.some((y) => javaEquals(x, y, vm))) ? 1 : 0;
+      return mine.length === other.length && mine.every((x, i) => javaEquals(x, other[i], vm)) ? 1 : 0;
+    }
+    case "hashCode": {
+      if (base === "java/util/AbstractSet") return xs().reduce<number>((h, x) => (h + javaHash(x, vm)) | 0, 0);
+      let h = 1;
+      for (const x of xs()) h = (Math.imul(31, h) + javaHash(x, vm)) | 0;
+      return h;
+    }
+    case "toString":
+      return `[${xs().map((x) => (x === o ? "(this Collection)" : vm.str(x))).join(", ")}]`;
+  }
+  return NOT_ABSTRACT;
+}
+
+function mapMethod(o: JObject, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const entries = (): [unknown, unknown, unknown][] => {
+    const es = call(vm, o, "entrySet", "()Ljava/util/Set;");
+    const out: [unknown, unknown, unknown][] = [];
+    const it = call(vm, es, "iterator", "()Ljava/util/Iterator;");
+    while (call(vm, it, "hasNext", "()Z")) {
+      const e = call(vm, it, "next", "()Ljava/lang/Object;");
+      out.push([call(vm, e, "getKey", "()Ljava/lang/Object;"), call(vm, e, "getValue", "()Ljava/lang/Object;"), e]);
+    }
+    return out;
+  };
+  switch (name) {
+    case "size":
+      return entries().length;
+    case "isEmpty":
+      return entries().length === 0 ? 1 : 0;
+    case "get":
+      return entries().find(([k]) => javaEquals(k, a[0], vm))?.[1] ?? null;
+    case "getOrDefault": {
+      const e = entries().find(([k]) => javaEquals(k, a[0], vm));
+      return e ? e[1] : a[1];
+    }
+    case "containsKey":
+      return entries().some(([k]) => javaEquals(k, a[0], vm)) ? 1 : 0;
+    case "containsValue":
+      return entries().some(([, v]) => javaEquals(v, a[0], vm)) ? 1 : 0;
+    case "keySet":
+      return new JList(entries().map(([k]) => k), true);
+    case "values":
+      return new JList(entries().map(([, v]) => v), true);
+    case "forEach":
+      for (const [k, v] of entries()) vm.callLambda(a[0], [k, v]);
+      return undefined;
+    case "put":
+    case "remove":
+    case "clear":
+    case "putAll":
+      return uoe(vm);
+    case "hashCode":
+      return entries().reduce<number>((h, [k, v]) => (h + (javaHash(k, vm) ^ javaHash(v, vm))) | 0, 0);
+    case "toString":
+      return `{${entries().map(([k, v]) => `${vm.str(k)}=${vm.str(v)}`).join(", ")}}`;
+    case "equals":
+      return a[0] === o ? 1 : 0;
+  }
+  void desc;
+  return NOT_ABSTRACT;
+}

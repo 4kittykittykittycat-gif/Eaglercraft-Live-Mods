@@ -5,7 +5,7 @@
  *   java.time.Duration / Instant             durations and the wall clock
  *   java.net.URI                             parsing only (toURL / opening connections stays blocked)
  */
-import { HostError, JObject } from "./values.ts";
+import { JObject } from "./values.ts";
 import type { VM } from "./classlib.ts";
 
 export const NOT_TEXT = Symbol("not text");
@@ -466,7 +466,8 @@ export function textInvokeVirtual(self: unknown, name: string, desc: string, arg
       case "openStream":
       case "openConnection":
       case "getContent":
-        throw new HostError("SECURITY", `blocked: java.net.URL.${name} (mods can't open network connections)`);
+        // A catchable IOException (update checkers wrap this in try/catch): no network for mods here.
+        return vm.throwJava("java/io/IOException", `network access is not available to mods (${self.s})`);
     }
     return NOT_TEXT;
   }

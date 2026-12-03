@@ -569,6 +569,8 @@ export class Interp implements lib.VM {
       this.ensureInit(rc);
       const v = rc.statics.get("$VALUES");
       if (v instanceof JArray) values = [...(v.data as unknown[])];
+      // No $VALUES (other compilers): the enum constants are its static fields marked ACC_ENUM, in order.
+      else values = rc.cf.fields.filter((f) => f.access & 0x4000 && f.access & ACC.STATIC).map((f) => rc.statics.get(f.name) ?? null);
     }
     return { superName: rc.superName, interfaces: rc.interfaces, isInterface: rc.isInterface, isEnum, values };
   }

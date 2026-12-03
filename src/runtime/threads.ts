@@ -30,17 +30,38 @@ export class JLock {
   constructor(readonly kind: "lock" | "rw" | "condition") {}
 }
 export class JClassLoader {}
+/** ThreadLocal: one thread, so one value. */
+export class JThreadLocal {
+  set = false;
+  value: unknown = null;
+  constructor(readonly initial: unknown) {}
+}
+/** A stack frame for getStackTrace() (Kotlin's null-check messages read the caller's names). */
+export class JStackFrame {
+  constructor(
+    readonly cls: string,
+    readonly method: string,
+  ) {}
+}
 
 const GAME_THREAD = new JThread("Render thread", null, true);
 const LOADER = new JClassLoader();
 
-export const isThreadObject = (v: unknown): boolean => v instanceof JThread || v instanceof JLock || v instanceof JClassLoader;
+export const isThreadObject = (v: unknown): boolean => v instanceof JThread || v instanceof JLock || v instanceof JClassLoader || v instanceof JThreadLocal || v instanceof JStackFrame;
+
+/** A few plausible frames (the interpreter doesn't expose its stack to mods). */
+export function stackTrace(): JArray {
+  const frames = ["java.lang.Thread.getStackTrace", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call"];
+  return new JArray("[Ljava/lang/StackTraceElement;", frames.map((f) => new JStackFrame(f.slice(0, f.lastIndexOf(".")), f.slice(f.lastIndexOf(".") + 1))));
+}
 
 export function threadInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JThread) return cls === "java/lang/Thread" || cls === "java/lang/Runnable";
   if (v instanceof JLock)
     return v.kind === "rw" ? cls === "java/util/concurrent/locks/ReentrantReadWriteLock" || cls === "java/util/concurrent/locks/ReadWriteLock" : v.kind === "condition" ? cls === "java/util/concurrent/locks/Condition" : cls === "java/util/concurrent/locks/ReentrantLock" || cls === "java/util/concurrent/locks/Lock";
   if (v instanceof JClassLoader) return cls === "java/lang/ClassLoader";
+  if (v instanceof JThreadLocal) return cls === "java/lang/ThreadLocal";
+  if (v instanceof JStackFrame) return cls === "java/lang/StackTraceElement";
   return undefined;
 }
 
@@ -68,6 +89,9 @@ export function threadConstruct(owner: string, desc: string, args: unknown[], vm
       return new JThread(vm.str(args[0]), null);
     case "java/lang/Thread(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;)V":
       return new JThread(vm.str(args[2]), args[1]);
+    case "java/lang/ThreadLocal()V":
+    case "java/lang/InheritableThreadLocal()V":
+      return new JThreadLocal(null);
     case "java/util/concurrent/locks/ReentrantLock()V":
     case "java/util/concurrent/locks/ReentrantLock(Z)V":
       return new JLock("lock");
@@ -79,6 +103,7 @@ export function threadConstruct(owner: string, desc: string, args: unknown[], vm
 }
 
 export function threadInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/lang/ThreadLocal") return name === "withInitial" ? new JThreadLocal(args[0]) : NOT_THREAD;
   if (owner !== "java/lang/Thread") return NOT_THREAD;
   switch (name) {
     case "currentThread":
@@ -136,7 +161,7 @@ export function threadInvokeVirtual(self: unknown, name: string, desc: string, a
       case "getContextClassLoader":
         return LOADER;
       case "getStackTrace":
-        return new JArray("[Ljava/lang/StackTraceElement;", []);
+        return stackTrace();
       case "getThreadGroup":
         return null;
       case "toString":
@@ -192,6 +217,46 @@ export function threadInvokeVirtual(self: unknown, name: string, desc: string, a
     }
     return NOT_THREAD;
   }
+  if (self instanceof JThreadLocal) {
+    switch (name) {
+      case "get":
+        if (!self.set) {
+          self.value = self.initial !== null ? vm.callVirtual(self.initial, "get", "()Ljava/lang/Object;", []) : null;
+          self.set = true;
+        }
+        return self.value;
+      case "set":
+        self.value = args[0];
+        self.set = true;
+        return undefined;
+      case "remove":
+        self.set = false;
+        self.value = null;
+        return undefined;
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return args[0] === self ? 1 : 0;
+    }
+    return NOT_THREAD;
+  }
+  if (self instanceof JStackFrame) {
+    switch (name) {
+      case "getClassName":
+        return self.cls;
+      case "getMethodName":
+        return self.method;
+      case "getFileName":
+        return null;
+      case "getLineNumber":
+        return -1;
+      case "isNativeMethod":
+        return 0;
+      case "toString":
+        return `${self.cls}.${self.method}(Unknown Source)`;
+    }
+    return NOT_THREAD;
+  }
   if (self instanceof JClassLoader) {
     const lvm = vm as LoaderVM;
     switch (name) {
@@ -240,6 +305,40 @@ export function classLoaderMethod(c: JClassRef, name: string, args: unknown[], v
       return bytes ? new JInStream(bytes) : null;
     }
     case "getResource":
+      return null;
+  }
+  return NOT_THREAD;
+}
+
+/** Whether a mod object's class extends `cls` (a Java class). */
+export function extendsClass(self: JObject, vm: VM, cls: string): boolean {
+  const v = vm as { modClass?(n: string): { superName: string | null } | null };
+  let sup = self.cls.superName;
+  for (let i = 0; sup && i < 32; i++) {
+    if (sup === cls) return true;
+    sup = v.modClass?.(sup)?.superName ?? null;
+  }
+  return false;
+}
+
+/** ThreadLocal's own methods on a mod subclass (it overrides initialValue()). */
+export function threadLocalSubclassMethod(self: JObject, name: string, args: unknown[], vm: VM): unknown {
+  switch (name) {
+    case "get":
+      if (!self.fields.has("@tlSet")) {
+        self.fields.set("@tlValue", vm.callVirtual(self, "initialValue", "()Ljava/lang/Object;", []));
+        self.fields.set("@tlSet", true);
+      }
+      return self.fields.get("@tlValue") ?? null;
+    case "set":
+      self.fields.set("@tlValue", args[0]);
+      self.fields.set("@tlSet", true);
+      return undefined;
+    case "remove":
+      self.fields.delete("@tlSet");
+      self.fields.delete("@tlValue");
+      return undefined;
+    case "initialValue":
       return null;
   }
   return NOT_THREAD;

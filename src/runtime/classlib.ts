@@ -25,6 +25,7 @@ import * as jutil from "./jutil.ts";
 import * as reflect from "./reflect.ts";
 import * as threads from "./threads.ts";
 import * as jtext from "./jtext.ts";
+import * as jabstract from "./jabstract.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -187,6 +188,12 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/NoClassDefFoundError": "java/lang/LinkageError",
   "java/lang/ExceptionInInitializerError": "java/lang/LinkageError",
   "java/lang/Enum": "java/lang/Object",
+  "java/util/AbstractCollection": "java/lang/Object",
+  "java/util/AbstractList": "java/util/AbstractCollection",
+  "java/util/AbstractSequentialList": "java/util/AbstractList",
+  "java/util/AbstractSet": "java/util/AbstractCollection",
+  "java/util/AbstractQueue": "java/util/AbstractCollection",
+  "java/util/AbstractMap": "java/lang/Object",
   "java/lang/Record": "java/lang/Object",
   "java/lang/Number": "java/lang/Object",
 };
@@ -210,6 +217,11 @@ export const JDK_INTERFACE_SUPERS: Record<string, string[]> = {
   "java/util/concurrent/ConcurrentMap": ["java/util/Map"],
   "java/util/ListIterator": ["java/util/Iterator"],
   "java/util/function/UnaryOperator": ["java/util/function/Function"],
+  "java/util/AbstractCollection": ["java/util/Collection"],
+  "java/util/AbstractList": ["java/util/List"],
+  "java/util/AbstractSet": ["java/util/Set"],
+  "java/util/AbstractQueue": ["java/util/Queue"],
+  "java/util/AbstractMap": ["java/util/Map"],
   "java/util/function/BinaryOperator": ["java/util/function/BiFunction"],
 };
 /** A Java class the class library knows (Class.forName answers for these). */
@@ -452,6 +464,10 @@ export function boxToString(b: JBox): string {
 
 /** Default toString for built-in kinds; JObjects are handled by the VM (they may override). */
 export function builtinToString(v: unknown, vm: VM): string {
+  if (reflect.isReflectObject(v)) {
+    const r = reflect.reflectInvoke(v, "toString", "()Ljava/lang/String;", [], vm as reflect.ReflectVM);
+    if (typeof r === "string") return r;
+  }
   if (jtext.isTextObject(v) || threads.isThreadObject(v)) {
     const r = jtext.isTextObject(v) ? jtext.textInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm) : threads.threadInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm);
     if (typeof r === "string") return r;
@@ -821,7 +837,14 @@ function asList(v: unknown, vm: VM): unknown[] {
   if (v instanceof JList) return v.items;
   if (v instanceof JArray) return [...(v.data as unknown[])];
   if (v === null) vm.throwJava("java/lang/NullPointerException", null);
-  throw new HostError("UNSUPPORTED", `iteration over ${String(v)}`);
+  // Any other collection (a mod class implementing Collection, a set, a game list): its iterator.
+  const out: unknown[] = [];
+  const it = vm.callVirtual(v, "iterator", "()Ljava/util/Iterator;", []);
+  while (vm.callVirtual(it, "hasNext", "()Z", [])) {
+    out.push(vm.callVirtual(it, "next", "()Ljava/lang/Object;", []));
+    if (out.length > 1 << 20) throw new HostError("ALLOC", "collection too large");
+  }
+  return out;
 }
 
 /** Whether a static method key ("owner.name(desc)") is provided by the class library. */
@@ -832,7 +855,7 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = reflect.modifierStatic(name, args);
     if (r !== reflect.NOT_REFLECT) return r;
   }
-  if (owner === "java/lang/Thread") {
+  if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal") {
     const r = threads.threadInvokeStatic(owner, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
@@ -1272,9 +1295,26 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = jtext.textInvokeVirtual(self, name, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
   }
+  if (self instanceof JObject) {
+    const base = jabstract.abstractBase(self, vm);
+    if (base) {
+      const r = jabstract.abstractMethod(self, base, name, desc, args, vm);
+      if (r !== jabstract.NOT_ABSTRACT) return r;
+    }
+  }
+  if (self instanceof JObject && (owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal" || !owner.startsWith("java/")) && threads.extendsClass(self, vm, "java/lang/ThreadLocal")) {
+    const r = threads.threadLocalSubclassMethod(self, name, args, vm);
+    if (r !== threads.NOT_THREAD) return r;
+  }
   if (self instanceof JObject && (owner === "java/lang/Thread" || owner === "java/lang/Runnable" || !owner.startsWith("java/")) && threads.extendsThread(self, vm)) {
     const r = threads.threadSubclassMethod(self, name, args, vm);
     if (r !== threads.NOT_THREAD) return r;
+  }
+  if (self instanceof JClassRef && (owner.startsWith("java/lang/reflect/") || owner === "java/lang/Object") && (name === "equals" || name === "hashCode" || name === "toString" || name === "getTypeName")) {
+    // Class.equals/hashCode/toString through Type or Object: plain object methods, not reflection.
+    if (name === "equals") return args[0] === self || (args[0] instanceof JClassRef && args[0].name === self.name) ? 1 : 0;
+    if (name === "hashCode") return stringHash(self.name);
+    return name === "getTypeName" ? dotted(self.name) : classRefMethod(self, "toString()Ljava/lang/String;", [], vm);
   }
   if (self instanceof JClassRef && (name === "getClassLoader" || name === "getResourceAsStream" || name === "getResource")) {
     const r = threads.classLoaderMethod(self, name, args, vm);
@@ -1418,7 +1458,14 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
         vm.log(vm.str(o));
         return undefined;
       case "addSuppressed(Ljava/lang/Throwable;)V":
+      case "setStackTrace([Ljava/lang/StackTraceElement;)V":
         return undefined;
+      case "getStackTrace()[Ljava/lang/StackTraceElement;":
+        return threads.stackTrace();
+      case "fillInStackTrace()Ljava/lang/Throwable;":
+        return o;
+      case "getSuppressed()[Ljava/lang/Throwable;":
+        return new JArray("[Ljava/lang/Throwable;", []);
       case "initCause(Ljava/lang/Throwable;)Ljava/lang/Throwable;":
         o.fields.set("@cause", a[0]);
         return o;
@@ -1454,7 +1501,7 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
 
 /** `new BuiltinType(args)`: returns the object, or NO if this constructor isn't provided. */
 export function construct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
-  if (owner === "java/lang/Thread" || owner.startsWith("java/util/concurrent/locks/")) {
+  if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal" || owner.startsWith("java/util/concurrent/locks/")) {
     const r = threads.threadConstruct(owner, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
@@ -1535,6 +1582,8 @@ const PLAIN_SUPERS = /^org\/apache\/logging\/log4j\/message\/(Abstract|Formatted
 export function initSuper(owner: string, desc: string, self: JObject, args: unknown[], vm: VM): boolean {
   if (owner === "java/lang/Object" || owner === "java/lang/Record" || owner === "java/lang/Number") return desc === "()V";
   if (PLAIN_SUPERS.test(owner)) return true;
+  if (jabstract.isAbstractBase(owner)) return desc === "()V";
+  if (owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal") return desc === "()V";
   if (owner === "java/lang/Thread") {
     // A mod class extending Thread: its start() runs run() at once (see threads.ts).
     self.fields.set("@threadName", typeof args[args.length - 1] === "string" ? args[args.length - 1] : "Thread-0");

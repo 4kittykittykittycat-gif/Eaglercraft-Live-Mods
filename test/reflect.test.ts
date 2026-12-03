@@ -327,3 +327,43 @@ test("DecimalFormat, Duration, URI, indexOf(from) and repeatable annotations mat
   for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("y/Main", "run", "()Ljava/lang/String;", undefined, []), want);
 });
+
+const MORE_SRC: Record<string, string> = {
+  "z/Few.java": `package z;
+import java.util.*;
+public class Few extends AbstractList<String> { public String get(int i) { return "e" + i; } public int size() { return 3; } }`,
+  "z/Counter.java": `package z; public class Counter extends ThreadLocal<int[]> { protected int[] initialValue() { return new int[] {7}; } }`,
+  "z/Main.java": `package z;
+import java.util.*;
+public class Main {
+  public static String run() {
+    StringBuilder sb = new StringBuilder();
+    Class<?> a = String.class, b = "x".getClass();
+    sb.append(a == b).append(Integer.TYPE == int.class).append(',');
+    List<String> copy = new ArrayList<>(new Few());
+    sb.append(copy).append(new HashSet<>(new Few()).size()).append(',');
+    Iterable<String> it = new Few();
+    for (String s : it) sb.append(s);
+    ThreadLocal<String> tl = ThreadLocal.withInitial(() -> "init");
+    sb.append(',').append(tl.get());
+    tl.set("v");
+    sb.append(tl.get()).append(new Counter().get()[0]).append(',');
+    try { throw new IllegalStateException("x"); } catch (IllegalStateException e) { sb.append(e.getStackTrace().length > 0); }
+    java.lang.reflect.Type t = String.class;
+    sb.append(t.equals(String.class)).append(t.getTypeName());
+    return sb.toString();
+  }
+  public static void main(String[] a) { System.out.print(run()); }
+}`,
+};
+
+test("Class identity, mod collections into the class library, ThreadLocal, stack traces match the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "more-"));
+  for (const [p, t] of Object.entries(MORE_SRC)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const want = execFileSync("java", ["-cp", out, "z.Main"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("z/Main", "run", "()Ljava/lang/String;", undefined, []), want);
+});
