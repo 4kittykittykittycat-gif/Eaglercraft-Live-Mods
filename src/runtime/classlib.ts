@@ -174,6 +174,7 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/IllegalThreadStateException": "java/lang/IllegalArgumentException",
   "java/lang/IllegalMonitorStateException": RE,
   "java/net/URISyntaxException": "java/lang/Exception",
+  "java/net/MalformedURLException": "java/io/IOException",
   "java/text/ParseException": "java/lang/Exception",
   "java/lang/ReflectiveOperationException": "java/lang/Exception",
   "java/lang/ClassNotFoundException": "java/lang/ReflectiveOperationException",
@@ -192,6 +193,25 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
 
 export { JOptional };
 export const isBuiltinClass = (name: string): boolean => name in BUILTIN_SUPER;
+/** Superinterfaces of the JDK interfaces mod classes implement (Kotlin's collections implement java.util.List...). */
+export const JDK_INTERFACE_SUPERS: Record<string, string[]> = {
+  "java/util/Collection": ["java/lang/Iterable"],
+  "java/util/SequencedCollection": ["java/util/Collection"],
+  "java/util/List": ["java/util/SequencedCollection", "java/util/Collection"],
+  "java/util/Set": ["java/util/Collection"],
+  "java/util/SequencedSet": ["java/util/Set", "java/util/SequencedCollection"],
+  "java/util/SortedSet": ["java/util/Set", "java/util/SequencedSet"],
+  "java/util/NavigableSet": ["java/util/SortedSet"],
+  "java/util/Queue": ["java/util/Collection"],
+  "java/util/Deque": ["java/util/Queue", "java/util/SequencedCollection"],
+  "java/util/SequencedMap": ["java/util/Map"],
+  "java/util/SortedMap": ["java/util/Map", "java/util/SequencedMap"],
+  "java/util/NavigableMap": ["java/util/SortedMap"],
+  "java/util/concurrent/ConcurrentMap": ["java/util/Map"],
+  "java/util/ListIterator": ["java/util/Iterator"],
+  "java/util/function/UnaryOperator": ["java/util/function/Function"],
+  "java/util/function/BinaryOperator": ["java/util/function/BiFunction"],
+};
 /** A Java class the class library knows (Class.forName answers for these). */
 export const knownJdkClass = (name: string): boolean => name in BUILTIN_SUPER || JDK_INTERFACES.has(name) || Object.values(KIND_TYPES).some((l) => l.includes(name)) || /^java\/lang\/(String|Math|StrictMath|System|Integer|Long|Short|Byte|Character|Boolean|Float|Double|Void|StringBuilder|StringBuffer|Class|Thread)$/.test(name);
 
@@ -917,6 +937,11 @@ function stringMethod(s: string, key: string, a: unknown[], vm: VM): unknown {
       return s.indexOf(a[0] as string);
     case "indexOf(I)I":
       return s.indexOf(String.fromCodePoint(a[0] as number));
+    case "subSequence(II)Ljava/lang/CharSequence;": {
+      const [b, e] = a as number[];
+      if (b < 0 || e > s.length || b > e) vm.throwJava("java/lang/StringIndexOutOfBoundsException", `begin ${b}, end ${e}, length ${s.length}`);
+      return s.slice(b, e);
+    }
     case "indexOf(Ljava/lang/String;I)I":
       return s.indexOf(vm.str(a[0]), Math.max(0, a[1] as number));
     case "indexOf(II)I":
@@ -1433,7 +1458,7 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     const r = threads.threadConstruct(owner, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
-  if (owner === "java/text/DecimalFormat" || owner === "java/net/URI") {
+  if (owner === "java/text/DecimalFormat" || owner === "java/net/URI" || owner === "java/net/URL") {
     const r = jtext.textConstruct(owner, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
   }

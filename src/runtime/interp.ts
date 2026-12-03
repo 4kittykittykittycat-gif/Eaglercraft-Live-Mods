@@ -472,7 +472,9 @@ export class Interp implements lib.VM {
     } catch (err) {
       if (err instanceof JavaThrow) {
         const o = err.obj;
-        throw new HostError("UNCAUGHT", `uncaught ${dotted(o.cls.name)}${o.fields.get("@message") ? `: ${String(o.fields.get("@message"))}` : ""}`);
+        const e = new HostError("UNCAUGHT", `uncaught ${dotted(o.cls.name)}${o.fields.get("@message") ? `: ${String(o.fields.get("@message"))}` : ""}`);
+        e.trace = err.trace;
+        throw e;
       }
       if (err instanceof RangeError && /call stack/i.test(err.message)) throw new HostError("DEPTH", "JS stack exhausted");
       throw err;
@@ -656,6 +658,8 @@ export class Interp implements lib.VM {
         if (n === "java/lang/Enum" && target === "java/lang/Comparable") return true;
         const s = lib.BUILTIN_SUPER[n];
         if (s) queue.push(s);
+        const ifs = lib.JDK_INTERFACE_SUPERS[n];
+        if (ifs) queue.push(...ifs);
       }
     }
     return false;
@@ -1363,9 +1367,15 @@ export class Interp implements lib.VM {
             }
           }
         } catch (err) {
-          if (!(err instanceof JavaThrow)) throw err;
+          if (!(err instanceof JavaThrow)) {
+            if (err instanceof HostError && err.trace.length < 8) err.trace.push(`${dotted(rc.name)}.${m.name}`);
+            throw err;
+          }
           const h = this.findHandler(code.handlers, ipc, err.obj);
-          if (!h) throw err;
+          if (!h) {
+            if (err.trace.length < 8) err.trace.push(`${dotted(rc.name)}.${m.name}`);
+            throw err;
+          }
           st.length = 0;
           st.push(err.obj);
           pc = h.handler;

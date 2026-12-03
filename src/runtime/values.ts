@@ -108,6 +108,8 @@ export class PendingNew {
 
 /** A Java exception travelling through interpreted code. Mod code can catch these. */
 export class JavaThrow extends Error {
+  /** Mod methods it unwound through, innermost first (for reports). */
+  readonly trace: string[] = [];
   constructor(readonly obj: JObject) {
     super(`java exception ${obj.cls.name}`);
   }
@@ -136,6 +138,8 @@ export class HostError extends Error {
     super(`${code}: ${message}`);
     this.name = "HostError";
   }
+  /** Mod methods it unwound through, innermost first (for reports). */
+  trace: string[] = [];
 }
 
 // ---------------------------------------------------------------------------------------------

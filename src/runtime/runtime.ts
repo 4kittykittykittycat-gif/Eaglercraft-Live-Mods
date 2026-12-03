@@ -27,7 +27,7 @@ import { Vfs } from "./vfs.ts";
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
 import { argTarget, atsOf, baseIndexOf, callShape, isCallSite, matchHooks, type HookDecl, type HookTable } from "./hooktable.ts";
-import { HostError, HostRef, JObject, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
+import { HostError, HostRef, JavaThrow, JObject, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
 
 export type ModStatus = "active" | "disabled" | "rejected";
 
@@ -951,7 +951,8 @@ export class ModRuntime {
 
   private strike(mod: ModState, err: unknown, where: string): void {
     const code = err instanceof HostError ? err.code : "INTERNAL";
-    const message = err instanceof Error ? err.message : String(err);
+    const trace = err instanceof HostError || err instanceof JavaThrow ? err.trace : [];
+    const message = (err instanceof Error ? err.message : String(err)) + (trace.length ? ` (at ${trace.slice(0, 4).join(" < ")})` : "");
     mod.strikes++;
     mod.errors.push({ code, message, where });
     if (mod.errors.length > 20) mod.errors.shift();
@@ -1069,7 +1070,10 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         // Skip second halves are not listed; take locals in slot order.
         const l = cap >= 0 ? locals[cap] : undefined;
         if (!l) fail(`locals capture: handler wants more locals than are visible here`);
-        if (!localFits(l!.desc, type)) fail(`locals capture: local ${l!.name ?? l!.slot} is ${l!.desc}, handler wants ${type}`);
+        // An unnamed local's type comes from a stack map frame, which can be less specific than what
+        // Mixin infers from the code (Iterator vs ObjectIterator): any reference type fits it.
+        const loose = !l!.name && /^[L[]/.test(l!.desc) && /^[L[]/.test(type);
+        if (!localFits(l!.desc, type) && !loose) fail(`locals capture: local ${l!.name ?? l!.slot} is ${l!.desc}, handler wants ${type}`);
         out.push({ from: l!.from, i: l!.i });
         cap++;
         continue;

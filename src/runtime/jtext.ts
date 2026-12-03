@@ -148,6 +148,10 @@ export class JInstant {
 export class JUri {
   constructor(readonly s: string) {}
 }
+/** java.net.URL as a value (links, names): opening it stays blocked (mods can't reach the network). */
+export class JUrl {
+  constructor(readonly s: string) {}
+}
 
 const N = (v: unknown): bigint => (typeof v === "bigint" ? v : BigInt(Math.trunc(Number(v))));
 const MS = 1_000_000n, SEC = 1_000_000_000n;
@@ -170,13 +174,14 @@ function durationString(d: JDuration): string {
   return out;
 }
 
-export const isTextObject = (v: unknown): boolean => v instanceof JDecimalFormat || v instanceof JDuration || v instanceof JInstant || v instanceof JUri;
+export const isTextObject = (v: unknown): boolean => v instanceof JDecimalFormat || v instanceof JDuration || v instanceof JInstant || v instanceof JUri || v instanceof JUrl;
 
 export function textInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JDecimalFormat) return cls === "java/text/DecimalFormat" || cls === "java/text/NumberFormat" || cls === "java/text/Format";
   if (v instanceof JDuration) return cls === "java/time/Duration" || cls === "java/time/temporal/TemporalAmount" || cls === "java/lang/Comparable";
   if (v instanceof JInstant) return cls === "java/time/Instant" || cls === "java/time/temporal/Temporal" || cls === "java/lang/Comparable";
   if (v instanceof JUri) return cls === "java/net/URI" || cls === "java/lang/Comparable";
+  if (v instanceof JUrl) return cls === "java/net/URL";
   return undefined;
 }
 
@@ -186,6 +191,13 @@ export function textConstruct(owner: string, desc: string, args: unknown[], vm: 
     if (desc.startsWith("(Ljava/lang/String;")) return new JDecimalFormat(vm.str(args[0]));
   }
   if (owner === "java/net/URI" && desc === "(Ljava/lang/String;)V") return uri(vm.str(args[0]), vm);
+  if (owner === "java/net/URL" && desc === "(Ljava/lang/String;)V") {
+    try {
+      return new JUrl(new URL(vm.str(args[0])).toString());
+    } catch {
+      vm.throwJava("java/net/MalformedURLException", vm.str(args[0]));
+    }
+  }
   return NOT_TEXT;
 }
 
@@ -421,7 +433,40 @@ export function textInvokeVirtual(self: unknown, name: string, desc: string, arg
       case "compareTo":
         return self.s < (args[0] as JUri).s ? -1 : self.s > (args[0] as JUri).s ? 1 : 0;
       case "toURL":
-        throw new HostError("SECURITY", "blocked: java.net.URI.toURL (mods can't open network connections)");
+        return new JUrl(self.s);
+    }
+    return NOT_TEXT;
+  }
+  if (self instanceof JUrl) {
+    const u = parsed(new JUri(self.s));
+    switch (name) {
+      case "toString":
+      case "toExternalForm":
+        return self.s;
+      case "getProtocol":
+        return u ? u.protocol.replace(/:$/, "") : "";
+      case "getHost":
+        return u?.hostname ?? "";
+      case "getPort":
+        return u?.port ? Number(u.port) : -1;
+      case "getPath":
+        return u?.pathname ?? "";
+      case "getFile":
+        return u ? u.pathname + u.search : "";
+      case "getQuery":
+        return u?.search ? u.search.slice(1) : null;
+      case "getRef":
+        return u?.hash ? u.hash.slice(1) : null;
+      case "toURI":
+        return new JUri(self.s);
+      case "equals":
+        return args[0] instanceof JUrl && args[0].s === self.s ? 1 : 0;
+      case "hashCode":
+        return vm.identityHash(self);
+      case "openStream":
+      case "openConnection":
+      case "getContent":
+        throw new HostError("SECURITY", `blocked: java.net.URL.${name} (mods can't open network connections)`);
     }
     return NOT_TEXT;
   }

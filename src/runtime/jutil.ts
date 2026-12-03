@@ -549,6 +549,19 @@ for (const [n, d] of [
   ["toMap", "(Ljava/util/function/Function;Ljava/util/function/Function;Ljava/util/function/BinaryOperator;Ljava/util/function/Supplier;)Ljava/util/stream/Collector;"],
   ["groupingBy", "(Ljava/util/function/Function;)Ljava/util/stream/Collector;"],
   ["groupingBy", "(Ljava/util/function/Function;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["groupingBy", "(Ljava/util/function/Function;Ljava/util/function/Supplier;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["partitioningBy", "(Ljava/util/function/Predicate;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["summingLong", "(Ljava/util/function/ToLongFunction;)Ljava/util/stream/Collector;"],
+  ["summingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util/stream/Collector;"],
+  ["averagingInt", "(Ljava/util/function/ToIntFunction;)Ljava/util/stream/Collector;"],
+  ["averagingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util/stream/Collector;"],
+  ["toUnmodifiableMap", "(Ljava/util/function/Function;Ljava/util/function/Function;)Ljava/util/stream/Collector;"],
+  ["reducing", "(Ljava/lang/Object;Ljava/util/function/BinaryOperator;)Ljava/util/stream/Collector;"],
+  ["minBy", "(Ljava/util/Comparator;)Ljava/util/stream/Collector;"],
+  ["maxBy", "(Ljava/util/Comparator;)Ljava/util/stream/Collector;"],
+  ["filtering", "(Ljava/util/function/Predicate;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["flatMapping", "(Ljava/util/function/Function;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
+  ["collectingAndThen", "(Ljava/util/stream/Collector;Ljava/util/function/Function;)Ljava/util/stream/Collector;"],
   ["partitioningBy", "(Ljava/util/function/Predicate;)Ljava/util/stream/Collector;"],
   ["counting", "()Ljava/util/stream/Collector;"],
   ["toCollection", "(Ljava/util/function/Supplier;)Ljava/util/stream/Collector;"],
@@ -2214,7 +2227,9 @@ function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
       return m;
     }
     case "groupingBy": {
-      const groups = new JMap();
+      // groupingBy(classifier[, mapFactory], downstream)
+      const down = a.length === 3 ? a[2] : a[1];
+      const groups = a.length === 3 ? (call(vm, a[1], "Supplier", []) as JMap) : new JMap();
       const order: [unknown, unknown[]][] = [];
       for (const x of xs) {
         const k = call(vm, a[0], "Function", [x]);
@@ -2222,17 +2237,72 @@ function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
         if (!g) order.push((g = [k, []]));
         g[1].push(x);
       }
-      for (const [k, g] of order) vm.callVirtual(groups, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, a[1] instanceof JCollector ? collect(a[1], g, vm) : new JList(g)]);
+      for (const [k, g] of order) vm.callVirtual(groups, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, down instanceof JCollector ? collect(down, g, vm) : new JList(g)]);
       return groups;
     }
     case "partitioningBy": {
       const m = new JMap();
       const t: unknown[] = [], f: unknown[] = [];
       for (const x of xs) (truthy(call(vm, a[0], "Predicate", [x])) ? t : f).push(x);
-      vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 0), new JList(f)]);
-      vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 1), new JList(t)]);
+      const fin = (g: unknown[]) => (a[1] instanceof JCollector ? collect(a[1], g, vm) : new JList(g));
+      vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 0), fin(f)]);
+      vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 1), fin(t)]);
       return m;
     }
+    case "summingLong": {
+      let n = 0n;
+      for (const x of xs) n += BigInt(call(vm, a[0], "ToLongFunction", [x]) as bigint);
+      return box("J", n);
+    }
+    case "summingDouble": {
+      let n = 0;
+      for (const x of xs) n += Number(call(vm, a[0], "ToDoubleFunction", [x]));
+      return box("D", n);
+    }
+    case "averagingInt":
+    case "averagingDouble": {
+      let n = 0;
+      for (const x of xs) n += Number(call(vm, a[0], c.kind === "averagingInt" ? "ToIntFunction" : "ToDoubleFunction", [x]));
+      return box("D", xs.length ? n / xs.length : 0);
+    }
+    case "toUnmodifiableMap": {
+      const m = new JMap();
+      for (const x of xs) {
+        const k = call(vm, a[0], "Function", [x]);
+        if (truthy(vm.callVirtual(m, "containsKey", "(Ljava/lang/Object;)Z", [k]))) vm.throwJava("java/lang/IllegalStateException", `Duplicate key ${vm.str(k)}`);
+        vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, call(vm, a[1], "Function", [x])]);
+      }
+      return m;
+    }
+    case "reducing": {
+      let acc = a[0];
+      for (const x of xs) acc = call(vm, a[1], "BinaryOperator", [acc, x]);
+      return acc;
+    }
+    case "minBy":
+    case "maxBy": {
+      let best: unknown = undefined;
+      for (const x of xs) {
+        if (best === undefined) best = x;
+        else {
+          const d = Number(call(vm, a[0], "Comparator", [x, best]));
+          if (c.kind === "minBy" ? d < 0 : d > 0) best = x;
+        }
+      }
+      return new JOptional(best === undefined ? null : best);
+    }
+    case "filtering":
+      return collect(a[1] as JCollector, xs.filter((x) => truthy(call(vm, a[0], "Predicate", [x]))), vm);
+    case "flatMapping": {
+      const out: unknown[] = [];
+      for (const x of xs) {
+        const st = call(vm, a[0], "Function", [x]);
+        if (st instanceof JStream) out.push(...st.items);
+      }
+      return collect(a[1] as JCollector, out, vm);
+    }
+    case "collectingAndThen":
+      return call(vm, a[1], "Function", [collect(a[0] as JCollector, xs, vm)]);
     case "counting":
       return box("J", BigInt(xs.length));
     case "summingInt":
