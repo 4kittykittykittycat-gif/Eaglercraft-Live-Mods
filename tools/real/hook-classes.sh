@@ -22,9 +22,9 @@ release=$(javac -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -1)
 : > "$out/excluded-bridge.txt"
 # Our built-in UI (tools/real/ui-src) goes in when the hook list calls into it (javaHooks).
 ui=""; python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("javaHooks") else 1)' "$decl" && ui="$here/tools/real/ui-src"
-for attempt in 1 2 3 4; do
+for attempt in 1 2 3 4 5 6; do
   (cd "$pristine" && tar cf - .) | (cd "$classes" && tar xf -)
-  (cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place --no-js-exports --lenient --exclude-bridge "$out/excluded-bridge.txt")
+  (cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place --no-js-exports --lenient --exclude-bridge "$out/excluded-bridge.txt" ${libs:+--lib-jars "$libs"})
   # Generated glue + our built-in UI (tools/real/ui-src), compiled into the game classes.
   if javac -nowarn -proc:none --release "$release" -Xmaxerrs 1000 -cp "$classes:$jso${libs:+:$libs}" -d "$classes" $(find "$out/src" $ui -name '*.java') 2> "$out/javac.log"; then
     touch "$classes/.modlab-hooked"
@@ -40,9 +40,9 @@ members = dict(l.split(" ", 1) for l in (out / "bridge-members.txt").read_text()
 bad = set()
 for m in re.finditer(r"Exports\.java:(\d+): error", (out / "javac.log").read_text()):
     i = int(m.group(1)) - 1
-    while i >= 0 and not re.search(r"public static \S+ ([bgs]\d+)\(", lines[i]): i -= 1
+    while i >= 0 and not re.search(r"public static \S+ ([bgsn]\d+)\(", lines[i]): i -= 1
     if i >= 0:
-        fn = re.search(r"public static \S+ ([bgs]\d+)\(", lines[i]).group(1)
+        fn = re.search(r"public static \S+ ([bgsn]\d+)\(", lines[i]).group(1)
         if fn in members: bad.add(members[fn])
 print("\n".join(sorted(bad)))
 PY

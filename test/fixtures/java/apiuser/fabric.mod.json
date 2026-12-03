@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1, "id": "apiuser", "version": "1.0.0", "name": "API User", "environment": "client",
+  "entrypoints": { "client": ["com.example.apiuser.ApiUser"] },
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "~26.2", "apilib": ">=1.0.0" }
+}

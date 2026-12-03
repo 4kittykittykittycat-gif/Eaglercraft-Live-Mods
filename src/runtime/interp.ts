@@ -162,6 +162,18 @@ export class Interp implements lib.VM {
     return this.classes.has(name);
   }
 
+  /** This mod's own classes (not mixins), to share with mods that call them (a library mod's API). */
+  ownClassRecords(): RClass[] {
+    return [...this.classes.values()].filter((rc) => rc.cf && !this.mixins.has(rc.name));
+  }
+
+  /** Another mod's class, callable from this mod (same record: statics are shared). Own classes win. */
+  importClass(rc: RClass): boolean {
+    if (this.classes.has(rc.name)) return false;
+    this.classes.set(rc.name, rc);
+    return true;
+  }
+
   /** Forget side-table fields for a game object that no longer exists. */
   forget(key: string | number): void {
     this.side.delete(key);

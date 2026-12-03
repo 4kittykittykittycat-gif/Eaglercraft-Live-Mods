@@ -13,14 +13,21 @@ import { openJar, type Jar } from "../src/jar.ts";
 import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
 import { CAPS_LIVE, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
+import { ownerKind } from "../src/owners.ts";
 import { checkBlocked } from "../src/runtime/classlib.ts";
+import { baseIndexOf, type HookTable } from "../src/runtime/hooktable.ts";
 
 const args = process.argv.slice(2);
 const jsonAt = args.indexOf("--json");
 const jsonOut = jsonAt >= 0 ? args.splice(jsonAt, 2)[1] : null;
+// --table <hooktable.json>: judge the jars against a built (or previewed) client, as the browser does:
+// its bridge (game members) and hooks. All jars in the set count as loaded (their classes are shared).
+const tableAt = args.indexOf("--table");
+const table = tableAt >= 0 ? (JSON.parse(readFileSync(args.splice(tableAt, 2)[1], "utf8")) as HookTable) : null;
 const files = args.flatMap((a) => (statSync(a).isDirectory() ? readdirSync(a).filter((n) => n.endsWith(".jar")).map((n) => join(a, n)) : [a]));
 
-const isGame = (o: string) => o.startsWith("net/minecraft/") || o.startsWith("com/mojang/");
+// Game classes and the libraries the game ships (bridged from the build like game classes).
+const isGame = (o: string) => ["game", "server", "library"].includes(ownerKind(o));
 const SHADOW = "Lorg/spongepowered/asm/mixin/Shadow;";
 const MIXIN = "Lorg/spongepowered/asm/mixin/Mixin;";
 const ACCESSOR = "Lorg/spongepowered/asm/mixin/gen/Accessor;";
@@ -103,10 +110,12 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
 
 // Installed: what the page provides (loader, Fabric API live edition) plus every mod in this set.
 const provided = new Map<string, string>([["fabricloader", "0.19.3"], ["java", "25"], ["minecraft", "26.2"], ...Object.entries(FABRIC_PROVIDED)]);
+const setClasses = new Set<string>();
 for (const f of files) {
   try {
     const j = await openJar(new Uint8Array(readFileSync(f)), basename(f));
     for (const x of [j, ...j.nested]) if (x.mod) provided.set(x.mod.id, x.mod.version);
+    for (const x of [j, ...j.nested]) for (const e of x.classEntries) setClasses.add(e.slice(0, -6));
   } catch {
     // unreadable jar: reported below
   }
@@ -124,7 +133,7 @@ for (const f of files) {
   }
   const acc = { methods: new Set<string>(), fields: new Set<string>(), classes: new Set<string>(), shadows: new Set<string>(), fabric: new Set<string>(), libs: new Set<string>(), jdk: new Set<string>() };
   await walk(jar, acc);
-  const report = await scanBytes(bytes, basename(f), { caps: CAPS_LIVE, minecraftVersion: "26.2", providedMods: provided });
+  const report = await scanBytes(bytes, basename(f), { caps: CAPS_LIVE, minecraftVersion: "26.2", providedMods: provided, ...(table ? { base: baseIndexOf(table), hooks: table.hooks, providedClasses: setClasses } : {}) });
   const sorted = (s: Set<string>) => [...s].sort();
   results.push({
     jar: basename(f),

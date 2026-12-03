@@ -74,5 +74,7 @@ if [ -s "$out/mod-refs.json" ]; then
   grep -cE "^skipped " work/full-out/report.txt | sed 's/^/skipped entries: /' >> "$out/preview.txt"
   python3 -c "import json;b=json.load(open('work/full-out/bridge.json'));print('bridge methods:',len(b['methods']),'fields:',len(b['fields']))" >> "$out/preview.txt"
   cp work/full-out/report.txt "$out/preview-report.txt" 2>/dev/null || true
+  # Verdicts as the browser will give them: against the previewed bridge and hooks.
+  [ -f work/full-out/hooktable.json ] && npx tsx tools/mod-refs.ts work/apimods --table work/full-out/hooktable.json --json "$out/mod-refs-live.json" > "$out/mod-refs-live.txt" 2>&1 && grep -E "^===" "$out/mod-refs-live.txt" | tee -a "$out/preview.txt"
   tail -5 "$out/preview.txt"
 fi

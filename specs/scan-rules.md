@@ -21,6 +21,8 @@ Status: v1, implemented in `src/scan.ts`. Every rule id here exists in code and 
 | `ACCESS_WIDENER` | catalog, or info when `caps.accessWideners` | `accessWidener` present. In C2, mod code reaches game members through the bridge, so `accessible`/`mutable` entries don't matter (info). | |
 | `ACCESS_WIDENER_EXTENDABLE` | catalog | Access widener has `extendable` entries: the mod subclasses game classes, which the live engine can't do | |
 | `RESOURCES` | limit | `assets/` (other than icons) or `data/` files: the live runtime runs code only, so textures, models, sounds, translations and data packs don't load yet | Added after the census: pure resource mods were scoring WORKS. |
+| `SERVER_SIDE_CODE` | limit | references integrated-server classes (`net.minecraft.server`) the client build doesn't expose; the server runs separately, so that code doesn't run | Real mods (AppleSkin, Nature's Compass) carry server-side sync code next to client features. |
+| `OTHER_MOD_CLASSES` | limit | calls classes of other mods (or libraries only they ship) that aren't loaded. Classes of mods loaded live are callable (shared), so required libraries just need loading; optional integrations stay off | Split out of `HOST_SYMBOL_MISSING`, which now covers only game and game-library classes. |
 | `NATIVE_RESOURCE` | limit | Bundles `.dll/.so/.dylib/.jnilib` | Becomes unsupported only together with `NATIVE_LOAD`. |
 | `SERVICE_FILE` | limit | `META-INF/services/*` | |
 

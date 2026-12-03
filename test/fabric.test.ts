@@ -159,3 +159,24 @@ test("Fabric API live: ItemTooltipCallback fires after ItemStack.getTooltipLines
   assert.deepEqual(rt.list()[0].errors, []);
   assert.deepEqual(lines, ["Diamond Pickaxe", "(advanced)", "Durability: 210 / 250"]);
 });
+
+test("library mods: a mod calls another loaded mod's classes (shared statics, callbacks); missing optional integrations are a limit", async () => {
+  const fx = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/jars/${n}.jar`, import.meta.url)));
+  const rt = new ModRuntime({ table, bridge: handleBridge({ methods: {} }, new HandleRefs()), minecraftVersion: "26.2", providedMods: provided });
+  // The user first: it waits for its library, then loads by itself.
+  const user = await rt.addJar(fx("apiuser"), "apiuser.jar");
+  assert.equal(user.status, "rejected");
+  const lib = await rt.addJar(fx("apilib"), "apilib.jar");
+  assert.equal(lib.status, "active", lib.reason);
+  const u = rt.list().find((m) => m.id === "apiuser")!;
+  assert.equal(u.status, "active", u.reason);
+  assert.equal(u.verdict, "WORKS", u.reason);
+  assert.deepEqual(u.errors, []);
+  assert.deepEqual(u.log, ["[apiuser] hi user (1) hi again (2) names=[user, again] calls=2", "[apiuser] fired: got event"]);
+  // Optional integration with a mod that isn't there: runs, with a limit in its verdict.
+  const opt = await rt.addJar(fx("optuser"), "optuser.jar");
+  assert.equal(opt.status, "active", opt.reason);
+  assert.equal(opt.verdict, "WORKS_WITH_LIMITS");
+  assert.ok(rt.report("optuser")!.findings.some((f) => f.rule === "OTHER_MOD_CLASSES" && f.message.includes("com.example.absent.Thing")));
+  assert.deepEqual(rt.list().find((m) => m.id === "optuser")!.log, ["[optuser] absent mod not loaded, integration off"]);
+});

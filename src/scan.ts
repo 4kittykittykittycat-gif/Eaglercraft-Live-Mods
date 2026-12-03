@@ -2,6 +2,7 @@
  * Verdict engine: static scan of a jar -> one verdict + reasons. Never executes jar code.
  * Rules are documented in specs/scan-rules.md; keep the two in sync (each rule id appears in both).
  */
+import { ownerKind } from "./owners.ts";
 import { fabricMemberSupported } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
 import { type ClassFile } from "./classfile.ts";
@@ -118,6 +119,8 @@ export interface ScanEnv {
   /** Hooks compiled into the base build (C2). When given, injectors without a matching hook -> NO_HOOK. */
   hooks?: readonly HookDecl[];
   limits?: JarLimits;
+  /** Classes of other mods loaded live (a library mod's API): calls to them are fine. */
+  providedClasses?: ReadonlySet<string>;
 }
 
 export interface VerdictReport {
@@ -317,7 +320,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       continue;
     }
     checkApis(cf, J, ctx, env.caps);
-    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing);
+    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing, env.providedClasses);
     if (mixinEntries.has(entry)) {
       const mx = readMixin(cf);
       if (!mx) {
@@ -329,14 +332,28 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     }
   }
   if (hostMissing.size) {
-    const top = [...hostMissing.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([o]) => o.replace(/\//g, "."));
-    ctx.add({
-      rule: "HOST_SYMBOL_MISSING",
-      severity: "catalog",
-      message: `calls ${hostMissing.size} game or library class(es) this build doesn't expose (e.g. ${top.join(", ")})`,
-      where: { jar: J },
-      alternative: "Request this mod: the missing members are listed in the report.",
-    });
+    const byKind = (k: (o: string) => boolean) => [...hostMissing.entries()].filter(([o]) => k(o)).sort((a, b) => b[1] - a[1]);
+    const top = (xs: [string, number][]) => xs.slice(0, 3).map(([o]) => o.replace(/\//g, ".")).join(", ");
+    const gameLib = byKind((o) => ownerKind(o) === "game" || ownerKind(o) === "library");
+    const server = byKind((o) => ownerKind(o) === "server");
+    const other = byKind((o) => ownerKind(o) === "other");
+    if (gameLib.length)
+      ctx.add({
+        rule: "HOST_SYMBOL_MISSING",
+        severity: "catalog",
+        message: `calls ${gameLib.length} game or library class(es) this build doesn't expose (e.g. ${top(gameLib)})`,
+        where: { jar: J },
+        alternative: "Request this mod: the missing members are listed in the report.",
+      });
+    if (server.length)
+      ctx.add({ rule: "SERVER_SIDE_CODE", severity: "limit", message: `has integrated-server code (e.g. ${top(server)}); the server runs separately here, so that part doesn't run`, where: { jar: J } });
+    if (other.length)
+      ctx.add({
+        rule: "OTHER_MOD_CLASSES",
+        severity: "limit",
+        message: `calls classes of other mods or libraries that aren't loaded (e.g. ${top(other)}); optional integrations stay off, required ones fail until that mod is added`,
+        where: { jar: J },
+      });
   }
   for (const e of mixinEntries) {
     if (!jar.zip.has(e)) ctx.add({ rule: "MIXIN_CLASS_MISSING", severity: "limit", message: `mixin class ${e} listed but not in jar`, where: { jar: J, entry: e } });
@@ -448,9 +465,9 @@ interface ApiRule {
 const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "[", "org/slf4j/", "org/apache/logging/log4j/", "com/mojang/logging/LogUtils"];
 
 /** Every game/library member a class references must exist in the base build's bridge (C2). */
-function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>): void {
+function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>, provided?: ReadonlySet<string>): void {
   for (const r of cf.cpMembers) {
-    if (own.has(r.owner) || NOT_HOST.some((p) => r.owner.startsWith(p))) continue;
+    if (own.has(r.owner) || NOT_HOST.some((p) => r.owner.startsWith(p)) || provided?.has(r.owner)) continue;
     const key = r.desc.startsWith("(") ? r.name + r.desc : `${r.name}:${r.desc}`;
     if (base.classes.get(r.owner)?.has(key)) continue;
     ctx.missing.add(`${r.owner}.${key}`);

@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1, "id": "optuser", "version": "1.0.0", "name": "Optional Integration", "environment": "client",
+  "entrypoints": { "client": ["com.example.optuser.OptUser"] },
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "~26.2" }
+}

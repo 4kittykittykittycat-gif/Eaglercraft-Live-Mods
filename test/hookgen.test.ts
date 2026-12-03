@@ -227,3 +227,33 @@ test("hookgen Java hooks on shared classes go through slots: the server build ne
   const out = execFileSync("java", ["-cp", [join(dir, "hooked"), join(dir, "genout")].join(":"), "probe.Packs"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   assert.equal(out.trim(), "[vanilla, livemods]");
 });
+
+test("hookgen bridges public members of the game's libraries without rewriting them", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-lib-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "lib/lib/Json.java"), "package lib; public class Json { public static String quote(String s) { return '\"' + s + '\"'; } static int hidden() { return 1; } public Json() {} public String name() { return \"json\"; } }");
+  put(join(dir, "lib/lib/Base.java"), "package lib; public class Base { public int size() { return 3; } }");
+  put(join(dir, "src/g/Game.java"), "package g; public class Game extends lib.Base { public void tick() {} }");
+  run("javac", ["--release", "21", "-d", join(dir, "libout"), ...files(join(dir, "lib"), ".java")]);
+  run("javac", ["--release", "21", "-cp", join(dir, "libout"), "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
+  const load = (root: string) => new Map(files(root, ".class").map((f) => [relative(root, f).slice(0, -6), new Uint8Array(readFileSync(f))] as const));
+  const classes = load(join(dir, "classes"));
+  const libs = load(join(dir, "libout"));
+  const d: HookTable = {
+    ...decl,
+    hooks: [{ id: 0, owner: "g/Game", method: "tick", at: "HEAD" }, { id: 1, owner: "lib/Json", method: "name", at: "HEAD" }],
+    classes: { "lib/Json": ["quote(Ljava/lang/String;)Ljava/lang/String;", "hidden()I", "<init>()V", "name()Ljava/lang/String;"], "g/Game": ["size()I"] },
+  };
+  const r = generateHooks(classes, d, { backend: "jvm", lenient: true, libs });
+  assert.deepEqual(r.table.hooks.map((h) => h.id), [0], "library classes are never hooked");
+  assert.ok(r.bridge.methods["lib/Json.quote(Ljava/lang/String;)Ljava/lang/String;"]);
+  assert.ok(r.bridge.methods["lib/Json.name()Ljava/lang/String;"]);
+  assert.ok(r.bridge.ctors?.["lib/Json.<init>()V"]);
+  assert.ok(r.bridge.methods["g/Game.size()I"], "inherited from a library superclass");
+  assert.ok(!r.bridge.methods["lib/Json.hidden()I"] && r.report.some((l) => l.includes("hidden()I: library member isn't public")));
+  assert.ok(![...r.classes.keys()].some((k) => k.startsWith("lib/")), "no library class in the output");
+  assert.deepEqual(Object.keys(r.table.classes).sort(), ["g/Game", "lib/Json"]);
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
+  run("javac", ["--release", "21", "-nowarn", "-cp", [join(dir, "hooked"), join(dir, "libout")].join(":"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
+});

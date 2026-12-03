@@ -26,6 +26,7 @@ import { Vfs } from "./vfs.ts";
 
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
+import type { RClass } from "./values.ts";
 import { argTarget, atsOf, baseIndexOf, matchHooks, parseTarget, type HookDecl, type HookTable } from "./hooktable.ts";
 import { HostError, HostRef, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
 
@@ -144,6 +145,8 @@ export class ModRuntime {
   private readonly entrypoints = new Map<ModState, Record<string, string[]>>();
   /** Jars turned away only because a mod they need isn't loaded yet: retried when one loads. */
   private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string }>();
+  /** Classes of active mods, callable by other mods (library mods' APIs). First one wins. */
+  private readonly shared = new Map<string, RClass>();
   /** fabric.mod.json details by mod (for FabricLoader.getModContainer / getAllMods). */
   private readonly modJson = new Map<ModState, FabricModJson>();
   readonly vfs: Vfs;
@@ -246,6 +249,7 @@ export class ModRuntime {
     const report = await scanBytes(bytes, fileName, {
       minecraftVersion: this.opts.minecraftVersion,
       providedMods,
+      providedClasses: new Set(this.shared.keys()),
       caps,
       base: baseIndexOf(table),
       hooks: table.hooks,
@@ -292,6 +296,8 @@ export class ModRuntime {
     try {
       bindings = await this.load(mod, await openJar(bytes, fileName));
       this.checkConflicts(bindings);
+      // Other mods' classes this one may call (its own classes win on a name clash).
+      for (const rc of this.shared.values()) mod.vm.importClass(rc);
     } catch (err) {
       mod.reason = `failed to load: ${(err as Error).message}`;
       return this.reject(mod);
@@ -337,7 +343,16 @@ export class ModRuntime {
     }
   }
 
+  /** A mod's classes become callable by other mods (already loaded ones too). */
+  private share(mod: ModState): void {
+    const fresh = mod.vm.ownClassRecords().filter((rc) => !this.shared.has(rc.name));
+    for (const rc of fresh) this.shared.set(rc.name, rc);
+    if (!fresh.length) return;
+    for (const m of this.mods) if (m !== mod && m.status !== "rejected") for (const rc of fresh) m.vm.importClass(rc);
+  }
+
   private activate(mod: ModState, bindings: Binding[]): void {
+    this.share(mod);
     for (const b of bindings) {
       const list = this.byHook.get(b.hook.id) ?? [];
       list.push(b);

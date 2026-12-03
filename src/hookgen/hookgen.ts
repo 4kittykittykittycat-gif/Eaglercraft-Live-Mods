@@ -39,6 +39,11 @@ export interface GenOptions {
   lenient?: boolean;
   /** Bridge members to leave out ("owner.name(desc)" / "owner.name:desc"), e.g. ones Java can't call. */
   excludeBridge?: ReadonlySet<string>;
+  /**
+   * The game's library classes (Gson, Guava, JOML, ...), read only: their public members can be
+   * bridged (and inherited ones found), but they are never rewritten or widened.
+   */
+  libs?: ReadonlyMap<string, Uint8Array>;
 }
 
 export interface BridgeJson {
@@ -61,14 +66,22 @@ export interface GenResult {
 export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, opts: GenOptions): GenResult {
   const report: string[] = [];
   const parsed = new Map<string, RawClass>();
+  const libs = opts.libs ?? new Map<string, Uint8Array>();
+  const isLib = (name: string) => !input.has(name) && libs.has(name);
+  const known = (name: string) => input.has(name) || libs.has(name);
   const cls = (name: string): RawClass => {
     let c = parsed.get(name);
     if (!c) {
-      const b = input.get(name);
+      const b = input.get(name) ?? libs.get(name);
       if (!b) throw new FormatError("HOOKGEN", `class ${name} is not in the input`);
       parsed.set(name, (c = RawClass.read(b)));
     }
     return c;
+  };
+  // Hooks, Java hooks and widening only ever touch the game's own classes, never library classes.
+  const gameCls = (name: string): RawClass => {
+    if (!input.has(name)) throw new FormatError("HOOKGEN", `class ${name} is not in the input${libs.has(name) ? " (it's a library class: those are never rewritten)" : ""}`);
+    return cls(name);
   };
   const touched = new Set<string>();
   const ids = new Set<number>();
@@ -87,7 +100,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     ...decl,
     hooks: decl.hooks.flatMap((h) => {
       try {
-        return [resolveHookDecl(h, cls, report)];
+        return [resolveHookDecl(h, gameCls, report)];
       } catch (e) {
         skip(`hook ${h.id} (${h.owner}.${h.method} @${h.at})`, e);
         return [];
@@ -96,7 +109,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   };
   const javaHooks = (decl.javaHooks ?? []).map((j) => {
     if (j.at !== "HEAD" && j.at !== "TAIL" && j.at !== "RETURN") throw new FormatError("HOOKGEN", `java hook ${j.owner}.${j.method}: only HEAD/TAIL/RETURN`);
-    const r = resolveHookDecl({ id: -1, owner: j.owner, method: j.method, at: j.at }, cls, report);
+    const r = resolveHookDecl({ id: -1, owner: j.owner, method: j.method, at: j.at }, gameCls, report);
     return { owner: r.owner, method: r.method, at: j.at, call: j.call, modifyReturn: j.modifyReturn };
   });
 
@@ -124,7 +137,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const java = javaByMethod.get(key);
     let c: RawClass, m: RawMember;
     try {
-      c = cls(owner);
+      c = gameCls(owner);
       const found = c.findMethod(name, desc);
       if (!found) throw new FormatError("HOOKGEN", `${key}: method not found`);
       m = found;
@@ -215,7 +228,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const out: RawClass[] = [];
     const seen = new Set<string>();
     const walk = (n: string | null) => {
-      if (!n || seen.has(n) || !input.has(n)) return;
+      if (!n || seen.has(n) || !known(n)) return;
       seen.add(n);
       const c = cls(n);
       out.push(c);
@@ -235,13 +248,20 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   const excluded = opts.excludeBridge ?? new Set<string>();
   const bridgedKeys = new Map<string, string[]>();
   for (const [owner, members] of Object.entries(decl.classes)) {
-    if (!input.has(owner)) {
-      report.push(`bridge: ${owner} is not in the input (skipped)`);
+    if (!known(owner)) {
+      report.push(`bridge: ${owner} is not in the input or the libraries (skipped)`);
       continue;
     }
     const c = cls(owner);
-    c.access = toPublic(c.access);
-    touched.add(owner);
+    if (isLib(owner)) {
+      if (!(c.access & ACC_PUBLIC)) {
+        report.push(`bridge: library class ${owner} isn't public (skipped)`);
+        continue;
+      }
+    } else {
+      c.access = toPublic(c.access);
+      touched.add(owner);
+    }
     let keys: string[];
     try {
       keys = expandMembers(c, owner, members, report, (k) => {
@@ -272,7 +292,11 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
           report.push(`bridge ${owner}.${key}: abstract class or interface, can't be constructed (skipped)`);
           continue;
         }
-        ctor.access = toPublic(ctor.access);
+        if (isLib(owner) && !(ctor.access & ACC_PUBLIC)) {
+          report.push(`bridge ${owner}.${key}: library constructor isn't public (skipped)`);
+          continue;
+        }
+        if (!isLib(owner)) ctor.access = toPublic(ctor.access);
         const id = n++;
         (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
         (bridge.ctors ??= {})[`${owner}.${key}`] = `n${id}`;
@@ -285,11 +309,19 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         continue;
       }
       // Make the member (and its declaring class) reachable from the generated package. A hooked
-      // method keeps its public stub; widening applies to the stub (same name) as well.
+      // method keeps its public stub; widening applies to the stub (same name) as well. Library
+      // classes are never rewritten: only their public members of public classes can be bridged.
       const d = found.c;
-      d.access = toPublic(d.access);
-      touched.add(d.name);
-      for (const x of isMethod ? d.methods : d.fields) if (d.memberName(x) === name && d.memberDesc(x) === desc) x.access = toPublic(x.access);
+      if (isLib(d.name)) {
+        if (!(found.mem.access & ACC_PUBLIC) || !(d.access & ACC_PUBLIC)) {
+          report.push(`bridge ${owner}.${key}: library member isn't public (skipped)`);
+          continue;
+        }
+      } else {
+        d.access = toPublic(d.access);
+        touched.add(d.name);
+        for (const x of isMethod ? d.methods : d.fields) if (d.memberName(x) === name && d.memberDesc(x) === desc) x.access = toPublic(x.access);
+      }
       const isStatic = (found.mem.access & ACC_STATIC) !== 0;
       const id = n++;
       (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
@@ -329,7 +361,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
 
   // Widen-only members: public, no bridge (for Java compiled into the client).
   for (const [owner, members] of Object.entries(decl.widen ?? {})) {
-    const c = cls(owner);
+    const c = gameCls(owner);
     c.access = toPublic(c.access);
     touched.add(owner);
     for (const key of expandMembers(c, owner, members, report)) {
@@ -344,7 +376,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   for (const name of touched) classes.set(name, parsed.get(name)!.write());
   // Every hooked class is a valid mixin target, even with no bridge members.
   const tableClasses: Record<string, string[]> = {};
-  for (const owner of Object.keys(decl.classes)) if (input.has(owner)) tableClasses[owner] = bridgedKeys.get(owner) ?? [];
+  for (const owner of Object.keys(decl.classes)) if (known(owner)) tableClasses[owner] = bridgedKeys.get(owner) ?? [];
   for (const h of resolved) tableClasses[h.owner] ??= [];
   const { javaHooks: _j, widen: _w, jdk: _k, ...publicDecl } = decl;
   const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };

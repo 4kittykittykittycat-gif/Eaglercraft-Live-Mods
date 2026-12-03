@@ -11,12 +11,15 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import type { HookDecl, HookTable } from "../../src/runtime/hooktable.ts";
+import { ownerKind } from "../../src/owners.ts";
 
 const [baseFile, refsFile, outFile] = process.argv.slice(2);
 const base = JSON.parse(readFileSync(baseFile, "utf8")) as HookTable;
 const mods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[] }[];
 
-const isClientGame = (owner: string) => (owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/")) && !owner.startsWith("net/minecraft/server/");
+// Client-side game classes and the game's libraries (hookgen resolves those from the library jars,
+// read only). Integrated-server classes stay out: that code runs in a worker built separately.
+const isClientGame = (owner: string) => ownerKind(owner) === "game" || ownerKind(owner) === "library";
 let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
 const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method.replace(/\(.*$/, "")} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
 const hooks: HookDecl[] = [...base.hooks];
