@@ -85,7 +85,7 @@ function jdkCovered(key: string): boolean {
   return LIB_SRC.includes(`"${member}"`) || LIB_SRC.includes(`${key}`) || LIB_SRC.includes(`case "${name}":`) || (/^(equals|hashCode|toString|getClass)\(/.test(member));
 }
 
-type Acc = { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string>; jdk: Set<string>; types: Map<string, { sup: string | null; ifaces: string[]; mixin: boolean }>; ownRefs: { owner: string; key: string; field: boolean }[]; lambdas: Set<string> };
+type Acc = { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string>; jdk: Set<string>; types: Map<string, { sup: string | null; ifaces: string[]; mixin: boolean; members: Set<string> }>; ownRefs: { owner: string; key: string; field: boolean }[]; lambdas: Set<string> };
 const PEER_JDK = /^java\/util\/function\/|^java\/lang\/Runnable$|^java\/util\/Comparator$|^java\/util\/concurrent\/Callable$/;
 
 /** Peer keys for a mod's classes (game superclass + game interfaces) and lambdas passed as game interfaces. */
@@ -121,7 +121,12 @@ function peerKeys(acc: Acc): string[] {
 function resolveOwnRefs(acc: Acc): void {
   for (const r of acc.ownRefs) {
     let c: string | null = r.owner;
-    while (c && acc.types.has(c)) c = acc.types.get(c)!.sup;
+    let own = false;
+    while (c && acc.types.has(c)) {
+      if (acc.types.get(c)!.members.has(r.key)) own = true;
+      c = acc.types.get(c)!.sup;
+    }
+    if (own) continue;
     if (!c || !isGame(c)) continue;
     (r.field ? acc.fields : acc.methods).add(`${c}.${r.key}`);
   }
@@ -137,7 +142,7 @@ async function walk(jar: Jar, acc: Acc): Promise<void> {
     }
     const mixin = findAnnotation(cf.annotations, MIXIN);
     const targets = mixin ? [...strings(mixin.values.value), ...strings(mixin.values.targets).map((t) => t.replaceAll(".", "/"))] : [];
-    acc.types.set(cf.name, { sup: cf.superName, ifaces: cf.interfaces, mixin: !!mixin });
+    acc.types.set(cf.name, { sup: cf.superName, ifaces: cf.interfaces, mixin: !!mixin, members: new Set([...cf.methods.map((x) => x.name + x.desc), ...cf.fields.map((x) => `${x.name}:${x.desc}`)]) });
     // Every game/library member in the constant pool (calls, field access, method references in
     // lambdas): the same view the scanner judges, so all of them get bridged.
     for (const r of cf.cpMembers) {

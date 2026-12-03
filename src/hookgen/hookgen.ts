@@ -39,6 +39,9 @@ export const BRIDGE_DENY: readonly RegExp[] = [
   /^net\/minecraft\/client\/User\./,
 ];
 
+/** Anonymous and local classes (Foo$1, Foo$1Local): generated Java can't name them. */
+export const unnamable = (s: string): boolean => /\$\d/.test(s);
+
 export interface GenOptions {
   backend: "teavm" | "jvm";
   /** Hand-written class (internal name) whose public static methods are re-exported from Exports. */
@@ -127,6 +130,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     ...decl,
     hooks: decl.hooks.flatMap((h) => {
       try {
+        if (unnamable(h.owner) || unnamable(h.method) || (h.target && unnamable(h.target))) throw new FormatError("HOOKGEN", `${h.owner}: anonymous/local classes can't be named in Java`);
         return [resolveHookDecl(h, gameCls, report)];
       } catch (e) {
         skip(`hook ${h.id} (${h.owner}.${h.method} @${h.at})`, e);
@@ -287,6 +291,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     }
   };
   for (const [owner, members] of Object.entries(decl.classes)) {
+    if (unnamable(owner)) {
+      report.push(`bridge: ${owner} is an anonymous/local class Java can't name (skipped)`);
+      continue;
+    }
     if (!known(owner)) {
       report.push(`bridge: ${owner} is not in the input or the libraries (skipped)`);
       continue;
@@ -324,6 +332,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
       const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
       if (name === "<clinit>") continue;
+      if (unnamable(desc)) {
+        report.push(`bridge ${owner}.${key}: uses an anonymous/local class Java can't name (skipped)`);
+        continue;
+      }
       if (name === "<init>") {
         // `new Owner(...)` from mod code: only the class's own constructors, of a concrete class.
         const ctor = c.methods.find((x) => c.memberName(x) === "<init>" && c.memberDesc(x) === desc);

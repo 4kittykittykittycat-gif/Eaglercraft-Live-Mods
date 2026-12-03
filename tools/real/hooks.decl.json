@@ -29,6 +29,42 @@
       "method": "getTooltipLines",
       "at": "RETURN",
       "cancellable": false
+    },
+    {
+      "id": 4,
+      "owner": "net/minecraft/client/gui/screens/Screen",
+      "method": "init(II)V",
+      "at": "HEAD"
+    },
+    {
+      "id": 5,
+      "owner": "net/minecraft/client/gui/screens/Screen",
+      "method": "init(II)V",
+      "at": "TAIL"
+    },
+    {
+      "id": 6,
+      "owner": "net/minecraft/client/multiplayer/ClientLevel",
+      "method": "tickEntities",
+      "at": "HEAD"
+    },
+    {
+      "id": 7,
+      "owner": "net/minecraft/client/multiplayer/ClientLevel",
+      "method": "tickEntities",
+      "at": "TAIL"
+    },
+    {
+      "id": 8,
+      "owner": "net/minecraft/client/gui/Hud",
+      "method": "extractRenderState",
+      "at": "HEAD"
+    },
+    {
+      "id": 9,
+      "owner": "net/minecraft/client/gui/Hud",
+      "method": "extractRenderState",
+      "at": "TAIL"
     }
   ],
   "classes": {
@@ -42,6 +78,12 @@
     "net/minecraft/locale/Language": [
       "getInstance",
       "getOrDefault"
+    ],
+    "net/minecraft/client/gui/screens/Screen": [
+      "addRenderableWidget",
+      "children",
+      "getFont",
+      "removeWidget"
     ]
   },
   "javaHooks": [

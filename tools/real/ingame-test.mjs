@@ -247,6 +247,35 @@ try {
     }
     return state();
   };
+  // Mods' own settings screens (their Mod Menu integration): mod classes extending Screen, made live
+  // through the client's peers. Each one is opened from the title screen, shown, and closed.
+  const configurable = await page.evaluate((keys) => keys.filter((k) => window.modlab.ui.hasConfig?.(k)), realResults.filter((r) => r.status === "active" && r.key).map((r) => r.key));
+  const cfgResults = [];
+  for (const key of configurable.slice(0, 8)) {
+    const r = realResults.find((x) => x.key === key);
+    await page.evaluate((k) => window.modlab.ui.openConfigScreen?.(k), key);
+    const s = await waitState(["modscreen"], 6000);
+    await page.waitForTimeout(1500);
+    const file = `config-${String(r.id ?? "mod").replace(/[^a-z0-9_-]/gi, "")}.png`;
+    await shot(file);
+    const info = await page.evaluate((id) => {
+      const m = window.modlab.runtime.list().find((x) => x.id === id);
+      return m ? { status: m.status, strikes: m.strikes, errors: m.errors.slice(-3).map((e) => `${e.code} ${e.where}: ${e.message}`) } : null;
+    }, r.id);
+    cfgResults.push({ id: r.id, state: s, ...info, file });
+    console.log(`  config screen ${r.id}: ${s} ${JSON.stringify(info)}`);
+    for (let i = 0; i < 4 && (await state()) !== "title"; i++) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(900);
+    }
+  }
+  writeFileSync(join(outDir, "config-screens.json"), JSON.stringify({ configurable: configurable.length, opened: cfgResults }, null, 2));
+  if (configurable.length) check(`mods' own settings screens open live (${cfgResults.filter((c) => c.state === "modscreen").length}/${cfgResults.length} shown)`, cfgResults.some((c) => c.state === "modscreen"), JSON.stringify(cfgResults));
+  for (let i = 0; i < 3 && (await state()) !== "title"; i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(900);
+  }
+
   const trail = [];
   let st = await state();
   trail.push(st);

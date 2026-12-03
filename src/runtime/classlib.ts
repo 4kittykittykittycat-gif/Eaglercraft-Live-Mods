@@ -103,6 +103,8 @@ export interface VM {
   /** Java String.valueOf(obj): calls an overridden toString() in mod code when there is one. */
   str(v: unknown): string;
   callVirtual(self: unknown, name: string, desc: string, args: unknown[]): unknown;
+  /** invokevirtual with an explicit owner (game objects go through the bridge under that owner). */
+  invokeVirtual?(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
   callLambda(fn: unknown, args: unknown[]): unknown;
   throwJava(cls: string, message: string | null): never;
   builtinClass(name: string): RClass;

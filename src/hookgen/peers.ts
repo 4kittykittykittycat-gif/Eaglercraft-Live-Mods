@@ -123,6 +123,10 @@ function parseKey(key: string, ctx: PeerCtx): { superName: string; interfaces: s
   const interfaces: string[] = [];
   for (const p of parts) {
     if (p === "java/lang/Object") continue;
+    if (/\$\d/.test(p)) {
+      ctx.report.push(`peer ${key}: ${p} is an anonymous/local class (skipped)`);
+      return null;
+    }
     if (p.startsWith("java/")) {
       if (!JDK_PEER_SAMS[p]) {
         ctx.report.push(`peer ${key}: ${p} isn't a Java interface peers support (skipped)`);
@@ -204,6 +208,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
   const usable = (desc: string, owner: string): boolean => {
     for (const t of desc.matchAll(/L([^;]+);/g)) {
       const name = t[1];
+      if (/\$\d/.test(name)) return false;
       if (name.startsWith("java/") || !ctx.known(name)) continue;
       if (ctx.isLib(name) && !(ctx.cls(name).access & ACC_PUBLIC)) {
         ctx.report.push(`peer ${key}: ${owner} member uses non-public library type ${name}`);

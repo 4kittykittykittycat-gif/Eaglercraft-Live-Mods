@@ -103,7 +103,7 @@ export interface BuiltinEvent {
   hook?: { owner: string; method: string; at: "HEAD" | "TAIL" };
   fireOnRegister?: boolean;
   /** Listener arguments from the hook call (default: [self]). */
-  listenerArgs?: (self: HostRef | null, args: unknown[], ret: unknown, hookMethod: string) => unknown[];
+  listenerArgs?: (self: HostRef | null, args: unknown[], ret: unknown, hookMethod: string, minecraft: unknown) => unknown[];
 }
 
 /** Calls an event listener: a lambda (any SAM name) or an object implementing the listener interface. */
@@ -161,7 +161,26 @@ const CLIENT_LIFE = "net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientLif
 const ITEM_TOOLTIP = "net/fabricmc/fabric/api/client/item/v1/ItemTooltipCallback";
 const ITEM_STACK = "net/minecraft/world/item/ItemStack";
 
+const SCREEN = "net/minecraft/client/gui/screens/Screen";
+const SCREEN_EVENTS = "net/fabricmc/fabric/api/client/screen/v1/ScreenEvents";
+const SCREENS = "net/fabricmc/fabric/api/client/screen/v1/Screens";
+const LEVEL = "net/minecraft/client/multiplayer/ClientLevel";
+const HUD = "net/minecraft/client/gui/Hud";
+const HUD_ARGS = "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V";
+const HUD_REGISTRY = "net/fabricmc/fabric/api/client/rendering/v1/hud/HudElementRegistry";
+const HUD_CALLBACK = "net/fabricmc/fabric/api/client/rendering/v1/HudRenderCallback";
+const SCREEN_INIT = `(L${MC};L${SCREEN};II)V`;
+
 export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
+  // Screen.init(width, height) runs every time a screen is set up (opened, resized).
+  [`${SCREEN_EVENTS}.BEFORE_INIT`]: { sam: "beforeInit", desc: SCREEN_INIT, hook: { owner: SCREEN, method: "init(II)V", at: "HEAD" }, listenerArgs: (self, args, _r, _m, mc) => [mc, self, args[0], args[1]] },
+  [`${SCREEN_EVENTS}.AFTER_INIT`]: { sam: "afterInit", desc: SCREEN_INIT, hook: { owner: SCREEN, method: "init(II)V", at: "TAIL" }, listenerArgs: (self, args, _r, _m, mc) => [mc, self, args[0], args[1]] },
+  [`${CLIENT_TICK}.START_LEVEL_TICK`]: { sam: "onStartTick", desc: `(L${LEVEL};)V`, hook: { owner: LEVEL, method: "tickEntities()V", at: "HEAD" } },
+  [`${CLIENT_TICK}.END_LEVEL_TICK`]: { sam: "onEndTick", desc: `(L${LEVEL};)V`, hook: { owner: LEVEL, method: "tickEntities()V", at: "TAIL" } },
+  // HUD: HudElementRegistry.addFirst draws before the vanilla HUD, everything else after it.
+  [`${HUD_CALLBACK}.EVENT`]: { sam: "onHudRender", desc: HUD_ARGS, hook: { owner: HUD, method: "extractRenderState", at: "TAIL" }, listenerArgs: (_s, args) => [args[0], args[1]] },
+  [`${HUD_REGISTRY}#first`]: { sam: "extractRenderState", desc: HUD_ARGS, hook: { owner: HUD, method: "extractRenderState", at: "HEAD" }, listenerArgs: (_s, args) => [args[0], args[1]] },
+  [`${HUD_REGISTRY}#last`]: { sam: "extractRenderState", desc: HUD_ARGS, hook: { owner: HUD, method: "extractRenderState", at: "TAIL" }, listenerArgs: (_s, args) => [args[0], args[1]] },
   [`${CLIENT_TICK}.START_CLIENT_TICK`]: { sam: "onStartTick", desc: MC_ARG, hook: { owner: MC, method: "tick()V", at: "HEAD" } },
   [`${CLIENT_TICK}.END_CLIENT_TICK`]: { sam: "onEndTick", desc: MC_ARG, hook: { owner: MC, method: "tick()V", at: "TAIL" } },
   [`${CLIENT_LIFE}.CLIENT_STARTED`]: { sam: "onClientStarted", desc: MC_ARG, fireOnRegister: true },
@@ -188,6 +207,30 @@ const SILENT_EVENT_OWNERS = [
   // creative tab contents come from the server's registries.
   "net/fabricmc/fabric/api/client/rendering/v1/ClientTooltipComponentCallback",
   "net/fabricmc/fabric/api/creativetab/v1/",
+  // Commands: the integrated server's run in its worker; client commands aren't wired to chat yet.
+  "net/fabricmc/fabric/api/client/command/v2/ClientCommandRegistrationCallback",
+  "net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback",
+];
+/** Builders/sources only used inside command callbacks (which never run here). */
+const COMMAND_OWNERS = ["net/fabricmc/fabric/api/client/command/v2/ClientCommands", "net/fabricmc/fabric/api/client/command/v2/FabricClientCommandSource"];
+/**
+ * Content registries and server-side hooks of library mods: accepted with no effect here (game
+ * content comes from the integrated server and the client's own registries). Calls return stand-ins.
+ */
+const NO_EFFECT_OWNERS = [
+  "net/fabricmc/fabric/api/resource/v1/",
+  "net/fabricmc/fabric/api/registry/",
+  "net/fabricmc/fabric/api/event/registry/",
+  "net/fabricmc/fabric/api/command/v2/ArgumentTypeRegistry",
+  "net/fabricmc/fabric/api/recipe/v1/",
+  "net/fabricmc/fabric/api/attachment/v1/",
+  "net/fabricmc/fabric/api/biome/v1/",
+  "net/fabricmc/fabric/api/object/builder/v1/",
+  "net/fabricmc/fabric/api/client/particle/v1/",
+  "net/fabricmc/fabric/api/datagen/v1/",
+  "net/fabricmc/fabric/api/networking/v1/PlayerLookup",
+  "net/fabricmc/fabric/api/lookup/v1/",
+  "net/fabricmc/fabric/api/transfer/v1/",
 ];
 /** Registration calls that are accepted and do nothing here (the thing they register can't run live). */
 const ACCEPTED_STATIC_OWNERS = [
@@ -200,7 +243,7 @@ const ACCEPTED_STATIC_OWNERS = [
 /** Members the scanner accepts (everything else under net/fabricmc/fabric/api is "not live yet"). */
 export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/FabricLoader") return LOADER_METHODS.includes(name);
-  if (owner === "net/fabricmc/loader/api/ModContainer") return ["getMetadata"].includes(name);
+  if (owner === "net/fabricmc/loader/api/ModContainer" && name === "getMetadata") return true;
   if (owner === "net/fabricmc/loader/api/metadata/ModMetadata") return META_METHODS.includes(name);
   if (owner === "net/fabricmc/loader/api/Version" || owner === "net/fabricmc/loader/api/metadata/Person") return true;
   if (owner === "net/fabricmc/loader/api/entrypoint/EntrypointContainer") return ["getEntrypoint", "getProvider"].includes(name);
@@ -211,6 +254,15 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (`${owner}.${name}` in BUILTIN_EVENTS) return true;
   if (owner.startsWith(`${CLIENT_TICK}$`) || owner.startsWith(`${CLIENT_LIFE}$`) || owner === ITEM_TOOLTIP) return true; // listener interfaces
   if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p))) return true;
+  if (COMMAND_OWNERS.includes(owner) || NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return true;
+  if (owner === SCREEN_EVENTS) return name === "BEFORE_INIT" || name === "AFTER_INIT";
+  if (owner.startsWith(`${SCREEN_EVENTS}$`)) return true; // listener interfaces
+  if (owner === SCREENS) return ["getWidgets", "getButtons", "getClient", "getTextRenderer", "getFont"].includes(name);
+  if (owner === HUD_REGISTRY) return ["addFirst", "addLast", "attachElementBefore", "attachElementAfter", "replaceElement", "removeElement"].includes(name);
+  if (owner.startsWith("net/fabricmc/fabric/api/client/rendering/v1/hud/") || owner.startsWith(`${HUD_CALLBACK}`)) return true;
+  if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return true;
+  if (owner === "net/fabricmc/loader/api/ModContainer") return ["findPath", "getRootPath", "getRootPaths", "getOrigin", "getContainedMods", "getContainingMod"].includes(name);
+  if (owner === "net/fabricmc/loader/api/metadata/ContactInformation") return true;
   if (owner === "net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry") return true;
   if (ACCEPTED_STATIC_OWNERS.some((p) => owner.startsWith(p))) return true;
   if (owner === "net/fabricmc/loader/api/metadata/version/VersionPredicate") return name === "parse" || name === "test";
@@ -221,12 +273,17 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   return false;
 }
 
-const LOADER_METHODS = ["getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory"];
-const META_METHODS = ["getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getProvides", "getLicense"];
+const LOADER_METHODS = ["invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory"];
+const META_METHODS = ["getContact", "getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getProvides", "getLicense"];
 const LOADER = new JFabricLoader();
 
+/** Screens.getWidgets(screen): a live view; add/remove go through the screen's own widget methods. */
+export class JScreenWidgets {
+  constructor(readonly screen: unknown) {}
+}
+
 export const isFabricObject = (v: unknown): boolean =>
-  v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
+  v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
   v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate;
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
@@ -238,6 +295,7 @@ export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JPerson) return cls === `${L}metadata/Person`;
   if (v instanceof JEntrypointContainer) return cls === `${L}entrypoint/EntrypointContainer`;
   if (v instanceof JFabricEvent) return cls === "net/fabricmc/fabric/api/event/Event";
+  if (v instanceof JScreenWidgets) return cls === "java/util/List" || cls === "java/util/Collection" || cls === "java/lang/Iterable";
   if (v instanceof JEnvType) return cls === "net/fabricmc/api/EnvType" || cls === "java/lang/Enum";
   return undefined;
 }
@@ -269,6 +327,8 @@ let customEvents = 0;
 
 export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
   if (owner === "net/fabricmc/api/EnvType") return name === "CLIENT" ? ENV.CLIENT : name === "SERVER" ? ENV.SERVER : NOT_FABRIC;
+  if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return new JFabricStub("Event.DEFAULT_PHASE");
+  if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return new JFabricStub(`${owner}.${name}`);
   const key = `${owner}.${name}`;
   const builtin = BUILTIN_EVENTS[key];
   if (builtin) return eventFor(vm, key, builtin);
@@ -298,6 +358,24 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     case "net/fabricmc/loader/api/metadata/version/VersionPredicate":
       if (name === "parse") return new JVersionPredicate(String(args[0]));
       break;
+    case SCREENS: {
+      if (name === "getWidgets" || name === "getButtons") return new JScreenWidgets(args[0]);
+      if (name === "getClient") return services(vm).minecraft();
+      if ((name === "getTextRenderer" || name === "getFont") && vm.invokeVirtual) return vm.invokeVirtual(SCREEN, "getFont", "()Lnet/minecraft/client/gui/Font;", args[0], []);
+      break;
+    }
+    case HUD_REGISTRY: {
+      // addFirst(id, element); addLast(id, element); attachElementBefore/After(anchor, id, element).
+      const s = services(vm);
+      if (name === "addFirst" || name === "addLast" || name === "attachElementBefore" || name === "attachElementAfter") {
+        const key = `${HUD_REGISTRY}#${name === "addFirst" || name === "attachElementBefore" ? "first" : "last"}`;
+        eventFor(vm, key, BUILTIN_EVENTS[key]).listeners.push({ fn: args[args.length - 1], vm, modId: s.modId });
+        s.listenersChanged();
+        return undefined;
+      }
+      if (name === "replaceElement" || name === "removeElement") return undefined; // vanilla HUD parts stay
+      break;
+    }
     case "net/fabricmc/fabric/api/creativetab/v1/CreativeModeTabEvents":
       // modifyOutputEvent(key) etc.: an event that never fires here.
       if (desc.endsWith(")Lnet/fabricmc/fabric/api/event/Event;")) return eventFor(vm, `${owner}.${name}#${vm.str(args[0] ?? "")}`, null);
@@ -306,7 +384,19 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
   if (ACCEPTED_STATIC_OWNERS.some((p) => owner.startsWith(p))) {
     return desc.endsWith(")Z") ? 0 : desc.endsWith(")V") ? undefined : null; // nothing is sent or received
   }
+  if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return stubResult(name, desc, vm);
   return NOT_FABRIC;
+}
+
+/** What a no-effect Fabric call returns: nothing, false, an empty Optional/list, or another stand-in. */
+function stubResult(name: string, desc: string, vm: VM): unknown {
+  const ret = desc.slice(desc.indexOf(")") + 1);
+  if (ret === "V") return undefined;
+  if (ret.length === 1) return 0;
+  if (ret === "Ljava/util/Optional;") return new JOptional(null);
+  if (ret === "Ljava/util/List;" || ret === "Ljava/util/Collection;" || ret === "Ljava/lang/Iterable;" || ret === "Ljava/util/Set;") return vm.newList([]);
+  if (ret === "Ljava/lang/String;") return "";
+  return new JFabricStub(name);
 }
 
 export function fabricInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
@@ -349,6 +439,10 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
       }
       case "getEntrypoints":
         return vm.newList(s.ownEntrypoints(String(args[0])));
+      case "invokeEntrypoints":
+        // invokeEntrypoints(key, type, Consumer): each of this mod's entrypoints for `key`.
+        for (const e of s.ownEntrypoints(String(args[0]))) vm.callLambda(args[2], [e]);
+        return undefined;
       case "getEntrypointContainers": {
         const own = s.mods().find((i) => i.id === s.modId) ?? { id: s.modId, name: s.modId, version: "0", description: "", authors: [] };
         return vm.newList(s.ownEntrypoints(String(args[0])).map((e) => new JEntrypointContainer(e, new JModContainer(own))));
@@ -367,6 +461,25 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
   if (self instanceof JModContainer) {
     if (name === "getMetadata") return new JModMetadata(self.info);
     if (name === "toString") return fabricToString(self);
+    // The jar's own files aren't a file system here.
+    if (name === "findPath" || name === "getContainingMod") return new JOptional(null);
+    if (name === "getRootPath") return new JPath("/");
+    if (name === "getRootPaths" || name === "getOrigin" || name === "getContainedMods") return vm.newList(name === "getRootPaths" ? [new JPath("/")] : []);
+  }
+  if (self instanceof JScreenWidgets) {
+    const GEL = "Lnet/minecraft/client/gui/components/events/GuiEventListener;";
+    if (!vm.invokeVirtual) return NOT_FABRIC;
+    if ((name === "add" && desc === "(Ljava/lang/Object;)Z") || (name === "add" && desc === "(ILjava/lang/Object;)V")) {
+      vm.invokeVirtual(SCREEN, "addRenderableWidget", `(${GEL})${GEL}`, self.screen, [args[args.length - 1]]);
+      return desc.endsWith("Z") ? 1 : undefined;
+    }
+    if (name === "remove" && desc === "(Ljava/lang/Object;)Z") {
+      vm.invokeVirtual(SCREEN, "removeWidget", `(${GEL})V`, self.screen, [args[0]]);
+      return 1;
+    }
+    // Everything else reads the screen's children (a game list).
+    const list = vm.invokeVirtual(SCREEN, "children", "()Ljava/util/List;", self.screen, []);
+    return vm.invokeVirtual("java/util/List", name, desc, list, args);
   }
   if (self instanceof JModMetadata) {
     const i = self.info;
@@ -393,6 +506,8 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
         return 0;
       case "getCustomValue":
         return null;
+      case "getContact":
+        return new JFabricStub("ContactInformation");
     }
   }
   if (self instanceof JFabricVersion) {
@@ -417,7 +532,7 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
     if (name === "getProvider") return self.provider;
     if (name === "getDefinition") return "";
   }
-  if (self instanceof JFabricStub) return desc.endsWith(")V") ? undefined : desc.endsWith(")Z") ? 0 : null;
+  if (self instanceof JFabricStub) return stubResult(name, desc, vm);
   if (self instanceof JEnvType) {
     if (name === "name" || name === "toString") return self.name;
     if (name === "ordinal") return self === ENV.CLIENT ? 0 : 1;

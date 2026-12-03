@@ -216,7 +216,7 @@ export class ModRuntime {
         const m = this.mods.find((x) => x.id === l.modId);
         if (!m || m.status !== "active") continue;
         const b = e.builtin;
-        const largs = b.listenerArgs ? b.listenerArgs(self, args, ret, method) : [self];
+        const largs = b.listenerArgs ? b.listenerArgs(self, args, ret, method, this.opts.minecraft?.() ?? null) : [self];
         this.guardMod(m, `${key.slice(key.lastIndexOf("/") + 1)} listener`, () => callListener(l.vm, l.fn, b, largs));
       }
     }
