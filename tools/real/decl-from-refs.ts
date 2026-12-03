@@ -9,13 +9,21 @@
  * mods, of the integrated server (it runs in a worker) and positions we can't generate yet are left
  * out and listed. Resolution against the real classes happens in hookgen (--lenient).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { HookDecl, HookTable } from "../../src/runtime/hooktable.ts";
 import { ownerKind } from "../../src/owners.ts";
 
 const [baseFile, refsFile, outFile] = process.argv.slice(2);
 const base = JSON.parse(readFileSync(baseFile, "utf8")) as HookTable;
-const mods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[]; peers?: string[] }[];
+const allMods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; verdict?: string; findings?: string[]; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[]; peers?: string[] }[];
+// Mods blocked for reasons no hook list fixes (JVM internals, injection points or mixin kinds not live
+// yet, access wideners making game classes extendable, mixin plugins, language adapters) add nothing
+// to the client but size: the browser build has a memory ceiling (run 47061922410). Left out.
+const HARD = /^(unsupported \w+|catalog (INJECT_POINT|MIXIN_KIND|UNSAFE|ACCESS_WIDENER_EXTENDABLE|LANGUAGE_ADAPTER|MIXIN_PLUGIN)):/;
+const skipFile = new URL("./build-skip.txt", import.meta.url);
+const buildSkip = new Set(existsSync(skipFile) ? readFileSync(skipFile, "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : []);
+const mods = allMods.filter((m) => m.verdict !== "NOT_SUPPORTED" && !(m.findings ?? []).some((f) => HARD.test(f)) && !buildSkip.has(m.modId ?? ""));
+const leftOutMods = allMods.filter((m) => !mods.includes(m)).map((m) => `${m.modId} (${buildSkip.has(m.modId ?? "") ? "tools/real/build-skip.txt" : [...new Set((m.findings ?? []).filter((f) => HARD.test(f)).map((f) => f.slice(0, f.indexOf(":"))))].join(", ") || m.verdict})`);
 
 // Client-side game classes and the game's libraries (hookgen resolves those from the library jars,
 // read only). Integrated-server classes stay out: that code runs in a worker built separately.
@@ -24,8 +32,9 @@ let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
 const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
 const hooks: HookDecl[] = [...base.hooks];
 const classes: Record<string, string[]> = Object.fromEntries(Object.entries(base.classes).map(([k, v]) => [k, [...v]]));
+// Data generators (net/minecraft/data) only run in a modder's datagen run, never in a game.
 const add = (owner: string, member: string) => {
-  if (!isClientGame(owner)) return;
+  if (!isClientGame(owner) || owner.startsWith("net/minecraft/data/")) return;
   const list = (classes[owner] ??= []);
   if (!list.includes(member)) list.push(member);
 };
@@ -109,4 +118,5 @@ for (const m of mods) {
 const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}) };
 writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
 console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes, ${peers.size} peers`);
+for (const m of leftOutMods) console.log(`  mod left out of the build: ${m}`);
 for (const s of skipped) console.log(`  left out: ${s}`);
