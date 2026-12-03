@@ -25,13 +25,20 @@ standalone() {
     --standalone-output "$html" --build-timeout-seconds 7200 --npm-timeout-seconds 1800
 }
 echo "== build-standalone ($(date -u +%T)); $(nproc) cpus, $(free -g | awk '/Mem/{print $2}') GB RAM"
-if ! standalone; then
+log=$(mktemp)
+# Our test runs the game's web folder, built before the single-file HTML. The kit refuses an HTML over
+# its 76 MB "lean" target (run 47061922410: 77.7 MB with many mods' hooks): that alone isn't a failure.
+oversize() { grep -q "lean standalone exceeded the" "$log" && [ -e "$proj/target_teavm_wasm_gc/build/web/classes.wasm" ] && ls "$proj/target_teavm_wasm_gc/build/web"/*.html >/dev/null 2>&1; }
+if standalone 2>&1 | tee "$log"; then :
+elif oversize; then
+  echo "== the single-file HTML is over the kit's size target; the web folder is complete, continuing without the HTML"
+else
   # The CLI caps a build at 2 h. Link the client with the project's own script (no cap), then let
   # the CLI package it, reusing that fresh client Wasm.
   echo "== build-standalone failed ($(date -u +%T)); linking the client directly, then packaging with --reuse-client"
   (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
   rm -f "$html"
-  standalone --reuse-client
+  standalone --reuse-client 2>&1 | tee "$log" || oversize || exit 1
 fi
 echo "== outputs ($(date -u +%T))"
 ls -la "$html" "$proj/target_teavm_wasm_gc/build/web" 2>/dev/null | head -30
