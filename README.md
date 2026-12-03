@@ -4,7 +4,11 @@ Live Fabric mods for a browser Minecraft 26.2 client: drop in a `.jar`, no rebui
 
 Every jar gets a verdict first (WORKS / WORKS_WITH_LIMITS / NEEDS_CATALOG_BUILD / NOT_SUPPORTED, with reasons) **without running anything from it**. Jars that can run live are loaded into a sandboxed bytecode interpreter and bound to hook points compiled into the game (the C2 design: Wasm base + hooks). Bad mods are struck and disabled while the game keeps running.
 
-Status: **first live mod in the real game.** A hook-generated Minecraft 26.2 browser client (o_xer's Eaglercraft 26.2 kit, built in CI) loaded our two test jars live, without a rebuild: one ran inside `Minecraft.tick`, the other drew text on the real title screen and could be switched off and on live (2026-12-02, 9/9 checks). See `docs/RUNTIME.md` → Real 26.2 pipeline. Not yet wired into a real 26.2 client. See [`docs/RUNTIME.md`](docs/RUNTIME.md) for what's verified and what isn't.
+Status (2026-12-03):
+
+- **Verified in the real game** (o_xer's Eaglercraft 26.2 kit, hook-generated and built in CI, headless Chromium): our test jars load live without a rebuild, run inside `Minecraft.tick` and draw on the title screen, and switch off and on live. The **built-in Mods menu** works: a Mods button on the title and pause screens, a mod list with details, and an Import Mods screen (Available / Enabled). Imported jars stay on the device (IndexedDB). See [`docs/RUNTIME.md`](docs/RUNTIME.md).
+- **Real Modrinth mods:** 10 of 11 tested now pass the same scan the browser applies (AppleSkin, Cloth Config, Nature's Compass, Searchables, AttributeFix, YOSBR, Prickle, Advancement Plaques, Durability Tooltip, a config library), mostly with stated limits. Running them in a world is the next in-game test; until it passes, treat "runs" as unverified.
+- Live runtime: Fabric API / Loader (Live Mods edition), mod storage for config files, library mods shared between mods, game libraries bridged, a larger Java class library (checked against OpenJDK 21), mod assets through a built-in resource pack.
 
 ## What's here
 
