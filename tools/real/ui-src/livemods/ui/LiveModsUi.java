@@ -7,6 +7,8 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
@@ -72,7 +74,20 @@ public final class LiveModsUi {
     Minecraft mc = Minecraft.getInstance();
     Js.registerOpen(() -> mc.execute(() -> open(lastMenu)));
     ModResources.register();
+    Js.registerState(() -> state(mc));
     Js.registerOpenImport(() -> mc.execute(() -> mc.gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu)))));
+  }
+
+  /** "world", "title", "pause", "selectWorld", "createWorld", "mods", "loading", or "screen". */
+  static String state(Minecraft mc) {
+    Screen s = mc.gui.screen();
+    if (s == null) return mc.level != null && mc.player != null ? "world" : "loading";
+    if (s instanceof TitleScreen) return "title";
+    if (s instanceof PauseScreen) return "pause";
+    if (s instanceof SelectWorldScreen) return "selectWorld";
+    if (s instanceof CreateWorldScreen) return "createWorld";
+    if (s instanceof ModsScreen || s instanceof ImportModsScreen) return "mods";
+    return mc.level != null ? "world+screen" : "screen";
   }
 
   private static AbstractWidget find(Screen screen, String key) {

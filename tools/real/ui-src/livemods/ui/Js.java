@@ -44,6 +44,15 @@ final class Js {
     void run();
   }
 
+  @JSFunctor
+  interface Text extends JSObject {
+    String get();
+  }
+
+  /** What the game is showing (title, world, a screen...): for the page and our tests. */
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).state = f;")
+  static native void registerState(Text f);
+
   /** Lets the page (tests, the web panel) open the Mods screen. */
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openMods = f;")
   static native void registerOpen(Action f);

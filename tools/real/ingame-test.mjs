@@ -234,8 +234,62 @@ try {
     await shot("back-to-title.png");
     check("Mods screens open and close without errors", !lines.some((l) => /built-in hook .* failed|pageerror/.test(l)), lines.filter((l) => /failed|pageerror/.test(l)).slice(-5).join("\n"));
   }
+
+  // Into a singleplayer world, by clicking through the menus (1280x720, GUI scale 3): real mods'
+  // in-world features (HUD, tooltips) need one. The built-in UI reports where the game is.
+  const state = () => page.evaluate(() => (window.modlab.ui.state ? window.modlab.ui.state() : "?"));
+  const waitState = async (want, ms) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      const s = await state();
+      if (want.includes(s)) return s;
+      await page.waitForTimeout(500);
+    }
+    return state();
+  };
+  const trail = [];
+  let st = await state();
+  trail.push(st);
+  if (st === "title") {
+    await page.mouse.click(640, 354); // Singleplayer
+    st = await waitState(["selectWorld", "createWorld", "screen"], 10000);
+    trail.push(st);
+    await shot("world-1.png");
+    if (st === "selectWorld") {
+      await page.mouse.click(876, 594); // Create New World
+      st = await waitState(["createWorld", "screen"], 10000);
+      trail.push(st);
+      await shot("world-2.png");
+    }
+    if (st === "createWorld") {
+      for (const [x, y] of [[402, 651], [402, 684], [402, 636], [480, 690]]) {
+        await page.mouse.click(x, y); // Create New World (footer)
+        st = await waitState(["loading", "world", "world+screen", "screen"], 8000);
+        trail.push(`${x},${y}:${st}`);
+        if (st !== "createWorld") break;
+      }
+      await shot("world-3.png");
+    }
+    st = await waitState(["world"], 240000);
+    trail.push(st);
+  }
+  check("a singleplayer world loads (clicked through the menus)", st === "world", trail.join(" > "));
+  if (st === "world") {
+    const t0 = lines.filter((l) => l.includes("[hello] client ticks")).length;
+    await page.waitForTimeout(8000);
+    await shot("in-world.png");
+    const t1 = lines.filter((l) => l.includes("[hello] client ticks")).length;
+    const mods = await page.evaluate(() =>
+      window.modlab.runtime.list().map((m) => ({ id: m.id, status: m.status, verdict: m.verdict, strikes: m.strikes, calls: m.calls, hooks: m.hooks, reason: m.reason, errors: m.errors.slice(-4).map((e) => `${e.code} ${e.where}: ${e.message}`), log: m.log.slice(-8) })),
+    );
+    writeFileSync(join(outDir, "in-world.json"), JSON.stringify(mods, null, 2));
+    for (const m of mods) console.log(`  in world: ${m.id} ${m.status} strikes=${m.strikes} calls=${m.calls}${m.errors.length ? ` errors: ${m.errors.join(" | ")}` : ""}`);
+    check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l) => l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
+  }
+
+  // Our own test mods must never be struck; real mods' strikes are reported (they are disabled safely).
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
-  check("no strikes after running", strikes.every((s) => s.split(":")[2] === "0"), strikes.join(" "));
+  check("no strikes on our test mods", strikes.filter((s) => s.startsWith("livemods_")).every((s) => s.split(":")[2] === "0"), strikes.join(" "));
   ok = checks.every((c) => c.ok);
 } catch (e) {
   check("in-game test finished", false, e.stack ?? e);
