@@ -32,9 +32,9 @@ let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
 const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
 const hooks: HookDecl[] = [...base.hooks];
 const classes: Record<string, string[]> = Object.fromEntries(Object.entries(base.classes).map(([k, v]) => [k, [...v]]));
-// Data generators (net/minecraft/data) only run in a modder's datagen run, never in a game.
+// (net/minecraft/data is not only datagen: Cloth Config uses its registries at run time, run 47091400870.)
 const add = (owner: string, member: string) => {
-  if (!isClientGame(owner) || owner.startsWith("net/minecraft/data/")) return;
+  if (!isClientGame(owner)) return;
   const list = (classes[owner] ??= []);
   if (!list.includes(member)) list.push(member);
 };

@@ -11,6 +11,7 @@
  */
 import { HostError, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
 import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, type VM } from "./classlib.ts";
+import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
 
 export const NOT_UTIL = Symbol("not util");
 
@@ -794,7 +795,8 @@ const EMULATED_VIRTUAL: Record<string, string[]> = {
 };
 EMULATED_VIRTUAL["java/util/Random"] = ["nextInt", "nextLong", "nextBoolean", "nextFloat", "nextDouble", "nextGaussian", "setSeed", "nextBytes"];
 EMULATED_VIRTUAL["java/util/concurrent/ThreadLocalRandom"] = EMULATED_VIRTUAL["java/util/Random"];
-const EMULATED_CTORS = new Set(["java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
+EMULATED_VIRTUAL["java/util/Properties"] = ["getProperty", "setProperty", "stringPropertyNames", "load", "store", "get", "put", "containsKey", "remove", "keySet", "entrySet", "isEmpty", "size"];
+const EMULATED_CTORS = new Set(["java/util/Properties()V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
 export function utilProvides(owner: string, name: string, desc: string): boolean {
   if (`${owner}.${name}${desc}` in STATIC) return true;
   if (name === "<init>") return EMULATED_CTORS.has(`${owner}${desc}`);
@@ -923,6 +925,12 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
       return new JRandom(randomSeed());
     case "java/util/Random(J)V":
       return new JRandom(BigInt(args[0] as bigint));
+    case "java/util/Properties()V": {
+      vm.alloc(32);
+      const m = new JMap();
+      PROPERTIES.add(m);
+      return m;
+    }
     case "java/util/EnumMap(Ljava/lang/Class;)V":
       vm.alloc(32);
       return new JMap();
@@ -1472,7 +1480,77 @@ export function utilIteratorMethod(it: JIterator, key: string, vm: VM): unknown 
   return NOT_UTIL;
 }
 
+/** java.util.Properties: maps marked here (string pairs, the .properties text format for load/store). */
+const PROPERTIES = new WeakSet<object>();
+
+function propsUnescape(s: string): string {
+  return s.replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_, c: string) => (c.length === 5 ? String.fromCharCode(parseInt(c.slice(1), 16)) : c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "\r" : c === "f" ? "\f" : c));
+}
+function propsEscape(s: string, key: boolean): string {
+  return s.replace(/[\\\n\t\r\f=:#!]|^ | (?= )/g, (c) => (c === "\n" ? "\\n" : c === "\t" ? "\\t" : c === "\r" ? "\\r" : c === "\f" ? "\\f" : c === " " ? (key ? "\\ " : c) : `\\${c}`));
+}
+function propsParse(text: string): [string, string][] {
+  const out: [string, string][] = [];
+  const lines = text.split(/\r\n|\r|\n/);
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].replace(/^[ \t\f]+/, "");
+    if (!line || line[0] === "#" || line[0] === "!") continue;
+    // A line ending in an odd number of backslashes continues on the next one.
+    while (/(^|[^\\])(\\\\)*\\$/.test(line) && i + 1 < lines.length) line = line.slice(0, -1) + lines[++i].replace(/^[ \t\f]+/, "");
+    let k = 0;
+    while (k < line.length && !"=: \t\f".includes(line[k])) k += line[k] === "\\" ? 2 : 1;
+    const key = line.slice(0, k);
+    let rest = line.slice(k).replace(/^[ \t\f]*/, "");
+    if (rest[0] === "=" || rest[0] === ":") rest = rest.slice(1).replace(/^[ \t\f]*/, "");
+    out.push([propsUnescape(key), propsUnescape(rest)]);
+  }
+  return out;
+}
+const MAP_PUT = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
+function propertiesMethod(m: JMap, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  switch (name + desc) {
+    case "getProperty(Ljava/lang/String;)Ljava/lang/String;":
+    case "getProperty(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;": {
+      const v = vm.callVirtual(m, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", [a[0]]);
+      return typeof v === "string" ? v : a.length > 1 ? a[1] : null;
+    }
+    case "setProperty(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;":
+      return vm.callVirtual(m, "put", MAP_PUT, [a[0], a[1]]);
+    case "stringPropertyNames()Ljava/util/Set;":
+      return newSet("linked", mapEntries(m, vm).map(([k]) => k).filter((k) => typeof k === "string"), vm);
+    case "load(Ljava/io/Reader;)V":
+    case "load(Ljava/io/InputStream;)V": {
+      const src = a[0];
+      let text = "";
+      if (src instanceof JReader) {
+        text = src.text.slice(src.pos);
+        src.pos = src.text.length;
+      } else if (src instanceof JInStream) {
+        text = new TextDecoder("latin1").decode(src.data.subarray(src.pos));
+        src.pos = src.data.length;
+      } else vm.throwJava("java/io/IOException", "Properties.load: unsupported stream");
+      for (const [k, v] of propsParse(text)) vm.callVirtual(m, "put", MAP_PUT, [k, v]);
+      return undefined;
+    }
+    case "store(Ljava/io/Writer;Ljava/lang/String;)V":
+    case "store(Ljava/io/OutputStream;Ljava/lang/String;)V": {
+      const comments = a[1] === null || a[1] === undefined ? "" : `#${vm.str(a[1])}\n`;
+      const body = comments + `#${new Date().toString()}\n` + mapEntries(m, vm).map(([k, v]) => `${propsEscape(vm.str(k), true)}=${propsEscape(vm.str(v), false)}\n`).join("");
+      const dst = a[0];
+      if (dst instanceof JWriter) dst.buf += body;
+      else if (dst instanceof JOutStream) for (const b of new TextEncoder().encode(body)) dst.chunks.push(b);
+      else vm.throwJava("java/io/IOException", "Properties.store: unsupported stream");
+      return undefined;
+    }
+  }
+  return NOT_UTIL;
+}
+
 export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[], vm: VM, mapKey: (k: unknown) => unknown): unknown {
+  if (PROPERTIES.has(m)) {
+    const r = propertiesMethod(m, name, desc, a, vm);
+    if (r !== NOT_UTIL) return r;
+  }
   const mut = () => {
     if (m.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
   };

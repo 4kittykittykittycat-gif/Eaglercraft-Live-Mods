@@ -316,6 +316,11 @@ try {
     check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l) => l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
   }
 
+  // Every mod's final state (mods that waited for a library load later), with its last errors.
+  const finalMods = await page.evaluate(() => window.modlab.runtime.list().map((m) => ({ id: m.id, status: m.status, verdict: m.verdict, strikes: m.strikes, calls: m.calls, reason: m.reason, errors: m.errors.slice(-4).map((e) => `${e.code} ${e.where}: ${e.message}`) })));
+  writeFileSync(join(outDir, "final-mods.json"), JSON.stringify(finalMods, null, 2));
+  console.log(`  final: ${finalMods.filter((m) => m.status === "active").length} active of ${finalMods.length}`);
+
   // Our own test mods must never be struck; real mods' strikes are reported (they are disabled safely).
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
   check("no strikes on our test mods", strikes.filter((s) => s.startsWith("livemods_")).every((s) => s.split(":")[2] === "0"), strikes.join(" "));
