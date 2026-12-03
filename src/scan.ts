@@ -425,6 +425,8 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
     }
     if (env.hooks && pointOk && inj.kind !== "accessor" && inj.kind !== "invoker") {
       for (const t of mx.targets) {
+        // Mixins into other mods are MIXIN_FOREIGN_TARGET (a limit): no game hook to look for.
+        if (!(t.startsWith("net/minecraft/") || t.startsWith("com/mojang/"))) continue;
         for (const sel of inj.methods) {
           for (const at of atsOf(inj)) {
             if (!hookPositionFor(inj.kind, at)) continue;
