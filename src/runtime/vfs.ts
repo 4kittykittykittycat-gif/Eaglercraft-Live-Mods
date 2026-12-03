@@ -287,7 +287,7 @@ function mkdirs(p: string, vm: VM): boolean {
 export function vfsGetStatic(owner: string, name: string): unknown {
   if (owner === "java/io/File") {
     const v: Record<string, unknown> = { separator: "/", separatorChar: 47, pathSeparator: ":", pathSeparatorChar: 58 };
-    if (name in v) return v[name];
+    if (Object.hasOwn(v, name)) return v[name];
   }
   if (owner === "java/nio/file/StandardOpenOption" || owner === "java/nio/file/LinkOption" || owner === "java/nio/file/StandardCopyOption" || owner === "java/nio/file/StandardWatchEventKinds") return new JOpenOption(owner, name);
   return NOT_VFS;

@@ -1,0 +1,90 @@
+/**
+ * Mixin config plugins run as mod code at load: onLoad, getRefMapperConfig, acceptTargets, getMixins
+ * (extra mixins) and shouldApplyMixin (a mixin it turns down is never bound). Compiled with javac
+ * against the real IMixinConfigPlugin signature (test stubs).
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ModRuntime } from "../src/runtime/runtime.ts";
+import type { HookTable } from "../src/runtime/hooktable.ts";
+import { HostError, HostRef } from "../src/runtime/values.ts";
+import { ENV, javaAvailable } from "./helpers.ts";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const java = javaAvailable();
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+
+const TOY = "net/minecraft/client/Toy";
+const mixin = (name: string, tag: string) => `package pm.mixin;
+import net.minecraft.client.Toy;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+@Mixin(Toy.class)
+public class ${name} {
+  @Inject(method = "tick", at = @At("HEAD"))
+  private void pm$${tag}(CallbackInfo ci) { pm.Plugin.log += "${tag};"; }
+}`;
+const SRC: Record<string, string> = {
+  "net/minecraft/client/Toy.java": `package net.minecraft.client; public class Toy { public void tick() {} }`,
+  "pm/Plugin.java": `package pm;
+import java.util.*;
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.*;
+public class Plugin implements IMixinConfigPlugin {
+  public static String log = "";
+  @Override public void onLoad(String pkg) { log += "onLoad:" + pkg + ";"; }
+  @Override public String getRefMapperConfig() { return null; }
+  @Override public boolean shouldApplyMixin(String target, String mixin) { log += "ask:" + mixin.substring(mixin.lastIndexOf('.') + 1) + "@" + target + ";"; return !mixin.endsWith("SkipMixin"); }
+  @Override public void acceptTargets(Set<String> mine, Set<String> others) { log += "targets:" + mine.size() + ":" + mine.contains("net.minecraft.client.Toy") + ";"; }
+  @Override public List<String> getMixins() { return List.of("ExtraMixin"); }
+  @Override public void preApply(String t, ClassNode c, String m, IMixinInfo i) {}
+  @Override public void postApply(String t, ClassNode c, String m, IMixinInfo i) {}
+}`,
+  "pm/mixin/KeepMixin.java": mixin("KeepMixin", "keep"),
+  "pm/mixin/SkipMixin.java": mixin("SkipMixin", "skip"),
+  "pm/mixin/ExtraMixin.java": mixin("ExtraMixin", "extra"),
+};
+
+const table: HookTable = {
+  schema: 1,
+  kind: "hooktable",
+  baseBuildId: "plugin-test",
+  minecraftVersion: "26.2",
+  hooks: [{ id: 0, owner: TOY, method: "tick()V", at: "HEAD", cancellable: true }],
+  classes: { [TOY]: [] },
+};
+
+test("mixin config plugin: runs at load, its getMixins add mixins, shouldApplyMixin turns one down", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "plugin-rt-"));
+  for (const [p, t] of Object.entries(SRC)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "pm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "pluginmod", version: "1.0.0", environment: "client", mixins: ["pluginmod.mixins.json"] }));
+  put(join(jarDir, "pluginmod.mixins.json"), JSON.stringify({ required: true, package: "pm.mixin", plugin: "pm.Plugin", client: ["KeepMixin", "SkipMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "pluginmod.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+
+  const no = () => {
+    throw new HostError("UNSUPPORTED", "no game");
+  };
+  const rt = new ModRuntime({ table, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "pluginmod.jar"))), "pluginmod.jar");
+  assert.equal(info.status, "active", `${info.reason} ${JSON.stringify(rt.list()[0])}`);
+  assert.deepEqual(info.hooks, [0]);
+  rt.fire(0, new HostRef(TOY, 1, 1), []);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  const log = vm.getStaticField("pm/Plugin", "log") as string;
+  assert.match(log, /^onLoad:pm\.mixin;targets:1:true;/);
+  assert.ok(log.includes("ask:KeepMixin@net.minecraft.client.Toy;") && log.includes("ask:SkipMixin@net.minecraft.client.Toy;") && log.includes("ask:ExtraMixin@net.minecraft.client.Toy;"), log);
+  // KeepMixin and ExtraMixin (added by getMixins) ran; SkipMixin was turned down.
+  assert.ok(log.endsWith("keep;extra;") || log.endsWith("extra;keep;"), log);
+  assert.ok(!log.includes("skip;"), log);
+});

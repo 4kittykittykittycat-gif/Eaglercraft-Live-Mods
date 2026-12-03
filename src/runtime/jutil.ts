@@ -397,6 +397,12 @@ function setItems(s: JSet, vm: VM): unknown[] {
   const xs = [...s.m.values()];
   return s.kind === "tree" ? sortItems(xs, vm, s.cmp) : xs;
 }
+/** A mutable HashSet of strings (handed to mod code by the runtime, e.g. a mixin plugin's targets). */
+export function newStringSet(items: string[]): JSet {
+  const s = new JSet("hash");
+  for (const x of items) s.m.set("S" + x, x);
+  return s;
+}
 function newSet(kind: JSet["kind"], from: unknown[], vm: VM, immutable = false, cmp: unknown = null): JSet {
   const s = new JSet(kind, cmp);
   for (const x of from) setAdd(s, x, vm);
@@ -957,7 +963,7 @@ function iterItems(v: unknown, vm: VM): unknown[] {
 }
 
 /** Whether a static method key ("owner.name(desc)") is provided here (tools/mod-refs.ts coverage). */
-export const utilHasStatic = (key: string): boolean => key in STATIC;
+export const utilHasStatic = (key: string): boolean => Object.hasOwn(STATIC, key);
 
 export function utilInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const f = STATIC[`${owner}.${name}${desc}`];
@@ -969,11 +975,11 @@ const PRIM_TYPE: Record<string, string> = { "java/lang/Void": "void", "java/lang
 
 /** int.class etc. (the same object as Integer.TYPE); owner is the box class. */
 export function primTypeRef(boxOwner: string): JClassRef | null {
-  return boxOwner in PRIM_TYPE ? (PRIM_REFS[boxOwner] ??= new JClassRef(PRIM_TYPE[boxOwner])) : null;
+  return Object.hasOwn(PRIM_TYPE, boxOwner) ? (PRIM_REFS[boxOwner] ??= new JClassRef(PRIM_TYPE[boxOwner])) : null;
 }
 
 export function utilGetStatic(owner: string, name: string): unknown {
-  if (name === "TYPE" && owner in PRIM_TYPE) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
+  if (name === "TYPE" && Object.hasOwn(PRIM_TYPE, owner)) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
   if (owner === "java/nio/charset/StandardCharsets") return new JCharset(name.replace(/_/g, "-"));
   if (owner === "java/util/Locale") {
     const tags: Record<string, string> = { ROOT: "", ENGLISH: "en", US: "en_US", UK: "en_GB" };

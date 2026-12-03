@@ -155,9 +155,9 @@ export function extraInvokeVirtual(self: unknown, name: string, desc: string, ar
           if (i < 0 || i >= v.length) vm.throwJava("java/lang/IndexOutOfBoundsException", String(i));
           return new JCustomValue(v[i]);
         }
-        return isObj(v) && vm.str(args[0]) in v ? new JCustomValue(v[vm.str(args[0])]) : null;
+        return isObj(v) && Object.hasOwn(v, vm.str(args[0])) ? new JCustomValue(v[vm.str(args[0])]) : null;
       case "containsKey":
-        return isObj(v) && vm.str(args[0]) in v ? 1 : 0;
+        return isObj(v) && Object.hasOwn(v, vm.str(args[0])) ? 1 : 0;
       case "iterator":
         return new JIterator(Array.isArray(v) ? v.map((x) => new JCustomValue(x)) : isObj(v) ? Object.entries(v).map(([k, x]) => new JEntry(k, new JCustomValue(x))) : []);
       case "toString":

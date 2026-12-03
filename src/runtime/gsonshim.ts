@@ -145,7 +145,7 @@ function fromTree(j: unknown, type: unknown, vm: ReflectVM, depth: number): unkn
   const raw = type instanceof JParamType ? type.raw : type instanceof JClassRef ? type.name : desc ? (desc.startsWith("[") ? desc : desc.slice(1, -1)) : "java/lang/Object";
   const targs = type instanceof JParamType ? type.args : [];
   if (j === null || j === undefined) return null;
-  if (raw in NUM) return box(NUM[raw], prim(j, NUM[raw], vm));
+  if (Object.hasOwn(NUM, raw)) return box(NUM[raw], prim(j, NUM[raw], vm));
   if (raw === "java/lang/String" || raw === "java/lang/CharSequence") return typeof j === "string" ? j : JSON.stringify(j);
   if (raw.startsWith("[")) {
     const comp = raw.slice(1);

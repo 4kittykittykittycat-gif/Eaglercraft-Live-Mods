@@ -688,9 +688,9 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
       case "getEnvironment":
         return extra.fabricEnum("net/fabricmc/loader/api/metadata/ModEnvironment", "UNIVERSAL");
       case "containsCustomValue":
-        return i.custom && vm.str(args[0]) in i.custom ? 1 : 0;
+        return i.custom && Object.hasOwn(i.custom, vm.str(args[0])) ? 1 : 0;
       case "getCustomValue":
-        return i.custom && vm.str(args[0]) in i.custom ? new extra.JCustomValue(i.custom[vm.str(args[0])]) : null;
+        return i.custom && Object.hasOwn(i.custom, vm.str(args[0])) ? new extra.JCustomValue(i.custom[vm.str(args[0])]) : null;
       case "getCustomValues": {
         const m = new JMap(true);
         for (const [k, x] of Object.entries(i.custom ?? {})) m.m.set("S" + k, [k, new extra.JCustomValue(x)]);

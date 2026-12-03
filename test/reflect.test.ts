@@ -77,6 +77,11 @@ public class Main {
     en.setValue(2);
     sb.append(";entry=").append(en.getKey()).append(en.getValue());
     try { c.getDeclaredField("nope"); } catch (NoSuchFieldException ex) { sb.append(";nsfe"); }
+    // toString of members (AutoConfig logs fields with "{}"), Modifier.toString, String.valueOf.
+    sb.append(";").append(speed).append(";").append(String.valueOf(c.getDeclaredField("counter"))).append(";").append(m).append(";").append(c.getConstructor(int.class));
+    sb.append(";").append(Modifier.toString(c.getDeclaredField("counter").getModifiers())).append(";").append("f=" + c.getDeclaredField("label"));
+    // Reflection on Java's own classes lists nothing here (the JVM lists String's fields): only the lookups that fail are compared.
+    try { String.class.getDeclaredMethod("nope"); } catch (NoSuchMethodException ex) { sb.append(";nsme"); }
     return sb.toString();
   }
   public static void main(String[] a) throws Exception { System.out.print(run()); }

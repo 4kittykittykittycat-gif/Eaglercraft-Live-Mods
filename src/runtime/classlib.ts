@@ -200,7 +200,7 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
 };
 
 export { JOptional };
-export const isBuiltinClass = (name: string): boolean => name in BUILTIN_SUPER;
+export const isBuiltinClass = (name: string): boolean => Object.hasOwn(BUILTIN_SUPER, name);
 /** Superinterfaces of the JDK interfaces mod classes implement (Kotlin's collections implement java.util.List...). */
 export const JDK_INTERFACE_SUPERS: Record<string, string[]> = {
   "java/util/Collection": ["java/lang/Iterable"],
@@ -226,7 +226,7 @@ export const JDK_INTERFACE_SUPERS: Record<string, string[]> = {
   "java/util/function/BinaryOperator": ["java/util/function/BiFunction"],
 };
 /** A Java class the class library knows (Class.forName answers for these). */
-export const knownJdkClass = (name: string): boolean => name in BUILTIN_SUPER || JDK_INTERFACES.has(name) || Object.values(KIND_TYPES).some((l) => l.includes(name)) || /^java\/lang\/(String|Math|StrictMath|System|Integer|Long|Short|Byte|Character|Boolean|Float|Double|Void|StringBuilder|StringBuffer|Class|Thread)$/.test(name);
+export const knownJdkClass = (name: string): boolean => Object.hasOwn(BUILTIN_SUPER, name) || JDK_INTERFACES.has(name) || Object.values(KIND_TYPES).some((l) => l.includes(name)) || /^java\/lang\/(String|Math|StrictMath|System|Integer|Long|Short|Byte|Character|Boolean|Float|Double|Void|StringBuilder|StringBuffer|Class|Thread)$/.test(name);
 
 export function builtinSubclassOf(name: string, ancestor: string): boolean {
   for (let c: string | null | undefined = name; c; c = BUILTIN_SUPER[c]) if (c === ancestor) return true;
@@ -849,7 +849,7 @@ function asList(v: unknown, vm: VM): unknown[] {
 }
 
 /** Whether a static method key ("owner.name(desc)") is provided by the class library. */
-export const hasStatic = (key: string): boolean => key in STATIC || jutil.utilHasStatic(key);
+export const hasStatic = (key: string): boolean => Object.hasOwn(STATIC, key) || jutil.utilHasStatic(key);
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   if (owner === "java/lang/reflect/Modifier") {
@@ -1604,7 +1604,7 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     case "java/lang/String([C)V":
       return String.fromCharCode(...((args[0] as JArray).data as Uint16Array));
   }
-  if (owner in BUILTIN_SUPER && builtinSubclassOf(owner, "java/lang/Throwable")) {
+  if (Object.hasOwn(BUILTIN_SUPER, owner) && builtinSubclassOf(owner, "java/lang/Throwable")) {
     vm.alloc(64);
     const o = new JObject(vm.builtinClass(owner));
     initSuper(owner, desc, o, args, vm);

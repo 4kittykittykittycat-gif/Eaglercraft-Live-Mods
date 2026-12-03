@@ -16,6 +16,7 @@
  * unmodified value). At `strikeLimit` the mod is disabled and its hooks switched off. A mod that is
  * over its per-frame time budget for too many frames in a row is also struck.
  */
+import { newStringSet } from "./jutil.ts";
 import { ACC } from "../classfile.ts";
 import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../jar.ts";
 import { readMixin, type AtSpec, type Injector } from "../mixin.ts";
@@ -429,7 +430,16 @@ export class ModRuntime {
       const mixinNames = new Map<string, MixinPlugin | null>();
       for (const cfg of jar.mixinConfigs) {
         if (cfg.environment === "server") continue;
-        const plugin = cfg.plugin ? this.mixinPlugin(mod, cfg.plugin, cfg.package) : null;
+        let plugin: MixinPlugin | null = null;
+        if (cfg.plugin) {
+          // acceptTargets gets the classes this config's mixins target.
+          const targets = new Set<string>();
+          for (const simple of [...cfg.common, ...cfg.client]) {
+            const cf = mod.vm.ownClass((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"))?.cf;
+            for (const t of (cf && readMixin(cf)?.targets) || []) targets.add(t);
+          }
+          plugin = this.mixinPlugin(mod, cfg.plugin, cfg.package, [...targets]);
+        }
         for (const simple of [...cfg.common, ...cfg.client, ...(plugin?.extra ?? [])]) mixinNames.set((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"), plugin);
       }
       for (const name of mixinNames.keys()) {
@@ -499,11 +509,19 @@ export class ModRuntime {
    * shouldApplyMixin per target. preApply/postApply get ASM class trees, which don't exist here: not
    * called (the scan says so). A plugin that fails to load leaves the config's mixins as listed.
    */
-  private mixinPlugin(mod: ModState, plugin: string, pkg: string | null): MixinPlugin | null {
+  private mixinPlugin(mod: ModState, plugin: string, pkg: string | null, targets: string[] = []): MixinPlugin | null {
     const cls = plugin.replace(/\./g, "/");
     try {
       const obj = mod.vm.newInstance(cls);
+      // Mixin's order: onLoad, getRefMapperConfig, acceptTargets, getMixins, then shouldApplyMixin.
       mod.vm.invokeTop(obj, "onLoad", "(Ljava/lang/String;)V", [pkg ?? ""]);
+      try {
+        mod.vm.invokeTop(obj, "getRefMapperConfig", "()Ljava/lang/String;", []);
+        const mine = newStringSet(targets.map((t) => t.replace(/\//g, ".")));
+        mod.vm.invokeTop(obj, "acceptTargets", "(Ljava/util/Set;Ljava/util/Set;)V", [mine, newStringSet([])]);
+      } catch (err) {
+        this.log(mod, `mixin plugin ${plugin}: acceptTargets failed (${(err as Error).message})`);
+      }
       const list = mod.vm.invokeTop(obj, "getMixins", "()Ljava/util/List;", []);
       const extra = list instanceof JList ? list.items.map((x) => mod.vm.str(x)) : [];
       const answers = new Map<string, boolean>();

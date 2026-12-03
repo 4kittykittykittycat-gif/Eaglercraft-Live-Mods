@@ -545,6 +545,17 @@ export class Interp implements lib.VM {
   fabric?: import("./fabric.ts").FabricServices;
   vfs?: import("./vfs.ts").Vfs;
 
+  private readonly noValueSeen = new Set<string>();
+  /** A library method that should return a value returned nothing: null/0 instead (reported once per method). */
+  private noValue(owner: string, name: string, desc: string, ret: string): unknown {
+    const k = `${owner}.${name}${desc}`;
+    if (!this.noValueSeen.has(k) && this.noValueSeen.size < 200) {
+      this.noValueSeen.add(k);
+      this.log(`engine: ${dotted(owner)}.${name} returned no value; using ${ret.length === 1 ? "0" : "null"}`);
+    }
+    return defaultValue(ret);
+  }
+
   newList(items: unknown[]): unknown {
     return new lib.JList(items);
   }
@@ -1276,6 +1287,7 @@ export class Interp implements lib.VM {
                   r = op === 0xb7 ? this.invokeExact(ref.owner, ref.name, ref.desc, self, args) : this.invokeVirtual(ref.owner, ref.name, ref.desc, self, args);
                 }
                 if (sig.ret !== "V") {
+                  if (r === undefined) r = this.noValue(ref.owner, ref.name, ref.desc, sig.ret);
                   if (isWide(sig.ret)) push2(r);
                   else st.push(r);
                 }

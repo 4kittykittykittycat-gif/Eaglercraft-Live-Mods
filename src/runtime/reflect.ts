@@ -65,7 +65,7 @@ export function parseGenericType(s: string, i = 0): [unknown, number] {
   if (c === "[") {
     const [inner, j] = parseGenericType(s, i + 1);
     const n = inner instanceof JClassRef ? inner.name : inner instanceof JParamType ? inner.raw : "java/lang/Object";
-    return [new JClassRef(n.length > 1 && !n.startsWith("[") && !(n in PRIM_DESC) ? `[L${n};` : `[${PRIM_DESC[n] ?? n}`), j];
+    return [new JClassRef(n.length > 1 && !n.startsWith("[") && !(Object.hasOwn(PRIM_DESC, n)) ? `[L${n};` : `[${PRIM_DESC[n] ?? n}`), j];
   }
   if (c === "T") return [new JClassRef("java/lang/Object"), s.indexOf(";", i) + 1];
   if (c === "*") return [new JClassRef("java/lang/Object"), i + 1];
@@ -349,7 +349,7 @@ export function reflectInvoke(self: unknown, name: string, desc: string, a: unkn
     if (name === "getGenericType") return f.m.signature ? parseGenericType(f.m.signature)[0] : classOf(f.m.desc, vm);
     if (name === "isEnumConstant") return f.m.access & 0x4000 ? 1 : 0;
     if (name === "get") return box(f.m.desc, readField(f, a[0], vm));
-    if (name in PRIM_GETTERS) return readField(f, a[0], vm);
+    if (Object.hasOwn(PRIM_GETTERS, name)) return readField(f, a[0], vm);
     if (name === "set") return writeField(f, a[0], f.m.desc.length === 1 ? unbox(f.m.desc, a[1], vm) : a[1], vm);
     if (/^set(Int|Long|Boolean|Float|Double|Short|Byte|Char)$/.test(name)) return writeField(f, a[0], a[1], vm);
     return common(f.m, f.rc);
@@ -418,7 +418,7 @@ const MODIFIER_BITS: Record<string, number> = { isPublic: 0x1, isPrivate: 0x2, i
 
 /** java.lang.reflect.Modifier (pure bit tests on getModifiers()). */
 export function modifierStatic(name: string, a: unknown[]): unknown {
-  if (name in MODIFIER_BITS) return (a[0] as number) & MODIFIER_BITS[name] ? 1 : 0;
+  if (Object.hasOwn(MODIFIER_BITS, name)) return (a[0] as number) & MODIFIER_BITS[name] ? 1 : 0;
   if (name === "toString") {
     const m = a[0] as number;
     return Object.entries(MODIFIER_BITS).filter(([, b]) => m & b).map(([k]) => k.slice(2).toLowerCase()).join(" ");
