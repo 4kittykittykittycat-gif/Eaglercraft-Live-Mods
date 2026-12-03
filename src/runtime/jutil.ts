@@ -81,6 +81,13 @@ export class JUuid {
 export class JCharset {
   constructor(readonly name: string) {}
 }
+export class JBigInt {
+  constructor(readonly v: bigint) {}
+}
+/** Path.getFileSystem().newWatchService(): nothing changes mod files behind their back here. */
+export class JWatch {
+  constructor(readonly kind: "fs" | "service" | "key") {}
+}
 export class JLocale {
   constructor(readonly tag: string) {}
 }
@@ -92,7 +99,7 @@ export class JLogger {
   ) {}
 }
 
-const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger];
+const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -109,6 +116,8 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JCharset) return cls === "java/nio/charset/Charset";
   if (v instanceof JLocale) return cls === "java/util/Locale";
   if (v instanceof JLogger) return cls === (v.api === "slf4j" ? "org/slf4j/Logger" : "org/apache/logging/log4j/Logger");
+  if (v instanceof JBigInt) return ["java/math/BigInteger", "java/lang/Number", "java/lang/Comparable"].includes(cls);
+  if (v instanceof JWatch) return cls === (v.kind === "fs" ? "java/nio/file/FileSystem" : v.kind === "service" ? "java/nio/file/WatchService" : "java/nio/file/WatchKey");
   return undefined;
 }
 
@@ -119,6 +128,7 @@ export function utilToString(v: unknown, vm: VM): string | null {
   if (v instanceof JCharset) return v.name;
   if (v instanceof JLocale) return v.tag;
   if (v instanceof JPattern) return v.src;
+  if (v instanceof JBigInt) return v.v.toString();
   return null;
 }
 
@@ -129,6 +139,7 @@ export function utilEquals(a: unknown, b: unknown, vm: VM): boolean | null {
     return true;
   }
   if (a instanceof JUuid) return b instanceof JUuid && a.hi === b.hi && a.lo === b.lo;
+  if (a instanceof JBigInt) return b instanceof JBigInt && a.v === b.v;
   return null;
 }
 
@@ -516,6 +527,23 @@ def(S("java/lang/Integer", "toUnsignedLong", "(I)J"), ([x]) => BigInt((x as numb
 def(S("java/lang/Boolean", "parseBoolean", "(Ljava/lang/String;)Z"), ([s]) => (typeof s === "string" && s.toLowerCase() === "true" ? 1 : 0));
 def(S("java/lang/Boolean", "valueOf", "(Ljava/lang/String;)Ljava/lang/Boolean;"), ([s]) => box("Z", typeof s === "string" && s.toLowerCase() === "true" ? 1 : 0));
 def(S("java/lang/Boolean", "logicalXor", "(ZZ)Z"), ([a, b]) => (truthy(a) !== truthy(b) ? 1 : 0));
+def(S("java/lang/Float", "isFinite", "(F)Z"), ([x]) => (Number.isFinite(x) ? 1 : 0));
+def(S("java/lang/Float", "isInfinite", "(F)Z"), ([x]) => (Math.abs(x as number) === Infinity ? 1 : 0));
+def(S("java/lang/Integer", "compareUnsigned", "(II)I"), ([a, b]) => Math.sign(((a as number) >>> 0) - ((b as number) >>> 0)));
+def(S("java/lang/Integer", "valueOf", "(Ljava/lang/String;I)Ljava/lang/Integer;"), ([s, r], vm) => box("I", Number(BigInt.asIntN(32, parseLong(vm.str(s), r as number, vm)))));
+def(S("java/lang/Long", "valueOf", "(Ljava/lang/String;I)Ljava/lang/Long;"), ([s, r], vm) => box("J", parseLong(vm.str(s), r as number, vm)));
+def(S("java/lang/Math", "nextUp", "(F)F"), ([x]) => {
+  const f = new Float32Array([x as number]);
+  const i = new Int32Array(f.buffer);
+  if (Number.isNaN(f[0]) || f[0] === Infinity) return f[0];
+  if (f[0] === 0) return 1.4e-45;
+  i[0] += f[0] > 0 ? 1 : -1;
+  return f[0];
+});
+// BigInteger (JS bigint)
+const BI = "java/math/BigInteger";
+const bi = (v: unknown, vm: VM): bigint => (v instanceof JBigInt ? v.v : vm.throwJava("java/lang/NullPointerException", null));
+def(S(BI, "valueOf", "(J)Ljava/math/BigInteger;"), ([x]) => new JBigInt(x as bigint));
 // String statics
 def(S("java/lang/String", "format", "(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"), ([f, arr], vm) => javaFormat(vm.str(f), arr === null ? [] : items(arr, vm), vm));
 def(S("java/lang/String", "format", "(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"), ([_l, f, arr], vm) => javaFormat(vm.str(f), arr === null ? [] : items(arr, vm), vm));
@@ -657,6 +685,22 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     }
     case "java/util/UUID(JJ)V":
       return new JUuid(args[0] as bigint, args[1] as bigint);
+    case "java/math/BigInteger(Ljava/lang/String;)V":
+    case "java/math/BigInteger(Ljava/lang/String;I)V": {
+      const t = vm.str(args[0]);
+      const radix = args.length > 1 ? (args[1] as number) : 10;
+      if (!new RegExp(`^[+-]?[${"0123456789abcdefghijklmnopqrstuvwxyz".slice(0, radix)}]+$`, "i").test(t)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${t}"`);
+      const neg = t.startsWith("-");
+      let v = 0n;
+      for (const c of t.replace(/^[+-]/, "")) v = v * BigInt(radix) + BigInt(Number.parseInt(c, 36));
+      return new JBigInt(neg ? -v : v);
+    }
+    case "java/lang/String([III)V": {
+      const cps = ((args[0] as JArray).data as Int32Array).subarray(args[1] as number, (args[1] as number) + (args[2] as number));
+      return String.fromCodePoint(...cps);
+    }
+    case "java/lang/String([BLjava/lang/String;)V":
+      return new TextDecoder(/8859|latin/i.test(vm.str(args[1])) ? "latin1" : "utf-8").decode(Uint8Array.from((args[0] as JArray).data as Int8Array, (b) => b & 0xff));
   }
   return NOT_UTIL;
 }
@@ -677,7 +721,89 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JCharset) return key === "name()Ljava/lang/String;" || key === "displayName()Ljava/lang/String;" || key === "toString()Ljava/lang/String;" ? self.name : NOT_UTIL;
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
+  if (self instanceof JBigInt) return bigIntMethod(self, name, desc, args, vm);
+  if (self instanceof JWatch) return watchMethod(self, name, vm);
   if (self instanceof JCollector) return NOT_UTIL;
+  return NOT_UTIL;
+}
+
+function bigIntMethod(b: JBigInt, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const o = () => bi(a[0], vm);
+  switch (name) {
+    case "add":
+      return new JBigInt(b.v + o());
+    case "subtract":
+      return new JBigInt(b.v - o());
+    case "multiply":
+      return new JBigInt(b.v * o());
+    case "divide":
+      if (o() === 0n) vm.throwJava("java/lang/ArithmeticException", "BigInteger divide by zero");
+      return new JBigInt(b.v / o());
+    case "remainder":
+      if (o() === 0n) vm.throwJava("java/lang/ArithmeticException", "BigInteger divide by zero");
+      return new JBigInt(b.v % o());
+    case "mod": {
+      const m = o();
+      if (m <= 0n) vm.throwJava("java/lang/ArithmeticException", "BigInteger: modulus not positive");
+      return new JBigInt(((b.v % m) + m) % m);
+    }
+    case "pow":
+      return new JBigInt(b.v ** BigInt(a[0] as number));
+    case "negate":
+      return new JBigInt(-b.v);
+    case "abs":
+      return new JBigInt(b.v < 0n ? -b.v : b.v);
+    case "signum":
+      return b.v > 0n ? 1 : b.v < 0n ? -1 : 0;
+    case "compareTo":
+      return b.v < o() ? -1 : b.v > o() ? 1 : 0;
+    case "equals":
+      return a[0] instanceof JBigInt && a[0].v === b.v ? 1 : 0;
+    case "hashCode":
+      return Number(BigInt.asIntN(32, b.v));
+    case "max":
+      return b.v >= o() ? b : a[0];
+    case "min":
+      return b.v <= o() ? b : a[0];
+    case "toString":
+      return desc === "(I)Ljava/lang/String;" ? b.v.toString(a[0] as number) : b.v.toString();
+    case "longValue":
+      return BigInt.asIntN(64, b.v);
+    case "intValue":
+      return Number(BigInt.asIntN(32, b.v));
+    case "doubleValue":
+      return Number(b.v);
+    case "bitLength": {
+      const x = b.v < 0n ? -b.v - 1n : b.v;
+      return x === 0n ? 0 : x.toString(2).length;
+    }
+    case "testBit":
+      return (b.v >> BigInt(a[0] as number)) & 1n ? 1 : 0;
+    case "shiftLeft":
+      return new JBigInt(b.v << BigInt(a[0] as number));
+    case "shiftRight":
+      return new JBigInt(b.v >> BigInt(a[0] as number));
+  }
+  return NOT_UTIL;
+}
+
+function watchMethod(w: JWatch, name: string, vm: VM): unknown {
+  switch (name) {
+    case "newWatchService":
+      return new JWatch("service");
+    case "poll":
+    case "take":
+      return null; // nothing ever changes
+    case "pollEvents":
+      return new JList([]);
+    case "reset":
+    case "isValid":
+      return 1;
+    case "close":
+    case "cancel":
+      return undefined;
+  }
+  void vm;
   return NOT_UTIL;
 }
 
@@ -986,6 +1112,12 @@ export function utilStringMethod(s: string, name: string, desc: string, a: unkno
     }
     case "describeConstable()Ljava/util/Optional;":
       return new JOptional(s);
+    case "contentEquals(Ljava/lang/CharSequence;)Z":
+      return vm.str(a[0]) === s ? 1 : 0;
+    case "indexOf(II)I":
+      return s.indexOf(String.fromCodePoint(a[0] as number), a[1] as number);
+    case "lastIndexOf(II)I":
+      return s.lastIndexOf(String.fromCodePoint(a[0] as number), a[1] as number);
   }
   return NOT_UTIL;
 }

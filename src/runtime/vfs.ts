@@ -14,6 +14,7 @@
  * unsupported (the mod gets a strike if it insists).
  */
 import { JArray } from "./values.ts";
+import { JWatch } from "./jutil.ts";
 import type { VM } from "./classlib.ts";
 
 export const VFS_LIMITS = { fileBytes: 1 << 20, totalBytes: 8 << 20, files: 512 };
@@ -284,7 +285,7 @@ function mkdirs(p: string, vm: VM): boolean {
 // Static members
 
 export function vfsGetStatic(owner: string, name: string): unknown {
-  if (owner === "java/nio/file/StandardOpenOption" || owner === "java/nio/file/LinkOption" || owner === "java/nio/file/StandardCopyOption") return new JOpenOption(owner, name);
+  if (owner === "java/nio/file/StandardOpenOption" || owner === "java/nio/file/LinkOption" || owner === "java/nio/file/StandardCopyOption" || owner === "java/nio/file/StandardWatchEventKinds") return new JOpenOption(owner, name);
   return NOT_VFS;
 }
 
@@ -527,6 +528,10 @@ function pathMethod(self: JPath, name: string, desc: string, args: unknown[], vm
       return name === "normalize" ? self : new JPath(self.p);
     case "toFile()Ljava/io/File;":
       return new JFile(self.p, self.rel);
+    case "getFileSystem()Ljava/nio/file/FileSystem;":
+      return new JWatch("fs");
+    case "register(Ljava/nio/file/WatchService;[Ljava/nio/file/WatchEvent$Kind;)Ljava/nio/file/WatchKey;":
+      return new JWatch("key");
     case "toString()Ljava/lang/String;":
       return self.toString();
     case "isAbsolute()Z":

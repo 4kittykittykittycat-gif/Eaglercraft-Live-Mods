@@ -931,6 +931,10 @@ function sbMethod(sb: JStringBuilder, key: string, a: unknown[], vm: VM): unknow
     vm.alloc(16);
     return sb;
   }
+  if (key === "appendCodePoint(I)Ljava/lang/StringBuilder;") {
+    sb.s += String.fromCodePoint(a[0] as number);
+    return sb;
+  }
   switch (key) {
     case "toString()Ljava/lang/String;":
       return sb.s;

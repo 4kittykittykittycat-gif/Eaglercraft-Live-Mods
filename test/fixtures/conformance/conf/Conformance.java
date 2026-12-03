@@ -212,6 +212,13 @@ public class Conformance {
   }
   // ---- iterators and maps
   static String t54() { return Maps.run(); }
+  static String t56() {
+    java.math.BigInteger a = new java.math.BigInteger("123456789012345678901234567890"), b = java.math.BigInteger.valueOf(-97);
+    StringBuilder sb = new StringBuilder("x").appendCodePoint(0x1F600).appendCodePoint(65);
+    return a.add(b) + "," + a.multiply(b) + "," + a.divide(b) + "," + a.mod(java.math.BigInteger.valueOf(97)) + "," + a.remainder(b) + "," + b.pow(3) + "," + a.compareTo(b) + "," + new java.math.BigInteger("ff", 16).intValue()
+        + "," + a.negate().abs().equals(a) + "," + a.bitLength() + "," + b.signum() + "," + a.longValue() + "," + sb.length() + "," + Float.valueOf(1.5f).compareTo(2.5f) + "," + Integer.valueOf("-7f", 16) + "," + Long.valueOf("777", 8)
+        + "," + new String(new int[] {104, 0x1F600, 105}, 0, 3).length() + "," + "abc".contentEquals(new StringBuilder("abc")) + "," + "a-b-c".indexOf('-', 2) + "," + Float.isFinite(1f / 0) + "," + Integer.compareUnsigned(-1, 1);
+  }
   static String t55() {
     return Arrays.toString(Color.class.getEnumConstants()) + "," + Color.class.isEnum() + "," + List.class.isInterface() + "," + CharSequence.class.isInstance("x")
         + "," + Object.class.isAssignableFrom(String.class) + "," + Number.class.isAssignableFrom(Integer.class) + "," + String[].class.isArray()
