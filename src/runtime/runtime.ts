@@ -202,7 +202,7 @@ export class ModRuntime {
         for (const m of this.mods) {
           if (m.status === "rejected" || (m !== mod && m.status !== "active")) continue;
           const j = this.modJson.get(m);
-          out.push({ id: m.id, name: j?.name ?? m.name, version: j?.version ?? m.report.mod?.version ?? "0", description: j?.description ?? "", authors: j?.authors ?? [] });
+          out.push({ id: m.id, name: j?.name ?? m.name, version: j?.version ?? m.report.mod?.version ?? "0", description: j?.description ?? "", authors: j?.authors ?? [], custom: j?.custom, contact: j?.contact, license: j?.license, icon: j?.icon });
         }
         return out;
       },

@@ -16,8 +16,9 @@
  * Anything else under net/fabricmc/fabric/api is reported by the scanner as not provided live.
  * Clean-room: written from Fabric's public API surface (names and descriptors), not its sources.
  */
+import * as extra from "./fabric-extra.ts";
 import { HostError, HostRef, JArray, JClassRef, JLambda, JOptional, parseMethodDesc } from "./values.ts";
-import type { VM } from "./classlib.ts";
+import { JMap, type VM } from "./classlib.ts";
 import { JFile, JPath } from "./vfs.ts";
 import { satisfies } from "../version.ts";
 
@@ -57,6 +58,10 @@ export interface FabricModInfo {
   version: string;
   description: string;
   authors: string[];
+  custom?: Record<string, unknown>;
+  contact?: Record<string, string>;
+  license?: string[];
+  icon?: string;
 }
 
 /**
@@ -233,6 +238,17 @@ const SILENT_EVENT_OWNERS = [
   "net/fabricmc/fabric/api/creativetab/v1/",
   // Server commands run in the integrated server's worker (client commands are wired to chat).
   "net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback",
+  // Integrated-server and gameplay events (census): accepted, they don't fire here yet.
+  "net/fabricmc/fabric/api/event/lifecycle/v1/CommonLifecycleEvents",
+  "net/fabricmc/fabric/api/entity/event/v1/",
+  "net/fabricmc/fabric/api/event/player/",
+  "net/fabricmc/fabric/api/loot/",
+  "net/fabricmc/fabric/api/client/networking/v1/ServerboundPlayChannelEvents",
+  "net/fabricmc/fabric/api/networking/v1/ServerPlayConnectionEvents",
+  "net/fabricmc/fabric/api/message/v1/ServerMessageEvents",
+  "net/fabricmc/fabric/api/client/rendering/v1/LivingEntityFeatureRendererRegistrationCallback",
+  "net/fabricmc/fabric/api/client/rendering/v1/world/",
+  "net/fabricmc/fabric/api/client/rendering/v1/WorldRenderEvents",
 ];
 /** Client command builders and their source (see JClientCommandSource). */
 const COMMAND_OWNERS = [CLIENT_COMMANDS, COMMAND_SOURCE];
@@ -255,6 +271,28 @@ const NO_EFFECT_OWNERS = [
   "net/fabricmc/fabric/api/networking/v1/PlayerLookup",
   "net/fabricmc/fabric/api/lookup/v1/",
   "net/fabricmc/fabric/api/transfer/v1/",
+  // Client content registries (renderers, model layers, colors, fluids, models): mod content needs
+  // a catalog build; accepted so the rest of the mod runs.
+  "net/fabricmc/fabric/api/client/rendering/v1/ModelLayerRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/EntityRendererRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/BlockEntityRendererRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/BlockColorRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/ItemColorRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/ColorProviderRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/PictureInPictureRendererRegistry",
+  "net/fabricmc/fabric/api/client/rendering/v1/ArmorRenderer",
+  "net/fabricmc/fabric/api/client/render/fluid/v1/",
+  "net/fabricmc/fabric/api/client/model/loading/v1/",
+  "net/fabricmc/fabric/api/blockrenderlayer/v1/",
+  "net/fabricmc/fabric/api/client/rendering/v1/BlockRenderLayerMap",
+  "net/fabricmc/fabric/api/tag/convention/v2/",
+  "net/fabricmc/fabric/api/menu/v1/",
+  "net/fabricmc/fabric/api/screenhandler/v1/",
+  "net/fabricmc/fabric/api/networking/v1/FriendlyByteBufs",
+  "net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry",
+  "net/fabricmc/fabric/api/resource/conditions/v1/",
+  "net/fabricmc/fabric/api/gamerule/v1/",
+  "net/fabricmc/fabric/api/item/v1/",
 ];
 /** Registration calls that are accepted and do nothing here (the thing they register can't run live). */
 const ACCEPTED_STATIC_OWNERS = [
@@ -264,10 +302,33 @@ const ACCEPTED_STATIC_OWNERS = [
   "net/fabricmc/fabric/api/networking/v1/ServerConfigurationNetworking",
 ];
 
+/** Census-driven additions (fabric-extra.ts). */
+const EXTRA_OWNERS = [
+  "net/fabricmc/fabric/api/util/TriState",
+  "net/fabricmc/loader/api/metadata/CustomValue",
+  "net/fabricmc/loader/api/metadata/ModOrigin",
+  "net/fabricmc/loader/api/metadata/ModEnvironment",
+  "net/fabricmc/loader/api/metadata/ContactInformation",
+  "net/fabricmc/loader/api/ObjectShare",
+  "net/fabricmc/loader/api/SemanticVersion",
+  "net/fabricmc/fabric/api/networking/v1/PacketSender",
+];
+
+/**
+ * Fabric parts accepted with a limit the scan should report: events that never fire here, and
+ * registrations that have no effect (client content: renderers, colors, models...). null otherwise.
+ */
+export function fabricMemberLimit(owner: string): string | null {
+  if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p)) && !owner.startsWith("net/fabricmc/fabric/api/client/command/")) return "uses Fabric events that never fire here (the integrated server runs separately, or the event isn't wired yet)";
+  if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return "registers game content or resources through Fabric API, which has no effect here (only code runs live)";
+  return null;
+}
+
 /** Members the scanner accepts (everything else under net/fabricmc/fabric/api is "not live yet"). */
 export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/FabricLoader") return LOADER_METHODS.includes(name);
-  if (owner === "net/fabricmc/loader/api/ModContainer" && name === "getMetadata") return true;
+  if (owner === "net/fabricmc/loader/api/ModContainer") return ["getMetadata", "findPath", "getRootPath", "getRootPaths", "getOrigin", "getContainingMod", "getContainedMods"].includes(name);
+  if (EXTRA_OWNERS.some((p) => owner === p || owner.startsWith(`${p}$`))) return true;
   if (owner === "net/fabricmc/loader/api/MappingResolver") return true;
   if (owner === "net/fabricmc/loader/api/metadata/ModMetadata") return META_METHODS.includes(name);
   if (owner === "net/fabricmc/loader/api/Version" || owner === "net/fabricmc/loader/api/metadata/Person") return true;
@@ -299,8 +360,8 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   return false;
 }
 
-const LOADER_METHODS = ["invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory", "getMappingResolver"];
-const META_METHODS = ["getContact", "getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getProvides", "getLicense"];
+const LOADER_METHODS = ["invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory", "getMappingResolver", "getObjectShare", "getLaunchArguments"];
+const META_METHODS = ["getContact", "getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getCustomValues", "getProvides", "getLicense", "getIconPath", "getDependencies"];
 const LOADER = new JFabricLoader();
 
 /** Screens.getWidgets(screen): a live view; add/remove go through the screen's own widget methods. */
@@ -310,12 +371,13 @@ export class JScreenWidgets {
 
 export const isFabricObject = (v: unknown): boolean =>
   v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
-  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver;
+  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver || extra.isExtraObject(v);
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   const L = "net/fabricmc/loader/api/";
   if (v instanceof JClientCommandSource) return cls === COMMAND_SOURCE || cls === "net/minecraft/commands/SharedSuggestionProvider";
   if (v instanceof JMappingResolver) return cls === "net/fabricmc/loader/api/MappingResolver";
+  if (extra.isExtraObject(v)) return extra.extraInstanceOf(v, cls);
   if (v instanceof JFabricLoader) return cls === `${L}FabricLoader`;
   if (v instanceof JModContainer) return cls === `${L}ModContainer`;
   if (v instanceof JModMetadata) return cls === `${L}metadata/ModMetadata`;
@@ -355,6 +417,10 @@ let customEvents = 0;
 
 export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
   if (owner === "net/fabricmc/api/EnvType") return name === "CLIENT" ? ENV.CLIENT : name === "SERVER" ? ENV.SERVER : NOT_FABRIC;
+  {
+    const r = extra.extraGetStatic(owner, name);
+    if (r !== extra.NOT_EXTRA) return r;
+  }
   if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return new JFabricStub("Event.DEFAULT_PHASE");
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return new JFabricStub(`${owner}.${name}`);
   const key = `${owner}.${name}`;
@@ -393,6 +459,10 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     case "net/fabricmc/loader/api/metadata/version/VersionPredicate":
       if (name === "parse") return new JVersionPredicate(String(args[0]));
       break;
+    case "net/fabricmc/loader/api/SemanticVersion":
+    case "net/fabricmc/loader/api/Version":
+      if (name === "parse") return new JFabricVersion(vm.str(args[0]));
+      break;
     case SCREEN_EVENTS:
     case PER_SCREEN_EVENTS[0]:
     case PER_SCREEN_EVENTS[1]:
@@ -421,6 +491,10 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
       if (desc.endsWith(")Lnet/fabricmc/fabric/api/event/Event;")) return eventFor(vm, `${owner}.${name}#${vm.str(args[0] ?? "")}`, null);
       break;
   }
+  {
+    const r = extra.extraInvokeStatic(owner, name, desc, args, vm);
+    if (r !== extra.NOT_EXTRA) return r;
+  }
   if (ACCEPTED_STATIC_OWNERS.some((p) => owner.startsWith(p))) {
     return desc.endsWith(")Z") ? 0 : desc.endsWith(")V") ? undefined : null; // nothing is sent or received
   }
@@ -440,6 +514,10 @@ function stubResult(name: string, desc: string, vm: VM): unknown {
 }
 
 export function fabricInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (extra.isExtraObject(self)) {
+    const r = extra.extraInvokeVirtual(self, name, desc, args, vm, null);
+    return r === extra.NOT_EXTRA ? NOT_FABRIC : r;
+  }
   if (self instanceof JMappingResolver) {
     switch (name) {
       case "mapClassName":
@@ -548,6 +626,10 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
       }
       case "getMappingResolver":
         return MAPPINGS;
+      case "getObjectShare":
+        return extra.objectShare();
+      case "getLaunchArguments":
+        return new JArray("[Ljava/lang/String;", []);
       // Folders in the virtual mod storage (vfs.ts): nothing here reaches the device's disk.
       case "getConfigDir":
         return new JPath("/config");
@@ -565,7 +647,8 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
     // The jar's own files aren't a file system here.
     if (name === "findPath" || name === "getContainingMod") return new JOptional(null);
     if (name === "getRootPath") return new JPath("/");
-    if (name === "getRootPaths" || name === "getOrigin" || name === "getContainedMods") return vm.newList(name === "getRootPaths" ? [new JPath("/")] : []);
+    if (name === "getOrigin") return new extra.JModOrigin();
+    if (name === "getRootPaths" || name === "getContainedMods") return vm.newList(name === "getRootPaths" ? [new JPath("/")] : []);
   }
   if (self instanceof JScreenWidgets) {
     const GEL = "Lnet/minecraft/client/gui/components/events/GuiEventListener;";
@@ -595,24 +678,40 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
         return i.description;
       case "getAuthors":
         return vm.newList(i.authors.map((a) => new JPerson(a)));
+      case "getLicense":
+        return vm.newList(i.license ?? []);
       case "getContributors":
       case "getProvides":
-      case "getLicense":
         return vm.newList([]);
       case "getType":
         return "fabric";
       case "getEnvironment":
-        return NOT_FABRIC; // ModEnvironment enum: not provided
+        return extra.fabricEnum("net/fabricmc/loader/api/metadata/ModEnvironment", "UNIVERSAL");
       case "containsCustomValue":
-        return 0;
+        return i.custom && vm.str(args[0]) in i.custom ? 1 : 0;
       case "getCustomValue":
-        return null;
+        return i.custom && vm.str(args[0]) in i.custom ? new extra.JCustomValue(i.custom[vm.str(args[0])]) : null;
+      case "getCustomValues": {
+        const m = new JMap(true);
+        for (const [k, x] of Object.entries(i.custom ?? {})) m.m.set("S" + k, [k, new extra.JCustomValue(x)]);
+        return m;
+      }
       case "getContact":
-        return new JFabricStub("ContactInformation");
+        return new extra.JContact(i.contact ?? {});
+      case "getIconPath":
+        return new JOptional(i.icon ?? null);
+      case "getDependencies":
+        return vm.newList([]);
     }
   }
   if (self instanceof JFabricVersion) {
     if (name === "getFriendlyString" || name === "toString") return self.s;
+    const core = self.s.split(/[-+]/)[0].split(".");
+    if (name === "getVersionComponentCount") return core.length;
+    if (name === "getVersionComponent") return Number(core[args[0] as number] ?? 0) | 0;
+    if (name === "getPrereleaseKey") return new JOptional(/-([^+]+)/.exec(self.s)?.[1] ?? null);
+    if (name === "getBuildKey") return new JOptional(/\+(.+)$/.exec(self.s)?.[1] ?? null);
+    if (name === "hasWildcard") return 0;
     if (name === "compareTo") return compareVersions(self.s, args[0] instanceof JFabricVersion ? args[0].s : String(args[0]));
     if (name === "equals") return args[0] instanceof JFabricVersion && args[0].s === self.s ? 1 : 0;
     if (name === "hashCode") return self.s.length;

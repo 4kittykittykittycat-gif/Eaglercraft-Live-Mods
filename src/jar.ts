@@ -43,6 +43,12 @@ export interface FabricModJson {
   breaks: Record<string, string[]>;
   jars: string[];
   languageAdapters: Record<string, string>;
+  /** The "custom" section (raw JSON values), for ModMetadata.getCustomValue. */
+  custom?: Record<string, unknown>;
+  /** "contact" (homepage, sources, issues...) and "license", as given. */
+  contact?: Record<string, string>;
+  license?: string[];
+  icon?: string;
 }
 
 export interface MixinConfig {
@@ -254,6 +260,10 @@ export function parseFabricModJson(text: string): FabricModJson {
     breaks: versionMap(j.breaks),
     jars,
     languageAdapters,
+    ...(j.custom && typeof j.custom === "object" && !Array.isArray(j.custom) ? { custom: j.custom as Record<string, unknown> } : {}),
+    ...(j.contact && typeof j.contact === "object" ? { contact: Object.fromEntries(Object.entries(j.contact as Record<string, unknown>).filter(([, v]) => typeof v === "string")) as Record<string, string> } : {}),
+    ...(typeof j.license === "string" ? { license: [j.license] } : Array.isArray(j.license) ? { license: (j.license as unknown[]).filter((x): x is string => typeof x === "string") } : {}),
+    ...(typeof j.icon === "string" ? { icon: j.icon } : {}),
   };
 }
 

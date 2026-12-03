@@ -17,25 +17,25 @@ Status: v1, implemented in `src/scan.ts`. Every rule id here exists in code and 
 | `MC_VERSION_UNKNOWN` | info | Predicate we can't evaluate | Never guesses. |
 | `MISSING_DEPENDENCY` | catalog | A required mod id isn't provided by the client or a nested jar | `providedMods` comes from the client build. |
 | `DEPENDENCY_VERSION` | limit | Provided, but the version doesn't match | |
-| `LANGUAGE_ADAPTER` | catalog | Entrypoint uses a non-default adapter (e.g. Kotlin) | |
+| `LANGUAGE_ADAPTER` | catalog | Entrypoint uses an adapter the runtime doesn't provide (`default` and `kotlin` are provided; Kotlin mods also need fabric-language-kotlin loaded) | |
 | `ACCESS_WIDENER` | catalog, or info when `caps.accessWideners` | `accessWidener` present. In C2, mod code reaches game members through the bridge, so `accessible`/`mutable` entries don't matter (info). | |
-| `ACCESS_WIDENER_EXTENDABLE` | catalog | Access widener has `extendable` entries: the mod subclasses game classes, which the live engine can't do | |
+| `ACCESS_WIDENER_EXTENDABLE` | limit (info when the build applied them all) | Access widener has `extendable` entries. The build makes those final game classes/methods extendable for the mods it was made for (the built table's `extendable`); entries it didn't apply only matter if the mod subclasses them (see `GAME_SUBCLASS`) | |
 | `RESOURCES` | limit | `assets/` (other than icons) or `data/` files: the live runtime runs code only, so textures, models, sounds, translations and data packs don't load yet | Added after the census: pure resource mods were scoring WORKS. |
 | `SERVER_SIDE_CODE` | limit | references integrated-server classes (`net.minecraft.server`) the client build doesn't expose; the server runs separately, so that code doesn't run | Real mods (AppleSkin, Nature's Compass) carry server-side sync code next to client features. |
 | `OTHER_MOD_CLASSES` | limit | calls classes of other mods (or libraries only they ship) that aren't loaded. Classes of mods loaded live are callable (shared), so required libraries just need loading; optional integrations stay off | Split out of `HOST_SYMBOL_MISSING`, which now covers only game and game-library classes. |
 | `SAFETY_BLOCKED` | limit | calls a game member mods can never reach (clipboard, login tokens, opening links or files without the player): that call fails, the rest of the mod runs | Was a missing bridge member (catalog) before the safety deny-list was split out. |
 | `GAME_SUBCLASS` | limit (info when covered) | mod classes extend game classes the client has no peer for: those can't be created live; if that code runs, the mod gets a strike and is switched off safely. With a peer for every game superclass (the built table's `peers`), it's info: they work live | Their `super(...)` calls used to read as missing bridge members. Peers: `src/hookgen/peers.ts`. |
 | `NATIVE_RESOURCE` | limit | Bundles `.dll/.so/.dylib/.jnilib` | Becomes unsupported only together with `NATIVE_LOAD`. |
-| `SERVICE_FILE` | limit | `META-INF/services/*` | |
+| `SERVICE_FILE` | info | `META-INF/services/*`: providers for `ServiceLoader`, which reads them from the loaded mods | |
 
 ## Mixin-level
 
 | Rule | Severity | Trigger |
 |---|---|---|
-| `MIXIN_PLUGIN` | catalog | Mixin config has a `plugin` (runs mod code at config time) |
+| `MIXIN_PLUGIN` | catalog when `caps.mixinPlugins` is off; limit when the plugin's `preApply`/`postApply` have real code (ASM class trees don't exist here; its choice of mixins still runs) | Mixin config has a `plugin`. Live: `onLoad`, `getMixins` and `shouldApplyMixin` run as mod code at load |
 | `MIXIN_NOT_ANNOTATED` / `MIXIN_CLASS_MISSING` | limit | Config lists a class without `@Mixin` / not in the jar |
 | `MIXIN_KIND` | catalog | Injector kind not in `caps.injectors` |
-| `INJECT_POINT` | catalog | `@Inject` at a point not in `caps.injectPoints` |
+| `INJECT_POINT` | catalog | `@Inject` at a point not in `caps.injectPoints` (live: HEAD, RETURN, TAIL, INVOKE, INVOKE_STRING, INVOKE_ASSIGN, FIELD, NEW), or another injector at a point not in `caps.kindPoints` (`@ModifyVariable`: HEAD, STORE, LOAD) |
 | `MIXIN_FEATURE` | limit | `@Slice` or `@Desc` targets present (detected, not interpreted) |
 | `MIXIN_WILDCARD` | info | Wildcard method selector |
 | `MIXIN_FOREIGN_TARGET` | limit | Targets a class outside `net/minecraft/` and `com/mojang/` (another mod or library) |
@@ -57,15 +57,16 @@ Annotations are read from **both** `RuntimeVisibleAnnotations` and `RuntimeInvis
 | `NATIVE_BRIDGE` | unsupported | `com/sun/jna/`, `jnr/`, `java/lang/foreign/` |
 | `PROCESS_EXEC` | unsupported | `ProcessBuilder`, `Runtime.exec` |
 | `CLASS_DEFINITION` | unsupported | `defineClass` / `defineHiddenClass` |
-| `INSTRUMENTATION` | unsupported | `java/lang/instrument/`, attach API |
+| `INSTRUMENTATION` | limit | `java/lang/instrument/`, attach API: blocked if reached (bundled libraries carry agent classes unused) |
 | `VULKAN` | unsupported | `org/lwjgl/vulkan/` |
-| `UNSAFE` | catalog | `sun/misc/Unsafe`, `jdk/internal/` |
-| `FABRIC_API_MEMBER` | catalog | A `net/fabricmc/` member the live Fabric layer (`src/runtime/fabric.ts`) doesn't provide yet. Provided: events (`EventFactory`, `Event`), client tick and lifecycle events, server/networking events and payload registration (accepted, never fire), `FabricLoader` basics. |
+| `UNSAFE` | limit | `sun/misc/Unsafe`, `jdk/internal/`: blocked if reached (a `SECURITY` strike); libraries often keep it on a fallback path |
+| `FABRIC_API_MEMBER` | catalog | A `net/fabricmc/` member the live Fabric layer (`src/runtime/fabric.ts`, `fabric-extra.ts`) doesn't provide yet. Provided: events (`EventFactory`, `Event`), client tick/lifecycle/screen/HUD/tooltip events, client commands, `FabricLoader` (mappings, object share, custom values, origins), `TriState`, versions. A mod's own `LanguageAdapter` class and references to the mod's own classes are skipped. |
+| `FABRIC_LIMITED` | limit | Fabric API parts accepted with no effect: events that never fire here (integrated server, gameplay events not wired yet) and content registries (renderers, colors, models, tags, menus) |
 | `DIRECT_LWJGL` | limit | Other `org/lwjgl/` (needs the GL/input shim) |
-| `REFLECTION` | limit | `Class.forName`, `getDeclared*`, `Method.invoke`, `Field.get/set*`, `Lookup.find*` |
-| `SERVICE_LOADER` | limit | `java/util/ServiceLoader` |
-| `THREADS` | limit | `Thread.start` and friends (real threads stay blocked). `Executors`, `CompletableFuture`, concurrent maps and atomics are emulated single-threaded: tasks run at once on the game thread; scheduled/repeating tasks don't run |
-| `NETWORK` | limit | Sockets, `java/net/http/`, `HttpURLConnection`, `URL.openConnection/openStream` |
+| `REFLECTION` | limit | `Class.forName`, `getDeclared*`, `Method.invoke`, `Field.get/set*`, `Lookup.find*`. Live: works on mod classes (annotations with defaults, fields, methods, constructors, generic field types); game and Java classes stay unreachable (`forName` gives a `Class` that names them) |
+| `SERVICE_LOADER` | info | `java/util/ServiceLoader`: providers come from the loaded mods' `META-INF/services` files |
+| `THREADS` | limit | `Thread.start` and friends. One thread here: a thread's task runs at once on the game thread when started, like `Executors`, `CompletableFuture`, concurrent maps, atomics, locks and `ThreadLocal`; scheduled/repeating tasks don't run |
+| `NETWORK` | limit | Sockets, `java/net/http/`, `HttpURLConnection`, `URL.openConnection/openStream`. `URL`/`URI` work as values; opening one throws an `IOException` the mod can catch |
 | `DESKTOP_UI` | limit | AWT, Swing, JavaFX |
 | `SYSTEM_EXIT` | limit | `System.exit`, `Runtime.halt` |
 | `FILE_IO` | info | `java/io/File*`, `java/nio/file/` (assumes a virtual mod-storage FS, **not built yet**) |

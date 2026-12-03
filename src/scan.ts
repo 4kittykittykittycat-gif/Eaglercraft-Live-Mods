@@ -4,7 +4,7 @@
  */
 import { ownerKind, denied } from "./owners.ts";
 import { utilProvides } from "./runtime/jutil.ts";
-import { fabricMemberSupported } from "./runtime/fabric.ts";
+import { fabricMemberLimit, fabricMemberSupported } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
 import { type ClassFile } from "./classfile.ts";
 import { clientMixins, mixinClassEntry, openJar, DEFAULT_JAR_LIMITS, type Jar, type JarLimits } from "./jar.ts";
@@ -560,6 +560,7 @@ export const API_RULES: ApiRule[] = [
     message: "uses a part of Fabric API / Fabric Loader not provided live yet",
     alternative: "Live Mods provides Fabric events, client tick/lifecycle events and loader basics so far.",
   },
+  { rule: "FABRIC_LIMITED", severity: "limit", member: (o) => o.startsWith("net/fabricmc/") && fabricMemberLimit(o) !== null, message: "uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries)" },
   { rule: "DIRECT_LWJGL", severity: "limit", cls: (c) => c.startsWith("org/lwjgl/") && !c.startsWith("org/lwjgl/vulkan/"), message: "calls LWJGL directly; needs the GL/input shim" },
   { rule: "REFLECTION", severity: "limit", member: (o, n) => (o === "java/lang/Class" && (n === "forName" || n.startsWith("getDeclared") || n === "getMethod" || n === "getField")) || (o === "java/lang/reflect/Method" && n === "invoke") || (o === "java/lang/reflect/Field" && (n.startsWith("get") || n.startsWith("set"))) || (o === "java/lang/invoke/MethodHandles$Lookup" && n.startsWith("find")), message: "uses reflection; works on the mod's own classes (fields, annotations, methods), game classes stay unreachable" },
   { rule: "SERVICE_LOADER", severity: "info", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader (providers come from the loaded mods' META-INF/services files)" },
