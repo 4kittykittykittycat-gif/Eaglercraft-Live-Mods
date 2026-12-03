@@ -4,12 +4,14 @@ Live Fabric mods for a browser Minecraft 26.2 client: drop in a `.jar`, no rebui
 
 Every jar gets a verdict first (WORKS / WORKS_WITH_LIMITS / NEEDS_CATALOG_BUILD / NOT_SUPPORTED, with reasons) **without running anything from it**. Jars that can run live are loaded into a sandboxed bytecode interpreter and bound to hook points compiled into the game (the C2 design: Wasm base + hooks). Bad mods are struck and disabled while the game keeps running.
 
-Status (2026-12-03):
+Status (2026-12-03, **v0.4 beta**):
 
-- **Verified in the real game** (o_xer's Eaglercraft 26.2 kit, hook-generated and built in CI, headless Chromium): our test jars load live without a rebuild, run inside `Minecraft.tick` and draw on the title screen, and switch off and on live. The **built-in Mods menu** works: a Mods button on the title and pause screens, a mod list with details, and an Import Mods screen (Available / Enabled). Imported jars stay on the device (IndexedDB). See [`docs/RUNTIME.md`](docs/RUNTIME.md).
-- **Mods with their own menus** (peers): mod classes can extend game classes (screens, widgets, lists, list entries) and hand lambdas to the game (button callbacks, `Minecraft.execute`). The build compiles a real subclass for each, and the mod's code drives it. The Mods menu has a **Config** button for mods with a Mod Menu integration. In the real game (run 35f6657) Mouse Tweaks' own settings screen opens live. Cloth Config's screens (behind many mods' settings) get partway: each run got further, and they now stop at mod objects handed to the game as plain `Object`.
-- **Real Modrinth mods** (42 mods in `tools/real/mods.txt`, run 35f6657): **14 real mods running in the real game**: AppleSkin, Better Advancements, Cloth Config, Explorer's Compass, Gamma Utils, Mouse Tweaks, Nature's Compass, Placeholder API, Prickle, AttributeFix, Searchables, a config library, Durability Tooltip and YOSBR. Mods that wait for a library load by themselves once it's in. The rest are blocked by game code that isn't in 26.2 (version mismatches), JVM internals, unsupported injection points or local capture (`@Local`), or reflection (AutoConfig's annotations). Mods with blockers no hook list fixes are left out of the client build (`tools/real/build-skip.txt`) but still tested. Nothing has been checked inside a world yet: the test reaches "Starting Integrated Server" but not the world in 8 minutes.
-- Live runtime: Fabric API / Loader (Live Mods edition: screen events, HUD elements, level ticks, Mod Menu config screens; commands and content registries accepted without effect), constructor and argument hooks, mod storage for config files, library mods shared between mods, game libraries bridged, a larger Java class library (checked against OpenJDK 21), mod assets through a built-in resource pack.
+- **Beta features** (all eight, each with JVM-checked tests, and a generated feature test mod that the real-game test loads): mixin config plugins; more hook positions (`@At` FIELD, NEW, INVOKE_ASSIGN, `@ModifyVariable` at STORE/LOAD); local capture (`@Local`, `locals = CAPTURE_*`); Kotlin mods (fabric-language-kotlin's adapter); mod objects handed to the game as plain `Object`; reflection and annotations on a mod's own classes (config libraries like AutoConfig, Gson configs, `ServiceLoader`); Fabric client commands (typed in chat); extendable access wideners. See [`docs/RUNTIME.md`](docs/RUNTIME.md) ("Beta features").
+- **Also new in the beta:** pattern-matching switches, lazy streams (Java's order and short-circuiting), game exceptions mod code can catch, game enums in config libraries, helpful `NullPointerException` messages, more Fabric API (custom values, `TriState`, versions, mod origins; gameplay and server events and content registries accepted with no effect, reported as `FABRIC_LIMITED`).
+- **Census** (top 200 client-side Fabric 26.2 mods): **97 mods (44.4% of downloads) are live-capable** with this engine, up from 48 (18.9%) at v0.3. The biggest remaining blockers: Fabric API parts not provided live (50 mods, the only blocker for 29) and dependencies outside the census (43).
+- **Verified in the real game** (o_xer's Eaglercraft 26.2 kit, hook-generated and built in CI, headless Chromium): test jars load live without a rebuild, run inside `Minecraft.tick` and draw on the title screen, switch off and on live; the built-in Mods menu (title and pause screens, mod list, Import Mods); real Modrinth mods running (see the latest `real-results`); mods' own settings screens open live.
+- **Headless smoke run** in the 3-minute API check: the real Modrinth jars against the real build's hook table with a stand-in game: entrypoints, config screens, client commands and every bound hook run, so most runtime bugs show up before a full build.
+- **Not done (required before any user jar ships):** the sandbox / origin split (game in its own origin, accounts in the launcher's, CSP). Until then the built client is a private test build. Mod content (new items, blocks, entities) and data packs still need a catalog build.
 
 ## What's here
 
@@ -39,7 +41,7 @@ test/                    node:test suites; fixture jars compiled with javac from
 Node 22+ and a JDK 21+ (`javac`/`java` for the bytecode tests). `npm install` once.
 
 ```
-npm test                       # 55 tests: parser, scanner, interpreter vs real JVM, class rewriter + hookgen on the JVM, live runtime scenario (55 checks)
+npm test                       # 91 tests: parser, scanner, interpreter vs real JVM, class rewriter + hookgen on the JVM, live runtime scenario
 npm run typecheck
 npm run scan -- ./jars ./out   # verdicts for a folder of jars
 npm run fixtures               # rebuild test jars + JVM reference output (needs a JDK 21)
@@ -52,7 +54,8 @@ The Wasm spike and the census run in GitHub Actions and publish their results to
 |---|---|---|
 | `ci` | — | typecheck + tests on every push |
 | `wasm-spike` | `spike-results` | vanilla toy game → hookgen → TeaVM, runs the live-mod scenario on it (exports and self-installed functions), then in headless Chromium with the page runtime |
-| `real-client` | `real-results` | real 26.2 client from o_xer's kit with generated hooks, our test mods loaded live in headless Chromium (text report + small images only) |
+| `real-client` | `real-results` | real 26.2 client from o_xer's kit with generated hooks, our test mods (and the generated feature test mod) loaded live in headless Chromium with real Modrinth mods (text report + small images only) |
+| `api-check` | `api-results` | 3 minutes, no client build: the real 26.2 API, our UI compiled against it, a preview of the hook list, and the headless smoke run of real mods |
 | `census` | `census-results` | top 200 client-side Fabric 26.2 mods from Modrinth → verdicts, blocker stats, roadmap, hook set cover (reports only, never jars) |
 
 ## Key results so far
