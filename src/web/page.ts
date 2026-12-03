@@ -81,6 +81,16 @@ export interface ModlabUi {
   openImport?: () => void;
   /** Set by the game: opens the settings screen of the mod behind a library key (tests). */
   openConfigScreen?: (key: string) => void;
+  // Client commands (Fabric): the game asks before sending a typed command to the server.
+  hasClientCommands?(): boolean;
+  /** The game made a dispatcher (handle): mods register their client commands into it. */
+  registerClientCommands?(dispatcher: number): void;
+  /** Handle of the FabricClientCommandSource commands run with (0 if none). */
+  commandSource?(): number;
+  /** Set by the game: adds a chat line (a Component handle), red if `error`. */
+  chat?: (component: number, error: boolean) => void;
+  /** Set by the game (tests): types a command as if from the chat screen; true if a mod handled it. */
+  runCommand?: (command: string) => boolean;
 }
 
 type GameFn = (...a: unknown[]) => unknown;
@@ -274,6 +284,29 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           return screen === null || screen === undefined ? 0 : Number(unwrapValue(refs, screen, `L${SCREEN};`));
         } catch (e) {
           log(`${id}: config screen can't be shown (${(e as Error).message})`);
+          return 0;
+        }
+      },
+      hasClientCommands: () => !!m.runtime?.hasClientCommands(),
+      registerClientCommands: (handle) => {
+        const d = peers?.refs.ref("com/mojang/brigadier/CommandDispatcher", handle);
+        if (m.runtime && d) m.runtime.registerClientCommands(d);
+      },
+      commandSource: () => {
+        if (!m.runtime || !peers) return 0;
+        const refs = peers.refs;
+        const src = m.runtime.commandSource((component, error) => {
+          try {
+            m.ui.chat?.(Number(unwrapValue(refs, component, "Lnet/minecraft/network/chat/Component;")), error);
+          } catch (e) {
+            log(`client command chat line dropped (${(e as Error).message})`);
+          }
+        });
+        if (!src) return 0;
+        try {
+          return Number(unwrapValue(refs, src.source, "Ljava/lang/Object;", src.vm));
+        } catch (e) {
+          log(`client commands: no source object (${(e as Error).message})`);
           return 0;
         }
       },

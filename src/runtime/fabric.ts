@@ -47,6 +47,8 @@ export interface FabricServices {
   mods(): FabricModInfo[];
   /** This mod's entrypoints of one key, as objects of its own VM (class instances or static members). */
   ownEntrypoints(key: string): unknown[];
+  /** The client command dispatcher (a game object), once the game made it. */
+  commandDispatcher?(): unknown;
 }
 
 export interface FabricModInfo {
@@ -147,6 +149,14 @@ export class JEntrypointContainer {
   ) {}
 }
 /** A stand-in object whose methods do nothing (networking registries). */
+/**
+ * FabricClientCommandSource: what client commands run with. The game sees it as a plain object (a
+ * peer); mods call its methods here. Chat output goes through the page to the game's chat.
+ */
+export class JClientCommandSource {
+  constructor(readonly chat: (component: unknown, error: boolean) => void) {}
+}
+
 export class JFabricStub {
   constructor(readonly what: string) {}
 }
@@ -162,6 +172,9 @@ const ITEM_TOOLTIP = "net/fabricmc/fabric/api/client/item/v1/ItemTooltipCallback
 const ITEM_STACK = "net/minecraft/world/item/ItemStack";
 
 const SCREEN = "net/minecraft/client/gui/screens/Screen";
+export const CLIENT_COMMANDS_CB = "net/fabricmc/fabric/api/client/command/v2/ClientCommandRegistrationCallback";
+const CLIENT_COMMANDS = "net/fabricmc/fabric/api/client/command/v2/ClientCommands";
+const COMMAND_SOURCE = "net/fabricmc/fabric/api/client/command/v2/FabricClientCommandSource";
 const SCREEN_EVENTS = "net/fabricmc/fabric/api/client/screen/v1/ScreenEvents";
 const SCREENS = "net/fabricmc/fabric/api/client/screen/v1/Screens";
 const LEVEL = "net/minecraft/client/multiplayer/ClientLevel";
@@ -186,6 +199,8 @@ export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
   [`${CLIENT_TICK}.START_CLIENT_TICK`]: { sam: "onStartTick", desc: MC_ARG, hook: { owner: MC, method: "tick()V", at: "HEAD" } },
   [`${CLIENT_TICK}.END_CLIENT_TICK`]: { sam: "onEndTick", desc: MC_ARG, hook: { owner: MC, method: "tick()V", at: "TAIL" } },
   [`${CLIENT_LIFE}.CLIENT_STARTED`]: { sam: "onClientStarted", desc: MC_ARG, fireOnRegister: true },
+  // Fired by the runtime when the game makes its client-command dispatcher (first command typed).
+  [`${CLIENT_COMMANDS_CB}.EVENT`]: { sam: "register", desc: "(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/CommandBuildContext;)V" },
   [`${CLIENT_LIFE}.CLIENT_STOPPING`]: { sam: "onClientStopping", desc: MC_ARG },
   // getTooltip(stack, context, flag, lines), after ItemStack.getTooltipLines built the list.
   [`${ITEM_TOOLTIP}.EVENT`]: {
@@ -209,12 +224,11 @@ const SILENT_EVENT_OWNERS = [
   // creative tab contents come from the server's registries.
   "net/fabricmc/fabric/api/client/rendering/v1/ClientTooltipComponentCallback",
   "net/fabricmc/fabric/api/creativetab/v1/",
-  // Commands: the integrated server's run in its worker; client commands aren't wired to chat yet.
-  "net/fabricmc/fabric/api/client/command/v2/ClientCommandRegistrationCallback",
+  // Server commands run in the integrated server's worker (client commands are wired to chat).
   "net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback",
 ];
-/** Builders/sources only used inside command callbacks (which never run here). */
-const COMMAND_OWNERS = ["net/fabricmc/fabric/api/client/command/v2/ClientCommands", "net/fabricmc/fabric/api/client/command/v2/FabricClientCommandSource"];
+/** Client command builders and their source (see JClientCommandSource). */
+const COMMAND_OWNERS = [CLIENT_COMMANDS, COMMAND_SOURCE];
 /**
  * Content registries and server-side hooks of library mods: accepted with no effect here (game
  * content comes from the integrated server and the client's own registries). Calls return stand-ins.
@@ -288,10 +302,11 @@ export class JScreenWidgets {
 
 export const isFabricObject = (v: unknown): boolean =>
   v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
-  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate;
+  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource;
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   const L = "net/fabricmc/loader/api/";
+  if (v instanceof JClientCommandSource) return cls === COMMAND_SOURCE || cls === "net/minecraft/commands/SharedSuggestionProvider";
   if (v instanceof JFabricLoader) return cls === `${L}FabricLoader`;
   if (v instanceof JModContainer) return cls === `${L}ModContainer`;
   if (v instanceof JModMetadata) return cls === `${L}metadata/ModMetadata`;
@@ -359,6 +374,13 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     case "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper":
       if (name === "registerKeyMapping" || name === "registerKeyBinding") return args[0];
       break;
+    case CLIENT_COMMANDS:
+      // literal(name) / argument(name, type): brigadier's own builders, made by the game.
+      if (!vm.invokeStaticGame) break;
+      if (name === "literal") return vm.invokeStaticGame("com/mojang/brigadier/builder/LiteralArgumentBuilder", "literal", "(Ljava/lang/String;)Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;", args);
+      if (name === "argument") return vm.invokeStaticGame("com/mojang/brigadier/builder/RequiredArgumentBuilder", "argument", "(Ljava/lang/String;Lcom/mojang/brigadier/arguments/ArgumentType;)Lcom/mojang/brigadier/builder/RequiredArgumentBuilder;", args);
+      if (name === "getActiveDispatcher") return services(vm).commandDispatcher?.() ?? null;
+      break;
     case "net/fabricmc/loader/api/metadata/version/VersionPredicate":
       if (name === "parse") return new JVersionPredicate(String(args[0]));
       break;
@@ -409,6 +431,50 @@ function stubResult(name: string, desc: string, vm: VM): unknown {
 }
 
 export function fabricInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof JClientCommandSource) {
+    const s = services(vm);
+    const mc = () => s.minecraft();
+    const mcField = (field: string, type: string) => {
+      const m = mc();
+      return m && vm.getGameField ? vm.getGameField("net/minecraft/client/Minecraft", field, type, m) : null;
+    };
+    switch (name) {
+      case "sendFeedback":
+        self.chat(args[0], false);
+        return undefined;
+      case "sendError":
+        self.chat(args[0], true);
+        return undefined;
+      case "getClient":
+        return mc();
+      case "getPlayer":
+      case "getEntity":
+        return mcField("player", "Lnet/minecraft/client/player/LocalPlayer;");
+      case "getWorld":
+        return mcField("level", "Lnet/minecraft/client/multiplayer/ClientLevel;");
+      case "getMeta":
+        return null;
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return args[0] === self ? 1 : 0;
+      case "toString":
+        return "FabricClientCommandSource";
+      case "getOnlinePlayerNames":
+      case "getAllTeams":
+      case "getCustomTabSugggestions":
+      case "getSelectedEntities":
+        return vm.newList([]);
+      case "hasPermission":
+        return 1;
+    }
+    if (name === "getPosition" || name === "getRotation") {
+      const p = mcField("player", "Lnet/minecraft/client/player/LocalPlayer;");
+      if (!p || !vm.invokeVirtual) return null;
+      return name === "getPosition" ? vm.invokeVirtual("net/minecraft/world/entity/Entity", "position", "()Lnet/minecraft/world/phys/Vec3;", p, []) : vm.invokeVirtual("net/minecraft/world/entity/Entity", "getRotationVector", "()Lnet/minecraft/world/phys/Vec2;", p, []);
+    }
+    throw new HostError("UNSUPPORTED", `FabricClientCommandSource.${name} is not available live`);
+  }
   if (self instanceof JFabricEvent) {
     if (name === "register") {
       const fn = args[args.length - 1];

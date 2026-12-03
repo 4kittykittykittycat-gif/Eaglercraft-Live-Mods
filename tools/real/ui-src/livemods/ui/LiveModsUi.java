@@ -74,6 +74,7 @@ public final class LiveModsUi {
     Minecraft mc = Minecraft.getInstance();
     Js.registerOpen(() -> mc.execute(() -> open(lastMenu)));
     ModResources.register();
+    ClientCommands.init();
     Js.registerState(() -> state(mc));
     Js.registerOpenImport(() -> mc.execute(() -> mc.gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu)))));
     Js.registerOpenConfig(key -> mc.execute(() -> {

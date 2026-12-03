@@ -30,7 +30,7 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   net.minecraft.world.item.ItemStack 'net.minecraft.world.item.Item$TooltipContext' net.minecraft.world.item.TooltipFlag net.minecraft.client.KeyMapping net.minecraft.locale.Language \
   net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.client.gui.screens.ChatScreen net.minecraft.client.gui.components.ChatComponent \
   net.minecraft.client.player.LocalPlayer net.minecraft.client.gui.components.CommandSuggestions net.minecraft.commands.SharedSuggestionProvider \
-  net.minecraft.client.multiplayer.ClientSuggestionProvider net.minecraft.commands.CommandBuildContext; do
+  net.minecraft.client.multiplayer.ClientSuggestionProvider net.minecraft.commands.CommandBuildContext net.minecraft.client.multiplayer.chat.ChatListener net.minecraft.client.gui.Hud; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
 # Game libraries used by client commands (brigadier): signatures only, after the libraries are fetched below.
@@ -41,6 +41,11 @@ javap_libs() {
     echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$(ls work/libs/*.jar | tr '\n' ':')" "$c" >> "$out/javap.txt" 2>&1
   done
 }
+# Local variable tables in the game's classes (mods' @Local / locals capture resolve against them).
+for c in net.minecraft.client.MouseHandler net.minecraft.client.gui.Gui net.minecraft.client.KeyboardHandler; do
+  echo "--- LVT $c: $(javap -l -p -cp "$jar" "$c" 2>/dev/null | grep -c LocalVariableTable) LocalVariableTable(s), $(javap -v -p -cp "$jar" "$c" 2>/dev/null | grep -c StackMapTable) StackMapTable(s)" >> "$out/javap.txt"
+done
+javap -l -p -c -cp "$jar" net.minecraft.client.MouseHandler 2>/dev/null | awk '/onScroll\(/,/^$/' | grep -A40 "LocalVariableTable" | head -30 >> "$out/javap.txt"
 wc -l "$out/javap.txt"
 
 echo "== compile tools/real/ui-src against the official jar (with the hook list's widening applied)" | tee "$out/ui-compile.txt"

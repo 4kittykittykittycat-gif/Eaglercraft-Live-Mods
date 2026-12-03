@@ -76,6 +76,33 @@ final class Js {
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openConfigScreen = f;")
   static native void registerOpenConfig(KeyAction f);
 
+  // Client commands (ClientCommands.java): the page's runtime holds the mods' registrations.
+  @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return !!(u && u.hasClientCommands && u.hasClientCommands());")
+  static native boolean hasClientCommands();
+
+  @JSBody(params = {"h"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; if (u && u.registerClientCommands) u.registerClientCommands(h);")
+  static native void registerClientCommands(int dispatcherHandle);
+
+  @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return u && u.commandSource ? (u.commandSource() | 0) : 0;")
+  static native int commandSource();
+
+  @JSFunctor
+  interface ChatLine extends JSObject {
+    void add(int componentHandle, boolean error);
+  }
+
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).chat = f;")
+  static native void registerChat(ChatLine f);
+
+  @JSFunctor
+  interface CommandRun extends JSObject {
+    boolean run(String command);
+  }
+
+  /** Tests: type a command as if from the chat screen. */
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).runCommand = f;")
+  static native void registerRunCommand(CommandRun f);
+
   /** Lets the page ask for a resource reload after mods with assets change. */
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).reloadResources = f;")
   static native void registerReload(Action f);

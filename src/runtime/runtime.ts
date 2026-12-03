@@ -21,7 +21,7 @@ import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../ja
 import { readMixin, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JList, JOperation, CI, CIR } from "./classlib.ts";
-import { callListener, eventsForHook, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
+import { callListener, eventsForHook, CLIENT_COMMANDS_CB, JClientCommandSource, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
 import { Vfs } from "./vfs.ts";
 
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
@@ -184,6 +184,7 @@ export class ModRuntime {
       isModLoaded: (id) => this.opts.providedMods.has(id) || this.mods.some((m) => m.id === id && m.status === "active"),
       listenersChanged: () => this.refreshActive(),
       minecraft: () => this.opts.minecraft?.() ?? null,
+      commandDispatcher: () => this.commandDispatcher,
       keyDown: (k) => this.opts.keyDown?.(k) ?? false,
       call: (modId, run) => {
         const m = this.mods.find((x) => x.id === modId) ?? mod;
@@ -565,6 +566,41 @@ export class ModRuntime {
       mod.totalMs += dt;
       mod.frameMs += dt;
     }
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // Client commands (Fabric's ClientCommandRegistrationCallback)
+
+  private commandDispatcher: HostRef | null = null;
+  private commandSourceObj: { source: JClientCommandSource; vm: Interp } | null = null;
+
+  /** Whether an active mod registered client commands (the game then asks before sending a command). */
+  hasClientCommands(): boolean {
+    const e = this.fabricEvents.get(`${CLIENT_COMMANDS_CB}.EVENT`);
+    return !!e?.listeners.some((l) => this.mods.some((m) => m.id === l.modId && m.status === "active"));
+  }
+
+  /** The game made its client command dispatcher: each mod registers its commands into it. */
+  registerClientCommands(dispatcher: HostRef): void {
+    this.commandDispatcher = dispatcher;
+    const key = `${CLIENT_COMMANDS_CB}.EVENT`;
+    const e = this.fabricEvents.get(key);
+    if (!e?.builtin) return;
+    for (const l of e.listeners) {
+      const m = this.mods.find((x) => x.id === l.modId);
+      if (!m || m.status !== "active") continue;
+      // registryAccess (CommandBuildContext): not available on the client here; item/block arguments need it.
+      this.guardMod(m, "client commands", () => callListener(l.vm, l.fn, e.builtin!, [dispatcher, null]));
+    }
+  }
+
+  /** What client commands run with (FabricClientCommandSource), and an interpreter to hand it to the game. */
+  commandSource(chat: (component: unknown, error: boolean) => void): { source: JClientCommandSource; vm: Interp } | null {
+    if (this.commandSourceObj) return this.commandSourceObj;
+    const e = this.fabricEvents.get(`${CLIENT_COMMANDS_CB}.EVENT`);
+    const vm = e?.listeners.find((l) => this.mods.some((m) => m.id === l.modId && m.status === "active"))?.vm as Interp | undefined;
+    if (!vm) return null;
+    return (this.commandSourceObj = { source: new JClientCommandSource(chat), vm });
   }
 
   /** Whether an active mod has its own settings screen (a Mod Menu "modmenu" entrypoint). */

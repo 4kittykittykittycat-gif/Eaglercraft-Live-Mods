@@ -120,6 +120,10 @@ export interface VM {
   classInfo?(cls: string): { superName: string | null; interfaces: string[]; isInterface: boolean; isEnum: boolean; values: unknown[] | null } | null;
   /** Virtual mod storage (config folder etc.; see vfs.ts), shared by the mods of one runtime. */
   vfs?: import("./vfs.ts").Vfs;
+  /** A game field (through the bridge). */
+  getGameField?(owner: string, name: string, desc: string, self: unknown): unknown;
+  /** A static game method (through the bridge). */
+  invokeStaticGame?(owner: string, name: string, desc: string, args: unknown[]): unknown;
   /** Fabric API / Loader services for this mod (see fabric.ts); absent outside a ModRuntime. */
   fabric?: import("./fabric.ts").FabricServices;
 }

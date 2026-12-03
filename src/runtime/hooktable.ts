@@ -64,7 +64,8 @@ export interface HookTable {
    */
   /** Java library methods callable on game-owned objects (e.g. a game List<Component>): owner -> name+desc. */
   jdk?: Record<string, string[]>;
-  javaHooks?: { owner: string; method: string; at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[];
+  /** cancel (HEAD, void methods): the call returns boolean; true skips the method. */
+  javaHooks?: { owner: string; method: string; at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean; cancel?: boolean }[];
   /** Build-time only: members made public (no bridge), for Java compiled into the client. */
   widen?: Record<string, string[]>;
   /**

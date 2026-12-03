@@ -336,6 +336,16 @@ export class Interp implements lib.VM {
   /** Set by the runtime: whether the client has this game/library class (Class.forName). */
   gameClass: ((name: string) => boolean) | null = null;
 
+  /** A game field read from runtime code (Fabric's command source: Minecraft.player...). */
+  getGameField(owner: string, name: string, desc: string, self: unknown): unknown {
+    return this.fromHost(desc, this.bridge.getField(owner, name, desc, self instanceof HostRef ? self : null));
+  }
+
+  /** A static game method from runtime code (Fabric's ClientCommands.literal -> brigadier). */
+  invokeStaticGame(owner: string, name: string, desc: string, args: unknown[]): unknown {
+    return this.bridgeInvoke(owner, name, desc, null, args);
+  }
+
   /** A mod-defined class (not a mixin), for reflection; null for game, library and Java classes. */
   modClass(name: string): RClass | null {
     const rc = this.classes.get(name);

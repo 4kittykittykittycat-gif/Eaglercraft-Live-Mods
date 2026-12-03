@@ -36,7 +36,7 @@ export interface GenMethod {
   hooks: HookDecl[];
   sites: GenSite[];
   /** Calls into Java compiled into the client (javaHooks): always on. */
-  java?: { at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[];
+  java?: { at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean; cancel?: boolean }[];
   /** Constructor TAIL/RETURN hooks: Hooks.t<index>(self, args) is called before each return. */
   ctor?: boolean;
 }
@@ -256,7 +256,18 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       });
       return `    { final JH${n} j = jh${n}; if (j != null) try { ${modify ? "r = " : ""}j.call(${args}); } catch (Throwable t) { JavaHookError.report("${call}", t); } }`;
     };
-    for (const j of java.filter((x) => x.at === "HEAD")) inner.push(javaCall(j.call));
+    for (const j of java.filter((x) => x.at === "HEAD")) {
+      if (!j.cancel) {
+        inner.push(javaCall(j.call));
+        continue;
+      }
+      // Cancellable Java hook: Cls.fn(...) returns true to skip the method (void methods, client classes).
+      if (ret !== "V" || !isClientOnly(m.owner)) throw new Error(`java hook ${j.call}: cancel needs a void method of a client-only class (${m.owner}.${m.name})`);
+      const cls = jtype(`L${j.call.slice(0, j.call.lastIndexOf("."))};`);
+      const fn = j.call.slice(j.call.lastIndexOf(".") + 1);
+      const args = [...(m.isStatic ? [] : ["self"]), ...argNames].join(", ");
+      inner.push(`    try { if (${cls}.${fn}(${args})) return; } catch (Throwable t) { JavaHookError.report("${j.call}", t); }`);
+    }
     for (const h of m.hooks.filter((x) => x.at === "HEAD")) inner.push(`    if (ON[${h.id}] && ${voidNative(h)} != 0) { ${cancelValue} }`);
     if (ret === "V") inner.push(`    ${callVanilla};`);
     else inner.push(`    ${R} r = ${callVanilla};`);
