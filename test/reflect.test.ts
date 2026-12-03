@@ -505,3 +505,42 @@ public class Mod {
   vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "gt/Mod.class")))));
   assert.equal(vm.call("gt/Mod", "run", "()Ljava/lang/String;", undefined, []), 'iae:For input string: "x";rt:net.minecraft.ReportedException: boom');
 });
+
+// Game enums in config libraries: getDeclaringClass().getEnumConstants(), name(), ordinal(), compareTo.
+test("game enum constants: getDeclaringClass().getEnumConstants() and Enum methods on game objects", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "gameenum-"));
+  put(join(dir, "src/net/minecraft/Color.java"), `package net.minecraft; public enum Color { RED, GREEN, BLUE }`);
+  put(
+    join(dir, "src/ge/Entry.java"),
+    `package ge;
+public class Entry<T extends Enum<T>> {
+  public static String run() { return new Entry<>(net.minecraft.Color.GREEN).text; }
+  final String text;
+  Entry(T def) {
+    StringBuilder sb = new StringBuilder();
+    for (T v : def.getDeclaringClass().getEnumConstants()) sb.append(v.name()).append(v.ordinal()).append(',');
+    sb.append(def.compareTo(Enum.valueOf(def.getDeclaringClass(), "RED")) > 0);
+    text = sb.toString();
+  }
+}`,
+  );
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const C = "net/minecraft/Color";
+  const names = ["RED", "GREEN", "BLUE"];
+  const refs = names.map((n, i) => new HostRef(C, i + 1, i + 1));
+  const vm = new Interp({
+    invoke: (owner, name, _desc, self) => {
+      const i = refs.indexOf(self as HostRef);
+      if (owner === "java/lang/Enum" && name === "name") return names[i];
+      if (owner === "java/lang/Enum" && name === "ordinal") return i;
+      throw new HostError("UNSUPPORTED", `${owner}.${name}`);
+    },
+    getField: (owner, name) => (owner === C ? refs[names.indexOf(name)] : no()),
+    setField: no,
+  });
+  vm.gameClass = (n) => n === C;
+  vm.gameEnumConstants = (n) => (n === C ? [...refs] : null);
+  vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "ge/Entry.class")))));
+  assert.equal(vm.call("ge/Entry", "run", "()Ljava/lang/String;", undefined, []), "RED0,GREEN1,BLUE2,true");
+});

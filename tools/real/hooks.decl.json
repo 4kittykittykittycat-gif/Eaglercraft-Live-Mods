@@ -208,6 +208,10 @@
       "toString()Ljava/lang/String;",
       "hashCode()I",
       "equals(Ljava/lang/Object;)Z"
+    ],
+    "java/lang/Enum": [
+      "name()Ljava/lang/String;",
+      "ordinal()I"
     ]
   },
   "peers": [

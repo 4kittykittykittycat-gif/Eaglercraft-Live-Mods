@@ -154,7 +154,11 @@ for (const m of mods) {
   // "owner.member": internal class names never contain ".", descriptors may contain "/".
   for (const ref of [...m.gameMethods, ...m.gameFields]) {
     const dot = ref.indexOf(".");
-    add(ref.slice(0, dot), ref.slice(dot + 1));
+    const owner = ref.slice(0, dot);
+    add(owner, ref.slice(dot + 1));
+    // A constant of a game enum (a field of the class's own type): config libraries list all of them
+    // (getDeclaringClass().getEnumConstants()), so the build bridges every constant, in order.
+    if (ref.endsWith(`:L${owner};`)) add(owner, "<enumconstants>");
   }
   for (const e of m.extendable ?? []) {
     const owner = e.split(" ")[1];

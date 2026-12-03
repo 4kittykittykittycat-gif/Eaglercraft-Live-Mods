@@ -289,12 +289,24 @@ export class ModRuntime {
     mod.vm.fabric = this.fabricServices(mod);
     mod.vm.vfs = this.vfs;
     mod.vm.gameClass = (n) => base.classes.has(n) || !!base.peers?.has(n) || this.shared.has(n);
+    mod.vm.bridgeKnows = (key) => {
+      const dot = key.indexOf(".");
+      return !!base.classes.get(key.slice(0, dot))?.has(key.slice(dot + 1));
+    };
     mod.vm.gameEnumConstants = (n) => {
       const own = `:L${n};`;
       const names = [...(base.classes.get(n) ?? [])].filter((k) => k.endsWith(own) && !k.includes("("));
       if (!names.length) return null;
       try {
-        return names.map((k) => this.opts.bridge.getField(n, k.slice(0, -own.length), own.slice(1), null));
+        const values = names.map((k) => this.opts.bridge.getField(n, k.slice(0, -own.length), own.slice(1), null));
+        // In ordinal order (the build lists them in declaration order; sort anyway when it can tell).
+        try {
+          const ords = values.map((v) => Number(this.opts.bridge.invoke("java/lang/Enum", "ordinal", "()I", v as HostRef, [])));
+          if (ords.every((o) => Number.isInteger(o))) return values.map((v, i) => [ords[i], v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+        } catch {
+          // no Enum.ordinal in this build: keep the listed order
+        }
+        return values;
       } catch {
         return null;
       }

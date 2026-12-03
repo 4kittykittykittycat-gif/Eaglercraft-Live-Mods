@@ -802,7 +802,16 @@ function resolveHookDecl(h: HookDecl, cls: (n: string) => RawClass, report: stri
 /** Bridge entries may be bare names: "font" or "drawString" expands to the field and every overload of that name. */
 function expandMembers(c: RawClass, owner: string, members: string[], report: string[], inherited?: (key: string) => string[], lenient = false): string[] {
   const out: string[] = [];
-  for (const key of members) {
+  // Enum constants first, so the table lists them in declaration (ordinal) order.
+  for (const key of [...members].sort((a, b) => Number(b === "<enumconstants>") - Number(a === "<enumconstants>"))) {
+    if (key === "<enumconstants>") {
+      // Every constant of a game enum, in declaration order (Class.getEnumConstants on game enums).
+      if (!(c.access & 0x4000)) continue;
+      const consts = c.fields.filter((f) => f.access & 0x4000).map((f) => `${c.memberName(f)}:${c.memberDesc(f)}`);
+      report.push(`bridge ${owner}: ${consts.length} enum constants`);
+      out.push(...consts);
+      continue;
+    }
     if (key.includes("(") || key.includes(":")) {
       out.push(key);
       continue;

@@ -342,6 +342,11 @@ export class Interp implements lib.VM {
 
   /** Set by the runtime: whether the client has this game/library class (Class.forName). */
   gameClass: ((name: string) => boolean) | null = null;
+  private readonly gameEnums = new Set<string>();
+  noteGameEnum(cls: string): void {
+    this.gameEnums.add(cls);
+  }
+  private static readonly ENUM_SUPERS = new Set(["java/lang/Enum", "java/lang/Comparable", "java/io/Serializable", "java/lang/constant/Constable"]);
   /** Set by ModRuntime: a game enum's constants the build bridges (its static fields of its own type), or null. */
   gameEnumConstants: ((name: string) => unknown[] | null) | null = null;
 
@@ -597,7 +602,14 @@ export class Interp implements lib.VM {
 
   enumValueOf(cls: string, name: string): unknown {
     const rc = this.classes.get(cls);
-    if (!rc) throw new HostError("UNSUPPORTED", `Enum.valueOf on non-mod class ${cls}`);
+    if (!rc) {
+      // A game enum: its bridged constants, by name.
+      const values = this.gameEnumConstants?.(cls);
+      if (!values) throw new HostError("UNSUPPORTED", `Enum.valueOf on non-mod class ${cls}`);
+      this.noteGameEnum(cls);
+      for (const v of values) if (v instanceof HostRef && this.gameEnumMethod("java/lang/Enum", "name", "()Ljava/lang/String;", v, []) === name) return v;
+      this.throwJava("java/lang/IllegalArgumentException", `No enum constant ${dotted(cls)}.${name}`);
+    }
     this.ensureInit(rc);
     const values = rc.statics.get("$VALUES");
     if (values instanceof JArray) {
@@ -697,6 +709,7 @@ export class Interp implements lib.VM {
     }
     if (v instanceof HostRef) {
       if (v.cls === cls) return true;
+      if (this.gameEnums.has(v.cls) && Interp.ENUM_SUPERS.has(cls)) return true;
       for (const mv of this.mixins.values()) {
         if (!mv.targets.includes(v.cls)) continue;
         if (mv.name === cls || mv.interfaces.includes(cls)) return true;
@@ -718,6 +731,7 @@ export class Interp implements lib.VM {
     if (tc === "java/lang/Object") return true;
     const rc = this.classes.get(fc);
     if (rc) return this.classAssignable(rc, tc);
+    if (this.gameEnums.has(fc) && Interp.ENUM_SUPERS.has(tc)) return true;
     return lib.builtinSubclassOf(fc, tc);
   }
 
@@ -869,6 +883,8 @@ export class Interp implements lib.VM {
     if (self instanceof HostRef) {
       const added = this.findAddedMethod(self.cls, name + desc);
       if (added) return this.execute(added.rc, added.m, this.makeLocals(added.m, self, args));
+      const e = this.gameEnumMethod(owner, name, desc, self, args);
+      if (e !== NO) return e;
       return this.bridgeInvoke(owner, name, desc, self, args);
     }
     if (self instanceof JObject && !isJdk(owner)) {
@@ -883,6 +899,35 @@ export class Interp implements lib.VM {
     }
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
+
+  /**
+   * java.lang.Enum's methods on a game enum constant (ChatFormatting.RED.name(), getDeclaringClass()...),
+   * whatever class the call names: name/ordinal through the build's jdk bridge, the rest here.
+   */
+  private gameEnumMethod(owner: string, name: string, desc: string, self: HostRef, args: unknown[]): unknown {
+    const enumKey = name + desc;
+    if (enumKey === "getDeclaringClass()Ljava/lang/Class;") return new JClassRef(self.cls);
+    if (enumKey !== "name()Ljava/lang/String;" && enumKey !== "ordinal()I" && enumKey !== "compareTo(Ljava/lang/Enum;)I" && enumKey !== "compareTo(Ljava/lang/Object;)I") return NO;
+    if (owner !== "java/lang/Enum" && this.bridgeHas(owner, enumKey)) return NO; // the game class's own method
+    const ord = (v: unknown) => this.fromHost("I", this.bridge.invoke("java/lang/Enum", "ordinal", "()I", v as HostRef, [], this)) as number;
+    try {
+      if (name === "compareTo") return ord(self) - ord(args[0]);
+      return this.fromHost(desc.slice(2), this.bridge.invoke("java/lang/Enum", name, desc, self, [], this));
+    } catch (e) {
+      if (e instanceof HostError && e.code === "UNSUPPORTED") return NO;
+      throw e;
+    }
+  }
+
+  private bridgeHas(owner: string, key: string): boolean {
+    try {
+      return !!this.gameClass?.(owner) && this.bridgeKnows?.(`${owner}.${key}`) === true;
+    } catch {
+      return false;
+    }
+  }
+  /** Set by ModRuntime: whether the build bridges "owner.name(desc)". */
+  bridgeKnows: ((key: string) => boolean) | null = null;
 
   /** First game class above a mod class (MyScreen -> Screen), or null if `owner` isn't a mod class reaching one. */
   private gameOwner(owner: string): string | null {

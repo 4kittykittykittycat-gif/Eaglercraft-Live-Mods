@@ -286,3 +286,19 @@ test("hookgen never bridges the safety deny-list (links/files without a prompt, 
   assert.ok(!denied("net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;"));
   assert.ok(!denied("net/minecraft/network/chat/ClickEvent$OpenUrl.<init>(Ljava/net/URI;)V"), "chat links ask the player first");
 });
+
+test("hookgen: <enumconstants> bridges every constant of a game enum, in declaration order", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-enum-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "src/g/Color.java"), "package g; public enum Color { RED, GREEN, BLUE; public static final Color DEFAULT = GREEN; }");
+  put(join(dir, "src/g/Game.java"), "package g; public class Game { public void tick() {} }");
+  run("javac", ["--release", "21", "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
+  const classes = new Map(files(join(dir, "classes"), ".class").map((f) => [relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f))] as const));
+  const d: HookTable = { ...decl, hooks: [{ id: 0, owner: "g/Game", method: "tick", at: "HEAD" }], classes: { "g/Color": ["BLUE:Lg/Color;", "<enumconstants>"], "g/Game": ["<enumconstants>"] } };
+  const r = generateHooks(classes, d, { backend: "jvm", lenient: true });
+  assert.deepEqual(r.table.classes["g/Color"], ["RED:Lg/Color;", "GREEN:Lg/Color;", "BLUE:Lg/Color;"], "constants only (not DEFAULT), ordinal order");
+  assert.deepEqual(r.table.classes["g/Game"], [], "not an enum: nothing added");
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
+  run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
+});

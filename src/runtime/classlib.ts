@@ -121,6 +121,8 @@ export interface VM {
   isInstance?(v: unknown, cls: string): boolean;
   /** A mod class's shape, or null for classes that aren't the mod's own. */
   gameEnumConstants?: ((cls: string) => unknown[] | null) | null;
+  /** A game class known to be an enum (its constants were listed): it is an Enum, Comparable, Serializable. */
+  noteGameEnum?(cls: string): void;
   classInfo?(cls: string): { superName: string | null; interfaces: string[]; isInterface: boolean; isEnum: boolean; values: unknown[] | null } | null;
   /** Virtual mod storage (config folder etc.; see vfs.ts), shared by the mods of one runtime. */
   vfs?: import("./vfs.ts").Vfs;
@@ -1859,7 +1861,10 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
       const i = info();
       if (!i) {
         const g = vm.gameEnumConstants?.(c.name);
-        if (g) return new JArray(`[L${c.name};`, g);
+        if (g) {
+          vm.noteGameEnum?.(c.name);
+          return new JArray(`[L${c.name};`, g);
+        }
         vm.log(`getEnumConstants: ${dotted(c.name)} is not a mod enum (null)`);
       }
       const v = i?.values;
