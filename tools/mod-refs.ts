@@ -215,7 +215,8 @@ for (const f of files) {
     fabricApi: sorted(acc.fabric),
     otherLibs: sorted(acc.libs),
     // @ModifyVariable at HEAD changes an argument: an ARG hook on the first parameter of that type.
-    hooks: [...new Set(report.census.map((c) => (c.kind === "modifyVariable" && c.position === "HEAD" && c.argType ? `${c.targetClass} ${c.targetMethod} @ARG ${c.argType}` : `${c.targetClass} ${c.targetMethod} @${c.position}`)))].sort(),
+    // Accessors and invokers reach members through the bridge (gameMethods/gameFields): no hook.
+    hooks: [...new Set(report.census.filter((c) => c.kind !== "accessor" && c.kind !== "invoker").map((c) => (c.kind === "modifyVariable" && c.position.startsWith("HEAD") && c.argType ? `${c.targetClass} ${c.targetMethod} @ARG ${c.argType}` : `${c.targetClass} ${c.targetMethod} @${c.position}`)))].sort(),
     jdkMissing: sorted(acc.jdk).filter((k) => !jdkCovered(k)),
     missing: report.missingSymbols,
     findings: report.findings.filter((f) => f.severity !== "info").map((f) => `${f.severity} ${f.rule}: ${f.message}`),

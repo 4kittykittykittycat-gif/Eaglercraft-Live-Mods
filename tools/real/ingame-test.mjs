@@ -43,6 +43,13 @@ const browser = await chromium.launch({
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const page = await ctx.newPage();
 page.on("console", (m) => lines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
+// The integrated server runs in a worker: its console and errors are where a stuck world load shows.
+const workerLines = [];
+page.on("worker", (w) => {
+  workerLines.push(`[${secs()}s] worker started: ${w.url().slice(0, 120)}`);
+  w.on("console", (m) => workerLines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
+  w.on("close", () => workerLines.push(`[${secs()}s] worker closed`));
+});
 page.on("pageerror", (e) => lines.push(`[${secs()}s] pageerror: ${e.message}`));
 page.on("crash", () => lines.push(`[${secs()}s] PAGE CRASHED`));
 
@@ -276,6 +283,24 @@ try {
     await page.waitForTimeout(900);
   }
 
+  // Client commands (Fabric v2): the mods register into a dispatcher of their own; a typed command
+  // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
+  const cmd = await page.evaluate(() => {
+    const ui = window.modlab.ui;
+    const names = ui.commandNames ? ui.commandNames() : "";
+    const first = names.split(",").filter(Boolean)[0];
+    let handled = null;
+    try {
+      handled = first && ui.runCommand ? ui.runCommand(first) : null;
+    } catch (e) {
+      handled = `threw ${e.message}`;
+    }
+    return { has: !!(ui.hasClientCommands && ui.hasClientCommands()), names, first, handled, unknown: ui.runCommand ? ui.runCommand("livemods_no_such_command") : null };
+  });
+  writeFileSync(join(outDir, "client-commands.json"), JSON.stringify(cmd, null, 2));
+  console.log(`  client commands: ${JSON.stringify(cmd)}`);
+  if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
+
   const trail = [];
   let st = await state();
   trail.push(st);
@@ -330,7 +355,10 @@ try {
   await thumb("error");
 } finally {
   writeFileSync(join(outDir, "ingame.json"), JSON.stringify({ ok, seconds: secs(), checks, thumbs }, null, 2));
-  writeFileSync(join(outDir, "console.log"), lines.slice(-600).join("\n") + "\n");
+  // Tick counters from our test mod would drown everything else: keep the rest in full (capped).
+  const quiet = lines.filter((l) => !l.includes("client ticks:"));
+  writeFileSync(join(outDir, "console.log"), quiet.slice(-1500).join("\n") + "\n");
+  writeFileSync(join(outDir, "worker.log"), workerLines.slice(-1500).join("\n") + "\n");
   await browser.close();
   server.close();
 }

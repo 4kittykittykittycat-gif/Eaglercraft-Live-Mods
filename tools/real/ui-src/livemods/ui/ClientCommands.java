@@ -30,13 +30,20 @@ public final class ClientCommands {
     return run(command);
   }
 
-  static boolean run(String command) {
-    init();
-    if (!Js.hasClientCommands()) return false;
+  /** The mods' dispatcher, made (and filled by their registration callbacks) on first use; null if no mod has client commands. */
+  private static CommandDispatcher<Object> dispatcher() {
+    if (!Js.hasClientCommands()) return null;
     if (dispatcher == null) {
       dispatcher = new CommandDispatcher<>();
       Js.registerClientCommands(modlab.gen.H.of(dispatcher));
     }
+    return dispatcher;
+  }
+
+  static boolean run(String command) {
+    init();
+    CommandDispatcher<Object> dispatcher = dispatcher();
+    if (dispatcher == null) return false;
     int space = command.indexOf(' ');
     String root = space < 0 ? command : command.substring(0, space);
     if (dispatcher.getRoot().getChild(root) == null) return false;
@@ -66,5 +73,12 @@ public final class ClientCommands {
       if (c instanceof Component component) chat(component, error);
     });
     Js.registerRunCommand(command -> run(command.startsWith("/") ? command.substring(1) : command));
+    Js.registerCommandNames(() -> {
+      CommandDispatcher<Object> d = dispatcher();
+      if (d == null) return "";
+      StringBuilder sb = new StringBuilder();
+      for (com.mojang.brigadier.tree.CommandNode<Object> n : d.getRoot().getChildren()) sb.append(sb.length() == 0 ? "" : ",").append(n.getName());
+      return sb.toString();
+    });
   }
 }

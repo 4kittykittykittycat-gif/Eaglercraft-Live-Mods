@@ -103,6 +103,10 @@ final class Js {
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).runCommand = f;")
   static native void registerRunCommand(CommandRun f);
 
+  /** Tests: the client commands mods registered (comma-separated root names). */
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).commandNames = f;")
+  static native void registerCommandNames(Text f);
+
   /** Lets the page ask for a resource reload after mods with assets change. */
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).reloadResources = f;")
   static native void registerReload(Action f);

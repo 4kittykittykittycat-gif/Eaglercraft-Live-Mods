@@ -91,6 +91,8 @@ export interface ModlabUi {
   chat?: (component: number, error: boolean) => void;
   /** Set by the game (tests): types a command as if from the chat screen; true if a mod handled it. */
   runCommand?: (command: string) => boolean;
+  /** Set by the game (tests): the mods' client command names, comma-separated. */
+  commandNames?: () => string;
 }
 
 type GameFn = (...a: unknown[]) => unknown;

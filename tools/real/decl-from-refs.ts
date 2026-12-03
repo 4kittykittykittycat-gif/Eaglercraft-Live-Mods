@@ -46,7 +46,8 @@ const peers = new Set<string>(base.peers ?? []);
 // Only client-side types (screens, widgets, HUD, renderers, input) and a few shared interfaces the
 // client uses: mod items, blocks, entities and network buffers need the server's registries anyway.
 const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent"]);
-const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || SHARED_PEER_OK.has(t));
+// Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
+const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t));
 
 for (const m of mods) {
   for (const h of m.hooks) {
