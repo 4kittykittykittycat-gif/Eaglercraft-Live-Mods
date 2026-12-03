@@ -1,0 +1,286 @@
+/**
+ * Threads, locks and class loaders, the single-threaded way (like the executors in jutil.ts):
+ *
+ *   Thread.currentThread()      the game thread (name "Render thread"); harmless queries answer
+ *   new Thread(task).start()    runs the task right away, on the game thread, within the mod's budget
+ *   ReentrantLock / ReadWriteLock  always free (one thread): lock/unlock do nothing
+ *   ClassLoader                 getResourceAsStream reads the mod's own jar resources (read only,
+ *                               preloaded at load: JSON, properties, text); loadClass = Class.forName
+ *                               without initialization. Nothing reaches the device or the game.
+ */
+import { HostError, JArray, JClassRef, JObject } from "./values.ts";
+import { JIterator, type VM } from "./classlib.ts";
+import { JInStream } from "./vfs.ts";
+
+export const NOT_THREAD = Symbol("not thread");
+
+export class JThread {
+  started = false;
+  constructor(
+    public name: string,
+    readonly task: unknown,
+    readonly current = false,
+  ) {}
+}
+export class JLock {
+  holds = 0;
+  /** ReadWriteLock: its two locks (the same objects every time, as in Java). */
+  read: JLock | null = null;
+  write: JLock | null = null;
+  constructor(readonly kind: "lock" | "rw" | "condition") {}
+}
+export class JClassLoader {}
+
+const GAME_THREAD = new JThread("Render thread", null, true);
+const LOADER = new JClassLoader();
+
+export const isThreadObject = (v: unknown): boolean => v instanceof JThread || v instanceof JLock || v instanceof JClassLoader;
+
+export function threadInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JThread) return cls === "java/lang/Thread" || cls === "java/lang/Runnable";
+  if (v instanceof JLock)
+    return v.kind === "rw" ? cls === "java/util/concurrent/locks/ReentrantReadWriteLock" || cls === "java/util/concurrent/locks/ReadWriteLock" : v.kind === "condition" ? cls === "java/util/concurrent/locks/Condition" : cls === "java/util/concurrent/locks/ReentrantLock" || cls === "java/util/concurrent/locks/Lock";
+  if (v instanceof JClassLoader) return cls === "java/lang/ClassLoader";
+  return undefined;
+}
+
+/** Resources and class lookups a mod's class loader needs from the interpreter. */
+interface LoaderVM extends VM {
+  resource?(name: string): Uint8Array | null;
+  forNameNoInit?(name: string): unknown;
+}
+
+function runTask(t: JThread, vm: VM): void {
+  if (t.started) vm.throwJava("java/lang/IllegalThreadStateException", null);
+  t.started = true;
+  if (t.task !== null && t.task !== undefined) vm.callVirtual(t.task, "run", "()V", []);
+}
+
+export function threadConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  switch (`${owner}${desc}`) {
+    case "java/lang/Thread()V":
+      return new JThread("Thread-0", null);
+    case "java/lang/Thread(Ljava/lang/Runnable;)V":
+      return new JThread("Thread-0", args[0]);
+    case "java/lang/Thread(Ljava/lang/Runnable;Ljava/lang/String;)V":
+      return new JThread(vm.str(args[1]), args[0]);
+    case "java/lang/Thread(Ljava/lang/String;)V":
+      return new JThread(vm.str(args[0]), null);
+    case "java/lang/Thread(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;)V":
+      return new JThread(vm.str(args[2]), args[1]);
+    case "java/util/concurrent/locks/ReentrantLock()V":
+    case "java/util/concurrent/locks/ReentrantLock(Z)V":
+      return new JLock("lock");
+    case "java/util/concurrent/locks/ReentrantReadWriteLock()V":
+    case "java/util/concurrent/locks/ReentrantReadWriteLock(Z)V":
+      return new JLock("rw");
+  }
+  return NOT_THREAD;
+}
+
+export function threadInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner !== "java/lang/Thread") return NOT_THREAD;
+  switch (name) {
+    case "currentThread":
+      return GAME_THREAD;
+    case "sleep":
+    case "onSpinWait":
+    case "yield":
+      return undefined; // one thread: nothing to wait for (and the game must not stall)
+    case "interrupted":
+      return 0;
+    case "holdsLock":
+      return 1;
+    case "dumpStack":
+      return undefined;
+  }
+  void desc;
+  void args;
+  void vm;
+  return NOT_THREAD;
+}
+
+export function threadInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof JThread) {
+    switch (name) {
+      case "start":
+        if (self.current) vm.throwJava("java/lang/IllegalThreadStateException", null);
+        runTask(self, vm);
+        return undefined;
+      case "run":
+        if (self.task) vm.callVirtual(self.task, "run", "()V", []);
+        return undefined;
+      case "getName":
+        return self.name;
+      case "setName":
+        if (!self.current) self.name = vm.str(args[0]);
+        return undefined;
+      case "getId":
+      case "threadId":
+        return self.current ? 1n : 2n;
+      case "isAlive":
+        return self.current ? 1 : 0;
+      case "isDaemon":
+      case "isInterrupted":
+      case "isVirtual":
+        return 0;
+      case "setDaemon":
+      case "setPriority":
+      case "interrupt":
+      case "setUncaughtExceptionHandler":
+      case "setContextClassLoader":
+      case "join":
+        return undefined;
+      case "getPriority":
+        return 5;
+      case "getContextClassLoader":
+        return LOADER;
+      case "getStackTrace":
+        return new JArray("[Ljava/lang/StackTraceElement;", []);
+      case "getThreadGroup":
+        return null;
+      case "toString":
+        return `Thread[#${self.current ? 1 : 2},${self.name},5,main]`;
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return args[0] === self ? 1 : 0;
+    }
+    return NOT_THREAD;
+  }
+  if (self instanceof JLock) {
+    switch (name) {
+      case "lock":
+      case "lockInterruptibly":
+        self.holds++;
+        return undefined;
+      case "unlock":
+        if (self.holds === 0) vm.throwJava("java/lang/IllegalMonitorStateException", null);
+        self.holds--;
+        return undefined;
+      case "tryLock":
+        self.holds++;
+        return 1;
+      case "isLocked":
+      case "isHeldByCurrentThread":
+        return self.holds > 0 ? 1 : 0;
+      case "isWriteLocked":
+      case "isWriteLockedByCurrentThread":
+        return (self.write?.holds ?? 0) > 0 ? 1 : 0;
+      case "getHoldCount":
+        return self.holds;
+      case "getReadLockCount":
+        return self.read?.holds ?? 0;
+      case "readLock":
+        return (self.read ??= new JLock("lock"));
+      case "writeLock":
+        return (self.write ??= new JLock("lock"));
+      case "newCondition":
+        return new JLock("condition");
+      case "await":
+      case "awaitUninterruptibly":
+        return desc.endsWith(")Z") ? 1 : desc.endsWith(")J") ? 0n : undefined; // nothing else can signal: return at once
+      case "signal":
+      case "signalAll":
+        return undefined;
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return args[0] === self ? 1 : 0;
+      case "toString":
+        return "java.util.concurrent.locks.ReentrantLock";
+    }
+    return NOT_THREAD;
+  }
+  if (self instanceof JClassLoader) {
+    const lvm = vm as LoaderVM;
+    switch (name) {
+      case "getResourceAsStream": {
+        const bytes = lvm.resource?.(vm.str(args[0]).replace(/^\//, "")) ?? null;
+        return bytes ? new JInStream(bytes) : null;
+      }
+      case "getResource":
+        return null; // URLs aren't supported; getResourceAsStream is
+      case "getResources":
+        return emptyEnumeration();
+      case "loadClass": {
+        if (!lvm.forNameNoInit) throw new HostError("UNSUPPORTED", "ClassLoader.loadClass outside a mod runtime");
+        return lvm.forNameNoInit(vm.str(args[0]));
+      }
+      case "getParent":
+        return null;
+      case "getName":
+        return "app";
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return args[0] === self ? 1 : 0;
+      case "toString":
+        return "ClassLoader[mod]";
+    }
+    return NOT_THREAD;
+  }
+  return NOT_THREAD;
+}
+
+function emptyEnumeration(): unknown {
+  return new JIterator([]); // an Enumeration too (hasMoreElements / nextElement)
+}
+
+/** Class methods the class loader story needs: getClassLoader, getResourceAsStream (relative to the class's package). */
+export function classLoaderMethod(c: JClassRef, name: string, args: unknown[], vm: VM): unknown {
+  switch (name) {
+    case "getClassLoader":
+      return LOADER;
+    case "getResourceAsStream": {
+      const n = vm.str(args[0]);
+      const pkg = c.name.includes("/") ? c.name.slice(0, c.name.lastIndexOf("/") + 1) : "";
+      const path = n.startsWith("/") ? n.slice(1) : pkg + n;
+      const bytes = (vm as LoaderVM).resource?.(path) ?? null;
+      return bytes ? new JInStream(bytes) : null;
+    }
+    case "getResource":
+      return null;
+  }
+  return NOT_THREAD;
+}
+
+/** Whether a mod object's class extends java.lang.Thread. */
+export function extendsThread(self: JObject, vm: VM): boolean {
+  const mc = (vm as { modClass?(n: string): { superName: string | null } | null }).modClass;
+  let sup = self.cls.superName;
+  for (let i = 0; sup && i < 32; i++) {
+    if (sup === "java/lang/Thread") return true;
+    sup = mc?.(sup)?.superName ?? null;
+  }
+  return false;
+}
+
+/** Thread's own methods on a mod class extending Thread: start() runs its run() at once. */
+export function threadSubclassMethod(self: JObject, name: string, args: unknown[], vm: VM): unknown {
+  switch (name) {
+    case "start":
+      if (self.fields.get("@started")) vm.throwJava("java/lang/IllegalThreadStateException", null);
+      self.fields.set("@started", true);
+      vm.callVirtual(self, "run", "()V", []);
+      return undefined;
+    case "getName":
+      return self.fields.get("@threadName") ?? "Thread-0";
+    case "setName":
+      self.fields.set("@threadName", vm.str(args[0]));
+      return undefined;
+    case "setDaemon":
+    case "setPriority":
+    case "interrupt":
+    case "join":
+    case "setUncaughtExceptionHandler":
+      return undefined;
+    case "isAlive":
+    case "isDaemon":
+    case "isInterrupted":
+      return 0;
+    case "getContextClassLoader":
+      return LOADER;
+  }
+  return NOT_THREAD;
+}

@@ -53,6 +53,9 @@ export interface ModInfo {
   log: string[];
 }
 
+/** Jar resources a mod can read through its class loader (text-like; images and sounds stay out). */
+const RESOURCE_EXT = /\.(json|json5|jsonc|properties|txt|toml|cfg|conf|yml|yaml|lang|mcmeta|csv|xml|snbt|md)$/i;
+
 /** A mixin config plugin's answers (see ModRuntime.mixinPlugin). */
 interface MixinPlugin {
   extra: string[];
@@ -380,10 +383,25 @@ export class ModRuntime {
   /** Load every class (outer + nested jars) into the mod's interpreter and compute bindings. */
   private async load(mod: ModState, root: Jar): Promise<Binding[]> {
     const bindings: Binding[] = [];
+    const resources = new Map<string, Uint8Array>();
+    const resourceBytes = { n: 0 };
+    mod.vm.resource = (name) => resources.get(name) ?? null;
     const visit = async (jar: Jar) => {
       // Class bytes first, parsed when first used (a bundled library's classes mostly never run);
       // a mixin config plugin (mod code) then decides which mixins apply.
       for (const entry of jar.classEntries) mod.vm.addLazyClass(entry.slice(0, -6), await jar.readEntry(entry));
+      // The jar's own text resources (configs, lang, JSON): ClassLoader.getResourceAsStream reads these.
+      for (const r of jar.resources) {
+        if (!RESOURCE_EXT.test(r) || r.startsWith("META-INF/jars/") || resourceBytes.n > 4 << 20) continue;
+        try {
+          const b = await jar.zip.read(r);
+          if (b.length > 512 << 10) continue;
+          resourceBytes.n += b.length;
+          if (!resources.has(r)) resources.set(r, b);
+        } catch {
+          // unreadable entry: as if absent
+        }
+      }
       // META-INF/services: java.util.ServiceLoader providers (multi-loader mods find their platform code this way).
       for (const r of jar.resources) {
         if (!r.startsWith("META-INF/services/") || r.endsWith("/")) continue;

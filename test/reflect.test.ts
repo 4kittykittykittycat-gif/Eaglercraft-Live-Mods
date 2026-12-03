@@ -218,3 +218,66 @@ test("ServiceLoader finds providers from the mods' META-INF/services files", { s
   vm.serviceProviders = (s) => (s === "svc/Platform" ? ["svc/FabricPlatform"] : []);
   assert.equal(vm.call("svc/Main", "run", "()Ljava/lang/String;", undefined, []), "fabric,fabric,fabric,false");
 });
+
+const JDK_SRC: Record<string, string> = {
+  "x/Key.java": `package x; public record Key(String ns, int id) {}`,
+  "x/Holder.java": `package x; public class Holder {}`,
+  "x/Kind.java": `package x; public enum Kind { A, B }`,
+  "x/Main.java": `package x;
+import java.util.*;
+import java.util.concurrent.locks.*;
+public class Main {
+  static final Map<Class<?>, String> REG = new HashMap<>();
+  static int ran;
+  public static String run() throws Exception {
+    StringBuilder sb = new StringBuilder();
+    REG.put(Holder.class, "h");
+    Class<?> c = Class.forName("x.Holder");
+    sb.append(REG.get(c)).append(REG.containsKey(Holder.class)).append(',');
+    Map<Key, Integer> m = new HashMap<>();
+    m.put(new Key("a", 1), 5);
+    sb.append(m.get(new Key("a", 1))).append(m.containsKey(new Key("a", 2))).append(',');
+    Set<Class<?>> seen = new HashSet<>(List.of(String.class));
+    sb.append(seen.contains(String.class)).append(',');
+    Vector<String> v = new Vector<>();
+    v.addElement("p"); v.add("q"); v.insertElementAt("o", 0);
+    sb.append(v.elementAt(1)).append(v.firstElement()).append(v.lastElement()).append(v.size()).append(',');
+    Stack<Integer> st = new Stack<>();
+    st.push(1); st.push(2); st.push(3);
+    sb.append(st.peek()).append(st.pop()).append(st.search(1)).append(st.empty()).append(st).append(',');
+    ReentrantReadWriteLock rw = new ReentrantReadWriteLock(true);
+    rw.writeLock().lock();
+    try { sb.append("locked"); } finally { rw.writeLock().unlock(); }
+    ReentrantLock l = new ReentrantLock();
+    sb.append(l.tryLock()).append(',');
+    l.unlock();
+    Thread t = new Thread(() -> ran++, "worker");
+    t.start();
+    t.join();
+    sb.append(ran).append(t.getName()).append(Thread.currentThread() != null).append(',');
+    Object[] kinds = Kind.values();
+    Enum<?>[] asEnum = (Enum<?>[]) kinds;
+    sb.append(asEnum.length).append(kinds instanceof Enum[]).append(kinds instanceof Comparable[]).append(',');
+    try (var in = Main.class.getResourceAsStream("/x/data.json")) {
+      sb.append(new String(in.readAllBytes()).trim());
+    }
+    sb.append(Main.class.getClassLoader().getResourceAsStream("nope.txt") == null).append(',');
+    sb.append(new ArrayList<>().getClass().getSimpleName());
+    return sb.toString();
+  }
+  public static void main(String[] a) throws Exception { System.out.print(run()); }
+}`,
+};
+
+test("class library extras match the JVM: Class/record map keys, Vector, Stack, locks, threads, resources, array covariance", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkx-"));
+  for (const [p, t] of Object.entries(JDK_SRC)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  put(join(out, "x/data.json"), '{"ok":true}\n');
+  const want = execFileSync("java", ["-cp", out, "x.Main"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  vm.resource = (n) => (n === "x/data.json" ? new TextEncoder().encode('{"ok":true}\n') : null);
+  assert.equal(vm.call("x/Main", "run", "()Ljava/lang/String;", undefined, []), want);
+});

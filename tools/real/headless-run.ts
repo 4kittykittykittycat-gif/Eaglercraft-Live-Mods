@@ -95,7 +95,8 @@ if (rt.hasClientCommands()) {
 
 console.log("\n== mods");
 for (const m of rt.list()) {
-  console.log(`${m.id}: ${m.status} ${m.verdict} strikes=${m.strikes} hooks=${m.hooks.length}${m.reason ? ` — ${m.reason.slice(0, 160)}` : ""}`);
+  const full = m.reason.startsWith("failed to load") || m.status === "disabled";
+  console.log(`${m.id}: ${m.status} ${m.verdict} strikes=${m.strikes} hooks=${m.hooks.length}${m.reason ? ` — ${full ? m.reason : m.reason.slice(0, 160)}` : ""}`);
   for (const e of m.errors.slice(-5)) console.log(`    ${e.code} ${e.where}: ${e.message.slice(0, 400)}`);
   for (const l of m.log.filter((x) => !/^\[/.test(x)).slice(-4)) console.log(`    log: ${l.slice(0, 200)}`);
 }

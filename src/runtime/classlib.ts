@@ -23,6 +23,7 @@ import * as fabric from "./fabric.ts";
 import * as vfs from "./vfs.ts";
 import * as jutil from "./jutil.ts";
 import * as reflect from "./reflect.ts";
+import * as threads from "./threads.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -168,6 +169,9 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/nio/file/DirectoryNotEmptyException": "java/nio/file/FileSystemException",
   "java/lang/InterruptedException": "java/lang/Exception",
   "java/lang/CloneNotSupportedException": "java/lang/Exception",
+  "java/util/EmptyStackException": RE,
+  "java/lang/IllegalThreadStateException": "java/lang/IllegalArgumentException",
+  "java/lang/IllegalMonitorStateException": RE,
   "java/lang/ReflectiveOperationException": "java/lang/Exception",
   "java/lang/ClassNotFoundException": "java/lang/ReflectiveOperationException",
   "java/lang/NoSuchFieldException": "java/lang/ReflectiveOperationException",
@@ -210,9 +214,9 @@ const KIND_TYPES = {
   string: ["java/lang/String", "java/lang/CharSequence", CMP, SERIAL],
   sb: ["java/lang/StringBuilder", "java/lang/AbstractStringBuilder", "java/lang/CharSequence", "java/lang/Appendable"],
   // (LinkedList and ArrayDeque are lists here too: one array-backed kind)
-  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", "java/util/LinkedList", "java/util/Deque", "java/util/Queue", "java/util/ArrayDeque", "java/util/SequencedCollection", ...COLL],
+  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", "java/util/LinkedList", "java/util/Deque", "java/util/Queue", "java/util/ArrayDeque", "java/util/SequencedCollection", "java/util/Vector", "java/util/Stack", ...COLL],
   map: ["java/util/HashMap", "java/util/Map", "java/util/AbstractMap", "java/util/LinkedHashMap", "java/util/TreeMap", "java/util/SortedMap", "java/util/concurrent/ConcurrentHashMap", "java/util/concurrent/ConcurrentMap"],
-  iter: ["java/util/Iterator"],
+  iter: ["java/util/Enumeration", "java/util/Iterator"],
   entry: ["java/util/Map$Entry", "java/util/AbstractMap$SimpleEntry", "java/util/AbstractMap$SimpleImmutableEntry"],
   stream: ["java/io/PrintStream"],
   class: ["java/lang/Class", "java/lang/reflect/Type", "java/lang/reflect/GenericDeclaration", "java/lang/reflect/AnnotatedElement"],
@@ -233,6 +237,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JPrintStream) return KIND_TYPES.stream.includes(cls);
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
   if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
+  if (threads.isThreadObject(v)) return threads.threadInstanceOf(v, cls);
   if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
   if (v instanceof JOperation) return isOperationClass(cls);
   if (v instanceof JArgs) return cls === ARGS;
@@ -491,7 +496,18 @@ export function javaHash(v: unknown, vm: VM): number {
 function mapKey(k: unknown): unknown {
   if (typeof k === "string") return "S" + k;
   if (k instanceof JBox) return `B${k.cls}:${typeof k.v === "bigint" ? k.v.toString() : Object.is(k.v, -0) ? "-0" : String(k.v)}`;
+  // Class objects are equal by name (each Foo.class load may be a new JClassRef); game objects by handle.
+  if (k instanceof JClassRef) return "C" + k.name;
+  if (k instanceof HostRef) return "H" + String(k.handle);
   return k;
+}
+
+/** A key's slot in this map: value equality for mod objects with their own equals (records, ids...). */
+export function mapKeyIn(m: JMap, k: unknown, vm: VM): unknown {
+  const direct = mapKey(k);
+  if (m.m.has(direct) || !(k instanceof JObject) || !k.cls.cf) return direct;
+  for (const [mk, [orig]] of m.m) if (orig instanceof JObject && orig !== k && orig.cls.cf && javaEquals(orig, k, vm)) return mk;
+  return direct;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -788,6 +804,10 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = reflect.modifierStatic(name, args);
     if (r !== reflect.NOT_REFLECT) return r;
   }
+  if (owner === "java/lang/Thread") {
+    const r = threads.threadInvokeStatic(owner, name, desc, args, vm);
+    if (r !== threads.NOT_THREAD) return r;
+  }
   checkBlocked(owner, name);
   if (!STATIC[`${owner}.${name}${desc}`]) {
     const u = jutil.utilInvokeStatic(owner, name, desc, args, vm);
@@ -1075,23 +1095,23 @@ function mapMethod(m: JMap, key: string, a: unknown[], vm: VM): unknown {
   switch (key) {
     case "put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
       mutable(m, vm);
-      const k = mapKey(a[0]);
+      const k = mapKeyIn(m, a[0], vm);
       const old = m.m.get(k);
       if (!old) vm.alloc(32);
       m.m.set(k, [a[0], a[1]]);
       return old ? old[1] : null;
     }
     case "get(Ljava/lang/Object;)Ljava/lang/Object;":
-      return m.m.get(mapKey(a[0]))?.[1] ?? null;
+      return m.m.get(mapKeyIn(m, a[0], vm))?.[1] ?? null;
     case "getOrDefault(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
-      const e = m.m.get(mapKey(a[0]));
+      const e = m.m.get(mapKeyIn(m, a[0], vm));
       return e ? e[1] : a[1];
     }
     case "containsKey(Ljava/lang/Object;)Z":
-      return m.m.has(mapKey(a[0])) ? 1 : 0;
+      return m.m.has(mapKeyIn(m, a[0], vm)) ? 1 : 0;
     case "remove(Ljava/lang/Object;)Ljava/lang/Object;": {
       mutable(m, vm);
-      const k = mapKey(a[0]);
+      const k = mapKeyIn(m, a[0], vm);
       const old = m.m.get(k);
       m.m.delete(k);
       return old ? old[1] : null;
@@ -1105,7 +1125,7 @@ function mapMethod(m: JMap, key: string, a: unknown[], vm: VM): unknown {
       m.m.clear();
       return undefined;
     case "putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
-      const k = mapKey(a[0]);
+      const k = mapKeyIn(m, a[0], vm);
       const old = m.m.get(k);
       if (old && old[1] !== null) return old[1];
       mutable(m, vm);
@@ -1113,7 +1133,7 @@ function mapMethod(m: JMap, key: string, a: unknown[], vm: VM): unknown {
       return null;
     }
     case "computeIfAbsent(Ljava/lang/Object;Ljava/util/function/Function;)Ljava/lang/Object;": {
-      const k = mapKey(a[0]);
+      const k = mapKeyIn(m, a[0], vm);
       const old = m.m.get(k);
       if (old && old[1] !== null) return old[1];
       const v = vm.callLambda(a[1], [a[0]]);
@@ -1185,7 +1205,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     if (r !== jutil.NOT_UTIL) return r;
   }
   if (self instanceof JMap) {
-    const r = jutil.utilMapMethod(self, name, desc, args, vm, mapKey);
+    const r = jutil.utilMapMethod(self, name, desc, args, vm, (k) => mapKeyIn(self, k, vm));
     if (r !== jutil.NOT_UTIL) return r;
   }
   if (fabric.isFabricObject(self)) {
@@ -1196,6 +1216,18 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = reflect.reflectInvoke(self, name, desc, args, vm as reflect.ReflectVM);
     if (r !== reflect.NOT_REFLECT) return r;
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name} (reflection) is not available`, `${owner}.${name}${desc}`);
+  }
+  if (threads.isThreadObject(self)) {
+    const r = threads.threadInvokeVirtual(self, name, desc, args, vm);
+    if (r !== threads.NOT_THREAD) return r;
+  }
+  if (self instanceof JObject && (owner === "java/lang/Thread" || owner === "java/lang/Runnable" || !owner.startsWith("java/")) && threads.extendsThread(self, vm)) {
+    const r = threads.threadSubclassMethod(self, name, args, vm);
+    if (r !== threads.NOT_THREAD) return r;
+  }
+  if (self instanceof JClassRef && (name === "getClassLoader" || name === "getResourceAsStream" || name === "getResource")) {
+    const r = threads.classLoaderMethod(self, name, args, vm);
+    if (r !== threads.NOT_THREAD) return r;
   }
   if (self instanceof JClassRef) {
     // Reflection over the mod's own classes (annotations, fields, methods). Game classes stay blocked below.
@@ -1247,7 +1279,12 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     } else if (key === "size()I") r = self.values.length;
   }
   else if (self instanceof JIterator) {
-    if (key === "remove()V") r = jutil.utilIteratorMethod(self, key, vm);
+    if (key === "hasMoreElements()Z") r = self.i < self.items.length ? 1 : 0;
+    else if (key === "nextElement()Ljava/lang/Object;") {
+      if (self.i >= self.items.length) vm.throwJava("java/util/NoSuchElementException", null);
+      r = self.items[self.i++];
+    } else if (key === "asIterator()Ljava/util/Iterator;") r = self;
+    else if (key === "remove()V") r = jutil.utilIteratorMethod(self, key, vm);
     else if (key === "forEachRemaining(Ljava/util/function/Consumer;)V") {
       while (self.i < self.items.length) jutil.call(vm, args[0], "Consumer", [self.items[self.i++]]);
       r = undefined;
@@ -1295,7 +1332,12 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       if (typeof self === "string") return new JClassRef("java/lang/String");
       if (self instanceof JBox) return new JClassRef(self.cls);
       if (self instanceof HostRef) return new JClassRef(self.cls);
-      break;
+      if (self instanceof JArray) return new JClassRef(self.type);
+      if (self instanceof JLambda) return new JClassRef(self.iface);
+      if (self instanceof JList) return new JClassRef("java/util/ArrayList");
+      if (self instanceof JMap) return new JClassRef(self.tree ? "java/util/TreeMap" : "java/util/HashMap");
+      if (self instanceof JClassRef) return new JClassRef("java/lang/Class");
+      return new JClassRef("java/lang/Object");
   }
   return NO;
 }
@@ -1361,6 +1403,10 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
 
 /** `new BuiltinType(args)`: returns the object, or NO if this constructor isn't provided. */
 export function construct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/lang/Thread" || owner.startsWith("java/util/concurrent/locks/")) {
+    const r = threads.threadConstruct(owner, desc, args, vm);
+    if (r !== threads.NOT_THREAD) return r;
+  }
   checkBlocked(owner, "<init>");
   if (owner.startsWith("java/io/")) {
     const r = vfs.vfsConstruct(owner, desc, args, vm);
@@ -1393,6 +1439,13 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
       sb.s = vm.str(args[0]);
       return sb;
     }
+    case "java/util/Vector()V":
+    case "java/util/Vector(I)V":
+      vm.alloc(32);
+      return new JList();
+    case "java/util/Stack()V":
+      vm.alloc(32);
+      return Object.assign(new JList(), { stack: true });
     case "java/util/ArrayList()V":
     case "java/util/ArrayList(I)V":
       vm.alloc(32);
@@ -1421,8 +1474,17 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
 }
 
 /** super(...) call from a mod class into a built-in superclass constructor. Returns false if not provided. */
+/** Library classes mod classes may extend as if from Object (no state the runtime needs): log4j message factories. */
+const PLAIN_SUPERS = /^org\/apache\/logging\/log4j\/message\/(Abstract|Formatted|Parameterized|Simple|String(Formatter)?)MessageFactory\d*$/;
+
 export function initSuper(owner: string, desc: string, self: JObject, args: unknown[], vm: VM): boolean {
   if (owner === "java/lang/Object" || owner === "java/lang/Record" || owner === "java/lang/Number") return desc === "()V";
+  if (PLAIN_SUPERS.test(owner)) return true;
+  if (owner === "java/lang/Thread") {
+    // A mod class extending Thread: its start() runs run() at once (see threads.ts).
+    self.fields.set("@threadName", typeof args[args.length - 1] === "string" ? args[args.length - 1] : "Thread-0");
+    return true;
+  }
   if (owner === "java/lang/Enum" && desc === "(Ljava/lang/String;I)V") {
     self.fields.set("@name", args[0]);
     self.fields.set("@ordinal", args[1]);

@@ -339,6 +339,14 @@ export class Interp implements lib.VM {
   /** Set by the runtime: ServiceLoader providers (META-INF/services of the loaded mods). */
   serviceProviders: ((service: string) => string[]) | undefined = undefined;
 
+  /** Set by the runtime: a resource of the mod's own jar (ClassLoader.getResourceAsStream), or null. */
+  resource: ((name: string) => Uint8Array | null) | undefined = undefined;
+
+  /** ClassLoader.loadClass: Class.forName without running static initializers. */
+  forNameNoInit(name: string): unknown {
+    return this.forName(name, false);
+  }
+
   /** A game field read from runtime code (Fabric's command source: Minecraft.player...). */
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown {
     return this.fromHost(desc, this.bridge.getField(owner, name, desc, self instanceof HostRef ? self : null));
@@ -659,7 +667,7 @@ export class Interp implements lib.VM {
     if (v instanceof JObject) return this.classAssignable(v.cls, cls);
     if (v instanceof JArray) {
       if (cls === v.type || cls === "java/lang/Cloneable" || cls === "java/io/Serializable") return true;
-      return cls === "[Ljava/lang/Object;" && (v.type.startsWith("[L") || v.type.startsWith("[["));
+      return this.arrayAssignable(v.type, cls);
     }
     if (v instanceof HostRef) {
       if (v.cls === cls) return true;
@@ -671,6 +679,20 @@ export class Interp implements lib.VM {
     }
     if (v instanceof JLambda) return v.iface === cls;
     return lib.builtinInstanceOf(v, cls) ?? false;
+  }
+
+  /** Array types are covariant: Foo[] is an Object[], a mod enum's array an Enum[] (JVMS checkcast). */
+  private arrayAssignable(from: string, to: string): boolean {
+    if (!to.startsWith("[") || !from.startsWith("[")) return false;
+    const f = from.slice(1), t = to.slice(1);
+    if (f === t) return true;
+    if (f.startsWith("[")) return t === "Ljava/lang/Object;" || t === "Ljava/lang/Cloneable;" || t === "Ljava/io/Serializable;" || this.arrayAssignable(f, t);
+    if (!f.startsWith("L") || !t.startsWith("L")) return false;
+    const fc = f.slice(1, -1), tc = t.slice(1, -1);
+    if (tc === "java/lang/Object") return true;
+    const rc = this.classes.get(fc);
+    if (rc) return this.classAssignable(rc, tc);
+    return lib.builtinSubclassOf(fc, tc);
   }
 
   // ------------------------------------------------------------------------------------------

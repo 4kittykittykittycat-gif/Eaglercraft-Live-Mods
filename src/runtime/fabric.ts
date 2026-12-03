@@ -157,6 +157,13 @@ export class JClientCommandSource {
   constructor(readonly chat: (component: unknown, error: boolean) => void) {}
 }
 
+/**
+ * FabricLoader.getMappingResolver(): Minecraft 26.x ships unobfuscated, so every namespace has the
+ * same names and mapping is the identity.
+ */
+export class JMappingResolver {}
+const MAPPINGS = new JMappingResolver();
+
 export class JFabricStub {
   constructor(readonly what: string) {}
 }
@@ -261,6 +268,7 @@ const ACCEPTED_STATIC_OWNERS = [
 export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/FabricLoader") return LOADER_METHODS.includes(name);
   if (owner === "net/fabricmc/loader/api/ModContainer" && name === "getMetadata") return true;
+  if (owner === "net/fabricmc/loader/api/MappingResolver") return true;
   if (owner === "net/fabricmc/loader/api/metadata/ModMetadata") return META_METHODS.includes(name);
   if (owner === "net/fabricmc/loader/api/Version" || owner === "net/fabricmc/loader/api/metadata/Person") return true;
   if (owner === "net/fabricmc/loader/api/entrypoint/EntrypointContainer") return ["getEntrypoint", "getProvider"].includes(name);
@@ -291,7 +299,7 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   return false;
 }
 
-const LOADER_METHODS = ["invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory"];
+const LOADER_METHODS = ["invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory", "getMappingResolver"];
 const META_METHODS = ["getContact", "getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getProvides", "getLicense"];
 const LOADER = new JFabricLoader();
 
@@ -302,11 +310,12 @@ export class JScreenWidgets {
 
 export const isFabricObject = (v: unknown): boolean =>
   v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
-  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource;
+  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver;
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   const L = "net/fabricmc/loader/api/";
   if (v instanceof JClientCommandSource) return cls === COMMAND_SOURCE || cls === "net/minecraft/commands/SharedSuggestionProvider";
+  if (v instanceof JMappingResolver) return cls === "net/fabricmc/loader/api/MappingResolver";
   if (v instanceof JFabricLoader) return cls === `${L}FabricLoader`;
   if (v instanceof JModContainer) return cls === `${L}ModContainer`;
   if (v instanceof JModMetadata) return cls === `${L}metadata/ModMetadata`;
@@ -431,6 +440,21 @@ function stubResult(name: string, desc: string, vm: VM): unknown {
 }
 
 export function fabricInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof JMappingResolver) {
+    switch (name) {
+      case "mapClassName":
+      case "unmapClassName":
+        return args[1];
+      case "mapFieldName":
+      case "mapMethodName":
+        return args[2];
+      case "getCurrentRuntimeNamespace":
+        return "named";
+      case "getNamespaces":
+        return vm.newList(["named", "official", "intermediary"]);
+    }
+    return NOT_FABRIC;
+  }
   if (self instanceof JClientCommandSource) {
     const s = services(vm);
     const mc = () => s.minecraft();
@@ -522,6 +546,8 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
         const own = s.mods().find((i) => i.id === s.modId) ?? { id: s.modId, name: s.modId, version: "0", description: "", authors: [] };
         return vm.newList(s.ownEntrypoints(String(args[0])).map((e) => new JEntrypointContainer(e, new JModContainer(own))));
       }
+      case "getMappingResolver":
+        return MAPPINGS;
       // Folders in the virtual mod storage (vfs.ts): nothing here reaches the device's disk.
       case "getConfigDir":
         return new JPath("/config");

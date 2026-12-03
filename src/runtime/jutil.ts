@@ -9,7 +9,7 @@
  *
  * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
  */
-import { HostError, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
+import { HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
 import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, type VM } from "./classlib.ts";
 import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
 
@@ -373,6 +373,8 @@ function setKey(v: unknown): unknown {
   if (typeof v === "string") return "S" + v;
   if (v instanceof JBox) return `B${v.cls}:${typeof v.v === "bigint" ? v.v.toString() : Object.is(v.v, -0) ? "-0" : String(v.v)}`;
   if (v instanceof JUuid) return `U${v.hi}:${v.lo}`;
+  if (v instanceof JClassRef) return "C" + v.name;
+  if (v instanceof HostRef) return "H" + String(v.handle);
   return v;
 }
 function setHas(s: JSet, v: unknown, vm: VM): boolean {
@@ -689,7 +691,16 @@ def(S("java/lang/String", "copyValueOf", "([C)Ljava/lang/String;"), ([arr]) => S
 const loggerName = (a: unknown[], vm: VM) => (a.length === 0 ? "mod" : a[0] instanceof JClassRef ? a[0].name.replace(/\//g, ".") : vm.str(a[0]));
 for (const d of ["(Ljava/lang/String;)Lorg/slf4j/Logger;", "(Ljava/lang/Class;)Lorg/slf4j/Logger;"]) def(S("org/slf4j/LoggerFactory", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "slf4j"));
 def(S("com/mojang/logging/LogUtils", "getLogger", "()Lorg/slf4j/Logger;"), () => new JLogger("mod", "slf4j"));
-for (const d of ["()Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/Class;)Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/Object;)Lorg/apache/logging/log4j/Logger;"])
+for (const d of [
+  "()Lorg/apache/logging/log4j/Logger;",
+  "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;",
+  "(Ljava/lang/Class;)Lorg/apache/logging/log4j/Logger;",
+  "(Ljava/lang/Object;)Lorg/apache/logging/log4j/Logger;",
+  // With a MessageFactory (formatting style): the mod's own factory isn't consulted; {} and %s both work.
+  "(Ljava/lang/String;Lorg/apache/logging/log4j/message/MessageFactory;)Lorg/apache/logging/log4j/Logger;",
+  "(Ljava/lang/Class;Lorg/apache/logging/log4j/message/MessageFactory;)Lorg/apache/logging/log4j/Logger;",
+  "(Ljava/lang/Object;Lorg/apache/logging/log4j/message/MessageFactory;)Lorg/apache/logging/log4j/Logger;",
+])
   def(S("org/apache/logging/log4j/LogManager", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "log4j"));
 def(S("org/apache/logging/log4j/LogManager", "getFormatterLogger", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;"), ([n], vm) => new JLogger(vm.str(n), "log4j"));
 // ---- commons-lang / commons-io: the parts mods use (the libraries themselves aren't bridged).
@@ -1409,6 +1420,65 @@ export function utilListMethod(l: JList, name: string, desc: string, a: unknown[
   };
   const empty = () => vm.throwJava("java/util/NoSuchElementException", null);
   if (name === "trimToSize" || name === "ensureCapacity") return undefined;
+  // java.util.Vector / Stack names for list operations.
+  switch (name) {
+    case "addElement":
+      mut();
+      xs.push(a[0]);
+      return undefined;
+    case "elementAt":
+      if ((a[0] as number) < 0 || (a[0] as number) >= xs.length) vm.throwJava("java/lang/ArrayIndexOutOfBoundsException", String(a[0]));
+      return xs[a[0] as number];
+    case "firstElement":
+      return xs.length ? xs[0] : empty();
+    case "lastElement":
+      return xs.length ? xs[xs.length - 1] : empty();
+    case "insertElementAt":
+      mut();
+      xs.splice(a[1] as number, 0, a[0]);
+      return undefined;
+    case "removeElementAt":
+      mut();
+      xs.splice(a[0] as number, 1);
+      return undefined;
+    case "removeAllElements":
+      mut();
+      xs.length = 0;
+      return undefined;
+    case "setElementAt":
+      mut();
+      xs[a[1] as number] = a[0];
+      return undefined;
+    case "setSize":
+      mut();
+      while (xs.length < (a[0] as number)) xs.push(null);
+      xs.length = a[0] as number;
+      return undefined;
+    case "elements":
+      return new JIterator([...xs]);
+    case "empty":
+      return xs.length === 0 ? 1 : 0;
+    case "search": {
+      for (let i = xs.length - 1; i >= 0; i--) if (javaEquals(xs[i], a[0], vm)) return xs.length - i;
+      return -1;
+    }
+  }
+  if ((l as { stack?: boolean }).stack) {
+    // java.util.Stack: the top is the end (a Deque's push/pop/peek work at the head, below).
+    const top = () => (xs.length ? xs[xs.length - 1] : vm.throwJava("java/util/EmptyStackException", null));
+    if (name === "push") {
+      mut();
+      xs.push(a[0]);
+      return a[0];
+    }
+    if (name === "pop") {
+      const v = top();
+      mut();
+      xs.pop();
+      return v;
+    }
+    if (name === "peek") return top();
+  }
   switch (name + desc) {
     case "stream()Ljava/util/stream/Stream;":
     case "parallelStream()Ljava/util/stream/Stream;":
