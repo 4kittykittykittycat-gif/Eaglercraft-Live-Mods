@@ -319,7 +319,12 @@ try {
   // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
   const cmd = await page.evaluate(() => {
     const ui = window.modlab.ui;
-    const names = ui.commandNames ? ui.commandNames() : "";
+    let names = "";
+    try {
+      names = ui.commandNames ? ui.commandNames() : "";
+    } catch (e) {
+      return { has: true, names: "", error: `commandNames threw ${e && e.message}`, mods: window.modlab.runtime.list().filter((m) => m.errors.length).map((m) => `${m.id}: ${m.errors.slice(-2).map((x) => x.message).join(" | ")}`).slice(0, 6) };
+    }
     const list = names.split(",").filter(Boolean);
     const first = list.includes("livemods") ? "livemods" : list[0];
     let handled = null;

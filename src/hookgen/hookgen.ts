@@ -324,7 +324,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
           }
           if (edits.has(pc) || nops.some((n) => edits.has(n))) throw new FormatError("HOOKGEN", `hook ${h.id}: site already hooked by another id`);
           const sig = parseMethodDesc(shape.desc);
-          const ls = h.locals === true ? localsAt(pc) : [];
+          // With the official method's locals (decl-from-refs), only those are passed: locals only
+          // this client's patched code has are never asked for, and cost a crossing each call.
+          const official = h.officialLocals?.length ? new Set(h.officialLocals.map((o) => o.name)) : null;
+          const ls = h.locals === true ? localsAt(pc).filter((l) => !official || official.has(l.name ?? "")) : [];
           if (h.locals === true) out.locals = ls;
           const helperDesc = `(${shape.static ? "" : `L${shape.owner};`}${sig.params.join("")}${ls.map((l) => l.desc).join("")})${sig.ret}`;
           edits.set(pc, concat(loads(ls), invokestatic(c, HOOKS, `c${h.id}`, helperDesc)));

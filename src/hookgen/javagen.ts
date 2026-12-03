@@ -594,10 +594,8 @@ function installSource(header: string, fns: { name: string; ret: string; params:
   const shapes = new Map<string, { n: number; ret: string; params: string[]; names: string[] }>();
   const skipped: string[] = [];
   for (const f of fns) {
-    if (f.ret === "long" || f.params.includes("long")) {
-      skipped.push(f.name); // JSO has no portable long mapping; such members stay export-only for now
-      continue;
-    }
+    // JSO has no portable long mapping: long values cross as decimal strings (exact), converted here
+    // and by the name table's wrapper (BigInt <-> string) on the page side.
     const key = `${f.ret}(${f.params.join(",")})`;
     let sh = shapes.get(key);
     if (!sh) shapes.set(key, (sh = { n: shapes.size, ret: f.ret, params: f.params, names: [] }));
@@ -608,24 +606,29 @@ function installSource(header: string, fns: { name: string; ret: string; params:
   const table: string[] = [];
   const CASES = 400;
   for (const sh of shapes.values()) {
-    const { n, ret, params } = sh;
+    const { n } = sh;
+    const L = (t: string) => (t === "long" ? "String" : t);
+    const ret = L(sh.ret);
+    const params = sh.params.map(L);
     const ps = params.map((t, i) => `${t} a${i}`);
-    const args = params.map((_, i) => `a${i}`).join(", ");
+    const args = sh.params.map((t, i) => (t === "long" ? `Long.parseLong(a${i})` : `a${i}`)).join(", ");
+    const call = (e: string) => (sh.ret === "long" ? `Long.toString(${e})` : e);
     const all = ["int id", ...ps].join(", ");
     const pass = ["id", ...params.map((_, i) => `a${i}`)].join(", ");
+    const longMark = sh.ret === "long" || sh.params.includes("long") ? `${sh.params.map((t, i) => (t === "long" ? i : -1)).filter((i) => i >= 0).join(",")}${sh.ret === "long" ? ",R" : ""}` : "";
     lines.push(`  @org.teavm.jso.JSFunctor`, `  public interface D${n} extends org.teavm.jso.JSObject {`, `    ${ret} invoke(${all});`, `  }`, ``);
     lines.push(`  @org.teavm.jso.JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); var g = m.game || (m.game = {}); (g.$d || (g.$d = {}))[${n}] = f;")`, `  static native void regD${n}(D${n} f);`, ``);
     const parts = Math.ceil(sh.names.length / CASES);
     for (let c = 0; c < parts; c++) {
       const names = sh.names.slice(c * CASES, (c + 1) * CASES);
       lines.push(`  static ${ret} d${n}_${c}(${all}) {`, `    switch (id) {`);
-      names.forEach((name, i) => lines.push(ret === "void" ? `      case ${c * CASES + i}: Exports.${name}(${args}); return;` : `      case ${c * CASES + i}: return Exports.${name}(${args});`));
+      names.forEach((name, i) => lines.push(ret === "void" ? `      case ${c * CASES + i}: Exports.${name}(${args}); return;` : `      case ${c * CASES + i}: return ${call(`Exports.${name}(${args})`)};`));
       lines.push(`      default: throw new IllegalArgumentException("no game function " + id);`, `    }`, `  }`, ``);
     }
     const body = Array.from({ length: parts }, (_, c) => (c < parts - 1 ? `    if (id < ${(c + 1) * CASES}) ${ret === "void" ? `{ d${n}_${c}(${pass}); return; }` : `return d${n}_${c}(${pass});`}` : `    ${ret === "void" ? "" : "return "}d${n}_${c}(${pass});`));
     lines.push(`  static ${ret} d${n}(${all}) {`, ...body, `  }`, ``);
     regs.push(`    regD${n}(Install::d${n});`);
-    sh.names.forEach((name, i) => table.push(`${name} ${n} ${i}`));
+    sh.names.forEach((name, i) => table.push(longMark ? `${name} ${n} ${i} ${longMark}` : `${name} ${n} ${i}`));
   }
   // The name table, in string constants well under the class-file limit (65535 bytes each).
   const chunks: string[] = [];
@@ -638,8 +641,10 @@ function installSource(header: string, fns: { name: string; ret: string; params:
     cur += (cur ? ";" : "") + e;
   }
   if (cur) chunks.push(cur);
+  // Entries "name shape id [longs]": longs lists the long parameters' positions (",R": a long result),
+  // passed as decimal strings and given back as BigInt.
   const script =
-    "var g = globalThis.modlab.game, d = g.$d; s.split(';').forEach(function (e) { var p = e.split(' '); var f = d[+p[1]], id = +p[2]; g[p[0]] = function () { var a = [id]; for (var i = 0; i < arguments.length; i++) a.push(arguments[i]); return f.apply(null, a); }; });";
+    "var g = globalThis.modlab.game, d = g.$d; s.split(';').forEach(function (e) { var p = e.split(' '); var f = d[+p[1]], id = +p[2]; if (p.length > 3) { var ls = p[3].split(','), r = ls.indexOf('R') >= 0, li = ls.filter(function (x) { return x !== 'R' && x !== ''; }).map(Number); g[p[0]] = function () { var a = [id]; for (var i = 0; i < arguments.length; i++) a.push(li.indexOf(i) >= 0 ? String(arguments[i]) : arguments[i]); var v = f.apply(null, a); return r ? BigInt(v) : v; }; } else g[p[0]] = function () { var a = [id]; for (var i = 0; i < arguments.length; i++) a.push(arguments[i]); return f.apply(null, a); }; });";
   return `${header}
 /** GENERATED: registers game functions with the page (see javagen.ts installSource).${skipped.length ? ` Not installed (long values): ${skipped.join(", ")}.` : ""} */
 final class Install {
