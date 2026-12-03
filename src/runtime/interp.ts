@@ -1809,8 +1809,24 @@ function nullSource(code: Uint8Array, at: number, cp: ClassFile["cp"]): string {
     if (prev < 0) return "value";
     const op = code[prev];
     const u2 = (o: number) => (code[o] << 8) | code[o + 1];
-    if (op >= 0x2a && op <= 0x2d) return op === 0x2a ? `"this"` : `"<local${op - 0x2a}>"`;
-    if (op === 0x19) return `"<local${code[prev + 1]}>"`;
+    const local = (slot: number) => {
+      // Java names the local; without names, say what was last stored into it (a debugging aid).
+      let store = -1;
+      let cast = -1;
+      for (let pc = 0, before = -1, before2 = -1; pc < at; pc += insnLength(code, pc)) {
+        const o = code[pc];
+        if ((o === 0x3a && code[pc + 1] === slot) || (o >= 0x4b && o <= 0x4e && o - 0x4b === slot)) {
+          store = before >= 0 && code[before] === 0xc0 ? before2 : before;
+          cast = before >= 0 && code[before] === 0xc0 ? before : -1;
+        }
+        before2 = before;
+        before = pc;
+      }
+      const from = store >= 0 ? describeProducer(code, store, cp) ?? (cast >= 0 ? describeProducer(code, cast, cp) : null) : null;
+      return `"<local${slot}>"${from ? ` (${from})` : ""}`;
+    };
+    if (op >= 0x2a && op <= 0x2d) return op === 0x2a ? `"this"` : local(op - 0x2a);
+    if (op === 0x19) return local(code[prev + 1]);
     if (op === 0x32) return "array element";
     if (op === 0xb4 || op === 0xb2) {
       const r = cp.memberRef(u2(prev + 1));
@@ -1826,4 +1842,18 @@ function nullSource(code: Uint8Array, at: number, cp: ClassFile["cp"]): string {
     // fall through
   }
   return "value";
+}
+
+/** The instruction at `pc` as a value's origin, for NPE messages: a call's return value or a field. */
+function describeProducer(code: Uint8Array, pc: number, cp: ClassFile["cp"]): string | null {
+  const op = code[pc];
+  const u2 = (o: number) => (code[o] << 8) | code[o + 1];
+  if (op >= 0xb6 && op <= 0xb9) {
+    const r = cp.memberRef(u2(pc + 1));
+    return `from ${dotted(r.owner)}.${r.name}()`;
+  }
+  if (op === 0xb4 || op === 0xb2) return `from field ${cp.memberRef(u2(pc + 1)).name}`;
+  if (op === 0xc0) return `from a cast to ${dotted(cp.className(u2(pc + 1)))}`;
+  if (op === 0x01) return "from null";
+  return null;
 }

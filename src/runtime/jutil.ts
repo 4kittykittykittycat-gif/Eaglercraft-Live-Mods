@@ -270,7 +270,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface;
-  if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
+  if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
   if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
   if (v instanceof JCollector) return cls === "java/util/stream/Collector";
   if (v instanceof JOptionalPrim) return cls === `java/util/Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}`;
@@ -503,6 +503,9 @@ for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
   def(S("java/util/Set", "of", `(${os})Ljava/util/Set;`), (a, vm) => setOf(a, vm));
 }
 def(S("java/util/Set", "of", "()Ljava/util/Set;"), (_a, vm) => newSet("linked", [], vm, true));
+// ConcurrentHashMap.newKeySet(): a concurrent set; one thread here, so a plain hash set.
+def(S("java/util/concurrent/ConcurrentHashMap", "newKeySet", "()Ljava/util/concurrent/ConcurrentHashMap$KeySetView;"), (_a, vm) => newSet("hash", [], vm));
+def(S("java/util/concurrent/ConcurrentHashMap", "newKeySet", "(I)Ljava/util/concurrent/ConcurrentHashMap$KeySetView;"), (_a, vm) => newSet("hash", [], vm));
 def(S("java/util/Set", "of", "([Ljava/lang/Object;)Ljava/util/Set;"), ([arr], vm) => setOf(items(arr, vm), vm));
 def(S("java/util/Set", "copyOf", "(Ljava/util/Collection;)Ljava/util/Set;"), ([c], vm) => newSet("linked", items(c, vm), vm, true));
 def(S("java/util/List", "copyOf", "(Ljava/util/Collection;)Ljava/util/List;"), ([c], vm) => list([...items(c, vm)], true));
