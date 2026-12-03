@@ -31,19 +31,29 @@ for attempt in 1 2 3 4 5 6; do
     echo "hook-classes: generated glue compiled into $classes (javac --release $release, jso: $jso, attempt $attempt, $(wc -l < "$out/excluded-bridge.txt") bridge members excluded)"
     exit 0
   fi
-  # Bridge exports Java can't express (e.g. generic intersection bounds): exclude them and retry.
+  # Bridge exports or peer members Java can't express: exclude them and retry.
   bad=$(python3 - "$out" <<'PY'
 import re, sys, pathlib
 out = pathlib.Path(sys.argv[1])
-lines = (out / "src/modlab/gen/Exports.java").read_text().splitlines()
+gen = out / "src/modlab/gen"
 members = dict(l.split(" ", 1) for l in (out / "bridge-members.txt").read_text().splitlines() if " " in l)
+cache = {}
 bad = set()
-for m in re.finditer(r"Exports\.java:(\d+): error", (out / "javac.log").read_text()):
-    i = int(m.group(1)) - 1
-    while i >= 0 and not re.search(r"public static \S+ ([bgsn]\d+)\(", lines[i]): i -= 1
-    if i >= 0:
-        fn = re.search(r"public static \S+ ([bgsn]\d+)\(", lines[i]).group(1)
-        if fn in members: bad.add(members[fn])
+# Bridge exports (b/g/s/n<id>) map to members; peer code carries /*@peer key#member*/ markers.
+for m in re.finditer(r"modlab/gen/(Exports|P\d+)\.java:(\d+): error", (out / "javac.log").read_text()):
+    f = m.group(1)
+    lines = cache.setdefault(f, (gen / f"{f}.java").read_text().splitlines())
+    i = int(m.group(2)) - 1
+    while i >= 0:
+        pm = re.search(r"/\*@peer (.+?)\*/", lines[i])
+        if pm:
+            bad.add("peer:" + pm.group(1))
+            break
+        bm = re.search(r"public static \S+ ([bgsn]\d+)\(", lines[i]) if f == "Exports" else None
+        if bm:
+            if bm.group(1) in members: bad.add(members[bm.group(1)])
+            break
+        i -= 1
 print("\n".join(sorted(bad)))
 PY
 )

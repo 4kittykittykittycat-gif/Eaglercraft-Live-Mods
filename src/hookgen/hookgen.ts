@@ -16,6 +16,7 @@ import { parseMethodDesc, isWide } from "../runtime/values.ts";
 import { parseTarget, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
 import { instructions, insnLength, readCode, rewriteCode, writeCode, type Edits } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
+import { analyzePeers, BASE_PEERS, signatureOf, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
 
 export const GEN_PKG = "modlab/gen";
@@ -58,9 +59,23 @@ export interface GenOptions {
   libs?: ReadonlyMap<string, Uint8Array>;
 }
 
+export interface PeerJson {
+  super: string;
+  interfaces: string[];
+  ancestors: string[];
+  /** Constructor descriptor -> export (object id, ...args) -> handle. */
+  ctors: Record<string, string>;
+  /** In mask order. `sup`: export calling the game's own implementation (super.m). */
+  methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string }[];
+  /** "name:desc" -> exports. */
+  fields: Record<string, { get: string; set?: string }>;
+}
+
 export interface BridgeJson {
   methods: Record<string, string>;
   fields: Record<string, { get: string; set?: string }>;
+  /** Peer key ("Super&Iface...") -> its exports (peers.ts). */
+  peers?: Record<string, PeerJson>;
   /** Constructors: "owner.<init>(desc)V" -> exported name (returns a handle). */
   ctors?: Record<string, string>;
 }
@@ -369,7 +384,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
       if (isMethod) {
         bridge.methods[`${owner}.${key}`] = `b${id}`;
-        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic });
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!signatureOf(found.c, found.mem)?.startsWith("<") });
       } else {
         const final = (found.mem.access & ACC_FINAL) !== 0;
         bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };
@@ -398,6 +413,64 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const id = n++;
       bridge.methods[`${owner}.${key}`] = `b${id}`;
       bridgeList.push({ kind: "method", id, owner, name: key.slice(0, i), desc: key.slice(i), isStatic: false });
+    }
+  }
+
+  // Peers: subclasses compiled into the client for mod classes extending game classes (peers.ts).
+  let peerGid = 0;
+  // Functional game interfaces that bridged methods take (Button.OnPress, CycleButton.OnValueChange...):
+  // mods pass lambdas there, so each gets a peer.
+  const OBJ = new Set(["equals(Ljava/lang/Object;)Z", "hashCode()I", "toString()Ljava/lang/String;"]);
+  const functional = (name: string): boolean => {
+    if (name.startsWith("java/") || !known(name) || !(cls(name).access & ACC_INTERFACE)) return false;
+    const abstract = new Set<string>();
+    const seen = new Set<string>();
+    const walk = (n: string) => {
+      if (seen.has(n) || !known(n)) return;
+      seen.add(n);
+      const c = cls(n);
+      for (const m of c.methods) if (m.access & ACC_ABSTRACT && !(m.access & ACC_STATIC) && !OBJ.has(c.memberName(m) + c.memberDesc(m))) abstract.add(c.memberName(m) + c.memberDesc(m));
+      c.interfaceNames().forEach(walk);
+    };
+    walk(name);
+    return abstract.size === 1;
+  };
+  const autoPeers = new Set<string>();
+  for (const b of bridgeList) {
+    if (b.kind === "field") continue;
+    for (const t of parseMethodDesc(b.desc).params) if (t.startsWith("L") && functional(t.slice(1, -1))) autoPeers.add(`java/lang/Object&${t.slice(1, -1)}`);
+  }
+  if (autoPeers.size) report.push(`peers for functional interfaces bridged methods take: ${autoPeers.size}`);
+  const peers: GenPeer[] = analyzePeers(
+    [...BASE_PEERS, ...(decl.peers ?? []), ...autoPeers],
+    {
+      known,
+      cls,
+      isLib,
+      widenClass: (name) => {
+        if (isLib(name)) return;
+        const c = cls(name);
+        c.access = toPublic(c.access);
+        touched.add(name);
+      },
+      touch: (name) => void touched.add(name),
+      widenTypesIn,
+      excluded,
+      report,
+    },
+    () => peerGid++,
+  );
+  if (peers.length) {
+    bridge.peers = {};
+    for (const p of peers) {
+      bridge.peers[p.key] = {
+        super: p.superName,
+        interfaces: p.interfaces,
+        ancestors: p.ancestors,
+        ctors: Object.fromEntries(p.ctors.map((c) => [c.desc, `pn${c.gid}`])),
+        methods: p.methods.map((m) => ({ name: m.name, desc: m.desc, ...(m.abstract ? { abstract: true } : {}), ...(m.noJs ? { js: false as const } : {}), ...(m.abstract || m.noJs ? {} : { sup: `ps${m.gid}` }) })),
+        fields: Object.fromEntries(p.fields.filter((f) => f.desc !== "J").map((f) => [`${f.name}:${f.desc}`, f.final ? { get: `pg${f.gid}` } : { get: `pg${f.gid}`, set: `pf${f.gid}` }])),
+      };
     }
   }
 
@@ -431,8 +504,8 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   const tableClasses: Record<string, string[]> = {};
   for (const owner of Object.keys(decl.classes)) if (known(owner)) tableClasses[owner] = bridgedKeys.get(owner) ?? [];
   for (const h of resolved) tableClasses[h.owner] ??= [];
-  const { javaHooks: _j, widen: _w, jdk: _k, ...publicDecl } = decl;
-  const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id) };
+  const { javaHooks: _j, widen: _w, jdk: _k, peers: _p, ...publicDecl } = decl;
+  const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id), ...(peers.length ? { peers: peers.map((p) => p.key) } : {}) };
   const maxId = Math.max(-1, ...decl.hooks.map((h) => h.id));
   let entry: GenEntry | undefined;
   if (opts.entry) {
@@ -442,7 +515,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       methods: e.methods.filter((m) => (m.access & (ACC_PUBLIC | ACC_STATIC)) === (ACC_PUBLIC | ACC_STATIC)).map((m) => ({ name: e.memberName(m), desc: e.memberDesc(m) })),
     };
   }
-  return { classes, sources: generateJava(methods, bridgeList, maxId + 1, opts.backend, entry, opts.jsExports ?? true), table, bridge, report };
+  return { classes, sources: generateJava(methods, bridgeList, maxId + 1, opts.backend, entry, opts.jsExports ?? true, peers), table, bridge, report };
 }
 
 // ---------------------------------------------------------------------------------------------

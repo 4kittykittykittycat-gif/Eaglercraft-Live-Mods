@@ -27,13 +27,20 @@ export interface RClass {
   statics: Map<string, unknown>;
   init: 0 | 1 | 2; // not started, running, done
   cpCache: Map<number, unknown>;
+  /** The interpreter that defined the class (a mod's VM). */
+  vm?: unknown;
 }
 
 /** Instance of a class defined in a mod jar (or of a built-in class such as RuntimeException). */
 export class JObject {
   readonly fields = new Map<string, unknown>();
+  /** The game object (a peer subclass instance) behind a mod object whose class extends or implements game types. */
+  host: HostRef | null = null;
   constructor(readonly cls: RClass) {}
 }
+
+/** "The peer has no such member" (runtime/peers.ts). */
+export const PEER_NONE: unique symbol = Symbol("no peer member");
 
 export type ArrayData = unknown[] | Int8Array | Int16Array | Uint16Array | Int32Array | Float32Array | Float64Array | BigInt64Array;
 
@@ -85,6 +92,8 @@ export class JLambda {
     readonly impl: MethodHandleRef,
     readonly captured: unknown[],
   ) {}
+  /** The interpreter that made it (where the game calls it back). */
+  vm?: unknown;
 }
 
 /** java.lang.Class constant (ldc Foo.class). Only identity and enum lookup are supported. */

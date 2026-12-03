@@ -13,6 +13,7 @@
  */
 import type { HookDecl } from "../runtime/hooktable.ts";
 import { parseMethodDesc, type MethodSig } from "../runtime/values.ts";
+import type { GenPeer } from "./peers.ts";
 
 export interface GenSite {
   kind: "call" | "const";
@@ -46,6 +47,8 @@ export interface GenBridge {
   desc: string;
   isStatic: boolean;
   final?: boolean;
+  /** Generic method (own type parameters, e.g. <T extends A & B> T add(T)): arguments go through H.u. */
+  generic?: boolean;
 }
 
 const STRING = "Ljava/lang/String;";
@@ -117,7 +120,7 @@ export interface GenEntry {
   methods: { name: string; desc: string }[];
 }
 
-export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCount: number, backend: "teavm" | "jvm", entry?: GenEntry, jsExports = true): Map<string, string> {
+export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCount: number, backend: "teavm" | "jvm", entry?: GenEntry, jsExports = true, peers: GenPeer[] = []): Map<string, string> {
   // Real clients have their own TeaVM main class; there the page reaches the game only through the
   // self-installed functions, so @JSExport (main-class only) is left out.
   const exportBackend = jsExports ? backend : "plain";
@@ -307,10 +310,34 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       exports.push(...exportFn(backend, `n${b.id}`, `L${b.owner};`, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `new ${owner}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
     } else if (b.kind === "method") {
       const sig = parseMethodDesc(b.desc);
-      exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+      const arg = (p: string, i: number) => (b.generic && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(p, `a${i}`));
+      exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map(arg).join(", ")})`));
     } else {
       exports.push(...exportFn(backend, `g${b.id}`, b.desc, ["int self"], `${self}.${b.name}`));
       if (!b.final) exports.push(...setterFn(backend, `s${b.id}`, b.desc, `${self}.${b.name}`));
+    }
+  }
+
+  // Peers: subclasses standing in for mod classes (peers.ts). Their exports are bridge-like.
+  const peerSources = new Map<string, string>();
+  const peerNatives: { name: string; k: number; ret: string; params: string[] }[] = [];
+  for (const p of peers) {
+    peerSources.set(`modlab/gen/${p.cls}.java`, peerClassSource(p));
+    const P = p.cls;
+    for (const c of p.ctors) {
+      const sig = parseMethodDesc(c.desc);
+      exports.push(`  /*@peer ${p.key}#<init>${c.desc}*/`, ...exportFn(backend, `pn${c.gid}`, "Ljava/lang/Object;", ["int self", ...sig.params.map((x, i) => `${rawType(x)} a${i}`)], `new ${P}(self${sig.params.map((x, i) => `, ${fromRaw(x, `a${i}`)}`).join("")})`));
+    }
+    for (const m of p.methods) {
+      const sig = parseMethodDesc(m.desc);
+      if (!m.noJs) peerNatives.push({ name: `k${m.gid}`, k: m.k, ret: sig.ret === "V" ? "int" : rawType(sig.ret), params: sig.params.map(rawType) });
+      if (m.abstract || m.noJs) continue;
+      exports.push(`  /*@peer ${p.key}#${m.name}${m.desc}*/`, ...exportFn(backend, `ps${m.gid}`, sig.ret, ["int self", ...sig.params.map((x, i) => `${rawType(x)} a${i}`)], `((${P}) H.get(self)).s$${m.gid}(${sig.params.map((x, i) => fromRaw(x, `a${i}`)).join(", ")})`));
+    }
+    for (const f of p.fields) {
+      if (f.desc === "J") continue;
+      exports.push(`  /*@peer ${p.key}#field:${f.name}:${f.desc}*/`, ...exportFn(backend, `pg${f.gid}`, f.desc, ["int self"], `((${P}) H.get(self)).g$${f.gid}()`));
+      if (!f.final) exports.push(...exportFn(backend, `pf${f.gid}`, "V", ["int self", `${rawType(f.desc)} v`], `((${P}) H.get(self)).f$${f.gid}(${fromRaw(f.desc, "v")})`));
     }
   }
 
@@ -343,6 +370,9 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   );
   if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed));
   out.set("modlab/gen/N.java", `${header}\n${nativesSource(natives, backend)}`);
+  out.set("modlab/gen/PN.java", `${header}\n${peerNativesSource(peerNatives, backend)}`);
+  out.set("modlab/gen/Peer.java", `${header}\n/** Every peer (a game subclass standing in for a mod object): its page-side object id. */\npublic interface Peer {\n  int lm$id();\n}\n`);
+  for (const [path, src] of peerSources) out.set(path, `${header}\n${src}`);
   out.set("modlab/gen/JavaSlots.java", `${header}\n/** Fills the Java-hook slots of shared classes (client side only). */\nfinal class JavaSlots {\n  private JavaSlots() {}\n\n  static void fill() {\n${slots.map((x) => x.fill).join("\n")}\n  }\n}\n`);
   out.set(
     "modlab/gen/JavaHookError.java",
@@ -386,6 +416,12 @@ public final class H {
   public static Object get(int h) {
     return h > 0 && h < next ? objs[h] : null;
   }
+
+  /** Unchecked cast for arguments of generic methods (<T extends A & B> T m(T)). */
+  @SuppressWarnings("unchecked")
+  public static <X> X u(Object o) {
+    return (X) o;
+  }
 }
 `,
   );
@@ -421,6 +457,14 @@ public interface JvmDispatch {
   Object fireMethod(int id, int self, Object[] args);
   int takeCancel();
   Object cancelValue();
+  /** Peers: the game called method k of the mod object behind peer id o. */
+  default Object peerCall(int k, int o, Object[] args) {
+    return null;
+  }
+  /** Peers: '1' per method index the mod object overrides. */
+  default String peerMask(int o) {
+    return "";
+  }
 
   final class Holder {
     private Holder() {}
@@ -552,4 +596,73 @@ function nativesSource(natives: Native[], backend: "teavm" | "jvm"): string {
   }
   lines.push("}");
   return lines.join("\n") + "\n";
+}
+
+const defaultReturn = (d: string): string => (d === "V" ? "return;" : d === "Z" ? "return false;" : isObj(d) || d === STRING ? "return null;" : d === "J" ? "return 0L;" : d === "F" ? "return 0f;" : d === "D" ? "return 0d;" : d === "C" ? "return (char) 0;" : d === "B" ? "return (byte) 0;" : d === "S" ? "return (short) 0;" : "return 0;");
+
+/** Java source of one peer class (see peers.ts). */
+export function peerClassSource(p: GenPeer): string {
+  const L: string[] = [];
+  const sup = p.superName === "java/lang/Object" ? "" : ` extends ${jtype(`L${p.superName};`)}`;
+  const ifs = ` implements ${[...p.interfaces.map((i) => jtype(`L${i};`)), "Peer"].join(", ")}`;
+  L.push(`/*@peer ${p.key}*/`, `@SuppressWarnings({"unchecked", "rawtypes", "deprecation", "removal"})`, `public class ${p.cls}${sup}${ifs} {`);
+  L.push(`  public final int lm$o;`, `  private final String lm$m;`, ``);
+  for (const c of p.ctors) {
+    const sig = parseMethodDesc(c.desc);
+    const ps = sig.params.map((x, i) => `${jtype(x)} a${i}`);
+    const args = sig.params.map((x, i) => (c.generic && isObj(x) ? `H.u(a${i})` : `a${i}`)).join(", ");
+    L.push(`  /*@peer ${p.key}#<init>${c.desc}*/`, `  public ${p.cls}(${["int lm$o", ...ps].join(", ")}) {`, `    super(${args});`, `    this.lm$o = lm$o;`, `    this.lm$m = PN.mask(lm$o);`, `  }`, ``);
+  }
+  L.push(`  public int lm$id() {`, `    return lm$o;`, `  }`, ``);
+  L.push(`  private boolean lm$h(int k) {`, `    String m = lm$m;`, `    return m != null && k < m.length() && m.charAt(k) == '1';`, `  }`, ``);
+  for (const m of p.methods) {
+    const sig = parseMethodDesc(m.desc);
+    const R = jtype(sig.ret);
+    const ps = sig.params.map((x, i) => `${jtype(x)} a${i}`).join(", ");
+    const args = sig.params.map((x, i) => (m.generic && isObj(x) ? `H.u(a${i})` : `a${i}`)).join(", ");
+    const superCall = m.abstract ? null : `${m.via ? `${jtype(`L${m.via};`)}.super` : "super"}.${m.name}(${args})`;
+    const ret = sig.ret === "V";
+    L.push(`  /*@peer ${p.key}#${m.name}${m.desc}*/`);
+    if (!m.final && !(m.noJs && !m.abstract)) {
+      L.push(`  public ${R} ${m.name}(${ps}) {`);
+      if (!m.noJs) {
+        const call = `PN.k${m.gid}(${["lm$o", ...sig.params.map((x, i) => toRaw(x, `a${i}`))].join(", ")})`;
+        L.push(`    if (lm$h(${m.k})) {`, ret ? `      ${call};\n      return;` : `      return ${fromRaw(sig.ret, call)};`, `    }`);
+      }
+      L.push(superCall ? (ret ? `    ${superCall};` : `    return ${superCall};`) : `    ${defaultReturn(sig.ret)}`, `  }`);
+    }
+    if (superCall && !m.noJs) L.push(`  public ${R} s$${m.gid}(${ps}) {`, ret ? `    ${superCall};` : `    return ${superCall};`, `  }`);
+    L.push(``);
+  }
+  for (const f of p.fields) {
+    if (f.desc === "J") continue;
+    const T = jtype(f.desc);
+    L.push(`  /*@peer ${p.key}#field:${f.name}:${f.desc}*/`, `  public ${T} g$${f.gid}() {`, `    return super.${f.name};`, `  }`);
+    if (!f.final) L.push(`  public void f$${f.gid}(${T} v) {`, `    super.${f.name} = v;`, `  }`);
+    L.push(``);
+  }
+  L.push(`}`);
+  return L.join("\n") + "\n";
+}
+
+function peerNativesSource(natives: { name: string; k: number; ret: string; params: string[] }[], backend: "teavm" | "jvm"): string {
+  const L: string[] = ["/** Peers' calls into the page (see peers.ts). */", "final class PN {", "  private PN() {}", ""];
+  if (backend === "teavm") {
+    L.push(`  @org.teavm.jso.JSBody(params = {"o"}, script = "return globalThis.modlab.peerMask(o);")`, `  static native String mask(int o);`, ``);
+    for (const n of natives) {
+      const names = n.params.map((_, i) => `a${i}`);
+      const call = `globalThis.modlab.peerCall(o, ${n.k}, [${names.join(", ")}])`;
+      L.push(`  @org.teavm.jso.JSBody(params = {${["o", ...names].map((x) => `"${x}"`).join(", ")}}, script = "return ${call};")`, `  static native ${n.ret} ${n.name}(${["int o", ...n.params.map((t, i) => `${t} a${i}`)].join(", ")});`, ``);
+    }
+  } else {
+    const D = "JvmDispatch.Holder.d";
+    const conv = (t: string, e: string) => (t === "int" ? `((Number) ${e}).intValue()` : t === "float" ? `((Number) ${e}).floatValue()` : t === "double" ? `((Number) ${e}).doubleValue()` : t === "long" ? `((Number) ${e}).longValue()` : `(String) ${e}`);
+    L.push(`  static String mask(int o) {`, `    return ${D}.peerMask(o);`, `  }`, ``);
+    for (const n of natives) {
+      const call = `${D}.peerCall(${n.k}, o, new Object[] {${n.params.map((_, i) => `a${i}`).join(", ")}})`;
+      L.push(`  static ${n.ret} ${n.name}(${["int o", ...n.params.map((t, i) => `${t} a${i}`)].join(", ")}) {`, `    Object r = ${call};`, `    return r == null ? ${n.ret === "String" ? "null" : "0"} : ${conv(n.ret, "r")};`, `  }`, ``);
+    }
+  }
+  L.push("}");
+  return L.join("\n") + "\n";
 }

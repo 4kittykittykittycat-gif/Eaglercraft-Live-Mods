@@ -76,6 +76,10 @@ public final class LiveModsUi {
     ModResources.register();
     Js.registerState(() -> state(mc));
     Js.registerOpenImport(() -> mc.execute(() -> mc.gui.setScreen(new ImportModsScreen(new ModsScreen(lastMenu)))));
+    Js.registerOpenConfig(key -> mc.execute(() -> {
+      Object s = modlab.gen.H.get(Js.openConfig(key, modlab.gen.H.of(new ModsScreen(lastMenu))));
+      if (s instanceof Screen screen) mc.gui.setScreen(screen);
+    }));
   }
 
   /** "world", "title", "pause", "selectWorld", "createWorld", "mods", "loading", or "screen". */
@@ -87,6 +91,7 @@ public final class LiveModsUi {
     if (s instanceof SelectWorldScreen) return "selectWorld";
     if (s instanceof CreateWorldScreen) return "createWorld";
     if (s instanceof ModsScreen || s instanceof ImportModsScreen) return "mods";
+    if (s instanceof modlab.gen.Peer) return mc.level != null ? "world+modscreen" : "modscreen";
     return mc.level != null ? "world+screen" : "screen";
   }
 

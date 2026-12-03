@@ -15,7 +15,7 @@ import { ownerKind } from "../../src/owners.ts";
 
 const [baseFile, refsFile, outFile] = process.argv.slice(2);
 const base = JSON.parse(readFileSync(baseFile, "utf8")) as HookTable;
-const mods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[] }[];
+const mods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[]; peers?: string[] }[];
 
 // Client-side game classes and the game's libraries (hookgen resolves those from the library jars,
 // read only). Integrated-server classes stay out: that code runs in a worker built separately.
@@ -30,6 +30,10 @@ const add = (owner: string, member: string) => {
   if (!list.includes(member)) list.push(member);
 };
 const skipped: string[] = [];
+// Peers (game subclasses standing in for mod classes): client-side game types only; the build skips
+// what it can't subclass and says why.
+const peers = new Set<string>(base.peers ?? []);
+const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/") || isClientGame(t));
 
 for (const m of mods) {
   for (const h of m.hooks) {
@@ -86,6 +90,10 @@ for (const m of mods) {
     const dot = ref.indexOf(".");
     add(ref.slice(0, dot), ref.slice(dot + 1));
   }
+  for (const k of m.peers ?? []) {
+    if (peerOk(k)) peers.add(k);
+    else skipped.push(`${m.modId}: peer ${k} (not client-side Minecraft)`);
+  }
   for (const s of m.shadows) {
     if (s.includes("<accessor")) continue;
     const dot = s.indexOf(".");
@@ -93,7 +101,7 @@ for (const m of mods) {
   }
 }
 
-const out: HookTable = { ...base, hooks, classes };
+const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}) };
 writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
-console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes`);
+console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes, ${peers.size} peers`);
 for (const s of skipped) console.log(`  left out: ${s}`);

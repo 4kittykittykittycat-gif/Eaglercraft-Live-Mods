@@ -9,6 +9,8 @@ on:
       - "tools/mod-refs.ts"
       - "tools/real/decl-from-refs.ts"
       - "tools/real/hook-classes.sh"
+      - "tools/real/mods.txt"
+      - "tools/real/hooks.decl.json"
       - "src/hookgen/**"
       - ".github/workflows/api-check.yml"
   workflow_dispatch:
@@ -38,8 +40,6 @@ jobs:
       - name: Official 26.2 jar
         run: bash tools/real/fetch-inputs.sh work/inputs --client-only
       - name: Checks
-        env:
-          MODS: appleskin durability-tooltip advancement-plaques attributefix cloth-config searchables yosbr natures-compass
         run: bash tools/real/api-check.sh api-out
       - uses: actions/upload-artifact@v4
         if: always()

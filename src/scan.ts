@@ -109,6 +109,8 @@ export interface BaseIndex {
   baseBuildId: string;
   /** internal class name -> set of "name+desc" for methods and "name:desc" for fields */
   classes: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Game classes/interfaces mod classes can extend or implement live (the client's peers). */
+  peers?: ReadonlySet<string>;
 }
 
 export interface ScanEnv {
@@ -340,13 +342,18 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     }
   }
   if (gameSubclasses.size) {
+    // The client's peers (game subclasses compiled in) stand in for mod classes extending those.
     const supers = [...new Set(gameSubclasses.values())];
-    ctx.add({
-      rule: "GAME_SUBCLASS",
-      severity: "limit",
-      message: `${gameSubclasses.size} class(es) extend game classes (e.g. ${supers.slice(0, 3).map((x) => x.replace(/\//g, ".")).join(", ")}); those can't be created live, so the features using them won't work`,
-      where: { jar: J },
-    });
+    const uncovered = env.base?.peers ? supers.filter((x) => !env.base!.peers!.has(x)) : supers;
+    if (uncovered.length)
+      ctx.add({
+        rule: "GAME_SUBCLASS",
+        severity: "limit",
+        message: `${[...gameSubclasses.values()].filter((x) => uncovered.includes(x)).length} class(es) extend game classes this client can't subclass live (e.g. ${uncovered.slice(0, 3).map((x) => x.replace(/\//g, ".")).join(", ")}); the features using them won't work`,
+        where: { jar: J },
+      });
+    else
+      ctx.add({ rule: "GAME_SUBCLASS", severity: "info", message: `${gameSubclasses.size} class(es) extend game classes (${supers.slice(0, 3).map((x) => x.replace(/\//g, ".")).join(", ")}); the client has live subclasses for all of them`, where: { jar: J } });
   }
   if (hostMissing.size) {
     const byKind = (k: (o: string) => boolean) => [...hostMissing.entries()].filter(([o]) => k(o)).sort((a, b) => b[1] - a[1]);

@@ -49,6 +49,8 @@ interface ModRefs {
   jdkMissing: string[];
   missing: string[];
   findings: string[];
+  /** Peer keys (hookgen/peers.ts) its classes and lambdas need: game supertypes joined by "&". */
+  peers: string[];
 }
 
 /**
@@ -83,7 +85,49 @@ function jdkCovered(key: string): boolean {
   return LIB_SRC.includes(`"${member}"`) || LIB_SRC.includes(`${key}`) || LIB_SRC.includes(`case "${name}":`) || (/^(equals|hashCode|toString|getClass)\(/.test(member));
 }
 
-async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string>; jdk: Set<string> }): Promise<void> {
+type Acc = { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string>; jdk: Set<string>; types: Map<string, { sup: string | null; ifaces: string[]; mixin: boolean }>; ownRefs: { owner: string; key: string; field: boolean }[]; lambdas: Set<string> };
+const PEER_JDK = /^java\/util\/function\/|^java\/lang\/Runnable$|^java\/util\/Comparator$|^java\/util\/concurrent\/Callable$/;
+
+/** Peer keys for a mod's classes (game superclass + game interfaces) and lambdas passed as game interfaces. */
+function peerKeys(acc: Acc): string[] {
+  const out = new Set<string>();
+  const gameIfaces = (cls: string, seen = new Set<string>()): string[] => {
+    const t = acc.types.get(cls);
+    if (!t || seen.has(cls)) return [];
+    seen.add(cls);
+    return t.ifaces.flatMap((i) => (acc.types.has(i) ? gameIfaces(i, seen) : isGame(i) ? [i] : []));
+  };
+  for (const [cls, t] of acc.types) {
+    if (t.mixin) continue;
+    let sup: string | null = null;
+    const ifaces = new Set<string>(gameIfaces(cls));
+    for (let c: string | null = t.sup; c; ) {
+      const ct = acc.types.get(c);
+      if (!ct) {
+        if (isGame(c)) sup = c;
+        break;
+      }
+      for (const i of gameIfaces(c)) ifaces.add(i);
+      c = ct.sup;
+    }
+    if (sup) out.add([sup, ...[...ifaces].sort()].join("&"));
+    else if (ifaces.size) out.add(["java/lang/Object", ...[...ifaces].sort()].join("&"));
+  }
+  for (const i of acc.lambdas) out.add(`java/lang/Object&${i}`);
+  return [...out].sort();
+}
+
+/** Members mods reach through their own subclass (MyScreen.hasShiftDown()): bridged on the game superclass. */
+function resolveOwnRefs(acc: Acc): void {
+  for (const r of acc.ownRefs) {
+    let c: string | null = r.owner;
+    while (c && acc.types.has(c)) c = acc.types.get(c)!.sup;
+    if (!c || !isGame(c)) continue;
+    (r.field ? acc.fields : acc.methods).add(`${c}.${r.key}`);
+  }
+}
+
+async function walk(jar: Jar, acc: Acc): Promise<void> {
   for (const entry of jar.classEntries) {
     let cf: ClassFile;
     try {
@@ -93,6 +137,7 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
     }
     const mixin = findAnnotation(cf.annotations, MIXIN);
     const targets = mixin ? [...strings(mixin.values.value), ...strings(mixin.values.targets).map((t) => t.replaceAll(".", "/"))] : [];
+    acc.types.set(cf.name, { sup: cf.superName, ifaces: cf.interfaces, mixin: !!mixin });
     // Every game/library member in the constant pool (calls, field access, method references in
     // lambdas): the same view the scanner judges, so all of them get bridged.
     for (const r of cf.cpMembers) {
@@ -111,6 +156,12 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
           else if (r.owner.startsWith("net/fabricmc/fabric/api/")) acc.fabric.add(key);
           else if (/^org\/lwjgl\/|^net\/fabricmc\/loader\//.test(r.owner)) acc.libs.add(key);
           else if (/^java\//.test(r.owner) && r.op === "invoke") acc.jdk.add(key);
+          else if (!mixin && r.owner !== cf.name && !isGame(r.owner) && !/^(java|javax|jdk|sun|org\/spongepowered|com\/llamalad7)\//.test(r.owner) && r.name !== "<init>") acc.ownRefs.push({ owner: r.owner, key: `${r.name}${r.op === "field" ? ":" : ""}${r.desc}`, field: r.op === "field" });
+          if (!mixin && r.owner === cf.name && r.name !== "<init>" && !cf.methods.some((x) => x.name === r.name && x.desc === r.desc) && !cf.fields.some((x) => x.name === r.name && x.desc === r.desc)) acc.ownRefs.push({ owner: r.owner, key: `${r.name}${r.op === "field" ? ":" : ""}${r.desc}`, field: r.op === "field" });
+        } else if (r.op === "indy" && r.bootstrap?.owner === "java/lang/invoke/LambdaMetafactory") {
+          const ret = r.desc.slice(r.desc.indexOf(")") + 1);
+          const iface = ret.startsWith("L") ? ret.slice(1, -1) : "";
+          if (iface && (isGame(iface) || PEER_JDK.test(iface))) acc.lambdas.add(iface);
         } else if (r.op === "class" && isGame(r.cls)) acc.classes.add(r.cls);
       }
     }
@@ -141,8 +192,9 @@ for (const f of files) {
     console.error(`${basename(f)}: not readable (${(e as Error).message})`);
     continue;
   }
-  const acc = { methods: new Set<string>(), fields: new Set<string>(), classes: new Set<string>(), shadows: new Set<string>(), fabric: new Set<string>(), libs: new Set<string>(), jdk: new Set<string>() };
+  const acc: Acc = { methods: new Set<string>(), fields: new Set<string>(), classes: new Set<string>(), shadows: new Set<string>(), fabric: new Set<string>(), libs: new Set<string>(), jdk: new Set<string>(), types: new Map(), ownRefs: [], lambdas: new Set<string>() };
   await walk(jar, acc);
+  resolveOwnRefs(acc);
   const report = await scanBytes(bytes, basename(f), { caps: CAPS_LIVE, minecraftVersion: "26.2", providedMods: provided, ...(table ? { base: baseIndexOf(table), hooks: table.hooks, providedClasses: setClasses } : {}) });
   const sorted = (s: Set<string>) => [...s].sort();
   results.push({
@@ -161,6 +213,7 @@ for (const f of files) {
     findings: report.findings.filter((f) => f.severity !== "info").map((f) => `${f.severity} ${f.rule}: ${f.message}`),
     verdict: report.verdict,
     summary: report.summary,
+    peers: peerKeys(acc),
   });
 }
 
@@ -168,6 +221,7 @@ for (const r of results) {
   console.log(`\n=== ${r.jar} (${r.modId}): ${r.verdict} — ${r.summary}`);
   console.log(`depends: ${JSON.stringify(r.depends)}`);
   console.log(`game: ${r.gameMethods.length} methods, ${r.gameFields.length} fields, ${r.gameClasses.length} classes; mixin shadows/accessors: ${r.shadows.length}; fabric api: ${r.fabricApi.length}; other libs: ${r.otherLibs.length}`);
+  console.log(`peers (${r.peers.length}): ${r.peers.join(" ")}`);
   console.log(`hooks (${r.hooks.length}):`);
   for (const h of r.hooks) console.log(`  ${h}`);
   console.log(`fabric api:`);

@@ -13,7 +13,7 @@ public final class ModsScreen extends Screen {
   private Mod selected;
   private String selectedKey = "builtin:livemods";
   private int revision = -1;
-  private Button toggle, remove;
+  private Button toggle, remove, config;
   private int panelX;
 
   public ModsScreen(Screen parent) {
@@ -35,6 +35,8 @@ public final class ModsScreen extends Screen {
     remove = addRenderableWidget(Button.builder(Component.literal("Remove"), b -> {
       if (selected != null && !selected.builtin) Js.remove(selected.key);
     }).bounds(panelX + half + 2, this.height - 54, half - 2, 20).build());
+    config = addRenderableWidget(Button.builder(Component.literal("Config"), b -> openConfig())
+        .bounds(panelX, this.height - 78, half * 2, 20).build());
     addRenderableWidget(Button.builder(Component.literal("Import Mods"), b -> this.minecraft.gui.setScreen(new ImportModsScreen(this)))
         .bounds(this.width / 2 - 154, this.height - 28, 150, 20).build());
     addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(this.width / 2 + 4, this.height - 28, 150, 20).build());
@@ -52,6 +54,14 @@ public final class ModsScreen extends Screen {
     boolean user = selected != null && !selected.builtin;
     toggle.visible = remove.visible = user;
     if (user) toggle.setMessage(Component.literal(selected.enabled ? "Disable" : "Enable"));
+    config.visible = user && selected.enabled && Js.hasConfig(selected.key);
+  }
+
+  /** The mod's own settings screen (its Mod Menu integration), shown with this screen as its parent. */
+  private void openConfig() {
+    if (selected == null || selected.builtin) return;
+    Object s = modlab.gen.H.get(Js.openConfig(selected.key, modlab.gen.H.of(this)));
+    if (s instanceof Screen screen) this.minecraft.gui.setScreen(screen);
   }
 
   private void refresh() {

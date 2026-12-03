@@ -61,6 +61,8 @@ PY
 else echo "(no sources yet)" >> "$out/ui-compile.txt"; fi
 
 echo "== real mods from Modrinth (fabric, 26.2)" | tee "$out/mods.txt"
+# The mods the real build compiles hooks for (tools/real/mods.txt), unless MODS names others.
+MODS=${MODS:-$(grep -vE '^\s*(#|$)' tools/real/mods.txt | tr '\n' ' ')}
 [ -n "${MODS:-}" ] && python3 -I tools/real/modrinth-fetch.py work/apimods $MODS | tee -a "$out/mods.txt"
 npx tsx tools/mod-refs.ts work/apimods --json "$out/mod-refs.json" > "$out/mod-refs.txt" 2>&1; tail -n +1 "$out/mod-refs.txt" | grep -E "^===|^game:|^depends" 
 

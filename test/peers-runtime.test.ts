@@ -1,0 +1,134 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { parseClass } from "../src/classfile.ts";
+import { Interp } from "../src/runtime/interp.ts";
+import { HandleRefs, handleBridge } from "../src/runtime/handles.ts";
+import { PeerHost, type PeerSpec } from "../src/runtime/peers.ts";
+import { javaAvailable } from "./helpers.ts";
+
+const java = javaAvailable();
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+
+const SRC: Record<string, string> = {
+  "game/Screen.java": `package game;
+public abstract class Screen {
+  public int width; protected String title;
+  protected Screen(String t) { title = t; }
+  protected void init() {}
+  public String render() { return "vanilla"; }
+  public int twice() { return width * 2; }
+  protected void add(Object w) {}
+}`,
+  "game/OnPress.java": `package game;
+public interface OnPress { void onPress(Object b); }`,
+  "game/Game.java": `package game;
+public class Game {
+  public static void setScreen(Screen s) {}
+  public static Object button(String label, OnPress p) { return null; }
+  public static void execute(Runnable r) {}
+  public static Screen screen() { return null; }
+  public static boolean shift() { return false; }
+}`,
+  "mod/MyScreen.java": `package mod;
+public class MyScreen extends game.Screen {
+  public int inits;
+  static int pressed;
+  static int ran;
+  public MyScreen() { super("My"); }
+  @Override protected void init() { inits++; this.width = 7; add(game.Game.button("hi", b -> pressed++)); }
+  @Override public String render() { return "mod:" + super.render() + ":" + twice() + ":" + title + ":" + (hasShift() ? "S" : "-"); }
+  static boolean hasShift() { return game.Game.shift(); }
+  public static String go() {
+    MyScreen s = new MyScreen();
+    game.Game.setScreen(s);
+    game.Game.execute(() -> ran++);
+    return (s instanceof game.Screen ? "ok" : "no") + (game.Game.screen() == s ? "+same" : "+other");
+  }
+  public static int pressed() { return pressed; }
+  public static int ran() { return ran; }
+  public static int inits(Object s) { return ((MyScreen) s).inits; }
+}`,
+};
+
+test("peers at runtime: a mod screen subclass, lambdas as game callbacks, super calls and protected fields", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-rt-"));
+  for (const [p, t] of Object.entries(SRC)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+
+  // A fake client: objects by handle, and the exports the generated Java would provide.
+  const objs: Record<string, unknown>[] = [{}];
+  const add = (o: Record<string, unknown>) => objs.push(o) - 1;
+  const refs = new HandleRefs();
+  let peers: PeerHost;
+  let current = 0;
+  let pressHandler = 0;
+  const added: unknown[] = [];
+  const screenMethods = [
+    { name: "init", desc: "()V" },
+    { name: "render", desc: "()Ljava/lang/String;" },
+    { name: "twice", desc: "()I" },
+    { name: "add", desc: "(Ljava/lang/Object;)V" },
+  ];
+  const vanilla: Record<string, (self: Record<string, unknown>, a: unknown[]) => unknown> = {
+    init: () => 0,
+    render: () => "vanilla",
+    twice: (self) => (self.width as number) * 2,
+    add: (_s, a) => void added.push(a[0]),
+  };
+  const specs: PeerSpec[] = [
+    {
+      key: "game/Screen",
+      super: "game/Screen",
+      interfaces: [],
+      ancestors: ["game/Screen", "java/lang/Object"],
+      ctors: { "(Ljava/lang/String;)V": (o, a) => add({ o, mask: peers.mask(o), width: 0, title: a[0] }) },
+      methods: screenMethods.map((m) => ({ ...m, sup: (self: number, a: unknown[]) => vanilla[m.name](objs[self], a) })),
+      fields: {
+        "width:I": { get: (h) => objs[h].width, set: (h, v) => void (objs[h].width = v) },
+        "title:Ljava/lang/String;": { get: (h) => objs[h].title },
+      },
+    },
+    { key: "java/lang/Object&game/OnPress", super: "java/lang/Object", interfaces: ["game/OnPress"], ancestors: ["game/OnPress"], ctors: { "()V": (o) => add({ o, mask: peers.mask(o) }) }, methods: [{ name: "onPress", desc: "(Ljava/lang/Object;)V", abstract: true }], fields: {} },
+    { key: "java/lang/Object&java/lang/Runnable", super: "java/lang/Object", interfaces: ["java/lang/Runnable"], ancestors: ["java/lang/Runnable"], ctors: { "()V": (o) => add({ o, mask: peers.mask(o) }) }, methods: [{ name: "run", desc: "()V", abstract: true }], fields: {} },
+  ];
+  peers = new PeerHost(specs, refs);
+  // The game calling a peer method: the generated Java checks the mask, then calls the page or runs vanilla.
+  const gameCall = (h: number, k: number, args: unknown[] = []) => {
+    const o = objs[h];
+    return (o.mask as string)[k] === "1" ? peers.call(o.o as number, k, args) : vanilla[screenMethods[k].name](o, args);
+  };
+  const bridge = handleBridge(
+    {
+      methods: {
+        "game/Game.setScreen(Lgame/Screen;)V": (_s, a) => void (current = a[0] as number),
+        "game/Game.button(Ljava/lang/String;Lgame/OnPress;)Ljava/lang/Object;": (_s, a) => ((pressHandler = a[1] as number), add({ label: a[0] })),
+        "game/Game.execute(Ljava/lang/Runnable;)V": (_s, a) => void peers.call(objs[a[0] as number].o as number, 0, []),
+        "game/Game.screen()Lgame/Screen;": () => current,
+        "game/Game.shift()Z": () => 1,
+      },
+    },
+    refs,
+  );
+  const vm = new Interp(bridge);
+  for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const M = "mod/MyScreen";
+
+  assert.equal(vm.call(M, "go", "()Ljava/lang/String;", undefined, []), "ok+same");
+  assert.equal(vm.call(M, "ran", "()I", undefined, []), 1, "a lambda handed to the game as Runnable ran");
+  assert.ok(current > 0);
+  assert.equal(objs[current].mask, "1100", "the mod overrides init and render, not twice/add");
+  gameCall(current, 0);
+  assert.equal(objs[current].width, 7, "this.width = 7 went to the game object");
+  assert.equal(added.length, 1, "add(...) ran the game's own (protected) method");
+  assert.equal(gameCall(current, 1), "mod:vanilla:14:My:S", "render: super.render(), inherited twice(), protected field, inherited static");
+  assert.equal(vm.call(M, "inits", "(Ljava/lang/Object;)I", undefined, [refs.peerTargets.get(current)]), 1);
+  assert.ok(pressHandler > 0);
+  peers.call(objs[pressHandler].o as number, 0, [0]);
+  peers.call(objs[pressHandler].o as number, 0, [0]);
+  assert.equal(vm.call(M, "pressed", "()I", undefined, []), 2, "the button callback lambda ran twice");
+});

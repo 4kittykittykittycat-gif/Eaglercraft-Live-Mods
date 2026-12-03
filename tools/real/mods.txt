@@ -8,3 +8,34 @@ cloth-config
 searchables
 yosbr
 natures-compass
+# Batch 2 (census of the top 26.2 client mods: live-capable once their hook points are compiled in).
+# Libraries and config APIs
+placeholder-api
+forge-config-api-port
+resourceful-config
+cristel-lib
+bookshelf-lib
+jamlib
+mru
+cicada
+libipn
+# Client mods with their own screens, widgets and HUD
+controlling
+better-advancements
+paginatedadvancements
+mouse-tweaks
+boat-item-view
+ping-wheel
+enchantment-descriptions
+main-menu-credits
+item-highlighter
+pick-up-notifier
+globalpacks
+visuality
+enhancedvisuals
+explorers-compass
+cherished-worlds
+notenoughcrashes
+betterf3
+gamma-utils
+make_bubbles_pop

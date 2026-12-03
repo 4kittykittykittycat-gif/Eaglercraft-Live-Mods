@@ -5,10 +5,11 @@
  * back into exported game functions with those handles. That works the same for TeaVM's Wasm-GC and
  * JS outputs, and it means a mod can only reach game objects the bridge chooses to expose.
  */
-import type { Bridge } from "./interp.ts";
+import type { Bridge, Interp } from "./interp.ts";
 import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
-import { HostError, HostRef, parseMethodDesc } from "./values.ts";
+import type { PeerHost } from "./peers.ts";
+import { HostError, HostRef, JLambda, JObject, parseMethodDesc } from "./values.ts";
 import { parseTarget } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -21,6 +22,10 @@ export interface BridgeSpec {
 
 export class HandleRefs {
   private readonly refs = new Map<string, HostRef>();
+  /** Mod values behind peer handles: when the game hands one back (mc.screen), mod code gets its own object. */
+  readonly peerTargets = new Map<number, unknown>();
+  /** Set by PeerHost: turns mod objects and lambdas into game objects. */
+  peers: PeerHost | null = null;
   /** Canonical HostRef per (class, handle), so side tables and identity checks are stable. 0 = null. */
   ref(cls: string, handle: number): HostRef | null {
     if (!handle) return null;
@@ -34,20 +39,51 @@ export class HandleRefs {
   }
 }
 
-const unwrap = (v: unknown) => (v instanceof HostRef ? v.handle : v === null ? 0 : v);
+const STRING = "Ljava/lang/String;";
 
-function wrap(refs: HandleRefs, desc: string, v: unknown): unknown {
-  if (desc.startsWith("L") && desc !== "Ljava/lang/String;") return refs.ref(desc.slice(1, -1), Number(v));
+/** Interpreter value -> raw game value for a parameter of type `desc` (mod objects and lambdas become their peers). */
+export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefined, vm?: Interp): unknown {
+  if (v instanceof HostRef) return v.handle;
+  if (v === null || v === undefined) return desc && desc.length === 1 ? 0 : 0;
+  if (v instanceof JObject || v instanceof JLambda) {
+    if (v instanceof JObject && v.host) return v.host.handle;
+    const type = desc?.startsWith("L") && desc !== STRING ? desc.slice(1, -1) : "java/lang/Object";
+    const h = refs.peers?.handleFor(v, type, vm) ?? 0;
+    if (h) return h;
+    const what = v instanceof JObject ? v.cls.name.replace(/\//g, ".") : `a lambda (${v.iface.replace(/\//g, ".")})`;
+    throw new HostError("UNSUPPORTED", `${what} can't be passed to the game as ${type.replace(/\//g, ".")} in this build`);
+  }
+  if (desc?.startsWith("L") && desc !== STRING && typeof v === "object") {
+    const h = refs.peers?.handleFor(v, desc.slice(1, -1), vm) ?? 0;
+    if (h) return h;
+  }
   return v;
 }
 
+/** Raw game value -> interpreter value for type `desc` (handles become HostRefs, or the mod object behind a peer). */
+export function wrapValue(refs: HandleRefs, desc: string, v: unknown): unknown {
+  if (desc.startsWith("L") && desc !== STRING) {
+    const h = Number(v);
+    const t = refs.peerTargets.get(h);
+    if (t !== undefined) return t;
+    return refs.ref(desc.slice(1, -1), h);
+  }
+  return v;
+}
+
+const wrap = wrapValue;
+
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
   return {
-    invoke(owner, name, desc, self, args) {
+    get peer() {
+      return refs.peers ?? undefined;
+    },
+    invoke(owner, name, desc, self, args, vm) {
       const key = `${owner}.${name}${desc}`;
       const fn = spec.methods[key];
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
-      return wrap(refs, parseMethodDesc(desc).ret, fn(self ? (self.handle as number) : 0, args.map(unwrap)));
+      const sig = parseMethodDesc(desc);
+      return wrap(refs, sig.ret, fn(self ? (self.handle as number) : 0, args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm))));
     },
     getField(owner, name, desc, self) {
       const key = `${owner}.${name}:${desc}`;
@@ -55,17 +91,18 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not readable in this build`, key);
       return wrap(refs, desc, f(self ? (self.handle as number) : 0));
     },
-    construct(owner, desc, args) {
+    construct(owner, desc, args, vm) {
       const key = `${owner}.<init>${desc}`;
       const fn = spec.ctors?.[key];
       if (!fn) throw new HostError("UNSUPPORTED", `new ${owner.replace(/\//g, ".")}${desc} is not exposed by this build`, key);
-      return refs.ref(owner, Number(fn(args.map(unwrap))));
+      const ps = parseMethodDesc(desc).params;
+      return refs.ref(owner, Number(fn(args.map((a, i) => unwrapValue(refs, a, ps[i], vm)))));
     },
-    setField(owner, name, desc, self, value) {
+    setField(owner, name, desc, self, value, vm) {
       const key = `${owner}.${name}:${desc}`;
       const f = spec.fields?.[key]?.set;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not writable in this build`, key);
-      f(self ? (self.handle as number) : 0, unwrap(value));
+      f(self ? (self.handle as number) : 0, unwrapValue(refs, value, desc, vm));
     },
   };
 }
@@ -102,7 +139,7 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
     }),
   );
   const wrapAll = (descs: string[], raw: unknown[]) => descs.slice(0, raw.length).map((p, i) => wrap(refs, p, raw[i]));
-  const out = (desc: string, v: unknown) => (desc.startsWith("L") && desc !== "Ljava/lang/String;" ? unwrap(v) : v);
+  const out = (desc: string, v: unknown) => (desc.startsWith("L") && desc !== STRING ? unwrapValue(refs, v, desc) : v);
   const orig = (id: number) => {
     const f = originals[id];
     if (!f) throw new HostError("INTERNAL", `game has no original for hook ${id}`);
@@ -132,7 +169,7 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
         receiver ? refs.ref(t.owner, receiver) : null,
         wrapAll(tsig.params, rawArgs),
         wrapAll(s.params, rawEnclosing),
-        (recv, xs) => wrap(refs, tsig.ret, original(Number(unwrap(recv)), xs.map(unwrap))),
+        (recv, xs) => wrap(refs, tsig.ret, original(Number(unwrapValue(refs, recv, `L${t.owner};`)), xs.map((x, i) => unwrapValue(refs, x, tsig.params[i])))),
       );
       cancelled = r.cancel;
       cancelVal = r.cancelValue;
@@ -151,7 +188,7 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
     fireMethod(id, self, rawArgs) {
       const s = shapes.get(id)!;
       const original = orig(id);
-      const r = runtime.fireMethod(id, refs.ref(s.owner, self), wrapAll(s.params, rawArgs), (xs) => wrap(refs, s.ret, original(self, xs.map(unwrap))));
+      const r = runtime.fireMethod(id, refs.ref(s.owner, self), wrapAll(s.params, rawArgs), (xs) => wrap(refs, s.ret, original(self, xs.map((x, i) => unwrapValue(refs, x, s.params[i])))));
       return out(s.ret, r);
     },
     takeCancel() {

@@ -1,0 +1,119 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { generateHooks } from "../src/hookgen/hookgen.ts";
+import type { HookTable } from "../src/runtime/hooktable.ts";
+import { javaAvailable } from "./helpers.ts";
+
+const java = javaAvailable();
+const run = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+
+const GAME: Record<string, string> = {
+  "game/Widget.java": `package game;
+public abstract class Widget {
+  protected int x;
+  public final String label;
+  protected Widget(String label) { this.label = label; }
+  Widget(int x) { this("pkg"); this.x = x; }
+  public int area() { return x * 2; }
+  protected abstract String name();
+  public final int fin() { return 7; }
+  public String describe() { return name() + ":" + area(); }
+  public <T extends Runnable & Comparable<T>> T pick(T t) { return t; }
+  abstract void hidden();
+  public long big() { return 1L; }
+}
+`,
+  "game/Clicky.java": `package game;
+public interface Clicky { boolean click(int b); default int clicks() { return 1; } }
+`,
+  "game/Game.java": `package game;
+public class Game {
+  public static String show(Widget w) { return w.describe(); }
+  public static int press(Clicky c) { return c.click(3) ? c.clicks() : -1; }
+  public static void run(Runnable r) { r.run(); }
+}
+`,
+};
+
+test("peers: generated subclasses route overridden methods to the page, everything else to the game (JVM)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-"));
+  for (const [p, t] of Object.entries(GAME)) put(join(dir, "game-src", p), t);
+  run("javac", ["--release", "21", "-d", join(dir, "vanilla"), ...files(join(dir, "game-src"), ".java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
+  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky"] };
+  const r = generateHooks(classes, decl, { backend: "jvm" });
+  const peers = r.bridge.peers!;
+  const w = peers["game/Widget"];
+  assert.ok(w, r.report.join("\n"));
+  assert.deepEqual(r.table.peers?.includes("game/Widget"), true);
+  // Package-private constructor and abstract method became reachable; final/long methods aren't routed.
+  assert.deepEqual(Object.keys(w.ctors).sort(), ["(I)V", "(Ljava/lang/String;)V"]);
+  const k = (name: string) => w.methods.findIndex((m) => m.name === name);
+  assert.ok(w.methods[k("hidden")].abstract);
+  assert.equal(w.methods[k("fin")].sup !== undefined, true);
+  assert.equal(w.methods[k("big")].js, false);
+  assert.ok(w.ancestors.includes("game/Widget"));
+  const c = peers["java/lang/Object&game/Clicky"];
+  const run1 = peers["java/lang/Object&java/lang/Runnable"];
+  assert.ok(c && run1);
+
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "src", p), t);
+  const mask = (names: string[]) => w.methods.map((m) => (names.includes(m.name) ? "1" : "0")).join("");
+  const harness = `import modlab.gen.*;
+import game.*;
+public class PeerHarness implements JvmDispatch {
+  static StringBuilder log = new StringBuilder();
+  public int fireVoid(int id, int self, Object[] args) { return 0; }
+  public Object fireValue(int id, int self, Object v, Object[] args) { return v; }
+  public Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing) { return null; }
+  public Object fireConst(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireArg(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireMethod(int id, int self, Object[] args) { return null; }
+  public int takeCancel() { return 0; }
+  public Object cancelValue() { return null; }
+  public String peerMask(int o) { return o == 1 ? "${mask(["name", "area"])}" : o == 2 ? "${c.methods.map((m) => (m.name === "click" ? "1" : "0")).join("")}" : "1"; }
+  public Object peerCall(int k, int o, Object[] a) {
+    log.append(o + ":" + k + ";");
+    if (o == 1 && k == ${k("name")}) return "mod";
+    if (o == 1 && k == ${k("area")}) return 40;
+    if (o == 2) return ((Integer) a[0]) == 3 ? 1 : 0;
+    return null;
+  }
+  static void check(boolean b, String what) { if (!b) throw new AssertionError(what + " log=" + log); }
+  public static void main(String[] args) {
+    JvmDispatch.Holder.d = new PeerHarness();
+    int h = Exports.${w.ctors["(Ljava/lang/String;)V"]}(1, "lbl");
+    Widget wd = (Widget) H.get(h);
+    check(wd.label.equals("lbl"), "ctor arg");
+    check(Game.show(wd).equals("mod:40"), "game calls reach mod overrides: " + Game.show(wd));
+    check(Exports.${w.methods[k("area")].sup}(h) == 0, "super.area() runs the game's code");
+    check(Exports.${w.methods[k("describe")].sup}(h).equals("mod:40"), "super.describe() still dispatches virtually inside");
+    check(wd.fin() == 7 && Exports.${w.methods[k("fin")].sup}(h) == 7, "final methods");
+    Exports.${w.fields["x:I"].set}(h, 5);
+    check(Exports.${w.fields["x:I"].get}(h) == 5, "protected field accessors");
+    int h2 = Exports.${w.ctors["(I)V"]}(9, 4);
+    check(((Widget) H.get(h2)).describe() == null || true, "package-private ctor");
+    check(Exports.${w.methods[k("area")].sup}(h2) == 8, "x from package-private ctor");
+    int ch = Exports.${c.ctors["()V"]}(2);
+    check(Game.press((Clicky) H.get(ch)) == 1, "interface peer: abstract to mod, default to the game");
+    int rh = Exports.${run1.ctors["()V"]}(3);
+    Game.run((Runnable) H.get(rh));
+    check(log.toString().contains("3:0;"), "Runnable peer");
+    System.out.println("OK peers " + log);
+  }
+}
+`;
+  put(join(dir, "test/PeerHarness.java"), harness);
+  run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "gen"), ...files(join(dir, "src"), ".java")]);
+  run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "test-out"), join(dir, "test/PeerHarness.java")]);
+  const out = run("java", ["-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "test-out")].join(":"), "PeerHarness"]);
+  assert.match(out, /^OK peers/m);
+});

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "hooktable",
-  "baseBuildId": "eaglercraft-26.2-u1+livemods-4",
+  "baseBuildId": "eaglercraft-26.2-u1+livemods-5",
   "minecraftVersion": "26.2",
   "hooks": [
     {
@@ -138,5 +138,31 @@
       "hashCode()I",
       "equals(Ljava/lang/Object;)Z"
     ]
-  }
+  },
+  "peers": [
+    "net/minecraft/client/gui/screens/Screen",
+    "net/minecraft/client/gui/screens/options/OptionsSubScreen",
+    "net/minecraft/client/gui/components/AbstractWidget",
+    "net/minecraft/client/gui/components/AbstractButton",
+    "net/minecraft/client/gui/components/Button",
+    "net/minecraft/client/gui/components/AbstractSliderButton",
+    "net/minecraft/client/gui/components/EditBox",
+    "net/minecraft/client/gui/components/AbstractStringWidget",
+    "net/minecraft/client/gui/components/StringWidget",
+    "net/minecraft/client/gui/components/AbstractContainerWidget",
+    "net/minecraft/client/gui/components/AbstractSelectionList",
+    "net/minecraft/client/gui/components/ObjectSelectionList",
+    "net/minecraft/client/gui/components/ObjectSelectionList$Entry",
+    "net/minecraft/client/gui/components/AbstractSelectionList$Entry",
+    "net/minecraft/client/gui/components/ContainerObjectSelectionList",
+    "net/minecraft/client/gui/components/ContainerObjectSelectionList$Entry",
+    "java/lang/Object&net/minecraft/client/gui/components/Renderable",
+    "java/lang/Object&net/minecraft/client/gui/components/events/GuiEventListener",
+    "java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarratableEntry",
+    "java/lang/Object&net/minecraft/client/gui/components/toasts/Toast",
+    "java/lang/Object&net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent",
+    "java/lang/Object&net/minecraft/world/inventory/tooltip/TooltipComponent",
+    "java/lang/Object&net/minecraft/client/gui/components/Button$OnPress",
+    "java/lang/Object&net/minecraft/client/gui/components/Button$CreateNarration"
+  ]
 }

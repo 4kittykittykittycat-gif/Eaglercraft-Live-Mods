@@ -26,6 +26,13 @@ final class Js {
   @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; if (u && u.pickFiles) u.pickFiles();")
   static native void pickFiles();
 
+  // Mods' own settings screens (Mod Menu's "modmenu" entrypoint): the page returns the screen's handle.
+  @JSBody(params = {"k"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; return !!(u && u.hasConfig && u.hasConfig(k));")
+  static native boolean hasConfig(String key);
+
+  @JSBody(params = {"k", "p"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; return u && u.openConfig ? (u.openConfig(k, p) | 0) : 0;")
+  static native int openConfig(String key, int parentHandle);
+
   // Mod assets held by the page (assets/... paths of saved, enabled jars).
   @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return u && u.resCount ? u.resCount() : 0;")
   static native int resCount();
@@ -59,6 +66,15 @@ final class Js {
 
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openImport = f;")
   static native void registerOpenImport(Action f);
+
+  @JSFunctor
+  interface KeyAction extends JSObject {
+    void run(String key);
+  }
+
+  /** Lets the page (tests) open a mod's own settings screen by library key. */
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).openConfigScreen = f;")
+  static native void registerOpenConfig(KeyAction f);
 
   /** Lets the page ask for a resource reload after mods with assets change. */
   @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).reloadResources = f;")

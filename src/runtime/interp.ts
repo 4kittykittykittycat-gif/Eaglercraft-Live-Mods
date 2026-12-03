@@ -28,6 +28,7 @@ import {
   dotted,
   isWide,
   parseMethodDesc,
+  PEER_NONE,
   type ArrayData,
   type MethodHandleRef,
   type RClass,
@@ -36,13 +37,31 @@ import {
 /** How mod code reaches the game. Implemented by the client build (generated) or by a test double. */
 export interface Bridge {
   /** Call a game method. self is null for static methods. Throw HostError("UNSUPPORTED") if not provided. */
-  invoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown;
+  invoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[], vm?: Interp): unknown;
   getField(owner: string, name: string, desc: string, self: HostRef | null): unknown;
-  setField(owner: string, name: string, desc: string, self: HostRef | null, value: unknown): void;
+  setField(owner: string, name: string, desc: string, self: HostRef | null, value: unknown, vm?: Interp): void;
   /** Optional: game-side instanceof for host objects. */
   isInstance?(ref: HostRef, cls: string): boolean;
   /** Optional: `new GameClass(...)` from mod code. */
-  construct?(owner: string, desc: string, args: unknown[]): unknown;
+  construct?(owner: string, desc: string, args: unknown[], vm?: Interp): unknown;
+  /** Optional: mod classes extending/implementing game types (runtime/peers.ts). */
+  peer?: PeerBridge;
+}
+
+/** Game objects behind mod objects: subclasses compiled into the client (hookgen/peers.ts). */
+export interface PeerBridge {
+  /** `super(...)` from a mod class into game class `owner`: makes the game object behind `self`. Throws UNSUPPORTED if the build can't. */
+  construct(vm: Interp, self: JObject, owner: string, desc: string, args: unknown[]): HostRef;
+  /** The game object behind a mod object (made on demand for classes implementing game interfaces), or null. */
+  hostOf(vm: Interp, self: JObject): HostRef | null;
+  /** The game's own implementation of an instance method (super.m(), or one the mod doesn't override); PEER_NONE if the peer has none. */
+  invokeSuper(vm: Interp, self: JObject, name: string, desc: string, args: unknown[]): unknown;
+  /** A game field of a mod object: PEER_NONE if the peer has none. */
+  getField(vm: Interp, self: JObject, name: string, desc: string): unknown;
+  /** false if the peer has no such (writable) field. */
+  setField(vm: Interp, self: JObject, name: string, desc: string, value: unknown): boolean;
+  /** Supertypes of a game class or interface that peers know (instanceof on mod objects), or null. */
+  supertypes(cls: string): readonly string[] | null;
 }
 
 export interface InterpLimits {
@@ -151,6 +170,7 @@ export class Interp implements lib.VM {
       statics: new Map(),
       init: 0,
       cpCache: new Map(),
+      vm: this,
     });
   }
 
@@ -203,6 +223,48 @@ export class Interp implements lib.VM {
       this.construct(cls, "()V", o, [], [], []);
       return o;
     });
+  }
+
+  /** The game called a method of a mod value through its peer: run it (JObject method, lambda, or class-library object). */
+  peerInvoke(target: unknown, iface: string, name: string, desc: string, args: unknown[]): unknown {
+    return this.topLevel(() => {
+      if (target instanceof JObject) return this.invokeVirtual(target.cls.name, name, desc, target, args);
+      if (target instanceof JLambda || target instanceof JNativeFn) return this.callLambda(target, args);
+      const r = lib.invokeVirtual(target, iface, name, desc, args, this);
+      if (r === NO) throw new HostError("UNSUPPORTED", `${dotted(iface)}.${name}${desc} on ${this.className(target)}`);
+      return r;
+    });
+  }
+
+  /** Whether a mod object's own classes implement this method (its peer then routes the game's calls to it). */
+  modImplements(obj: JObject, name: string, desc: string): boolean {
+    return !!obj.cls.cf && this.findMethod(obj.cls, name + desc, true) !== null;
+  }
+
+  /** Game types a mod class directly extends or implements, walking its mod superclasses: [superclass or null, interfaces]. */
+  gameSupertypes(rc: RClass): { superName: string | null; interfaces: string[] } {
+    const interfaces = new Set<string>();
+    let superName: string | null = null;
+    const seen = new Set<string>();
+    const walkIface = (n: string) => {
+      if (seen.has(n)) return;
+      seen.add(n);
+      const c = this.classes.get(n);
+      if (c?.cf) c.interfaces.forEach(walkIface);
+      else interfaces.add(n);
+    };
+    for (let c: RClass | undefined = rc; c; ) {
+      c.interfaces.forEach(walkIface);
+      const s = c.superName;
+      if (!s || s === "java/lang/Object") break;
+      const next = this.classes.get(s);
+      if (!next?.cf) {
+        if (!isJdk(s)) superName = s;
+        break;
+      }
+      c = next;
+    }
+    return { superName, interfaces: [...interfaces].filter((i) => !i.startsWith("java/") || i.startsWith("java/util/function/") || i === "java/lang/Runnable" || i === "java/util/Comparator" || i === "java/util/concurrent/Callable") };
   }
 
   /** A static field of a mod class, after class init (Fabric "Class::FIELD" entrypoints). */
@@ -432,6 +494,8 @@ export class Interp implements lib.VM {
         queue.push(...c.interfaces);
         if (c.superName) queue.push(c.superName);
       } else {
+        const sup = this.bridge.peer?.supertypes(n);
+        if (sup?.includes(target)) return true;
         if (lib.builtinSubclassOf(n, target)) return true;
         if ((n === "java/lang/Enum" || lib.builtinSubclassOf(n, "java/lang/Throwable")) && target === "java/io/Serializable") return true;
         if (n === "java/lang/Enum" && target === "java/lang/Comparable") return true;
@@ -504,7 +568,7 @@ export class Interp implements lib.VM {
     // Java library methods on game-owned objects (a game List, Map, Iterator...) go through the
     // bridge when the build exposes them (hook list "jdk" section); static JDK calls never do.
     if (isJdk(owner) && !self) throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
-    return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args));
+    return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args, this));
   }
 
   invokeStatic(owner: string, name: string, desc: string, args: unknown[]): unknown {
@@ -514,6 +578,9 @@ export class Interp implements lib.VM {
       this.ensureInit(rc);
       const t = this.findMethod(rc, name + desc, false);
       if (t?.m.code) return this.execute(t.rc, t.m, this.makeLocals(t.m, undefined, args));
+      // Inherited from a game superclass (MyScreen.hasShiftDown()): the game's static.
+      const g = this.gameOwner(owner);
+      if (g) return this.bridgeInvoke(g, name, desc, null, args);
       throw new HostError("INTERNAL", `no static method ${owner}.${name}${desc}`);
     }
     const r = lib.invokeStatic(owner, name, desc, args, this);
@@ -534,9 +601,46 @@ export class Interp implements lib.VM {
       if (added) return this.execute(added.rc, added.m, this.makeLocals(added.m, self, args));
       return this.bridgeInvoke(owner, name, desc, self, args);
     }
+    if (self instanceof JObject && !isJdk(owner)) {
+      const p = this.peerCall(self, owner, name, desc, args, true);
+      if (p !== PEER_NONE) return p;
+    }
     const r = lib.invokeVirtual(self, owner, name, desc, args, this);
     if (r !== NO) return r;
+    if (self instanceof JObject && isJdk(owner)) {
+      const p = this.peerCall(self, owner, name, desc, args, true);
+      if (p !== PEER_NONE) return p;
+    }
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+  }
+
+  /** First game class above a mod class (MyScreen -> Screen), or null if `owner` isn't a mod class reaching one. */
+  private gameOwner(owner: string): string | null {
+    let n: string | null = owner;
+    let rc = this.classes.get(owner);
+    if (!rc?.cf) return null;
+    while (rc?.cf) {
+      n = rc.superName;
+      if (!n) return null;
+      rc = this.classes.get(n);
+    }
+    return n && !isJdk(n) ? n : null;
+  }
+
+  /**
+   * An instance method of a mod object that its mod classes don't implement: the game's own code,
+   * through the object's peer (super$ helpers), or a bridged member of the game superclass.
+   * `virtual` false (super.m()) never falls back to a virtual call, which would come back to the mod.
+   */
+  private peerCall(self: JObject, owner: string, name: string, desc: string, args: unknown[], virtual: boolean): unknown {
+    const peer = this.bridge.peer;
+    if (!peer) return PEER_NONE;
+    const host = self.host ?? peer.hostOf(this, self);
+    if (!host) return PEER_NONE;
+    const r = peer.invokeSuper(this, self, name, desc, args);
+    if (r !== PEER_NONE) return r;
+    if (!virtual) throw new HostError("UNSUPPORTED", `super.${name}${desc} (${dotted(owner)}) is not available in this build`, `${owner}.${name}${desc}`);
+    return this.bridgeInvoke(this.gameOwner(owner) ?? owner, name, desc, host, args);
   }
 
   /** invokespecial (not <init>): private methods and super.foo() calls. */
@@ -549,6 +653,10 @@ export class Interp implements lib.VM {
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
     }
     if (self instanceof HostRef) return this.bridgeInvoke(owner, name, desc, self, args);
+    if (self instanceof JObject && !isJdk(owner) && (self.host || this.bridge.peer)) {
+      const p = this.peerCall(self, owner, name, desc, args, false);
+      if (p !== PEER_NONE) return p;
+    }
     const r = lib.invokeVirtual(self, owner, name, desc, args, this);
     if (r !== NO) return r;
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
@@ -585,7 +693,7 @@ export class Interp implements lib.VM {
       const sig = parseMethodDesc(desc);
       if (acc.kind === "get") return this.fromHost(sig.ret, this.bridge.getField(target, acc.member, sig.ret, host));
       if (acc.kind === "set") {
-        this.bridge.setField(target, acc.member, sig.params[0], host, args[0]);
+        this.bridge.setField(target, acc.member, sig.params[0], host, args[0], this);
         return undefined;
       }
       return this.bridgeInvoke(target, acc.member, desc, host, args);
@@ -1134,7 +1242,7 @@ export class Interp implements lib.VM {
         const host = self instanceof HostRef ? self : null;
         const target = host ? host.cls : plan.mv.targets[0];
         if (isGet) out = this.fromHost(ref.desc, this.bridge.getField(target, ref.name, ref.desc, host));
-        else this.bridge.setField(target, ref.name, ref.desc, host, value);
+        else this.bridge.setField(target, ref.name, ref.desc, host, value, this);
         break;
       }
       case "external": {
@@ -1147,10 +1255,23 @@ export class Interp implements lib.VM {
         }
         lib.checkBlocked(ref.owner, ref.name);
         if (isJdk(ref.owner)) throw new HostError("UNSUPPORTED", `Java library field ${dotted(ref.owner)}.${ref.name} is not available`, `${ref.owner}.${ref.name}`);
+        const fOwner = this.gameOwner(ref.owner) ?? ref.owner;
+        if (self instanceof JObject && this.bridge.peer) {
+          // A game field of a mod object (this.width in a mod screen): through its peer.
+          const peer = this.bridge.peer;
+          const h = self.host ?? peer.hostOf(this, self);
+          if (h) {
+            if (isGet) {
+              const v = peer.getField(this, self, ref.name, ref.desc);
+              out = v !== PEER_NONE ? v : this.fromHost(ref.desc, this.bridge.getField(fOwner, ref.name, ref.desc, h));
+            } else if (!peer.setField(this, self, ref.name, ref.desc, value)) this.bridge.setField(fOwner, ref.name, ref.desc, h, value, this);
+            break;
+          }
+        }
         const host = self instanceof HostRef ? self : null;
         if (!isStatic && !host) throw new HostError("UNSUPPORTED", `game field ${ref.name} on a non-game object`);
-        if (isGet) out = this.fromHost(ref.desc, this.bridge.getField(ref.owner, ref.name, ref.desc, host));
-        else this.bridge.setField(ref.owner, ref.name, ref.desc, host, value);
+        if (isGet) out = this.fromHost(ref.desc, this.bridge.getField(fOwner, ref.name, ref.desc, host));
+        else this.bridge.setField(fOwner, ref.name, ref.desc, host, value, this);
         break;
       }
     }
@@ -1172,7 +1293,7 @@ export class Interp implements lib.VM {
         if (emulated !== NO) obj = emulated;
         else {
           if (!this.bridge.construct) throw new HostError("UNSUPPORTED", `new ${dotted(owner)} (game object construction)`, `${owner}.<init>${desc}`);
-          obj = this.fromHost("L", this.bridge.construct(owner, desc, args));
+          obj = this.fromHost("L", this.bridge.construct(owner, desc, args, this));
         }
       }
       // The uninitialized reference can only live in this frame (JVM verifier rule): replace it.
@@ -1190,6 +1311,10 @@ export class Interp implements lib.VM {
       return;
     }
     if (!lib.initSuper(owner, desc, self, args, this)) {
+      if (this.bridge.peer && !isJdk(owner)) {
+        self.host = this.bridge.peer.construct(this, self, owner, desc, args);
+        return;
+      }
       throw new HostError("UNSUPPORTED", `mod class extends ${dotted(owner)}, which can't be subclassed from mod code`, `${owner}.<init>${desc}`);
     }
   }
@@ -1319,7 +1444,9 @@ export class Interp implements lib.VM {
     for (let k = sig.params.length - 1; k >= 0; k--) args[k] = isWide(sig.params[k]) ? pop2() : st.pop();
     if (site.kind === "lambda") {
       this.alloc(32);
-      st.push(new JLambda(site.iface!, site.sam!, site.samDesc!, site.impl!, args));
+      const l = new JLambda(site.iface!, site.sam!, site.samDesc!, site.impl!, args);
+      l.vm = this;
+      st.push(l);
       return;
     }
     if (site.kind === "record") {

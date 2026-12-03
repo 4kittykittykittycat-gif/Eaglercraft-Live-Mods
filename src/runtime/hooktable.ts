@@ -65,10 +65,22 @@ export interface HookTable {
   javaHooks?: { owner: string; method: string; at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[];
   /** Build-time only: members made public (no bridge), for Java compiled into the client. */
   widen?: Record<string, string[]>;
+  /**
+   * Peers (subclasses compiled into the client standing in for mod classes): in a hook list, keys to
+   * build on top of the built-in ones; in a built table, the keys the client has. A key is the
+   * supertypes joined by "&" (superclass first, java/lang/Object when only interfaces).
+   */
+  peers?: string[];
 }
 
 export function baseIndexOf(t: HookTable): BaseIndex {
-  return { baseBuildId: t.baseBuildId, classes: new Map(Object.entries(t.classes).map(([k, v]) => [k, new Set(v)])) };
+  const peers = new Set<string>();
+  for (const k of t.peers ?? []) {
+    const parts = k.split("&");
+    if (parts[0] !== "java/lang/Object") peers.add(parts[0]);
+    else if (parts.length === 2) peers.add(parts[1]);
+  }
+  return { baseBuildId: t.baseBuildId, classes: new Map(Object.entries(t.classes).map(([k, v]) => [k, new Set(v)])), ...(t.peers ? { peers } : {}) };
 }
 
 const methodName = (key: string) => key.slice(0, key.indexOf("("));

@@ -28,7 +28,7 @@ const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
 import type { RClass } from "./values.ts";
 import { argTarget, atsOf, baseIndexOf, matchHooks, parseTarget, type HookDecl, type HookTable } from "./hooktable.ts";
-import { HostError, HostRef, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
+import { HostError, HostRef, JObject, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
 
 export type ModStatus = "active" | "disabled" | "rejected";
 
@@ -472,6 +472,68 @@ export class ModRuntime {
       mod.totalMs += dt;
       mod.frameMs += dt;
     }
+  }
+
+  /** Whether an active mod has its own settings screen (a Mod Menu "modmenu" entrypoint). */
+  hasConfigScreen(id: string): boolean {
+    const mod = this.mods.find((m) => m.id === id && m.status === "active");
+    return !!mod && !!this.entrypoints.get(mod)?.modmenu?.length;
+  }
+
+  /**
+   * A mod's settings screen, the way Mod Menu gets it: ModMenuApi.getModConfigScreenFactory()
+   * .create(parent). Returns the mod's screen object (its peer is what the game shows), or null.
+   */
+  configScreen(id: string, parent: unknown): unknown {
+    const mod = this.mods.find((m) => m.id === id && m.status === "active");
+    if (!mod) return null;
+    let out: unknown = null;
+    const API = "com/terraformersmc/modmenu/api/ModMenuApi";
+    const FACTORY = "com/terraformersmc/modmenu/api/ConfigScreenFactory";
+    const SCREEN = "Lnet/minecraft/client/gui/screens/Screen;";
+    this.guardMod(mod, "config screen", () => {
+      for (const ep of this.entrypoints.get(mod)?.modmenu ?? []) {
+        const [cls, member] = ep.split("::");
+        const internal = cls.replace(/\./g, "/");
+        const api = member ? mod.vm.getStaticField(internal, member) : mod.vm.newInstance(internal);
+        const getter = "getModConfigScreenFactory";
+        const gdesc = `()L${FACTORY};`;
+        if (!(api instanceof JObject) || !mod.vm.modImplements(api, getter, gdesc)) continue;
+        const factory = mod.vm.peerInvoke(api, API, getter, gdesc, []);
+        if (factory === null || factory === undefined) continue;
+        const screen = mod.vm.peerInvoke(factory, FACTORY, "create", `(${SCREEN})${SCREEN}`, [parent]);
+        if (screen !== null && screen !== undefined) {
+          out = screen;
+          return;
+        }
+      }
+    });
+    return out;
+  }
+
+  /**
+   * The game calling a mod object's method through its peer (a mod screen's render, a button
+   * callback): same accounting and strikes; a failing or switched-off mod gets the game's own code.
+   */
+  runFor<T>(vm: unknown, where: string, run: () => T, fallback: () => T): T {
+    const mod = this.mods.find((m) => m.vm === vm);
+    if (!mod) return fallback();
+    if (mod.status !== "active") return fallback();
+    const t0 = this.now();
+    let ok = false;
+    let out: T | undefined;
+    try {
+      out = run();
+      ok = true;
+    } catch (err) {
+      this.strike(mod, err, where);
+    } finally {
+      const dt = this.now() - t0;
+      mod.calls++;
+      mod.totalMs += dt;
+      mod.frameMs += dt;
+    }
+    return ok ? (out as T) : fallback();
   }
 
   /** Run one handler; on any engine error strike the mod and return the fail-open fallback. */

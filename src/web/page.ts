@@ -15,12 +15,18 @@ import { ModLibrary, type SavedMod } from "./library.ts";
 import { FABRIC_PROVIDED, glfwKeyOf } from "../runtime/fabric.ts";
 import { ZipArchive } from "../zip.ts";
 import { Vfs } from "../runtime/vfs.ts";
+import { PeerHost, type PeerSpec } from "../runtime/peers.ts";
+import { unwrapValue, wrapValue } from "../runtime/handles.ts";
+
+const SCREEN = "net/minecraft/client/gui/screens/Screen";
 import { parseLenientJson } from "../jar.ts";
 
 export interface BridgeNames {
   methods: Record<string, string>;
   fields: Record<string, { get: string; set?: string }>;
   ctors?: Record<string, string>;
+  /** Peers (hookgen/peers.ts): game subclasses standing in for mod classes. */
+  peers?: Record<string, { super: string; interfaces: string[]; ancestors: string[]; ctors: Record<string, string>; methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string }[]; fields: Record<string, { get: string; set?: string }> }>;
 }
 
 export interface PageConfig {
@@ -61,6 +67,10 @@ export interface ModlabUi {
   /** Set by the game: reloads resource packs (after mods with assets change). */
   reloadResources?: () => void;
   revision(): number;
+  /** The mod behind a library key has its own settings screen (a Mod Menu "modmenu" entrypoint). */
+  hasConfig?(key: string): boolean;
+  /** Opens it: returns the game handle of the mod's screen (0 if none), given the parent screen's handle. */
+  openConfig?(key: string, parent: number): number;
   count(): number;
   get(i: number, field: string): string;
   setEnabled(key: string, on: boolean): void;
@@ -69,6 +79,8 @@ export interface ModlabUi {
   /** Set by the game's Java side: open the Mods / Import Mods screens (tests, the page panel). */
   openMods?: () => void;
   openImport?: () => void;
+  /** Set by the game: opens the settings screen of the mod behind a library key (tests). */
+  openConfigScreen?: (key: string) => void;
 }
 
 type GameFn = (...a: unknown[]) => unknown;
@@ -96,6 +108,9 @@ export interface Modlab {
   fireMethod: HookGlue["fireMethod"];
   takeCancel: HookGlue["takeCancel"];
   cancelValue: HookGlue["cancelValue"];
+  // Called by peers (javagen.ts PN.java): a mod object's overrides, and which methods it overrides.
+  peerCall(o: number, k: number, args: unknown[]): unknown;
+  peerMask(o: number): string;
 }
 
 const DEFAULT_PROVIDED: Record<string, string> = { fabricloader: "0.19.3", java: "25", minecraft: "26.2", ...FABRIC_PROVIDED };
@@ -109,6 +124,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     console.log(`[modlab] ${s}`);
   };
   let glue: HookGlue | null = null;
+  let peers: PeerHost | null = null;
   // Key state for mods that read input through GLFW (fabric.ts glfwInvokeStatic).
   const held = new Set<number>();
   if (typeof addEventListener === "function") {
@@ -245,6 +261,22 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       resHas: (p) => assets.has(p),
       resBase64: (p) => base64(assets.get(p) ?? new Uint8Array()),
       revision: () => revision,
+      hasConfig: (key) => {
+        const id = loadedId.get(key);
+        return !!id && !!m.runtime?.hasConfigScreen(id);
+      },
+      openConfig: (key, parent) => {
+        const id = loadedId.get(key);
+        if (!id || !m.runtime || !peers) return 0;
+        const refs = peers.refs;
+        const screen = m.runtime.configScreen(id, wrapValue(refs, `L${SCREEN};`, parent));
+        try {
+          return screen === null || screen === undefined ? 0 : Number(unwrapValue(refs, screen, `L${SCREEN};`));
+        } catch (e) {
+          log(`${id}: config screen can't be shown (${(e as Error).message})`);
+          return 0;
+        }
+      },
       count: () => rows.length,
       get: (i, field) => {
         const r = rows[i] as unknown as Record<string, unknown> | undefined;
@@ -317,6 +349,23 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const originals: Originals = {};
       for (const h of config.table.hooks) if (h.at === "INVOKE" || h.at === "METHOD") originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
       const refs = new HandleRefs();
+      const peerSpecs: PeerSpec[] = Object.entries(config.bridge.peers ?? {}).flatMap(([key, p]) => {
+        const has = (n: string) => typeof game[n] === "function";
+        const ctors = Object.fromEntries(Object.entries(p.ctors).filter(([, n]) => has(n)).map(([d, n]) => [d, (o: number, args: unknown[]) => fn(n)(o, ...args)]));
+        if (!Object.keys(ctors).length) return [];
+        return [
+          {
+            key,
+            super: p.super,
+            interfaces: p.interfaces,
+            ancestors: p.ancestors,
+            ctors,
+            methods: p.methods.map((x) => ({ name: x.name, desc: x.desc, abstract: x.abstract, js: x.js, sup: x.sup && has(x.sup) ? (self: number, args: unknown[]) => fn(x.sup!)(self, ...args) : undefined })),
+            fields: Object.fromEntries(Object.entries(p.fields).filter(([, f]) => has(f.get)).map(([k, f]) => [k, { get: (self: number) => fn(f.get)(self), set: f.set && has(f.set) ? (self: number, v: unknown) => void fn(f.set!)(self, v) : undefined }])),
+          },
+        ];
+      });
+      peers = new PeerHost(peerSpecs, refs);
       const runtime = new ModRuntime({
         table: config.table,
         bridge: handleBridge({ methods, fields, ctors }, refs),
@@ -337,6 +386,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         onEvent: (e) => (e.type === "log" ? console.log(`[mod ${e.mod}] ${e.detail}`) : log(`${e.mod}: ${e.type} ${e.detail}`)),
       });
       glue = hookGlue(runtime, config.table, refs, originals);
+      peers.guard = (vm, where, run, fallback) => runtime.runFor(vm, where, run, fallback);
+      if (peerSpecs.length) log(`peers: ${peerSpecs.length} game types mods can extend or implement`);
       m.runtime = runtime;
       m.ready = true;
       const missing = Object.values(config.bridge.methods).filter((n) => typeof game[n] !== "function");
@@ -382,6 +433,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     fireMethod: (id, self, a) => need().fireMethod(id, self, a),
     takeCancel: () => need().takeCancel(),
     cancelValue: () => need().cancelValue(),
+    peerCall: (o, k, args) => (peers ? peers.call(o, k, args) : 0),
+    peerMask: (o) => peers?.mask(o) ?? "",
   };
   // The game registers its reload function once its menu is up. The first resource load happens
   // before the game's first client hook, so if saved mods have assets it hasn't seen, reload once.
