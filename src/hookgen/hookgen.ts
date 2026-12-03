@@ -304,6 +304,17 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         continue;
       }
       const found = findMember(owner, name, desc, isMethod);
+      if (!found && isMethod && !c.methods.some((x) => c.memberName(x) === name && c.memberDesc(x) === desc)) {
+        // Not declared in the game or its libraries: inherited from Java itself (Enum.ordinal,
+        // Iterable.iterator, Object.equals, List.size on a Guava list...). javac checks the call; the
+        // build's retry loop drops it if it doesn't compile.
+        const id = n++;
+        (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
+        bridge.methods[`${owner}.${key}`] = `b${id}`;
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic: false });
+        report.push(`bridge ${owner}.${key}: not declared in game or library classes; assumed inherited from Java (javac checks)`);
+        continue;
+      }
       if (!found) {
         skip(`bridge member ${owner}.${key}`, new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`));
         continue;

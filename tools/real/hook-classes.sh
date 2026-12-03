@@ -19,7 +19,7 @@ if [ -z "$jso" ]; then
   jso="$out/jso-stubs"
 fi
 release=$(javac -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -1)
-: > "$out/excluded-bridge.txt"
+: > "$out/excluded-bridge.txt"; : > "$out/javac-all.log"
 # Our built-in UI (tools/real/ui-src) goes in when the hook list calls into it (javaHooks).
 ui=""; python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("javaHooks") else 1)' "$decl" && ui="$here/tools/real/ui-src"
 for attempt in 1 2 3 4 5 6; do
@@ -47,6 +47,7 @@ for m in re.finditer(r"Exports\.java:(\d+): error", (out / "javac.log").read_tex
 print("\n".join(sorted(bad)))
 PY
 )
+  { echo "== attempt $attempt"; head -400 "$out/javac.log"; } >> "$out/javac-all.log"
   if [ -z "$bad" ]; then echo "hook-classes: javac failed outside the bridge:"; head -40 "$out/javac.log"; exit 1; fi
   echo "$bad" >> "$out/excluded-bridge.txt"
   echo "hook-classes: excluding $(echo "$bad" | wc -l) bridge member(s) Java can't call; retrying"

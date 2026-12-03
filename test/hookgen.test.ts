@@ -159,13 +159,17 @@ test("hookgen bridges inherited members under the owner mods use, and lenient mo
   assert.deepEqual(r.table.hooks.map((h) => h.id), [0]);
   assert.ok(r.bridge.methods["g/Player.food()I"]);
   assert.ok(r.bridge.fields["g/Player.hunger:I"]);
-  assert.ok(!Object.keys(r.bridge.methods).some((k) => k.includes("gone")));
+  // Not declared anywhere we can see: assumed inherited from Java; javac decides (here it can't compile,
+  // so the build's retry loop would exclude it, as below).
+  assert.ok(r.bridge.methods["g/Player.gone()V"] && r.report.some((l) => l.includes("gone()V: not declared")));
   // Constructors: a concrete class's own ones (widened to public); abstract classes are skipped.
   assert.deepEqual(Object.keys(r.bridge.ctors ?? {}), ["g/Player.<init>(Ljava/lang/String;)V"]);
   assert.ok(r.report.some((l) => l.includes("g/Thing.<init>()V: abstract")) && r.report.some((l) => l.includes("<init>(I)V")));
-  assert.ok(r.report.some((l) => l.startsWith("skipped hook 1")) && r.report.some((l) => l.startsWith("skipped hook 2")) && r.report.some((l) => l.includes("gone()V")));
-  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
-  for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
+  assert.ok(r.report.some((l) => l.startsWith("skipped hook 1")) && r.report.some((l) => l.startsWith("skipped hook 2")));
+  const r2 = generateHooks(classes, d, { backend: "jvm", lenient: true, excludeBridge: new Set(["g/Player.gone()V"]) });
+  assert.ok(!r2.bridge.methods["g/Player.gone()V"]);
+  for (const [n, b] of r2.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r2.sources) put(join(dir, "gen", p), t);
   run("javac", ["--release", "21", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
 });
 

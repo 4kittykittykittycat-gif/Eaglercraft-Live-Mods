@@ -491,8 +491,9 @@ ${regs.join("\n")}
 function exportFnRaw(backend: string, name: string, ret: string, params: string[], expr: string): string[] {
   const ann = backend === "teavm" ? "  @org.teavm.jso.JSExport\n" : "";
   const R = ret === "V" ? "void" : rawType(ret);
-  const body = ret === "V" ? `    ${expr};` : `    return ${toRaw(ret, expr)};`;
-  return [`${ann}  public static ${R} ${name}(${params.join(", ")}) {`, body, `  }`, ``];
+  const body = ret === "V" ? `      ${expr};` : `      return ${toRaw(ret, expr)};`;
+  // Game and library methods may declare checked exceptions (IOException...): rethrown unchecked.
+  return [`${ann}  public static ${R} ${name}(${params.join(", ")}) {`, `    try {`, body, `    } catch (RuntimeException | Error e) {`, `      throw e;`, `    } catch (Throwable t) {`, `      throw new RuntimeException(t);`, `    }`, `  }`, ``];
 }
 
 function setterFnRaw(backend: string, name: string, desc: string, target: string): string[] {
