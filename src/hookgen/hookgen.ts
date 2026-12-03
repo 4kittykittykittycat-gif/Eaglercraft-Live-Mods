@@ -383,6 +383,17 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     }
   }
 
+  // A nested class made public must also be public in the InnerClasses attributes (javac reads a
+  // nested class's access from there): in its own class file and its outer class's.
+  const nestedWidened = [...touched].filter((n) => n.includes("$") && input.has(n));
+  if (nestedWidened.length) {
+    const names = new Set(nestedWidened);
+    for (const n of nestedWidened) {
+      const outer = n.slice(0, n.lastIndexOf("$"));
+      if (input.has(outer)) touched.add(outer);
+    }
+    for (const n of touched) widenInnerClassEntries(cls(n), names);
+  }
   const classes = new Map(input);
   for (const name of touched) classes.set(name, parsed.get(name)!.write());
   // Every hooked class is a valid mixin target, even with no bridge members.
@@ -570,4 +581,21 @@ function widenTarget(t: { owner: string; name: string; desc: string }, cls: (n: 
   for (const m of c.methods) if (c.memberName(m) === t.name && c.memberDesc(m) === t.desc) m.access = toPublic(m.access);
   c.access = toPublic(c.access);
   touched.add(t.owner);
+}
+
+/** Sets public access on InnerClasses entries for these (widened) nested classes. */
+function widenInnerClassEntries(c: RawClass, names: ReadonlySet<string>): void {
+  for (const a of c.attrs) {
+    if (a.name !== "InnerClasses") continue;
+    const d = (a.data = a.data.slice()); // never edit the input's bytes in place
+    const count = (d[0] << 8) | d[1];
+    for (let i = 0; i < count; i++) {
+      const at = 2 + i * 8;
+      const inner = c.cp.className((d[at] << 8) | d[at + 1]);
+      if (!names.has(inner)) continue;
+      const flags = toPublic((d[at + 6] << 8) | d[at + 7]);
+      d[at + 6] = flags >> 8;
+      d[at + 7] = flags & 0xff;
+    }
+  }
 }

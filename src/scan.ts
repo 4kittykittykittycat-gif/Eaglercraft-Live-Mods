@@ -310,6 +310,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
   };
   collect(jar);
   const hostMissing = new Map<string, number>();
+  const gameSubclasses = new Map<string, string>(); // mod class -> game superclass
   for (const entry of jar.classEntries) {
     let cf: ClassFile;
     try {
@@ -319,8 +320,13 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       ctx.add({ rule: "CLASS_UNREADABLE", severity: "unsupported", message: `${entry}: ${err.message}`, where: { jar: J, entry } });
       continue;
     }
+    // Mod classes extending game classes (custom screens, widgets, entities) can't be created live;
+    // their super(...) calls are this rule's business, not a missing bridge member.
+    const sup = cf.superName ?? "";
+    const isMixinClass = mixinEntries.has(entry);
+    if (!isMixinClass && sup && !ownClasses.has(sup) && ["game", "server", "library"].includes(ownerKind(sup))) gameSubclasses.set(cf.name, sup);
     checkApis(cf, J, ctx, env.caps);
-    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing, env.providedClasses);
+    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing, env.providedClasses, gameSubclasses.has(cf.name) ? gameSubclasses.get(cf.name) : undefined);
     if (mixinEntries.has(entry)) {
       const mx = readMixin(cf);
       if (!mx) {
@@ -330,6 +336,15 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       ctx.mixinClasses++;
       checkMixin(mx, mod.id, J, env, ctx);
     }
+  }
+  if (gameSubclasses.size) {
+    const supers = [...new Set(gameSubclasses.values())];
+    ctx.add({
+      rule: "GAME_SUBCLASS",
+      severity: "limit",
+      message: `${gameSubclasses.size} class(es) extend game classes (e.g. ${supers.slice(0, 3).map((x) => x.replace(/\//g, ".")).join(", ")}); those can't be created live, so the features using them won't work`,
+      where: { jar: J },
+    });
   }
   if (hostMissing.size) {
     const byKind = (k: (o: string) => boolean) => [...hostMissing.entries()].filter(([o]) => k(o)).sort((a, b) => b[1] - a[1]);
@@ -465,9 +480,10 @@ interface ApiRule {
 const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "[", "org/slf4j/", "org/apache/logging/log4j/", "com/mojang/logging/LogUtils"];
 
 /** Every game/library member a class references must exist in the base build's bridge (C2). */
-function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>, provided?: ReadonlySet<string>): void {
+function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>, provided?: ReadonlySet<string>, gameSuper?: string): void {
   for (const r of cf.cpMembers) {
     if (own.has(r.owner) || NOT_HOST.some((p) => r.owner.startsWith(p)) || provided?.has(r.owner)) continue;
+    if (gameSuper && r.owner === gameSuper && r.name === "<init>") continue; // GAME_SUBCLASS reports it
     const key = r.desc.startsWith("(") ? r.name + r.desc : `${r.name}:${r.desc}`;
     if (base.classes.get(r.owner)?.has(key)) continue;
     ctx.missing.add(`${r.owner}.${key}`);

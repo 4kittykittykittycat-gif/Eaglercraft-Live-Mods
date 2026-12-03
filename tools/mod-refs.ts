@@ -47,6 +47,8 @@ interface ModRefs {
   verdict: string;
   summary: string;
   jdkMissing: string[];
+  missing: string[];
+  findings: string[];
 }
 
 /**
@@ -147,6 +149,8 @@ for (const f of files) {
     otherLibs: sorted(acc.libs),
     hooks: [...new Set(report.census.map((c) => `${c.targetClass} ${c.targetMethod} @${c.position}`))].sort(),
     jdkMissing: sorted(acc.jdk).filter((k) => !jdkCovered(k)),
+    missing: report.missingSymbols,
+    findings: report.findings.filter((f) => f.severity !== "info").map((f) => `${f.severity} ${f.rule}: ${f.message}`),
     verdict: report.verdict,
     summary: report.summary,
   });
@@ -162,6 +166,10 @@ for (const r of results) {
   for (const x of r.fabricApi) console.log(`  ${x}`);
   console.log(`other libs:`);
   for (const x of r.otherLibs.slice(0, 40)) console.log(`  ${x}`);
+  console.log(`findings:`);
+  for (const x of r.findings) console.log(`  ${x}`);
+  console.log(`missing game/library members (${r.missing.length}):`);
+  for (const x of r.missing.slice(0, 40)) console.log(`  ${x}`);
   console.log(`java library calls the runtime may not have (${r.jdkMissing.length}):`);
   for (const x of r.jdkMissing) console.log(`  ${x}`);
 }
