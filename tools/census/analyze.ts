@@ -195,6 +195,22 @@ for (const r of rows) {
     remainingBlockers.set(rule, e);
   }
 }
+// Fabric API / Loader members the live runtime lacks, by how many mods need them (FABRIC_API_MEMBER).
+const fabricMissing = new Map<string, { mods: Set<string>; sole: number; downloads: number }>();
+for (const r of rows) {
+  const rules = new Set(blocking(r.all).filter((f) => !HOOKABLE.has(f.rule)).map((f) => f.rule));
+  for (const f of r.all.findings.filter((x) => x.rule === "FABRIC_API_MEMBER")) {
+    const member = /\(([^)]+)\)$/.exec(f.message)?.[1] ?? f.message;
+    const owner = member.slice(0, member.lastIndexOf("."));
+    const e = fabricMissing.get(owner) ?? { mods: new Set<string>(), sole: 0, downloads: 0 };
+    if (!e.mods.has(r.m.slug)) {
+      e.mods.add(r.m.slug);
+      e.downloads += r.m.downloads;
+      if (rules.size === 1) e.sole++;
+    }
+    fabricMissing.set(owner, e);
+  }
+}
 const sumDl = (c: { downloads: number }[]) => c.reduce((s, x) => s + x.downloads, 0);
 const levels = [
   { level: "v0.2: @Inject HEAD/RETURN/TAIL, @ModifyReturnValue, accessors, invokers, duck interfaces, records", candidates: stage1Candidates, cover: stage1Cover },
@@ -286,6 +302,8 @@ md.push("", "## Roadmap: mods that become live-capable at each engine level", ""
 for (const l of levels) md.push(`| ${l.level} | ${l.mods} | ${l.downloadsPct}% | ${l.hooksForAll} |`);
 md.push("", "## What still blocks mods at the last level", "", "| Rule | Mods blocked | Only blocker | % downloads |", "|---|---|---|---|");
 for (const [k, v] of Object.entries(summary.remainingBlockers)) md.push(`| ${k} | ${v.mods} | ${v.sole} | ${v.downloadsPct}% |`);
+md.push("", "## Fabric API / Loader parts the live runtime lacks (by class; first finding per mod)", "", "| Class | Mods | Mods where Fabric API is the only blocker | % downloads |", "|---|---|---|---|");
+for (const [k, v] of [...fabricMissing.entries()].sort((a, b) => b[1].mods.size - a[1].mods.size).slice(0, 40)) md.push(`| \`${k}\` | ${v.mods.size} | ${v.sole} | ${pct(v.downloads, totalDownloads)}% |`);
 md.push("", "## Set cover: hooks needed vs. mods unblocked", "", "| Hooks opened | v0.3 mods | % downloads | All-kinds mods | % downloads |", "|---|---|---|---|---|");
 for (const h of milestones) {
   const a = at(liveCover, h), b = at(allCover, h);
