@@ -12,6 +12,10 @@ on:
       - "tools/real/mods.txt"
       - "tools/real/hooks.decl.json"
       - "src/hookgen/**"
+      - "src/runtime/**"
+      - "src/scan.ts"
+      - "src/mixin.ts"
+      - "tools/real/headless-run.ts"
       - ".github/workflows/api-check.yml"
   workflow_dispatch:
 
