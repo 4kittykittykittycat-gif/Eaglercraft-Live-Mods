@@ -157,7 +157,7 @@ public class LocalMixin {
 // NEW: an object Minecraft.tick makes (bound; whether it runs depends on the game state).
 {
   const news = pcs.filter((p) => bytes[p] === 0xbb && javaType(`L${mc.cp.className(u2(p + 1))};`) && hookableOwner(mc.cp.className(u2(p + 1))));
-  const pc = news.find((p) => mc.cp.className(u2(p + 1)).startsWith("net/minecraft/")) ?? news[0];
+  const pc = news.find((p) => mc.cp.className(u2(p + 1)).startsWith("net/minecraft/") && !/(Exception|Error)$/.test(mc.cp.className(u2(p + 1)))) ?? news.find((p) => !/(Exception|Error)$/.test(mc.cp.className(u2(p + 1)))) ?? news[0];
   if (pc !== undefined) {
     const cls = mc.cp.className(u2(pc + 1));
     mixins.NewMixin = `package livemods.features.mixin;
@@ -188,26 +188,36 @@ public class ExtraMixin {
   private void livemods$extra(CallbackInfo ci) { FeaturesMod.ok("plugin-extra"); }
 }`;
 
-// Extendable: a final, public client class with a public constructor taking only ints (harmless to make).
+// Extendable: a final, public client class with a public constructor the mod can call with simple
+// values (ints, floats, booleans, a text component, the game's font). Fewest parameters first.
 let ext: { cls: string; args: string } | null = null;
 {
-  const dir = join(classesDir, "net/minecraft/client/gui");
+  const ARG: Record<string, string> = { I: "1", F: "1.0f", Z: "false", "Lnet/minecraft/network/chat/Component;": `net.minecraft.network.chat.Component.literal("Live Mods")`, "Lnet/minecraft/client/gui/Font;": "net.minecraft.client.Minecraft.getInstance().font" };
+  const dir = join(classesDir, "net/minecraft/client");
   const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : n.endsWith(".class") ? [join(d, n)] : []));
-  const candidates = existsSync(dir) ? walk(dir).sort() : [];
-  for (const f of candidates) {
+  const found: { file: string; cls: string; desc: string; n: number }[] = [];
+  for (const f of existsSync(dir) ? walk(dir).sort() : []) {
     const c = RawClass.read(new Uint8Array(readFileSync(f)));
     const name = c.cp.className(c.thisClass);
     const sup = c.superName();
-    if (name.includes("$") || !(c.access & 0x0001) || !(c.access & 0x0010) || c.access & (0x0200 | 0x0400 | 0x4000) || sup === "java/lang/Record" || sup === "java/lang/Enum") continue;
-    const ctor = c.methods.find((m) => c.memberName(m) === "<init>" && m.access & 0x0001 && /^\(I*\)V$/.test(c.memberDesc(m)));
-    if (!ctor) continue;
-    const n = parseMethodDesc(c.memberDesc(ctor)).params.length;
-    ext = { cls: name, args: Array.from({ length: n }, (_, k) => String(k + 1)).join(", ") };
-    c.access &= ~0x0010;
-    put(join(outDir, "widened", `${name}.class`), c.write());
-    break;
+    if (name.includes("$") || !(c.access & 0x0001) || !(c.access & 0x0010) || c.access & (0x0200 | 0x0400 | 0x4000 | 0x2000) || sup === "java/lang/Record" || sup === "java/lang/Enum") continue;
+    for (const m of c.methods) {
+      if (c.memberName(m) !== "<init>" || !(m.access & 0x0001)) continue;
+      const params = parseMethodDesc(c.memberDesc(m)).params;
+      if (params.every((d) => Object.hasOwn(ARG, d))) found.push({ file: f, cls: name, desc: c.memberDesc(m), n: params.length });
+    }
   }
-  report.push(ext ? `extendable: ${ext.cls}(${ext.args})` : "extendable: no final client class with an int-only public constructor");
+  // Prefer GUI classes (their peers are what mods extend), then the fewest parameters.
+  found.sort((x, y) => Number(!x.cls.includes("/gui/")) - Number(!y.cls.includes("/gui/")) || x.n - y.n || x.cls.localeCompare(y.cls));
+  report.push(`extendable candidates: ${found.slice(0, 8).map((f) => `${f.cls}${f.desc}`).join(" ") || "none"}`);
+  const pick = found[0];
+  if (pick) {
+    const c = RawClass.read(new Uint8Array(readFileSync(pick.file)));
+    ext = { cls: pick.cls, args: parseMethodDesc(pick.desc).params.map((d) => ARG[d]).join(", ") };
+    c.access &= ~0x0010;
+    put(join(outDir, "widened", `${pick.cls}.class`), c.write());
+  }
+  report.push(ext ? `extendable: ${ext.cls}(${ext.args})` : "extendable: no final client class with a simple public constructor");
   if (ext) features.push("extendable");
 }
 
