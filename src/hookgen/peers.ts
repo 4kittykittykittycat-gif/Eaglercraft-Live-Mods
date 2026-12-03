@@ -75,6 +75,8 @@ export interface PeerMethod {
   via: string | null;
   /** long values don't cross the JS boundary: such methods are never routed to mod code. */
   noJs: boolean;
+  /** The declared (erased) descriptor when type arguments changed it: mod bytecode may use either. */
+  orig?: string;
 }
 
 export interface PeerField {
@@ -447,7 +449,8 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
     for (const m of c.methods) {
       const name = c.memberName(m);
       if (name === "<init>" || name === "<clinit>" || m.access & ACC_STATIC || m.access & ACC_BRIDGE_SYNTH) continue;
-      const desc = seenDesc(c, m, c.memberDesc(m));
+      const declared = c.memberDesc(m);
+      const desc = seenDesc(c, m, declared);
       const mk = name + desc;
       if (byKey.has(mk) || bySig.has(sigKey(name, desc)) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
       if (m.access & ACC_PRIVATE) continue;
@@ -470,7 +473,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(c, m);
-      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc) });
+      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
     }
   }
 
@@ -506,7 +509,8 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
     for (const m of ic.methods) {
       const name = ic.memberName(m);
       if (name === "<clinit>" || m.access & (ACC_STATIC | ACC_PRIVATE | ACC_BRIDGE_SYNTH)) continue;
-      const desc = seenDesc(ic, m, ic.memberDesc(m), own);
+      const declared = ic.memberDesc(m);
+      const desc = seenDesc(ic, m, declared, own);
       const mk = name + desc;
       if (byKey.has(mk) || bySig.has(sigKey(name, desc)) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
       const abstract = (m.access & ACC_ABSTRACT) !== 0;
@@ -517,7 +521,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(ic, m);
-      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc) });
+      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
     }
   }
   if (superName !== "java/lang/Object") ancestors.add("java/lang/Object");

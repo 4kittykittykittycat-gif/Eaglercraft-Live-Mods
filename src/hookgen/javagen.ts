@@ -50,6 +50,8 @@ export interface GenBridge {
   /** Generic method (own type parameters, e.g. <T extends A & B> T add(T)): bare type-variable arguments go through H.u. */
   generic?: boolean;
   tv?: boolean[];
+  /** Declaring class when it isn't `owner` (an ancestor): the call goes through it. */
+  decl?: string;
 }
 
 const STRING = "Ljava/lang/String;";
@@ -304,8 +306,9 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   }
 
   for (const b of bridge) {
-    const owner = jtype(`L${b.owner};`);
-    const self = b.isStatic ? owner : fromRaw(`L${b.owner};`, "self");
+    const via = b.kind === "method" && b.decl ? b.decl : b.owner;
+    const owner = jtype(`L${via};`);
+    const self = b.isStatic ? owner : fromRaw(`L${via};`, "self");
     if (b.kind === "ctor") {
       const sig = parseMethodDesc(b.desc);
       exports.push(...exportFn(backend, `n${b.id}`, `L${b.owner};`, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `new ${owner}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));

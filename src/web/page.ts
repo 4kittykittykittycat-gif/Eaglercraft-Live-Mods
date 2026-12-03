@@ -26,7 +26,7 @@ export interface BridgeNames {
   fields: Record<string, { get: string; set?: string }>;
   ctors?: Record<string, string>;
   /** Peers (hookgen/peers.ts): game subclasses standing in for mod classes. */
-  peers?: Record<string, { super: string; interfaces: string[]; ancestors: string[]; ctors: Record<string, string>; methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string }[]; fields: Record<string, { get: string; set?: string }> }>;
+  peers?: Record<string, { super: string; interfaces: string[]; ancestors: string[]; ctors: Record<string, string>; methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string; orig?: string }[]; fields: Record<string, { get: string; set?: string }> }>;
 }
 
 export interface PageConfig {
@@ -360,7 +360,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
             interfaces: p.interfaces,
             ancestors: p.ancestors,
             ctors,
-            methods: p.methods.map((x) => ({ name: x.name, desc: x.desc, abstract: x.abstract, js: x.js, sup: x.sup && has(x.sup) ? (self: number, args: unknown[]) => fn(x.sup!)(self, ...args) : undefined })),
+            methods: p.methods.map((x) => ({ name: x.name, desc: x.desc, orig: x.orig, abstract: x.abstract, js: x.js, sup: x.sup && has(x.sup) ? (self: number, args: unknown[]) => fn(x.sup!)(self, ...args) : undefined })),
             fields: Object.fromEntries(Object.entries(p.fields).filter(([, f]) => has(f.get)).map(([k, f]) => [k, { get: (self: number) => fn(f.get)(self), set: f.set && has(f.set) ? (self: number, v: unknown) => void fn(f.set!)(self, v) : undefined }])),
           },
         ];

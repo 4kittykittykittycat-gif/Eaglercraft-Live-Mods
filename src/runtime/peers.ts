@@ -23,7 +23,7 @@ export interface PeerSpec {
   ancestors: string[];
   /** Constructor descriptor -> (object id, raw args) -> handle. */
   ctors: Record<string, (o: number, args: unknown[]) => unknown>;
-  methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: RawFn }[];
+  methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: RawFn; orig?: string }[];
   fields: Record<string, { get: (self: number) => unknown; set?: (self: number, v: unknown) => void }>;
 }
 
@@ -79,7 +79,12 @@ export class PeerHost implements PeerBridge {
     refs.peers = this;
     for (const s of specs) {
       (this.bySuper.get(s.super) ?? this.bySuper.set(s.super, []).get(s.super)!).push(s);
-      this.index.set(s, new Map(s.methods.map((m, i) => [m.name + m.desc, i])));
+      const idx = new Map<string, number>();
+      s.methods.forEach((m, i) => {
+        idx.set(m.name + m.desc, i);
+        if (m.orig && !idx.has(m.name + m.orig)) idx.set(m.name + m.orig, i);
+      });
+      this.index.set(s, idx);
       if (s.super !== "java/lang/Object" && s.interfaces.length === 0) this.types.set(s.super, s.ancestors);
       if (s.super === "java/lang/Object" && s.interfaces.length === 1) this.types.set(s.interfaces[0], s.ancestors);
     }
@@ -224,7 +229,7 @@ export class PeerHost implements PeerBridge {
     const i = this.index.get(e.spec)!.get(name + desc);
     const m = i === undefined ? undefined : e.spec.methods[i];
     if (!m?.sup) return PEER_NONE;
-    const sig = parseMethodDesc(desc);
+    const sig = parseMethodDesc(m.desc);
     const r = m.sup(e.handle, args.map((a, j) => unwrapValue(this.refs, a, sig.params[j], vm)));
     return sig.ret.length === 1 ? prim(sig.ret, r) : wrapValue(this.refs, sig.ret, r);
   }

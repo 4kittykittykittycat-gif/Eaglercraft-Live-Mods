@@ -21,3 +21,18 @@ export function ownerKind(owner: string): OwnerKind {
   if (/^(java|javax|jdk|sun)\//.test(owner)) return "jdk";
   return "other";
 }
+
+/**
+ * Never bridged, whatever a hook list asks for (safety): things outside the game a mod shouldn't
+ * reach without the player — opening links or files with no prompt, the clipboard, login tokens.
+ * Chat links stay possible: the game asks the player before opening them.
+ */
+export const BRIDGE_DENY: readonly RegExp[] = [
+  /^net\/minecraft\/Util\$OS\.open/,
+  /\.(getClipboard|setClipboard)\(/,
+  /\.(getAccessToken|getSessionId|getXuid|getClientId)\(/,
+  /^net\/minecraft\/client\/User\./,
+];
+
+/** A game member mods may never reach (BRIDGE_DENY): "owner.name(desc)" or "owner.name:desc". */
+export const denied = (key: string): boolean => BRIDGE_DENY.some((re) => re.test(key));

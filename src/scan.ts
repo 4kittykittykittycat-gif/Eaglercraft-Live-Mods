@@ -2,7 +2,7 @@
  * Verdict engine: static scan of a jar -> one verdict + reasons. Never executes jar code.
  * Rules are documented in specs/scan-rules.md; keep the two in sync (each rule id appears in both).
  */
-import { ownerKind } from "./owners.ts";
+import { ownerKind, denied } from "./owners.ts";
 import { utilProvides } from "./runtime/jutil.ts";
 import { fabricMemberSupported } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
@@ -507,6 +507,13 @@ function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx:
     if (utilProvides(r.owner, r.name, r.desc)) continue; // emulated by the class library (commons-lang...)
     const key = r.desc.startsWith("(") ? r.name + r.desc : `${r.name}:${r.desc}`;
     if (base.classes.get(r.owner)?.has(key)) continue;
+    // Members of the game class this mod class extends: its peer reaches them (super calls, inherited fields).
+    if (gameSuper && r.owner === gameSuper && base.peers?.has(gameSuper)) continue;
+    // Never exposed to mods (safety): calling it fails at run time; the rest of the mod works.
+    if (denied(`${r.owner}.${key}`)) {
+      ctx.add({ rule: "SAFETY_BLOCKED", severity: "limit", message: `uses ${r.owner.replace(/\//g, ".")}.${r.name}, which mods can never reach here (clipboard, login, opening links or files without asking); that part fails`, where: { cls: cf.name } });
+      continue;
+    }
     ctx.missing.add(`${r.owner}.${key}`);
     missing.set(r.owner, (missing.get(r.owner) ?? 0) + 1);
   }

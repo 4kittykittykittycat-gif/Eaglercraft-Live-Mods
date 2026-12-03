@@ -170,6 +170,8 @@ const HUD_ARGS = "(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft
 const HUD_REGISTRY = "net/fabricmc/fabric/api/client/rendering/v1/hud/HudElementRegistry";
 const HUD_CALLBACK = "net/fabricmc/fabric/api/client/rendering/v1/HudRenderCallback";
 const SCREEN_INIT = `(L${MC};L${SCREEN};II)V`;
+/** Events of one screen (ScreenEvents.afterRender(screen), ScreenMouseEvents.allowMouseClick(screen)...): accepted, don't fire yet. */
+const PER_SCREEN_EVENTS = ["net/fabricmc/fabric/api/client/screen/v1/ScreenMouseEvents", "net/fabricmc/fabric/api/client/screen/v1/ScreenKeyboardEvents"];
 
 export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
   // Screen.init(width, height) runs every time a screen is set up (opened, resized).
@@ -227,6 +229,7 @@ const NO_EFFECT_OWNERS = [
   "net/fabricmc/fabric/api/biome/v1/",
   "net/fabricmc/fabric/api/object/builder/v1/",
   "net/fabricmc/fabric/api/client/particle/v1/",
+  "net/fabricmc/fabric/api/particle/v1/",
   "net/fabricmc/fabric/api/datagen/v1/",
   "net/fabricmc/fabric/api/networking/v1/PlayerLookup",
   "net/fabricmc/fabric/api/lookup/v1/",
@@ -250,12 +253,13 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/api/EnvType") return true;
   if (owner === "net/fabricmc/api/ClientModInitializer" || owner === "net/fabricmc/api/ModInitializer") return true;
   if (owner === "net/fabricmc/fabric/api/event/EventFactory") return name === "createArrayBacked" || name === "createWithPhases";
-  if (owner === "net/fabricmc/fabric/api/event/Event") return ["register", "invoker", "addPhaseOrdering"].includes(name);
+  if (owner === "net/fabricmc/fabric/api/event/Event") return ["register", "invoker", "addPhaseOrdering", "DEFAULT_PHASE"].includes(name);
   if (`${owner}.${name}` in BUILTIN_EVENTS) return true;
   if (owner.startsWith(`${CLIENT_TICK}$`) || owner.startsWith(`${CLIENT_LIFE}$`) || owner === ITEM_TOOLTIP) return true; // listener interfaces
   if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p))) return true;
   if (COMMAND_OWNERS.includes(owner) || NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return true;
-  if (owner === SCREEN_EVENTS) return name === "BEFORE_INIT" || name === "AFTER_INIT";
+  if (owner === SCREEN_EVENTS) return true; // BEFORE/AFTER_INIT fire; per-screen events (remove, render, tick) are accepted and don't fire yet
+  if (PER_SCREEN_EVENTS.includes(owner) || PER_SCREEN_EVENTS.some((o) => owner.startsWith(`${o}$`))) return true;
   if (owner.startsWith(`${SCREEN_EVENTS}$`)) return true; // listener interfaces
   if (owner === SCREENS) return ["getWidgets", "getButtons", "getClient", "getTextRenderer", "getFont"].includes(name);
   if (owner === HUD_REGISTRY) return ["addFirst", "addLast", "attachElementBefore", "attachElementAfter", "replaceElement", "removeElement"].includes(name);
@@ -357,6 +361,11 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
       break;
     case "net/fabricmc/loader/api/metadata/version/VersionPredicate":
       if (name === "parse") return new JVersionPredicate(String(args[0]));
+      break;
+    case SCREEN_EVENTS:
+    case PER_SCREEN_EVENTS[0]:
+    case PER_SCREEN_EVENTS[1]:
+      if (desc.endsWith(")Lnet/fabricmc/fabric/api/event/Event;")) return eventFor(vm, `${owner}.${name}#screen`, null);
       break;
     case SCREENS: {
       if (name === "getWidgets" || name === "getButtons") return new JScreenWidgets(args[0]);

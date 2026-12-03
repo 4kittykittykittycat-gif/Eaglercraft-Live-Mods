@@ -27,17 +27,8 @@ const ACC_SYNCHRONIZED = 0x0020, ACC_NATIVE = 0x0100, ACC_INTERFACE = 0x0200, AC
 const ACC_BRIDGE_SYNTH = 0x0040 | 0x1000; // compiler bridge methods / synthetic members
 const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLIC;
 
-/**
- * Never bridged, whatever a hook list asks for (safety): things outside the game a mod shouldn't
- * reach without the player — opening links or files with no prompt, the clipboard, login tokens.
- * Chat links stay possible: the game asks the player before opening them.
- */
-export const BRIDGE_DENY: readonly RegExp[] = [
-  /^net\/minecraft\/Util\$OS\.open/,
-  /\.(getClipboard|setClipboard)\(/,
-  /\.(getAccessToken|getSessionId|getXuid|getClientId)\(/,
-  /^net\/minecraft\/client\/User\./,
-];
+export { BRIDGE_DENY } from "../owners.ts";
+import { BRIDGE_DENY } from "../owners.ts";
 
 /** Anonymous and local classes (Foo$1, Foo$1Local): generated Java can't name them. */
 export const unnamable = (s: string): boolean => /\$\d/.test(s);
@@ -69,7 +60,7 @@ export interface PeerJson {
   /** Constructor descriptor -> export (object id, ...args) -> handle. */
   ctors: Record<string, string>;
   /** In mask order. `sup`: export calling the game's own implementation (super.m). */
-  methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string }[];
+  methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string; orig?: string }[];
   /** "name:desc" -> exports. */
   fields: Record<string, { get: string; set?: string }>;
 }
@@ -394,10 +385,12 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       widenTypesIn(desc);
       const id = n++;
       (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
+      // Called through the declaring class (a raw generic ancestor keeps the erased signature mods use).
+      const decl = found.c.name !== owner && !unnamable(found.c.name) ? found.c.name : undefined;
       if (isMethod) {
         bridge.methods[`${owner}.${key}`] = `b${id}`;
         const gsig = signatureOf(found.c, found.mem);
-        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv: gsig?.startsWith("<") ? (typeVarParams(gsig) ?? undefined) : undefined });
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv: gsig?.startsWith("<") ? (typeVarParams(gsig) ?? undefined) : undefined, ...(decl ? { decl } : {}) });
       } else {
         const final = (found.mem.access & ACC_FINAL) !== 0;
         bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };
@@ -481,7 +474,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         interfaces: p.interfaces,
         ancestors: p.ancestors,
         ctors: Object.fromEntries(p.ctors.map((c) => [c.desc, `pn${c.gid}`])),
-        methods: p.methods.map((m) => ({ name: m.name, desc: m.desc, ...(m.abstract ? { abstract: true } : {}), ...(m.noJs ? { js: false as const } : {}), ...(m.abstract || m.noJs ? {} : { sup: `ps${m.gid}` }) })),
+        methods: p.methods.map((m) => ({ name: m.name, desc: m.desc, ...(m.orig ? { orig: m.orig } : {}), ...(m.abstract ? { abstract: true } : {}), ...(m.noJs ? { js: false as const } : {}), ...(m.abstract || m.noJs ? {} : { sup: `ps${m.gid}` }) })),
         fields: Object.fromEntries(p.fields.filter((f) => f.desc !== "J").map((f) => [`${f.name}:${f.desc}`, f.final ? { get: `pg${f.gid}` } : { get: `pg${f.gid}`, set: `pf${f.gid}` }])),
       };
     }
