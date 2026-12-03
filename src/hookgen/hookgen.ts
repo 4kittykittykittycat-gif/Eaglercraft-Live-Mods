@@ -319,6 +319,42 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     }
     return null;
   };
+  // Desktop code the browser build doesn't have (Eaglercraft replaces OpenGL): a bridged or peer
+  // method whose code reaches it would fail the client build (run 47053636002: GlStateManager -> GL33C).
+  const MISSING_IN_BROWSER = /^org\/lwjgl\/opengl\//;
+  const reachMemo = new Map<string, boolean>();
+  const reachesMissing = (owner: string, name: string, desc: string, depth = 0): boolean => {
+    const key = `${owner}.${name}${desc}`;
+    const memo = reachMemo.get(key);
+    if (memo !== undefined) return memo;
+    reachMemo.set(key, false); // cycles: assume fine until shown otherwise
+    let bad = false;
+    try {
+      if (input.has(owner)) {
+        const c = cls(owner);
+        const m = c.findMethod(name, desc);
+        const codeAttr = m?.attrs.find((a) => a.name === "Code");
+        if (codeAttr) {
+          const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
+          for (const pc of instructions(code.code)) {
+            const op = code.code[pc];
+            if (op === 0xbb || op === 0xc0 || op === 0xc1) {
+              if (MISSING_IN_BROWSER.test(c.cp.className((code.code[pc + 1] << 8) | code.code[pc + 2]))) bad = true;
+            } else if (op >= 0xb2 && op <= 0xb9) {
+              const ref = c.cp.memberRef((code.code[pc + 1] << 8) | code.code[pc + 2]);
+              if (MISSING_IN_BROWSER.test(ref.owner)) bad = true;
+              else if (op >= 0xb6 && depth < 4 && input.has(ref.owner) && !ref.owner.startsWith("java/")) bad = reachesMissing(ref.owner, ref.name, ref.desc, depth + 1);
+            }
+            if (bad) break;
+          }
+        }
+      }
+    } catch {
+      bad = false;
+    }
+    reachMemo.set(key, bad);
+    return bad;
+  };
   const excluded = opts.excludeBridge ?? new Set<string>();
   const bridgedKeys = new Map<string, string[]>();
   // Types in a bridged member's descriptor appear in the generated Java (casts): game classes among
@@ -424,6 +460,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         skip(`bridge member ${owner}.${key}`, new FormatError("HOOKGEN", `bridge member ${owner}.${key} not found`));
         continue;
       }
+      if (isMethod && reachesMissing(found.c.name, name, desc)) {
+        report.push(`bridge ${owner}.${key}: reaches desktop OpenGL the browser build doesn't have (skipped)`);
+        continue;
+      }
       // Make the member (and its declaring class) reachable from the generated package. A hooked
       // method keeps its public stub; widening applies to the stub (same name) as well. Library
       // classes are never rewritten: only their public members of public classes can be bridged.
@@ -523,6 +563,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       widenTypesIn,
       excluded,
       report,
+      reachesMissing,
     },
     () => peerGid++,
   );

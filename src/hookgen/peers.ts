@@ -117,6 +117,8 @@ export interface PeerCtx {
   widenTypesIn(desc: string): void;
   excluded: ReadonlySet<string>;
   report: string[];
+  /** Whether a game method's code reaches classes the browser build lacks (its super helper is left out). */
+  reachesMissing?: (owner: string, name: string, desc: string) => boolean;
 }
 
 const OBJECT_METHODS = new Set(["equals(Ljava/lang/Object;)Z", "hashCode()I", "toString()Ljava/lang/String;", "finalize()V", "clone()Ljava/lang/Object;"]);
@@ -479,6 +481,10 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(c, m);
+      if (!abstract && ctx.reachesMissing?.(c.name, name, declared)) {
+        skippedKeys.add(mk);
+        continue;
+      }
       add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(c, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
     }
   }
