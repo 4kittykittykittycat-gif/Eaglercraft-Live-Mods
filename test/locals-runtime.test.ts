@@ -110,3 +110,43 @@ test("runtime binds @Inject locals capture, @Local, INVOKE_ASSIGN, FIELD/NEW red
   const vm = rt.list().length ? (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm : null;
   assert.equal(vm?.getStaticField("lm/LocalsMixin", "log"), "new(10);capture:5,10,n5,true;after;level=26;");
 });
+
+// Eaglercraft's patched classes can have extra locals and other slots than the official bytecode the
+// mod was written against; with the official locals at the site (decl-from-refs), they line up by name.
+test("locals capture and @Local line up with the official method when the client's has extra locals", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "locals-off-"));
+  for (const [p, t] of Object.entries(SRC)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "localsmod", version: "1.0.0", environment: "client", mixins: ["localsmod.mixins.json"] }));
+  put(join(jarDir, "localsmod.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["LocalsMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "localsmod.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+  // The client's method: an extra int (eaglerTicks) before the official locals, everything shifted.
+  const patched: HookTable = {
+    ...table,
+    hooks: table.hooks.map((h) =>
+      h.id === 0
+        ? {
+            ...h,
+            locals: [{ slot: 1, desc: "I", name: "k" }, { slot: 2, desc: "I", name: "eaglerTicks" }, { slot: 3, desc: "I", name: "local" }, { slot: 4, desc: "Ljava/lang/String;", name: "name" }, { slot: 5, desc: `L${BOX};`, name: "b" }],
+            officialLocals: [{ slot: 2, name: "local", desc: "I" }, { slot: 3, name: "name", desc: "Ljava/lang/String;" }, { slot: 4, name: "b", desc: `L${BOX};` }],
+          }
+        : h,
+    ),
+  };
+  const no = () => {
+    throw new HostError("UNSUPPORTED", "no game");
+  };
+  const rt = new ModRuntime({ table: patched, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "localsmod.jar"))), "localsmod.jar");
+  assert.equal(info.status, "active", `${info.reason} ${JSON.stringify(rt.list()[0])}`);
+  const self = new HostRef(TOY, 1, 1);
+  const box = new HostRef(BOX, 2, 2);
+  // Values in the client's slot order: k=5, eaglerTicks=99, local=10, name="n5", b.
+  const g = rt.fireCall(0, self, box, [3], [5], () => 13, [5, 99, 10, "n5", box]);
+  assert.equal(g.value, 13 + 10 + 2, "@Local(ordinal = 1) int is the official second int (local), not eaglerTicks");
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.ok(String(vm.getStaticField("lm/LocalsMixin", "log")).includes("capture:5,10,n5,true;"), String(vm.getStaticField("lm/LocalsMixin", "log")));
+});

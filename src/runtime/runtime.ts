@@ -1081,10 +1081,16 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
     const start = typeof from === "number" ? from : from.length;
     const rest = h.params.slice(start);
     if (!rest.length) return undefined;
-    const locals = localsOf(hook);
+    const all = localsOf(hook);
+    // The official method's locals at this site (when the build knows them): mods count those, so
+    // locals only this client's patched code has are left out, and @Local(index) means the official slot.
+    const official = hook.officialLocals?.length ? hook.officialLocals : null;
+    const locals = official ? all.filter((l) => l.arg || official.some((o) => o.name === l.name)) : all;
+    const capOrder = official ? official.map((o) => locals.find((l) => !l.arg && l.name === o.name)) : null;
     const out: Extra[] = [];
     let enc = 0;
     let cap = locals.findIndex((l) => !l.arg); // CAPTURE: the locals after the method's arguments, in slot order
+    let capK = 0;
     for (let k = 0; k < rest.length; k++) {
       const type = rest[k];
       const lp = localParams.get(start + k);
@@ -1092,7 +1098,10 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         if (lp.ref) fail("@Local with a LocalRef (writing a local) isn't supported live");
         const pool = locals.filter((l) => (lp.argsOnly ? l.arg : true));
         let pick: (typeof locals)[number] | undefined;
-        if (lp.index !== undefined && lp.index >= 0) pick = pool.find((l) => l.slot === lp.index);
+        if (lp.index !== undefined && lp.index >= 0) {
+          const officialName = official?.find((o) => o.slot === lp.index)?.name;
+          pick = officialName !== undefined ? pool.find((l) => l.name === officialName) : pool.find((l) => l.slot === lp.index);
+        }
         else if (lp.name) pick = pool.find((l) => l.name === lp.name);
         else {
           const ofType = pool.filter((l) => localFits(l.desc, lp.type) && (l.desc === lp.type || !pool.some((x) => x.desc === lp.type)));
@@ -1107,8 +1116,9 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
       }
       if (capture) {
         if (!capturedLocals) fail(`locals capture: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
-        // Skip second halves are not listed; take locals in slot order.
-        const l = cap >= 0 ? locals[cap] : undefined;
+        // Skip second halves are not listed; take locals in slot order (the official method's order
+        // when the build knows it).
+        const l = capOrder ? capOrder[capK++] : cap >= 0 ? locals[cap] : undefined;
         if (!l) fail(`locals capture: handler wants more locals than are visible here`);
         // An unnamed local's type comes from a stack map frame, which can be less specific than what
         // Mixin infers from the code (Iterator vs ObjectIterator): any reference type fits it.

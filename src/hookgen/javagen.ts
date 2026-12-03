@@ -394,6 +394,42 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   exports.push(...exportFn(backend, "lmReader", "Ljava/io/Reader;", ["String s"], "new java.io.StringReader(s)"));
   exports.push(...exportFn(backend, "lmWriter", "Ljava/io/Writer;", [], "new java.io.StringWriter()"));
   exports.push(...exportFn(backend, "lmWriterText", "Ljava/lang/String;", ["int w"], "String.valueOf(H.get(w))"));
+  // Values that aren't game objects, where the game takes or returns Object (a String, a boxed number)
+  // and arrays (varargs like Component.translatable(key, args...), enum values()): converted through
+  // these helpers by the page (handles.ts), element by element.
+  const arrTypes = new Set<string>();
+  const addArr = (d: string) => {
+    if (d.startsWith("[") && !d.startsWith("[[")) arrTypes.add(d);
+  };
+  for (const b of bridge) {
+    if (b.kind === "field") addArr(b.desc);
+    else {
+      const sig = parseMethodDesc(b.desc);
+      sig.params.forEach(addArr);
+      addArr(sig.ret);
+    }
+  }
+  for (const t of [...arrTypes].sort()) exports.push(...exportFn(backend, `lmNewArr_${arrayExportName(t)}`, t, ["int n"], `new ${jtype(t.slice(1))}[n]`));
+  exports.push(`  static int arrLen(Object a) {`, `    if (a instanceof Object[]) return ((Object[]) a).length;`, ...["int", "byte", "short", "char", "boolean", "float", "double", "long"].map((t) => `    if (a instanceof ${t}[]) return ((${t}[]) a).length;`), `    return -1;`, `  }`, ``);
+  exports.push(`  static double arrNum(Object a, int i) {`, ...["int", "byte", "short", "char", "float", "double"].map((t) => `    if (a instanceof ${t}[]) return ((${t}[]) a)[i];`), `    if (a instanceof boolean[]) return ((boolean[]) a)[i] ? 1 : 0;`, `    return 0;`, `  }`, ``);
+  exports.push(`  static void arrSetNum(Object a, int i, double v) {`, ...["int", "byte", "short", "char", "float"].map((t) => `    if (a instanceof ${t}[]) ((${t}[]) a)[i] = (${t}) v;`), `    if (a instanceof double[]) ((double[]) a)[i] = v;`, `    if (a instanceof boolean[]) ((boolean[]) a)[i] = v != 0;`, `  }`, ``);
+  exports.push(`  static Object box(int k, double v) {`, `    switch (k) {`, `      case 2: return Integer.valueOf((int) v);`, `      case 4: return Double.valueOf(v);`, `      case 5: return Float.valueOf((float) v);`, `      case 6: return Boolean.valueOf(v != 0);`, `      case 7: return Character.valueOf((char) v);`, `      case 8: return Short.valueOf((short) v);`, `      case 9: return Byte.valueOf((byte) v);`, `      default: return null;`, `    }`, `  }`, ``);
+  exports.push(`  static int kind(Object o) {`, `    if (o instanceof String) return 1;`, `    if (o instanceof Integer) return 2;`, `    if (o instanceof Long) return 3;`, `    if (o instanceof Double) return 4;`, `    if (o instanceof Float) return 5;`, `    if (o instanceof Boolean) return 6;`, `    if (o instanceof Character) return 7;`, `    if (o instanceof Short) return 8;`, `    if (o instanceof Byte) return 9;`, `    return 0;`, `  }`, ``);
+  exports.push(`  static double numOf(Object o) {`, `    if (o instanceof Number) return ((Number) o).doubleValue();`, `    if (o instanceof Boolean) return ((Boolean) o) ? 1 : 0;`, `    if (o instanceof Character) return ((Character) o).charValue();`, `    return 0;`, `  }`, ``);
+  exports.push(...exportFn(backend, "lmArrLen", "I", ["int a"], "arrLen(H.get(a))"));
+  exports.push(...exportFn(backend, "lmArrGet", "Ljava/lang/Object;", ["int a", "int i"], "((Object[]) H.get(a))[i]"));
+  exports.push(...exportFn(backend, "lmArrSet", "V", ["int a", "int i", "int v"], "((Object[]) H.get(a))[i] = H.get(v)"));
+  exports.push(...exportFn(backend, "lmArrGetN", "D", ["int a", "int i"], "arrNum(H.get(a), i)"));
+  exports.push(...exportFn(backend, "lmArrSetN", "V", ["int a", "int i", "double v"], "arrSetNum(H.get(a), i, v)"));
+  exports.push(...exportFn(backend, "lmArrGetJ", "J", ["int a", "int i"], "((long[]) H.get(a))[i]"));
+  exports.push(...exportFn(backend, "lmArrSetJ", "V", ["int a", "int i", "long v"], "((long[]) H.get(a))[i] = v"));
+  exports.push(...exportFn(backend, "lmStr", "Ljava/lang/Object;", ["String s"], "s"));
+  exports.push(...exportFn(backend, "lmBox", "Ljava/lang/Object;", ["int k", "double v"], "box(k, v)"));
+  exports.push(...exportFn(backend, "lmBoxJ", "Ljava/lang/Object;", ["long v"], "Long.valueOf(v)"));
+  exports.push(...exportFn(backend, "lmKind", "I", ["int h"], "kind(H.get(h))"));
+  exports.push(...exportFn(backend, "lmStrOf", "Ljava/lang/String;", ["int h"], "(String) H.get(h)"));
+  exports.push(...exportFn(backend, "lmNumOf", "D", ["int h"], "numOf(H.get(h))"));
+  exports.push(...exportFn(backend, "lmLongOf", "J", ["int h"], "((Long) H.get(h)).longValue()"));
   // The last Java exception a bridge export saw: "class\nmessage" (the page turns it into a Java
   // exception mod code can catch), then forgotten.
   exports.push(`  static Throwable lastError;`, ``, `  static String lastErrorText() {`, `    Throwable t = lastError;`, `    lastError = null;`, `    if (t == null) return null;`, `    String m = t.getMessage();`, `    return t.getClass().getName() + (m != null ? "\\n" + m : "");`, `  }`, ``);
@@ -620,6 +656,11 @@ ${chunks.map((c) => `    names("${c}");`).join("\n")}
   }
 }
 `;
+}
+
+/** Export name part for an array type: "[Lnet/minecraft/core/Direction;" -> "Lnet_minecraft_core_Direction" (one dimension). */
+export function arrayExportName(desc: string): string {
+  return desc.slice(1).replace(/;$/, "").replace(/\//g, "_");
 }
 
 function exportFnRaw(backend: string, name: string, ret: string, params: string[], expr: string): string[] {

@@ -70,6 +70,12 @@ export interface HookDecl {
   local?: HookLocal;
   /** STORE/LOAD in a hook list, by type: which local of that type in scope (Mixin's @ModifyVariable ordinal). */
   localOrdinal?: number;
+  /**
+   * The official (Mojang) method's local variables in scope at this site, by name in slot order, and
+   * their slots there. Mods count locals in the official bytecode (@Local index/ordinal, locals
+   * capture); this client compiles patched sources, where slots differ and extra locals can appear.
+   */
+  officialLocals?: { slot: number; name: string; desc: string }[];
 }
 
 /**

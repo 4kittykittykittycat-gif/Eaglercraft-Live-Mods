@@ -402,6 +402,30 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       });
       peers = new PeerHost(peerSpecs, refs);
       if (typeof game.lmLastError === "function") refs.lastError = () => (game.lmLastError() as string | null) ?? null;
+      // Strings, boxed numbers and arrays where the game takes or returns Object or an array (javagen helpers).
+      if (typeof game.lmStr === "function" && typeof game.lmKind === "function" && typeof game.lmArrLen === "function") {
+        const g = game as Record<string, (...a: unknown[]) => unknown>;
+        refs.values = {
+          str: (x) => Number(g.lmStr(x)),
+          box: (k, v) => Number(g.lmBox(k, v)),
+          boxLong: (v) => Number(g.lmBoxJ(v)),
+          kind: (h) => Number(g.lmKind(h)),
+          strOf: (h) => String(g.lmStrOf(h)),
+          numOf: (h) => Number(g.lmNumOf(h)),
+          longOf: (h) => BigInt(g.lmLongOf(h) as bigint),
+          newArray: (desc, n) => {
+            const f = g[`lmNewArr_${desc.slice(1).replace(/;$/, "").replace(/\//g, "_")}`];
+            return typeof f === "function" ? Number(f(n)) : 0;
+          },
+          arrLen: (h) => Number(g.lmArrLen(h)),
+          arrGet: (h, i) => Number(g.lmArrGet(h, i)),
+          arrSet: (h, i, v) => void g.lmArrSet(h, i, v),
+          arrGetN: (h, i) => Number(g.lmArrGetN(h, i)),
+          arrSetN: (h, i, v) => void g.lmArrSetN(h, i, v),
+          arrGetJ: (h, i) => BigInt(g.lmArrGetJ(h, i) as bigint),
+          arrSetJ: (h, i, v) => void g.lmArrSetJ(h, i, v),
+        };
+      }
       if (typeof game.lmReader === "function" && typeof game.lmWriter === "function" && typeof game.lmWriterText === "function") {
         refs.io = { reader: (t) => Number(game.lmReader(t)), writer: () => Number(game.lmWriter()), writerText: (h) => String(game.lmWriterText(h)) };
       }

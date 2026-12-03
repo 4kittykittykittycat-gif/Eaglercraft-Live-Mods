@@ -11,4 +11,7 @@ python3 -I tools/real/modrinth-fetch.py "$out" $(grep -vE '^\s*(#|$)' tools/real
 jar=${4:-work/inputs/client-26.2.jar}
 [ -f "$jar" ] && bash tools/real/features-mod.sh "$jar" "$out/livemods-features.jar" "$out/features.txt"
 npx tsx tools/mod-refs.ts "$out" --json "$out/mod-refs.json" | grep -E "^===|^game:"
-npx tsx tools/real/decl-from-refs.ts "$base" "$out/mod-refs.json" "$merged"
+# The official classes: decl-from-refs lines up hook sites' locals by name with the patched client's.
+official=$(mktemp -d)
+[ -f "$jar" ] && unzip -q -o "$jar" 'net/minecraft/*' -d "$official"
+npx tsx tools/real/decl-from-refs.ts "$base" "$out/mod-refs.json" "$merged" "$official"

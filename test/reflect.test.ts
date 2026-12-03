@@ -544,3 +544,84 @@ public class Entry<T extends Enum<T>> {
   vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "ge/Entry.class")))));
   assert.equal(vm.call("ge/Entry", "run", "()Ljava/lang/String;", undefined, []), "RED0,GREEN1,BLUE2,true");
 });
+
+// Strings, boxed numbers and arrays cross where the game takes or returns Object or arrays (varargs like
+// Component.translatable(key, args...), values() of game enums, game maps with String keys).
+test("strings, boxes and arrays cross to and from the game (varargs, Object returns, enum arrays)", { skip: !java && "no java on PATH" }, async () => {
+  const { HandleRefs, handleBridge } = await import("../src/runtime/handles.ts");
+  const dir = mkdtempSync(join(tmpdir(), "values-"));
+  put(join(dir, "src/net/minecraft/Dir.java"), `package net.minecraft; public enum Dir { UP, DOWN }`);
+  put(join(dir, "src/net/minecraft/Game.java"), `package net.minecraft; public class Game {
+  public static String join(String sep, Object... parts) { return null; }
+  public static Object get(int k) { return null; }
+  public static int[] nums() { return null; }
+  public static Dir[] dirs() { return null; }
+  public static int sum(int[] xs) { return 0; }
+}`);
+  put(join(dir, "src/vm/Mod.java"), `package vm;
+import net.minecraft.*;
+public class Mod {
+  public static String run() {
+    StringBuilder sb = new StringBuilder();
+    sb.append(Game.join("-", "a", 1, 2.5, 'c', true, 7L));
+    Object s = Game.get(0);
+    sb.append(';').append(s instanceof String ? "str:" + s : "?");
+    Object n = Game.get(1);
+    sb.append(';').append(n instanceof Integer i ? "int:" + (i + 1) : "?");
+    int[] xs = Game.nums();
+    sb.append(';').append(xs.length).append(xs[2]);
+    Dir[] ds = Game.dirs();
+    sb.append(';').append(ds.length).append(ds[1] == ds[1]);
+    sb.append(';').append(Game.sum(new int[] {4, 5, 6}));
+    return sb.toString();
+  }
+}`);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  // A pretend game: Java values live in a handle table, as the generated helpers keep them.
+  const heap: unknown[] = [null];
+  const of = (v: unknown) => (heap.push(v), heap.length - 1);
+  const BOX = ["", "", "Integer", "Long", "Double", "Float", "Boolean", "Character", "Short", "Byte"];
+  const refs = new HandleRefs();
+  refs.values = {
+    str: (x) => of({ str: x }),
+    box: (k, v) => of({ box: BOX[k], v }),
+    boxLong: (v) => of({ box: "Long", v }),
+    kind: (h) => {
+      const v = heap[h] as { str?: string; box?: string };
+      return v?.str !== undefined ? 1 : v?.box ? BOX.indexOf(v.box) : 0;
+    },
+    strOf: (h) => (heap[h] as { str: string }).str,
+    numOf: (h) => Number((heap[h] as { v: number }).v),
+    longOf: (h) => BigInt((heap[h] as { v: bigint }).v),
+    newArray: (desc, n) => of({ arr: desc, items: new Array(n).fill(0) }),
+    arrLen: (h) => (heap[h] as { items: unknown[] }).items.length,
+    arrGet: (h, i) => (heap[h] as { items: number[] }).items[i],
+    arrSet: (h, i, v) => void ((heap[h] as { items: number[] }).items[i] = v),
+    arrGetN: (h, i) => (heap[h] as { items: number[] }).items[i],
+    arrSetN: (h, i, v) => void ((heap[h] as { items: number[] }).items[i] = v),
+    arrGetJ: (h, i) => BigInt((heap[h] as { items: number[] }).items[i]),
+    arrSetJ: (h, i, v) => void ((heap[h] as { items: unknown[] }).items[i] = v),
+  };
+  const show = (h: number): string => {
+    const v = heap[h] as { str?: string; box?: string; v?: unknown };
+    return v.str !== undefined ? v.str : `${v.box}(${String(v.v)})`;
+  };
+  const G = "net/minecraft/Game";
+  const dirs = [of({ enum: "UP" }), of({ enum: "DOWN" })];
+  const bridge = handleBridge(
+    {
+      methods: {
+        [`${G}.join(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;`]: (_s, [sep, arr]) => (heap[arr as number] as { items: number[] }).items.map(show).join(sep as string),
+        [`${G}.get(I)Ljava/lang/Object;`]: (_s, [k]) => (k === 0 ? of({ str: "hello" }) : of({ box: "Integer", v: 41 })),
+        [`${G}.nums()[I`]: () => of({ arr: "[I", items: [7, 8, 9] }),
+        [`${G}.dirs()[Lnet/minecraft/Dir;`]: () => of({ arr: "[Lnet/minecraft/Dir;", items: dirs }),
+        [`${G}.sum([I)I`]: (_s, [a]) => (heap[a as number] as { items: number[] }).items.reduce((x, y) => x + y, 0),
+      },
+    },
+    refs,
+  );
+  const vm = new Interp(bridge);
+  vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "vm/Mod.class")))));
+  assert.equal(vm.call("vm/Mod", "run", "()Ljava/lang/String;", undefined, []), "a-Integer(1)-Double(2.5)-Character(99)-Boolean(1)-Long(7);str:hello;int:42;39;2true;15");
+});

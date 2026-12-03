@@ -9,7 +9,7 @@ import type { Bridge, Interp } from "./interp.ts";
 import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
-import { GameThrow, HostError, HostRef, JLambda, JObject, JavaThrow, parseMethodDesc } from "./values.ts";
+import { GameThrow, HostError, HostRef, JArray, JBox, JLambda, JObject, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
@@ -29,6 +29,11 @@ export class HandleRefs {
   peers: PeerHost | null = null;
   /** Set by the page when the client has them: game-side text readers/writers for mod files (vfs.ts). */
   io: { reader(text: string): number; writer(): number; writerText(h: number): string } | null = null;
+  /**
+   * Set by the page when the build has the helpers (javagen: lmStr, lmBox, lmKind, lmArr*...): Java
+   * strings, boxed numbers and arrays where the game takes or returns Object or an array.
+   */
+  values: GameValues | null = null;
   /** Set by the page when the build has it: the last Java exception a bridge export saw ("class\nmessage"), then cleared. */
   lastError: (() => string | null) | null = null;
   /** Writers handed to the game during one bridge call: their text goes back into the mod's writer after it. */
@@ -48,6 +53,106 @@ export class HandleRefs {
 
 const STRING = "Ljava/lang/String;";
 
+/** The game-side helpers for values that aren't game objects (see HandleRefs.values). */
+export interface GameValues {
+  str(s: string): number;
+  box(kind: number, v: number): number;
+  boxLong(v: bigint): number;
+  kind(h: number): number;
+  strOf(h: number): string;
+  numOf(h: number): number;
+  longOf(h: number): bigint;
+  /** A new game array of type desc ("[I", "[Lpkg/T;"), or 0 if the build has no maker for it. */
+  newArray(desc: string, n: number): number;
+  arrLen(h: number): number;
+  arrGet(h: number, i: number): number;
+  arrSet(h: number, i: number, v: number): void;
+  arrGetN(h: number, i: number): number;
+  arrSetN(h: number, i: number, v: number): void;
+  arrGetJ(h: number, i: number): bigint;
+  arrSetJ(h: number, i: number, v: bigint): void;
+}
+
+/** Box kinds shared with the generated helpers (javagen box/kind). */
+const BOX_KIND: Record<string, number> = { "java/lang/Integer": 2, "java/lang/Long": 3, "java/lang/Double": 4, "java/lang/Float": 5, "java/lang/Boolean": 6, "java/lang/Character": 7, "java/lang/Short": 8, "java/lang/Byte": 9 };
+const KIND_BOX = Object.fromEntries(Object.entries(BOX_KIND).map(([k, v]) => [v, k])) as Record<number, string>;
+/** Types a String or a boxed number can be passed as, or come back as (then the value is checked). */
+const OBJECT_LIKE = new Set(["Ljava/lang/Object;", "Ljava/lang/CharSequence;", "Ljava/lang/Comparable;", "Ljava/io/Serializable;", "Ljava/lang/Number;", "Ljava/lang/constant/Constable;"]);
+
+/** A mod value as a game object handle (strings and boxes through the helpers), for Object slots. */
+function toGameObject(refs: HandleRefs, v: unknown, desc: string, vm?: Interp): number {
+  const g = refs.values;
+  if (typeof v === "string") {
+    if (!g) throw new HostError("UNSUPPORTED", "a string can't be passed to the game as an object in this build");
+    return g.str(v);
+  }
+  if (v instanceof JBox) {
+    if (!g) throw new HostError("UNSUPPORTED", "a boxed number can't be passed to the game as an object in this build");
+    return v.cls === "java/lang/Long" ? g.boxLong(v.v as bigint) : g.box(BOX_KIND[v.cls] ?? 4, Number(v.v));
+  }
+  return Number(unwrapValue(refs, v, desc, vm)) || 0;
+}
+
+/** A mod array as a new game array of type desc (a copy, element by element). */
+function toGameArray(refs: HandleRefs, a: JArray, desc: string, vm?: Interp): number {
+  const g = refs.values;
+  if (!g) throw new HostError("UNSUPPORTED", "arrays can't be passed to the game in this build");
+  const h = g.newArray(desc, a.length) || (desc.startsWith("[L") ? g.newArray("[Ljava/lang/Object;", a.length) : 0);
+  if (!h) throw new HostError("UNSUPPORTED", `arrays of type ${desc} can't be passed to the game in this build`);
+  const el = desc.slice(1);
+  const data = a.data as ArrayLike<unknown>;
+  for (let i = 0; i < a.length; i++) {
+    const x = data[i];
+    if (el === "J") g.arrSetJ(h, i, x as bigint);
+    else if (el.length === 1) g.arrSetN(h, i, Number(x));
+    else if (x !== null && x !== undefined) g.arrSet(h, i, toGameObject(refs, x, el, vm));
+  }
+  return h;
+}
+
+/** A game array handle as a mod array (a copy). */
+function fromGameArray(refs: HandleRefs, desc: string, h: number): unknown {
+  const g = refs.values;
+  if (!h) return null;
+  if (!g) return refs.ref(desc, h);
+  const n = g.arrLen(h);
+  if (n < 0) return refs.ref(desc, h);
+  const el = desc.slice(1);
+  let data: unknown[] | ArrayLike<number> | BigInt64Array;
+  switch (el) {
+    case "I": data = Int32Array.from({ length: n }, (_, i) => g.arrGetN(h, i)); break;
+    case "B": case "Z": data = Int8Array.from({ length: n }, (_, i) => g.arrGetN(h, i)); break;
+    case "S": data = Int16Array.from({ length: n }, (_, i) => g.arrGetN(h, i)); break;
+    case "C": data = Uint16Array.from({ length: n }, (_, i) => g.arrGetN(h, i)); break;
+    case "F": data = Float32Array.from({ length: n }, (_, i) => g.arrGetN(h, i)); break;
+    case "D": data = Float64Array.from({ length: n }, (_, i) => g.arrGetN(h, i)); break;
+    case "J": data = BigInt64Array.from({ length: n }, (_, i) => g.arrGetJ(h, i)); break;
+    default: data = Array.from({ length: n }, (_, i) => fromGameObject(refs, el, g.arrGet(h, i)));
+  }
+  return new JArray(desc, data as JArray["data"]);
+}
+
+/** A game object handle where the type allows a String or a boxed number: those come back as mod values. */
+function fromGameObject(refs: HandleRefs, desc: string, h: number): unknown {
+  if (!h) return null;
+  if (desc === STRING) return refs.values ? refs.values.strOf(h) : null;
+  if (desc.startsWith("[")) return fromGameArray(refs, desc, h);
+  const t = refs.peerTargets.get(h);
+  if (t !== undefined) return t;
+  const g = refs.values;
+  if (g && (OBJECT_LIKE.has(desc) || Object.hasOwn(BOX_KIND, desc.slice(1, -1)))) {
+    const k = g.kind(h);
+    if (k === 1) return g.strOf(h);
+    if (k === 3) return new JBox("java/lang/Long", g.longOf(h));
+    if (k >= 2) {
+      const cls = KIND_BOX[k];
+      const n = g.numOf(h);
+      return new JBox(cls, cls === "java/lang/Float" ? Math.fround(n) : cls === "java/lang/Double" ? n : n | 0);
+    }
+  }
+  return refs.ref(desc.slice(1, -1), h);
+}
+
 /** Interpreter value -> raw game value for a parameter of type `desc` (mod objects and lambdas become their peers). */
 export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefined, vm?: Interp): unknown {
   if (v instanceof HostRef) return v.handle;
@@ -63,6 +168,8 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
     return h;
   }
   if (v === null || v === undefined) return desc && desc.length === 1 ? 0 : 0;
+  if (v instanceof JArray && desc?.startsWith("[")) return toGameArray(refs, v, desc, vm);
+  if ((typeof v === "string" || v instanceof JBox) && desc && desc.startsWith("L") && desc !== STRING) return toGameObject(refs, v, desc, vm);
   if (v instanceof JObject || v instanceof JLambda) {
     if (v instanceof JObject && v.host) return v.host.handle;
     const type = desc?.startsWith("L") && desc !== STRING ? desc.slice(1, -1) : "java/lang/Object";
@@ -83,12 +190,8 @@ export function wrapValue(refs: HandleRefs, desc: string, v: unknown): unknown {
   // Files and paths the game hands out (Minecraft.gameDirectory...) are the mod's virtual game folder:
   // mods never reach the device's files (vfs.ts).
   if ((desc === "Ljava/io/File;" || desc === "Ljava/nio/file/Path;") && Number(v)) return desc === "Ljava/io/File;" ? new JFile("/") : new JPath("/");
-  if (desc.startsWith("L") && desc !== STRING) {
-    const h = Number(v);
-    const t = refs.peerTargets.get(h);
-    if (t !== undefined) return t;
-    return refs.ref(desc.slice(1, -1), h);
-  }
+  if (desc.startsWith("[")) return fromGameArray(refs, desc, Number(v));
+  if (desc.startsWith("L") && desc !== STRING) return fromGameObject(refs, desc, Number(v));
   return v;
 }
 

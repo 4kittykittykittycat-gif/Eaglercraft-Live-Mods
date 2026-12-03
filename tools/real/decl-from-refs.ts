@@ -3,7 +3,11 @@
  * sites: INVOKE, INVOKE_STRING; first call site when no ordinal is given) on
  * Minecraft classes, client side) and the game members they call or shadow (bridge).
  *
- *   npx tsx tools/real/decl-from-refs.ts <base decl.json> <mod-refs.json> <out decl.json>
+ *   npx tsx tools/real/decl-from-refs.ts <base decl.json> <mod-refs.json> <out decl.json> [official classes dir]
+ *
+ * With the official classes (unzipped client jar), hooks that work with local variables get the
+ * official locals at their site (officialLocals), and STORE/LOAD hooks name their local, so the build
+ * and the runtime match locals by name in Eaglercraft's patched classes (other slots, extra locals).
  *
  * mod-refs.json comes from tools/mod-refs.ts. Hook ids continue after the base's. Hook points of other
  * mods, of the integrated server (it runs in a worker) and positions we can't generate yet are left
@@ -12,8 +16,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { HookDecl, HookTable } from "../../src/runtime/hooktable.ts";
 import { ownerKind } from "../../src/owners.ts";
+import { officialLocalName, officialLocalsAt } from "./official-locals.ts";
 
-const [baseFile, refsFile, outFile] = process.argv.slice(2);
+const [baseFile, refsFile, outFile, officialDir] = process.argv.slice(2);
+let officialNamed = 0;
 const base = JSON.parse(readFileSync(baseFile, "utf8")) as HookTable;
 const allMods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; verdict?: string; findings?: string[]; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[]; peers?: string[]; extendable?: string[] }[];
 // Mods blocked for reasons no hook list fixes (JVM internals, injection points or mixin kinds not live
@@ -125,10 +131,25 @@ for (const m of mods) {
     // Overloads are separate hook points when the mod names the descriptor.
     const argType = at === "ARG" ? rest.replace(/ ?\+locals/, "").trim() : undefined;
     const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""} ${fieldOp ?? ""}` : ""}${argType ? ` ${argType}` : ""}${local ? ` ${JSON.stringify(local)} ${localOrdinal ?? ""} ${ordinal}` : ""}`;
+    // Official locals at the site (see official-locals.ts): STORE/LOAD by name; captures line up by name.
+    if (officialDir && local && (at === "STORE" || at === "LOAD")) {
+      const n = officialLocalName(officialDir, owner, name, at, local, localOrdinal, ordinal ?? 0);
+      if (n) {
+        local = { slot: -1, desc: local.desc, name: n };
+        localOrdinal = undefined;
+        officialNamed++;
+      }
+    }
     const prior = have.get(key);
     if (prior) {
       // Same site: one hook; it passes locals if any mod needs them.
-      if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) prior.locals = true;
+      if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) {
+        prior.locals = true;
+        if (officialDir && !prior.officialLocals) {
+          const ol = officialLocalsAt(officialDir, owner, name, { at, target, ordinal, fieldOp });
+          if (ol) prior.officialLocals = ol;
+        }
+      }
       continue;
     }
     const d: HookDecl = { id: next++, owner, method: name, at: at as HookDecl["at"] };
@@ -140,7 +161,11 @@ for (const m of mods) {
       if (fieldOp) d.fieldOp = fieldOp;
       d.cancellable = true;
     }
-    if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) d.locals = true;
+    if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) {
+      d.locals = true;
+      const ol = officialDir ? officialLocalsAt(officialDir, owner, name, { at, target, ordinal, fieldOp }) : null;
+      if (ol) d.officialLocals = ol;
+    }
     if (local) {
       d.local = local;
       d.ordinal = ordinal;
@@ -177,6 +202,7 @@ for (const m of mods) {
 
 const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}), ...(extendable.size ? { extendable: [...extendable].sort() } : {}) };
 writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
+if (officialDir) console.log(`decl-from-refs: official locals: ${hooks.filter((h) => h.officialLocals).length} capture sites lined up, ${officialNamed} STORE/LOAD locals named`);
 console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes, ${peers.size} peers`);
 for (const m of leftOutMods) console.log(`  mod left out of the build: ${m}`);
 for (const s of skipped) console.log(`  left out: ${s}`);

@@ -87,8 +87,9 @@ npx tsx tools/mod-refs.ts work/apimods --json "$out/mod-refs.json" > "$out/mod-r
 
 echo "== preview: hook list + bridge for these mods, through the real hook step, on the official classes" | tee "$out/preview.txt"
 if [ -s "$out/mod-refs.json" ]; then
-  npx tsx tools/real/decl-from-refs.ts tools/real/hooks.decl.json "$out/mod-refs.json" "$out/hooks.mods.decl.json" >> "$out/preview.txt" 2>&1
   rm -rf work/allclasses && mkdir -p work/allclasses && (cd work/allclasses && unzip -q -o "$OLDPWD/$jar" '*.class')
+  # With the official classes: locals at hook sites line up by name with the patched client's.
+  npx tsx tools/real/decl-from-refs.ts tools/real/hooks.decl.json "$out/mod-refs.json" "$out/hooks.mods.decl.json" work/allclasses >> "$out/preview.txt" 2>&1
   libs=$(ls work/libs/*.jar 2>/dev/null | tr '\n' ':')
   bash tools/real/hook-classes.sh work/allclasses "$out/hooks.mods.decl.json" work/full-out "" "$libs" >> "$out/preview.txt" 2>&1 && echo "PREVIEW OK" | tee -a "$out/preview.txt" || echo "PREVIEW FAILED" | tee -a "$out/preview.txt"
   grep -cE "^hooked " work/full-out/report.txt | sed 's/^/hooked methods: /' >> "$out/preview.txt"
