@@ -33,12 +33,50 @@ export class JSet {
     readonly immutable = false,
   ) {}
 }
+/** One pipeline stage: gets an element, passes what it produces to `next`; false stops the whole stream. */
+type Stage = (x: unknown, next: (y: unknown) => boolean) => boolean;
+/**
+ * A java.util.stream pipeline. Like Java's, it is lazy: intermediate operations are stages that run
+ * element by element when a terminal operation pulls (so side effects interleave as in Java), and
+ * short-circuiting operations (findFirst, anyMatch, limit, takeWhile...) stop pulling early.
+ */
 export class JStream {
+  private cache: unknown[] | null;
   constructor(
-    public items: unknown[],
+    readonly src: unknown[],
     /** null: objects; "I"/"J"/"D": IntStream/LongStream/DoubleStream (primitive values). */
     readonly prim: "I" | "J" | "D" | null = null,
-  ) {}
+    /** Stage factories (fresh state per run: limit/skip counters). */
+    readonly stages: (() => Stage)[] = [],
+  ) {
+    this.cache = stages.length ? null : src;
+  }
+  /** All elements (runs the pipeline once). */
+  get items(): unknown[] {
+    if (!this.cache) {
+      const out: unknown[] = [];
+      this.each((y) => (out.push(y), true));
+      this.cache = out;
+    }
+    return this.cache;
+  }
+  /** Runs the pipeline; the sink returns false to stop early. */
+  each(sink: (y: unknown) => boolean): void {
+    if (this.cache) {
+      for (const y of this.cache) if (!sink(y)) return;
+      return;
+    }
+    let next = sink;
+    for (let i = this.stages.length - 1; i >= 0; i--) {
+      const stage = this.stages[i](),
+        n = next;
+      next = (x) => stage(x, n);
+    }
+    for (const x of this.src) if (!next(x)) return;
+  }
+  then(stage: () => Stage, prim: JStream["prim"] = this.prim): JStream {
+    return new JStream(this.src, prim, [...this.stages, stage]);
+  }
 }
 /** java.util.ServiceLoader over META-INF/services files of the loaded mods (providers are mod classes). */
 export class JServiceLoader {
@@ -2086,62 +2124,103 @@ function listIterMethod(it: JListIter, key: string, a: unknown[], vm: VM): unkno
 
 const primOfDesc = (d: string): "I" | "J" | "D" | null => (d.endsWith("IntStream;") ? "I" : d.endsWith("LongStream;") ? "J" : d.endsWith("DoubleStream;") ? "D" : null);
 function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm: VM): unknown {
-  const xs = st.items;
   const p = st.prim;
   const fnKind = (k: string) => k as keyof typeof SAM;
   // Lambdas get primitive values on primitive streams; the SAM kind only matters for mod classes.
   const pred = p === "I" ? "IntPredicate" : "Predicate";
+  const test = (x: unknown) => truthy(call(vm, a[0], fnKind(pred), [x]));
+  const mapped = (kind: string, prim: JStream["prim"]) => st.then(() => (x, next) => next(call(vm, a[0], fnKind(kind), [x])), prim);
   switch (name) {
+    // Intermediate operations: stages, run when a terminal operation pulls.
     case "filter":
-      return new JStream(xs.filter((x) => truthy(call(vm, a[0], fnKind(pred), [x]))), p);
+      return st.then(() => (x, next) => (test(x) ? next(x) : true));
     case "map":
-      return new JStream(xs.map((x) => call(vm, a[0], fnKind(p === "I" ? "IntUnaryOperator" : "Function"), [x])), p);
+      return mapped(p === "I" ? "IntUnaryOperator" : "Function", p);
     case "mapToInt":
-      return new JStream(xs.map((x) => call(vm, a[0], "ToIntFunction", [x])), "I");
+      return mapped("ToIntFunction", "I");
     case "mapToLong":
-      return new JStream(xs.map((x) => call(vm, a[0], "ToLongFunction", [x])), "J");
+      return mapped("ToLongFunction", "J");
     case "mapToDouble":
-      return new JStream(xs.map((x) => call(vm, a[0], "ToDoubleFunction", [x])), "D");
+      return mapped("ToDoubleFunction", "D");
     case "mapToObj":
-      return new JStream(xs.map((x) => call(vm, a[0], "IntFunction", [x])));
+      return mapped("IntFunction", null);
     case "boxed":
-      return new JStream(xs.map((x) => box(p ?? "I", x)));
+      return st.then(() => (x, next) => next(box(p ?? "I", x)), null);
     case "asDoubleStream":
-      return new JStream(xs.map((x) => Number(x)), "D");
+      return st.then(() => (x, next) => next(Number(x)), "D");
     case "asLongStream":
-      return new JStream(xs.map((x) => BigInt(x as number)), "J");
+      return st.then(() => (x, next) => next(BigInt(x as number)), "J");
     case "flatMap":
-      return new JStream(xs.flatMap((x) => items(call(vm, a[0], "Function", [x]), vm)), primOfDesc(desc));
+      return st.then(
+        () => (x, next) => {
+          for (const y of items(call(vm, a[0], "Function", [x]), vm)) if (!next(y)) return false;
+          return true;
+        },
+        primOfDesc(desc),
+      );
+    case "peek":
+      return st.then(() => (x, next) => (call(vm, a[0], p === "I" ? "IntConsumer" : "Consumer", [x]), next(x)));
+    case "limit": {
+      const n = Number(a[0]);
+      return st.then(() => {
+        let taken = 0;
+        return (x, next) => {
+          if (taken >= n) return false;
+          taken++;
+          return next(x) && taken < n;
+        };
+      });
+    }
+    case "skip": {
+      const n = Number(a[0]);
+      return st.then(() => {
+        let seen = 0;
+        return (x, next) => (seen++ < n ? true : next(x));
+      });
+    }
+    case "takeWhile":
+      return st.then(() => (x, next) => (test(x) ? next(x) : false));
+    case "dropWhile":
+      return st.then(() => {
+        let dropping = true;
+        return (x, next) => {
+          if (dropping && test(x)) return true;
+          dropping = false;
+          return next(x);
+        };
+      });
+    // Short-circuiting terminal operations: stop pulling at the answer.
+    case "anyMatch":
+    case "noneMatch": {
+      let hit = false;
+      st.each((x) => !(hit = test(x)));
+      return (name === "anyMatch") === hit ? 1 : 0;
+    }
+    case "allMatch": {
+      let all = true;
+      st.each((x) => (all = test(x)));
+      return all ? 1 : 0;
+    }
+    case "findFirst":
+    case "findAny": {
+      let found: unknown = null;
+      let has = false;
+      st.each((x) => ((found = x), (has = true), false));
+      return p ? new JOptionalPrim(p, has ? (found as number) : null) : new JOptional(has ? found : null);
+    }
+    case "forEach":
+    case "forEachOrdered":
+      st.each((x) => (call(vm, a[0], p === "I" ? "IntConsumer" : "Consumer", [x]), true));
+      return undefined;
+  }
+  const xs = st.items;
+  switch (name) {
     case "distinct": {
       if (p) return new JStream([...new Set(xs)], p);
       return new JStream([...newSet("linked", xs, vm).m.values()]);
     }
     case "sorted":
       return new JStream(p ? [...xs].sort((x, y) => ((x as number) < (y as number) ? -1 : (x as number) > (y as number) ? 1 : 0)) : sortItems(xs, vm, a.length ? a[0] : null), p);
-    case "peek":
-      for (const x of xs) call(vm, a[0], "Consumer", [x]);
-      return st;
-    case "limit":
-      return new JStream(xs.slice(0, Number(a[0])), p);
-    case "skip":
-      return new JStream(xs.slice(Number(a[0])), p);
-    case "takeWhile": {
-      const out: unknown[] = [];
-      for (const x of xs) {
-        if (!truthy(call(vm, a[0], fnKind(pred), [x]))) break;
-        out.push(x);
-      }
-      return new JStream(out, p);
-    }
-    case "dropWhile": {
-      let i = 0;
-      while (i < xs.length && truthy(call(vm, a[0], fnKind(pred), [xs[i]]))) i++;
-      return new JStream(xs.slice(i), p);
-    }
-    case "forEach":
-    case "forEachOrdered":
-      for (const x of xs) call(vm, a[0], p === "I" ? "IntConsumer" : "Consumer", [x]);
-      return undefined;
     case "collect":
       if (a.length !== 1 || !(a[0] instanceof JCollector)) return NOT_UTIL;
       return collect(a[0], xs, vm);
@@ -2184,15 +2263,6 @@ function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm:
       if (!xs.length) return new JOptional(null);
       return new JOptional(extreme(xs, a[0], name === "max" ? 1 : -1, vm));
     }
-    case "anyMatch":
-      return xs.some((x) => truthy(call(vm, a[0], fnKind(pred), [x]))) ? 1 : 0;
-    case "allMatch":
-      return xs.every((x) => truthy(call(vm, a[0], fnKind(pred), [x]))) ? 1 : 0;
-    case "noneMatch":
-      return xs.some((x) => truthy(call(vm, a[0], fnKind(pred), [x]))) ? 0 : 1;
-    case "findFirst":
-    case "findAny":
-      return p ? new JOptionalPrim(p, xs.length ? (xs[0] as number) : null) : new JOptional(xs.length ? xs[0] : null);
     case "iterator":
       return new JIterator([...xs]);
     case "close":

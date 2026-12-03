@@ -61,7 +61,7 @@ export const CAPS_STAGE1: EngineCaps = {
   addedInterfaces: true, // "duck" interfaces: instanceof/casts/calls on game objects resolve to mixin methods
   mixinPlugins: false,
   languageAdapters: new Set(["default"]),
-  bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods"]),
+  bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods", "java/lang/runtime/SwitchBootstraps"]),
 };
 
 /** Call sites: method calls, field reads/writes, object creation. */

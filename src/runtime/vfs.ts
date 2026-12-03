@@ -336,6 +336,25 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
       if (v().files.has(p) || v().isDir(p)) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
       writeFile(p, new Uint8Array(), vm);
       return args[0];
+    case "createTempFile":
+    case "createTempDirectory": {
+      // (dir, prefix, suffix, attrs) / (prefix, suffix, attrs) / (dir, prefix, attrs) / (prefix, attrs):
+      // a fresh name in that folder (or /tmp) of the mod storage.
+      const inDir = args[0] instanceof JPath;
+      const dir = inDir ? p : "/tmp";
+      const strs = args.slice(inDir ? 1 : 0).filter((x) => typeof x === "string" || x === null) as (string | null)[];
+      const prefix = strs[0] ?? "";
+      const suffix = name === "createTempFile" ? (strs[1] ?? ".tmp") : "";
+      if (!v().isDir(dir)) {
+        if (inDir) vm.throwJava("java/nio/file/NoSuchFileException", dir);
+        mkdirs(dir, vm);
+      }
+      let target = "";
+      for (let n = 0; !target || v().files.has(target) || v().isDir(target); n++) target = `${dir === "/" ? "" : dir}/${prefix}${(Date.now() + n).toString(36)}${n}${suffix}`;
+      if (name === "createTempFile") writeFile(target, new Uint8Array(), vm);
+      else v().dirs.add(target);
+      return mkPath(target);
+    }
     case "readString":
       return dec.decode(readFile(p, vm));
     case "readAllBytes": {

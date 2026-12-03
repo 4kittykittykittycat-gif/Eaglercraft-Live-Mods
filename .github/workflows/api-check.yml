@@ -16,6 +16,8 @@ on:
       - "src/scan.ts"
       - "src/mixin.ts"
       - "tools/real/headless-run.ts"
+      - "tools/real/features-mod.*"
+      - "test/fixtures/java/stubs/**"
       - ".github/workflows/api-check.yml"
   workflow_dispatch:
 

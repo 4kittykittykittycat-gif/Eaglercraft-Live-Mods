@@ -14,6 +14,7 @@ import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } f
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
 import { JNativeFn, samFor } from "./jutil.ts";
+import { insnLength } from "../hookgen/code.ts";
 import {
   HostError,
   HostRef,
@@ -184,9 +185,14 @@ type FieldPlan =
   | { kind: "shadow"; ref: { owner: string; name: string; desc: string }; wide: boolean; mv: MixinView }
   | { kind: "external"; ref: { owner: string; name: string; desc: string }; wide: boolean };
 
+/** A case label of a pattern-matching switch (SwitchBootstraps). */
+type SwitchLabel = { cls: string } | { str: string } | { int: number } | { enumCls: string; name: string };
+
 interface IndySite {
   desc: string;
-  kind: "lambda" | "concat" | "record";
+  kind: "lambda" | "concat" | "record" | "switch";
+  labels?: SwitchLabel[];
+  enumSwitch?: boolean;
   recordMethod?: string;
   recordClass?: string;
   getters?: { owner: string; name: string; desc: string }[];
@@ -1067,7 +1073,7 @@ export class Interp implements lib.VM {
     const popI = () => st.pop() as number;
     const popL = () => pop2() as bigint;
     const popD = () => pop2() as number;
-    const npe = (what: string): never => this.throwJava("java/lang/NullPointerException", `Cannot ${what} because value is null`);
+    const npe = (what: string): never => this.throwJava("java/lang/NullPointerException", `Cannot ${what} because ${nullSource(b, ipc, cp)} is null`);
     const arr = (ref: unknown, i: number): JArray => {
       if (ref === null) npe("load from array");
       const a = ref as JArray;
@@ -1264,7 +1270,7 @@ export class Interp implements lib.VM {
               case 0xb1: return undefined;
               // fields
               case 0xb2: case 0xb3: case 0xb4: case 0xb5: {
-                this.fieldOp(op, rc, u2(pc + 1), st);
+                this.fieldOp(op, rc, u2(pc + 1), st, b, ipc);
                 pc += 3;
                 break;
               }
@@ -1468,7 +1474,7 @@ export class Interp implements lib.VM {
     return plan;
   }
 
-  private fieldOp(op: number, rc: RClass, idx: number, st: unknown[]): void {
+  private fieldOp(op: number, rc: RClass, idx: number, st: unknown[], code?: Uint8Array, ipc = -1): void {
     const plan = this.fieldPlan(rc, idx);
     const { ref, wide } = plan;
     const isStatic = op === 0xb2 || op === 0xb3;
@@ -1480,7 +1486,7 @@ export class Interp implements lib.VM {
     }
     const self = isStatic ? undefined : st.pop();
     if (!isStatic && (self === null || self === undefined)) {
-      this.throwJava("java/lang/NullPointerException", `Cannot ${isGet ? "read" : "assign"} field "${ref.name}" because value is null`);
+      this.throwJava("java/lang/NullPointerException", `Cannot ${isGet ? "read" : "assign"} field "${ref.name}" because ${isGet && code ? nullSource(code, ipc, rc.cf!.cp) : "value"} is null`);
     }
     let out: unknown;
     switch (plan.kind) {
@@ -1617,6 +1623,48 @@ export class Interp implements lib.VM {
     return outer;
   }
 
+  /** A SwitchBootstraps label from the constant pool: a class, String, Integer, or an enum constant (EnumDesc). */
+  private switchLabel(cf: ClassFile, i: number): SwitchLabel {
+    const e = cf.cp.entry(i);
+    if (e.tag === 7) return { cls: cf.cp.className(i) };
+    if (e.tag === 8) return { str: cf.cp.utf8(e.string) };
+    if (e.tag === 3) return { int: e.value as number };
+    if (e.tag === 17) {
+      // EnumDesc.of(ClassDesc.of("pkg.Cls"), "NAME") through ConstantBootstraps.invoke.
+      const b = cf.bootstrapMethods[e.bsm];
+      const mh = b?.args[0] !== undefined ? cf.cp.entry(b.args[0]) : null;
+      if (mh?.tag === 15 && cf.cp.methodHandle(b.args[0]).owner === "java/lang/constant/EnumDesc" && b.args.length === 3) {
+        const clsDesc = cf.cp.entry(b.args[1]);
+        const nameE = cf.cp.entry(b.args[2]);
+        if (clsDesc.tag === 17 && nameE.tag === 8) {
+          const cb = cf.bootstrapMethods[clsDesc.bsm];
+          const s = cb?.args[1] !== undefined ? cf.cp.entry(cb.args[1]) : null;
+          if (s?.tag === 8) return { enumCls: cf.cp.utf8(s.string).replace(/\./g, "/"), name: cf.cp.utf8(nameE.string) };
+        }
+      }
+    }
+    throw new HostError("UNSUPPORTED", "pattern switch with a case label of an unknown kind");
+  }
+
+  private switchIndex(site: IndySite, target: unknown, restart: number): number {
+    if (target === null || target === undefined) return -1;
+    const labels = site.labels!;
+    for (let i = restart; i < labels.length; i++) {
+      const l = labels[i];
+      if ("cls" in l) {
+        if (this.isInstance(target, l.cls)) return i;
+      } else if ("str" in l) {
+        if (site.enumSwitch ? target instanceof JObject && target.fields.get("@name") === l.str : target === l.str) return i;
+      } else if ("int" in l) {
+        if (target instanceof JBox && (target.cls === "java/lang/Integer" || target.cls === "java/lang/Character" || target.cls === "java/lang/Short" || target.cls === "java/lang/Byte") && Number(target.v) === l.int) return i;
+      } else if (target instanceof JObject && target.fields.get("@name") === l.name) {
+        const c = target.cls.superName === "java/lang/Enum" ? target.cls.name : target.cls.superName;
+        if (c === l.enumCls) return i;
+      }
+    }
+    return labels.length;
+  }
+
   private indySite(rc: RClass, idx: number): IndySite {
     const cacheKey = -idx - 1;
     const hit = rc.cpCache.get(cacheKey) as IndySite | undefined;
@@ -1653,6 +1701,10 @@ export class Interp implements lib.VM {
       } else {
         site = { desc: nat.desc, kind: "concat", recipe: "\u0001".repeat(params.length), consts: [] };
       }
+    } else if (owner === "java/lang/runtime/SwitchBootstraps" && (bsm.method!.name === "typeSwitch" || bsm.method!.name === "enumSwitch")) {
+      // Pattern-matching switch (Java 21, Kotlin `when` with `is`): the call site picks the first
+      // case label at or after restartIndex that matches the value.
+      site = { desc: nat.desc, kind: "switch", enumSwitch: bsm.method!.name === "enumSwitch", labels: bsm.args.map((i) => this.switchLabel(cf, i)) };
     } else if (owner === "java/lang/runtime/ObjectMethods") {
       // Records: toString / hashCode / equals generated from the component getters (JDK ObjectMethods).
       const cls = cf.cp.entry(bsm.args[0]);
@@ -1726,6 +1778,10 @@ export class Interp implements lib.VM {
       st.push(this.recordMethod(site, args));
       return;
     }
+    if (site.kind === "switch") {
+      st.push(this.switchIndex(site, args[0], args[1] as number));
+      return;
+    }
     let out = "";
     let a = 0, c = 0;
     for (const ch of site.recipe!) {
@@ -1739,4 +1795,35 @@ export class Interp implements lib.VM {
     this.alloc(out.length * 2 + 16);
     st.push(out);
   }
+}
+
+/**
+ * What produced the null reference the instruction at `at` uses from the top of the stack, as Java's
+ * helpful NullPointerException messages say it: a local, a field, an array element or a method's
+ * return value (only the instruction right before is looked at).
+ */
+function nullSource(code: Uint8Array, at: number, cp: ClassFile["cp"]): string {
+  try {
+    let prev = -1;
+    for (let pc = 0; pc < at; pc += insnLength(code, pc)) prev = pc;
+    if (prev < 0) return "value";
+    const op = code[prev];
+    const u2 = (o: number) => (code[o] << 8) | code[o + 1];
+    if (op >= 0x2a && op <= 0x2d) return op === 0x2a ? `"this"` : `"<local${op - 0x2a}>"`;
+    if (op === 0x19) return `"<local${code[prev + 1]}>"`;
+    if (op === 0x32) return "array element";
+    if (op === 0xb4 || op === 0xb2) {
+      const r = cp.memberRef(u2(prev + 1));
+      return op === 0xb2 ? `"${dotted(r.owner)}.${r.name}"` : `"<object>.${r.name}"`;
+    }
+    if (op >= 0xb6 && op <= 0xb9) {
+      const r = cp.memberRef(u2(prev + 1));
+      const params = parseMethodDesc(r.desc).params.map((d) => dotted(d.replace(/^\[*L|;$/g, "")).replace(/^[IJZBCSFD]$/, (c) => ({ I: "int", J: "long", Z: "boolean", B: "byte", C: "char", S: "short", F: "float", D: "double" })[c]!));
+      return `the return value of "${dotted(r.owner)}.${r.name}(${params.join(", ")})"`;
+    }
+    if (op === 0x01) return `"null"`;
+  } catch {
+    // fall through
+  }
+  return "value";
 }

@@ -372,3 +372,94 @@ test("Class identity, mod collections into the class library, ThreadLocal, stack
   for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("z/Main", "run", "()Ljava/lang/String;", undefined, []), want);
 });
+
+// Streams are lazy as in Java: stages run element by element, short-circuiting stops early.
+const STREAM_SRC = `package lz;
+import java.util.*;
+import java.util.stream.*;
+public class Lazy {
+  public static String run() {
+    StringBuilder sb = new StringBuilder();
+    List<Integer> l = List.of(1, 2, 3, 4, 5);
+    Optional<Integer> f = l.stream().peek(x -> sb.append("p").append(x)).map(x -> { sb.append("m").append(x); return x * 2; }).filter(x -> x > 4).findFirst();
+    sb.append("=").append(f.get()).append(';');
+    sb.append(l.stream().peek(x -> sb.append("a").append(x)).anyMatch(x -> x == 2)).append(';');
+    sb.append(l.stream().peek(x -> sb.append("n").append(x)).allMatch(x -> x < 3)).append(';');
+    l.stream().limit(2).forEach(x -> sb.append("L").append(x));
+    Stream.of("x", "y", "z").peek(sb::append).skip(1).limit(1).forEach(x -> sb.append("!").append(x));
+    sb.append(';').append(IntStream.range(0, 10).filter(i -> { sb.append(i); return i % 3 == 0; }).limit(2).sum());
+    sb.append(';').append(Stream.iterate(1, x -> x < 100, x -> x * 3).takeWhile(x -> x < 30).map(String::valueOf).collect(Collectors.joining(",")));
+    sb.append(';').append(l.stream().dropWhile(x -> x < 3).flatMap(x -> Stream.of(x, -x)).limit(3).collect(Collectors.toList()));
+    sb.append(';').append(Stream.of("b", "a", "c").peek(sb::append).sorted().findFirst().get());
+    sb.append(';').append(l.stream().map(x -> x * x).noneMatch(x -> x == 16));
+    return sb.toString();
+  }
+  public static void main(String[] a) { System.out.print(run()); }
+}`;
+
+test("streams are lazy like Java's: element-by-element stages, short-circuiting terminals", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "lazy-"));
+  put(join(dir, "src/lz/Lazy.java"), STREAM_SRC);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, join(dir, "src/lz/Lazy.java")], { stdio: "ignore" });
+  const want = execFileSync("java", ["-cp", out, "lz.Lazy"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("lz/Lazy", "run", "()Ljava/lang/String;", undefined, []), want);
+});
+
+// Pattern-matching switches (SwitchBootstraps.typeSwitch / enumSwitch), as javac 21 compiles them.
+const SWITCH_SRC = `package sw;
+import java.util.*;
+public class Sw {
+  sealed interface Shape permits Circle, Square, Rect {}
+  record Circle(double r) implements Shape {}
+  record Square(int side) implements Shape {}
+  record Rect(int w, int h) implements Shape {}
+  enum Color { RED, GREEN, BLUE }
+  static String kind(Object o) {
+    return switch (o) {
+      case null -> "null";
+      case Integer i when i > 10 -> "big" + i;
+      case Integer i -> "int" + i;
+      case String s when s.isEmpty() -> "empty";
+      case String s -> "str" + s.length();
+      case Circle c -> "circle" + c.r();
+      case Rect(int w, int h) when w == h -> "squareRect" + w;
+      case Rect r -> "rect" + (r.w() * r.h());
+      case Color c -> "color" + c.ordinal();
+      case List<?> l -> "list" + l.size();
+      default -> "other:" + o.getClass().getSimpleName();
+    };
+  }
+  static String shape(Shape s) {
+    return switch (s) { case Circle c -> "C"; case Square q -> "S" + q.side(); case Rect r -> "R"; };
+  }
+  static String color(Color c) {
+    return switch (c) { case RED -> "r"; case GREEN -> "g"; case BLUE -> "b"; };
+  }
+  static String mixed(Object o) {
+    return switch (o) { case Color c when c == Color.GREEN -> "green!"; case Color c -> "c" + c; case String s -> s; default -> "?"; };
+  }
+  public static String run() {
+    StringBuilder sb = new StringBuilder();
+    for (Object o : new Object[] {null, 5, 50, "", "abc", new Circle(1.5), new Rect(2, 2), new Rect(2, 3), Color.BLUE, List.of(1, 2), 3.5, 'x'})
+      sb.append(kind(o)).append(',');
+    sb.append(shape(new Square(4))).append(shape(new Circle(1))).append(shape(new Rect(1, 2))).append(',');
+    for (Color c : Color.values()) sb.append(color(c));
+    sb.append(',').append(mixed(Color.GREEN)).append(mixed(Color.RED)).append(mixed("s")).append(mixed(1));
+    return sb.toString();
+  }
+  public static void main(String[] a) { System.out.print(run()); }
+}`;
+
+test("pattern-matching switches (type patterns, guards, records, enums, sealed) match the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "switch-"));
+  put(join(dir, "src/sw/Sw.java"), SWITCH_SRC);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, join(dir, "src/sw/Sw.java")], { stdio: "ignore" });
+  const want = execFileSync("java", ["-cp", out, "sw.Sw"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("sw/Sw", "run", "()Ljava/lang/String;", undefined, []), want);
+});
