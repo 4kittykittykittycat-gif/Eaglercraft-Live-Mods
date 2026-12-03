@@ -251,6 +251,13 @@ const SILENT_EVENT_OWNERS = [
   "net/fabricmc/fabric/api/client/rendering/v1/WorldRenderEvents",
   "net/fabricmc/fabric/api/client/rendering/v1/level/",
   "net/fabricmc/fabric/api/networking/v1/context/",
+  "net/fabricmc/fabric/api/networking/v1/EntityTrackingEvents",
+  "net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientEntityEvents",
+  "net/fabricmc/fabric/api/client/event/lifecycle/v1/ClientChunkEvents",
+  "net/fabricmc/fabric/api/client/recipe/v1/sync/",
+  "net/fabricmc/fabric/api/client/message/v1/ClientReceiveMessageEvents",
+  "net/fabricmc/fabric/api/client/message/v1/ClientSendMessageEvents",
+  "net/fabricmc/fabric/api/client/rendering/v1/LivingEntityRenderLayerRegistrationCallback",
 ];
 /** Client command builders and their source (see JClientCommandSource). */
 const COMMAND_OWNERS = [CLIENT_COMMANDS, COMMAND_SOURCE];
@@ -304,6 +311,9 @@ const ACCEPTED_STATIC_OWNERS = [
   "net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking",
   "net/fabricmc/fabric/api/client/networking/v1/ClientConfigurationNetworking",
   "net/fabricmc/fabric/api/networking/v1/ServerConfigurationNetworking",
+  "net/fabricmc/fabric/api/client/networking/v1/ClientLoginNetworking",
+  "net/fabricmc/fabric/api/networking/v1/ServerLoginNetworking",
+  "net/fabricmc/fabric/api/networking/v1/LoginPacketSender",
 ];
 
 /** Census-driven additions (fabric-extra.ts). */
