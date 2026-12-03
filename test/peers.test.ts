@@ -38,6 +38,12 @@ public abstract class Base<E> { protected int added; public void addEntry(E e) {
   "game/Concrete.java": `package game;
 public class Concrete extends Base<String> { public Concrete() {} @Override public Concrete self() { return this; } }
 `,
+  "game/Flag.java": `package game;
+public class Flag implements java.util.function.Consumer<Boolean> { public boolean v; public void accept(Boolean b) { v = b; } }
+`,
+  "game/OnFlag.java": `package game;
+public interface OnFlag extends java.util.function.Consumer<Boolean> {}
+`,
   "game/Game.java": `package game;
 public class Game {
   public static String show(Widget w) { return w.describe(); }
@@ -53,7 +59,7 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   run("javac", ["--release", "21", "-d", join(dir, "vanilla"), ...files(join(dir, "game-src"), ".java")]);
   const classes = new Map<string, Uint8Array>();
   for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
-  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base"] };
+  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base", "game/Flag", "java/lang/Object&game/OnFlag"] };
   const r = generateHooks(classes, decl, { backend: "jvm" });
   const peers = r.bridge.peers!;
   const w = peers["game/Widget"];
@@ -72,6 +78,8 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   assert.ok(conc.methods.some((m) => m.name === "addEntry" && m.desc === "(Ljava/lang/String;)V"), JSON.stringify(conc.methods));
   assert.equal(conc.methods.filter((m) => m.name === "self").length, 1);
   assert.ok(peers["game/Base"].methods.some((m) => m.name === "addEntry" && m.desc === "(Ljava/lang/Object;)V"));
+  assert.ok(peers["game/Flag"]?.methods.some((m) => m.name === "accept" && m.desc === "(Ljava/lang/Boolean;)V"), JSON.stringify(peers["game/Flag"]?.methods));
+  assert.ok(peers["java/lang/Object&game/OnFlag"]?.methods.some((m) => m.name === "accept" && m.desc === "(Ljava/lang/Boolean;)V"));
   const c = peers["java/lang/Object&game/Clicky"];
   const run1 = peers["java/lang/Object&java/lang/Runnable"];
   assert.ok(c && run1);

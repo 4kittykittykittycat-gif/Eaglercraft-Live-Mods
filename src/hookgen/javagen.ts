@@ -511,6 +511,10 @@ function installSource(header: string, fns: { name: string; ret: string; params:
     }
     regs.push(`    reg${n}("${f.name}", Exports::${f.name});`);
   }
+  // A Java method's bytecode is capped at 64 KiB: registrations go in chunks.
+  const CHUNK = 1500;
+  const chunks: string[][] = [];
+  for (let i = 0; i < regs.length; i += CHUNK) chunks.push(regs.slice(i, i + CHUNK));
   return `${header}
 /** GENERATED: registers game functions with the page (see javagen.ts installSource).${skipped.length ? ` Not installed (long values): ${skipped.join(", ")}.` : ""} */
 final class Install {
@@ -526,9 +530,10 @@ ${lines.join("\n")}
     if (done) return;
     done = true;
     JavaSlots.fill();
-${regs.join("\n")}
+${chunks.map((_, i) => `    reg$${i}();`).join("\n")}
     ready();
   }
+${chunks.map((c, i) => `\n  private static void reg$${i}() {\n${c.join("\n")}\n  }`).join("\n")}
 }
 `;
 }

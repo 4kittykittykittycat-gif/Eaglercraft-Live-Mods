@@ -33,7 +33,10 @@ const skipped: string[] = [];
 // Peers (game subclasses standing in for mod classes): client-side game types only; the build skips
 // what it can't subclass and says why.
 const peers = new Set<string>(base.peers ?? []);
-const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/") || isClientGame(t));
+// Only client-side types (screens, widgets, HUD, renderers, input) and a few shared interfaces the
+// client uses: mod items, blocks, entities and network buffers need the server's registries anyway.
+const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent"]);
+const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || SHARED_PEER_OK.has(t));
 
 for (const m of mods) {
   for (const h of m.hooks) {
@@ -92,7 +95,7 @@ for (const m of mods) {
   }
   for (const k of m.peers ?? []) {
     if (peerOk(k)) peers.add(k);
-    else skipped.push(`${m.modId}: peer ${k} (not client-side Minecraft)`);
+    else skipped.push(`${m.modId}: peer ${k} (not a client-side game type)`);
   }
   for (const s of m.shadows) {
     if (s.includes("<accessor")) continue;

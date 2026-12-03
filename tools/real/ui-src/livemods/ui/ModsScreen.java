@@ -22,7 +22,7 @@ public final class ModsScreen extends Screen {
   }
 
   @Override
-  protected void init() {
+  public void init() {
     int listWidth = Math.min(this.width / 2 - 4, 240);
     list = new ModList(this.minecraft, listWidth, this.height - 64, 32, m -> select(m), true);
     list.setX(4);

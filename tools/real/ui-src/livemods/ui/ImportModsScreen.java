@@ -20,7 +20,7 @@ public final class ImportModsScreen extends Screen {
   }
 
   @Override
-  protected void init() {
+  public void init() {
     listTop = 48;
     listWidth = Math.min(200, this.width / 2 - 12);
     int listHeight = this.height - listTop - 36;

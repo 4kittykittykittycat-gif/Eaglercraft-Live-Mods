@@ -21,31 +21,38 @@ const ACC_INTERFACE = 0x0200, ACC_ABSTRACT = 0x0400, ACC_ENUM = 0x4000;
 const ACC_BRIDGE_SYNTH = 0x0040 | 0x1000;
 
 /** Java's functional interfaces mods hand to the game (no class files for the JDK at build time). */
-export const JDK_PEER_SAMS: Readonly<Record<string, { name: string; desc: string; supers?: string[] }>> = {
+export const JDK_PEER_SAMS: Readonly<Record<string, { name: string; desc: string; tps?: string[]; params?: string[]; ret?: string; supers?: { name: string; args: string[] }[] }>> = {
   "java/lang/Runnable": { name: "run", desc: "()V" },
-  "java/util/concurrent/Callable": { name: "call", desc: "()Ljava/lang/Object;" },
-  "java/util/function/Consumer": { name: "accept", desc: "(Ljava/lang/Object;)V" },
-  "java/util/function/BiConsumer": { name: "accept", desc: "(Ljava/lang/Object;Ljava/lang/Object;)V" },
-  "java/util/function/Supplier": { name: "get", desc: "()Ljava/lang/Object;" },
-  "java/util/function/Function": { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;" },
-  "java/util/function/BiFunction": { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" },
-  "java/util/function/UnaryOperator": { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;", supers: ["java/util/function/Function"] },
-  "java/util/function/BinaryOperator": { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", supers: ["java/util/function/BiFunction"] },
-  "java/util/function/Predicate": { name: "test", desc: "(Ljava/lang/Object;)Z" },
-  "java/util/function/BiPredicate": { name: "test", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Z" },
+  "java/util/concurrent/Callable": { name: "call", desc: "()Ljava/lang/Object;", tps: ["V"], params: [], ret: "V" },
+  "java/util/function/Consumer": { name: "accept", desc: "(Ljava/lang/Object;)V", tps: ["T"], params: ["T"], ret: "V" },
+  "java/util/function/BiConsumer": { name: "accept", desc: "(Ljava/lang/Object;Ljava/lang/Object;)V", tps: ["T", "U"], params: ["T", "U"], ret: "V" },
+  "java/util/function/Supplier": { name: "get", desc: "()Ljava/lang/Object;", tps: ["T"], params: [], ret: "T" },
+  "java/util/function/Function": { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;", tps: ["T", "R"], params: ["T"], ret: "R" },
+  "java/util/function/BiFunction": { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", tps: ["T", "U", "R"], params: ["T", "U"], ret: "R" },
+  "java/util/function/UnaryOperator": { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;", tps: ["T"], params: ["T"], ret: "T", supers: [{ name: "java/util/function/Function", args: ["T", "T"] }] },
+  "java/util/function/BinaryOperator": { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", tps: ["T"], params: ["T", "T"], ret: "T", supers: [{ name: "java/util/function/BiFunction", args: ["T", "T", "T"] }] },
+  "java/util/function/Predicate": { name: "test", desc: "(Ljava/lang/Object;)Z", tps: ["T"], params: ["T"], ret: "Z" },
+  "java/util/function/BiPredicate": { name: "test", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Z", tps: ["T", "U"], params: ["T", "U"], ret: "Z" },
   "java/util/function/BooleanSupplier": { name: "getAsBoolean", desc: "()Z" },
   "java/util/function/IntSupplier": { name: "getAsInt", desc: "()I" },
   "java/util/function/DoubleSupplier": { name: "getAsDouble", desc: "()D" },
   "java/util/function/IntConsumer": { name: "accept", desc: "(I)V" },
-  "java/util/function/IntFunction": { name: "apply", desc: "(I)Ljava/lang/Object;" },
+  "java/util/function/IntFunction": { name: "apply", desc: "(I)Ljava/lang/Object;", tps: ["R"], params: ["I"], ret: "R" },
   "java/util/function/IntPredicate": { name: "test", desc: "(I)Z" },
   "java/util/function/IntUnaryOperator": { name: "applyAsInt", desc: "(I)I" },
-  "java/util/function/ToIntFunction": { name: "applyAsInt", desc: "(Ljava/lang/Object;)I" },
-  "java/util/function/ToDoubleFunction": { name: "applyAsDouble", desc: "(Ljava/lang/Object;)D" },
+  "java/util/function/ToIntFunction": { name: "applyAsInt", desc: "(Ljava/lang/Object;)I", tps: ["T"], params: ["T"], ret: "I" },
+  "java/util/function/ToDoubleFunction": { name: "applyAsDouble", desc: "(Ljava/lang/Object;)D", tps: ["T"], params: ["T"], ret: "D" },
   "java/util/function/DoubleConsumer": { name: "accept", desc: "(D)V" },
-  "java/util/function/ObjIntConsumer": { name: "accept", desc: "(Ljava/lang/Object;I)V" },
-  "java/util/Comparator": { name: "compare", desc: "(Ljava/lang/Object;Ljava/lang/Object;)I" },
+  "java/util/function/ObjIntConsumer": { name: "accept", desc: "(Ljava/lang/Object;I)V", tps: ["T"], params: ["T", "I"], ret: "V" },
+  "java/util/Comparator": { name: "compare", desc: "(Ljava/lang/Object;Ljava/lang/Object;)I", tps: ["T"], params: ["T", "T"], ret: "I" },
 };
+
+/** A Java functional interface's method as seen with these type arguments (Consumer<Boolean>: accept(Boolean)). */
+function jdkSamDesc(sam: (typeof JDK_PEER_SAMS)[string], own: Map<string, string>): string {
+  if (!sam.tps) return sam.desc;
+  const t = (x: string) => (sam.tps!.includes(x) ? (own.get(x) ?? "Ljava/lang/Object;") : x);
+  return `(${sam.params!.map(t).join("")})${t(sam.ret!)}`;
+}
 
 /** Peers every client gets (mods' own menus), on top of what the hook list asks for. */
 export const BASE_PEERS: readonly string[] = [
@@ -338,14 +345,12 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
   }
   const ancestors = new Set<string>();
   for (const c of classChain) ancestors.add(c.name);
-  const ifaceQueue: { name: string; via: string | null }[] = [];
-  for (const c of classChain) for (const i of c.interfaceNames()) ifaceQueue.push({ name: i, via: null });
-  for (const i of interfaces) ifaceQueue.push({ name: i, via: i });
 
   // Type arguments the class chain fixes (KeyBindsList extends ContainerObjectSelectionList<KeyBindsList.Entry>):
   // inherited members are seen with those types, so the peer must use them too. A generic superclass
   // is extended raw, where everything is erased and nothing needs substituting.
   const env = new Map<string, Map<string, string>>();
+  const RAW = new Map<string, string>();
   const sigAttr = (c: RawClass): string | null => {
     const a = c.attrs.find((x) => x.name === "Signature");
     return a && a.data.length >= 2 ? c.cp.utf8((a.data[0] << 8) | a.data[1]) : null;
@@ -376,8 +381,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
     }
   }
   /** A member's descriptor as seen from the peer: class type variables replaced by what the chain fixed. */
-  const seenDesc = (c: RawClass, m: RawMember, desc: string): string => {
-    const bound = env.get(c.name);
+  const seenDesc = (c: RawClass, m: RawMember, desc: string, bound = env.get(c.name)): string => {
     if (!bound?.size) return desc;
     const sig = signatureOf(c, m);
     const ms = sig ? methodSig(sig) : null;
@@ -393,6 +397,22 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       return b.startsWith("T") ? erased : gen.slice(0, gen.length - tvd.length) + b;
     };
     return `(${ms.params.map((g, k) => sub(g, orig.params[k])).join("")})${sub(ms.ret, orig.ret)}`;
+  };
+
+  /** Interfaces a class or interface extends, with their type arguments resolved against `own`. */
+  const superIfaces = (c: RawClass, own: Map<string, string>): { name: string; own: Map<string, string> }[] => {
+    const cs = sigAttr(c);
+    // A raw type's supertypes are raw too: nothing is substituted below it.
+    if (!cs || own === RAW) return c.interfaceNames().map((name) => ({ name, own: own === RAW ? RAW : new Map() }));
+    return classSig(cs)
+      .supers.slice(1)
+      .map((sup) => {
+        const name = sup.desc.slice(1, -1);
+        const tps = JDK_PEER_SAMS[name]?.tps ?? (ctx.known(name) ? ((x) => (x ? classSig(x).params : []))(sigAttr(ctx.cls(name))) : []);
+        const m = new Map<string, string>();
+        tps.forEach((tv, k) => m.set(tv, sup.args[k] ? resolveArg(sup.args[k], own) : "Ljava/lang/Object;"));
+        return { name, own: m };
+      });
   };
 
   const methods: PeerMethod[] = [];
@@ -455,27 +475,38 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
   }
 
   // Interfaces: defaults and abstract methods the class chain doesn't declare.
+  const ifaceQueue: { name: string; via: string | null; own: Map<string, string> }[] = [];
+  const rawRoot = !!rootSig?.startsWith("<");
+  for (const c of classChain) for (const x of superIfaces(c, rawRoot ? RAW : (env.get(c.name) ?? new Map()))) ifaceQueue.push({ name: x.name, via: null, own: x.own });
+  // `implements I`: raw only when I is generic (its supertypes then erased); otherwise what I fixes holds.
+  for (const i of interfaces) ifaceQueue.push({ name: i, via: i, own: JDK_PEER_SAMS[i]?.tps || (ctx.known(i) && sigAttr(ctx.cls(i))?.startsWith("<")) ? RAW : new Map() });
   const seenIface = new Set<string>();
   while (ifaceQueue.length) {
-    const { name: iname, via } = ifaceQueue.shift()!;
+    const { name: iname, via, own } = ifaceQueue.shift()!;
     if (seenIface.has(`${iname}|${via}`)) continue;
     seenIface.add(`${iname}|${via}`);
     ancestors.add(iname);
     const sam = JDK_PEER_SAMS[iname];
     if (sam) {
-      for (const s of sam.supers ?? []) ifaceQueue.push({ name: s, via });
-      const mk = sam.name + sam.desc;
-      if (!byKey.has(mk) && !bySig.has(sigKey(sam.name, sam.desc))) add({ name: sam.name, desc: sam.desc, abstract: true, final: false, generic: false, via, noJs: false });
+      for (const sup of sam.supers ?? []) {
+        const tps = JDK_PEER_SAMS[sup.name]?.tps ?? [];
+        ifaceQueue.push({ name: sup.name, via, own: own === RAW ? RAW : new Map(tps.map((tv, k) => [tv, own.get(sup.args[k]) ?? "Ljava/lang/Object;"])) });
+      }
+      const desc = jdkSamDesc(sam, own);
+      const mk = sam.name + desc;
+      if (byKey.has(mk) || bySig.has(sigKey(sam.name, desc))) continue;
+      if (ex(mk)) return (ctx.report.push(`peer ${key}: abstract method ${mk} can't be implemented (skipped)`), null);
+      add({ name: sam.name, desc, abstract: true, final: false, generic: false, via, noJs: false });
       continue;
     }
     if (iname.startsWith("java/") || !ctx.known(iname)) continue;
     const ic = ctx.cls(iname);
-    for (const s of ic.interfaceNames()) ifaceQueue.push({ name: s, via });
+    for (const x of superIfaces(ic, own)) ifaceQueue.push({ name: x.name, via, own: x.own });
     const lib = ctx.isLib(iname);
     for (const m of ic.methods) {
       const name = ic.memberName(m);
       if (name === "<clinit>" || m.access & (ACC_STATIC | ACC_PRIVATE | ACC_BRIDGE_SYNTH)) continue;
-      const desc = seenDesc(ic, m, ic.memberDesc(m));
+      const desc = seenDesc(ic, m, ic.memberDesc(m), own);
       const mk = name + desc;
       if (byKey.has(mk) || bySig.has(sigKey(name, desc)) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
       const abstract = (m.access & ACC_ABSTRACT) !== 0;
