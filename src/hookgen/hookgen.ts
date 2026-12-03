@@ -13,8 +13,8 @@
  */
 import { FormatError } from "../errors.ts";
 import { parseMethodDesc, isWide } from "../runtime/values.ts";
-import { parseTarget, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
-import { instructions, insnLength, readCode, rewriteCode, writeCode, type Edits } from "./code.ts";
+import { callShape, parseTarget, type HookDecl, type HookLocal, type HookTable } from "../runtime/hooktable.ts";
+import { frameOffsets, instructions, insnLength, loadLocal, localAccess, localVariables, readCode, rewriteCode, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
 import { analyzePeers, BASE_PEERS, hasSameArityOverload, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
@@ -232,19 +232,92 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const sites: GenMethod["sites"] = [];
     const kept: HookDecl[] = [];
     const widen: { owner: string; name: string; desc: string }[] = [];
+    const fieldWiden: { owner: string; name: string; put: boolean }[] = [];
+    let lvtMemo: LocalVar[] | null = null;
+    const lvt = () => (lvtMemo ??= localVariables(code, (i) => c.cp.utf8(i)));
+    /** Locals in scope at pc (not `this`), in slot order: what @Local / locals capture can pick from. */
+    const localsAt = (pc: number): HookLocal[] => {
+      const seen = new Set<number>();
+      const out: HookLocal[] = [];
+      for (const v of lvt()
+        .filter((v) => v.start <= pc && pc < v.start + v.length && !(v.slot === 0 && !isStatic))
+        .sort((a, b) => a.slot - b.slot)) {
+        if (seen.has(v.slot) || out.length >= 16) continue;
+        seen.add(v.slot);
+        out.push({ slot: v.slot, desc: v.desc, name: v.name });
+      }
+      return out;
+    };
+    const loads = (ls: HookLocal[]) => {
+      const parts = ls.map((l) => loadLocal(l.desc, l.slot));
+      const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+      let o = 0;
+      for (const p of parts) {
+        out.set(p, o);
+        o += p.length;
+      }
+      return out;
+    };
+    const concat = (...xs: Uint8Array[]) => {
+      const out = new Uint8Array(xs.reduce((n, x) => n + x.length, 0));
+      let o = 0;
+      for (const x of xs) {
+        out.set(x, o);
+        o += x.length;
+      }
+      return out;
+    };
+    let extraStack = 0;
     for (const h of declared) {
       const out: HookDecl = { ...h, static: isStatic };
       try {
-        if (h.at === "INVOKE") {
-          const site = findCallSite(c, code.code, h);
-          if (edits.has(site.pc)) throw new FormatError("HOOKGEN", `hook ${h.id}: call site already hooked by another id`);
-          const t = parseTarget(h.target!);
-          out.targetStatic = site.opcode === 0xb8;
-          const sig = parseMethodDesc(t.desc);
-          const helperDesc = `(${out.targetStatic ? "" : `L${t.owner};`}${sig.params.join("")})${sig.ret}`;
-          edits.set(site.pc, invokestatic(c, HOOKS, `c${h.id}`, helperDesc));
-          sites.push({ kind: "call", hook: out, targetOwner: t.owner, targetName: t.name, targetDesc: t.desc, targetStatic: out.targetStatic, targetItf: site.opcode === 0xb9 });
-          widen.push(t);
+        if (h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW") {
+          // A call site: the instruction becomes invokestatic Hooks.c<id>(receiver?, args..., locals...).
+          let pc: number, itf = false;
+          let shape: { owner: string; name: string; desc: string; static: boolean };
+          const nops: number[] = [];
+          if (h.at === "INVOKE") {
+            const site = findCallSite(c, code.code, h);
+            pc = site.pc;
+            itf = site.opcode === 0xb9;
+            out.targetStatic = site.opcode === 0xb8;
+            shape = callShape(out);
+            widen.push(parseTarget(h.target!));
+          } else if (h.at === "FIELD") {
+            const site = findFieldSite(c, code.code, h);
+            pc = site.pc;
+            out.targetStatic = site.opcode === 0xb2 || site.opcode === 0xb3;
+            out.fieldOp = site.opcode === 0xb4 || site.opcode === 0xb2 ? "get" : "put";
+            shape = callShape(out);
+            fieldWiden.push({ owner: shape.owner, name: shape.name, put: out.fieldOp === "put" });
+          } else {
+            const site = findNewSite(c, code, h);
+            pc = site.initPc;
+            nops.push(site.newPc, site.dupPc);
+            out.target = `L${site.owner};<init>${site.desc}`;
+            out.targetStatic = true;
+            shape = callShape(out);
+            widen.push({ owner: site.owner, name: "<init>", desc: site.desc });
+          }
+          if (edits.has(pc) || nops.some((n) => edits.has(n))) throw new FormatError("HOOKGEN", `hook ${h.id}: site already hooked by another id`);
+          const sig = parseMethodDesc(shape.desc);
+          const ls = h.locals === true ? localsAt(pc) : [];
+          if (h.locals === true) out.locals = ls;
+          const helperDesc = `(${shape.static ? "" : `L${shape.owner};`}${sig.params.join("")}${ls.map((l) => l.desc).join("")})${sig.ret}`;
+          edits.set(pc, concat(loads(ls), invokestatic(c, HOOKS, `c${h.id}`, helperDesc)));
+          for (const n of nops) edits.set(n, new Uint8Array(insnLength(code.code, n)));
+          extraStack = Math.max(extraStack, ls.reduce((k, l) => k + (l.desc === "J" || l.desc === "D" ? 2 : 1), 0));
+          sites.push({ kind: "call", hook: out, targetOwner: shape.owner, targetName: shape.name, targetDesc: shape.desc, targetStatic: shape.static, targetItf: itf, ...(out.fieldOp ? { field: out.fieldOp } : {}), ...(h.at === "NEW" ? { isNew: true } : {}), ...(ls.length ? { locals: ls.map((l) => l.desc) } : {}) });
+        } else if (h.at === "STORE" || h.at === "LOAD") {
+          // @ModifyVariable: the value stored (before the store) or loaded (after the load) goes through Hooks.k<id>(v).
+          const site = findLocalSite(code, h, lvt(), h.at === "STORE");
+          if (edits.has(site.pc)) throw new FormatError("HOOKGEN", `hook ${h.id}: local access already hooked by another id`);
+          out.local = site.local;
+          out.locals = undefined;
+          const tail = invokestatic(c, HOOKS, `k${h.id}`, `(${site.local.desc})${site.local.desc}`);
+          const orig = code.code.subarray(site.pc, site.pc + insnLength(code.code, site.pc));
+          edits.set(site.pc, h.at === "STORE" ? concat(tail, orig) : concat(orig, tail));
+          sites.push({ kind: "const", hook: out, constType: site.local.desc });
         } else if (h.at === "CONSTANT") {
           const site = findConstant(c, code.code, h);
           if (edits.has(site.pc)) throw new FormatError("HOOKGEN", `hook ${h.id}: constant already hooked by another id`);
@@ -266,12 +339,14 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     }
     if (!kept.length && !java?.length) continue;
     try {
+      code.maxStack += extraStack;
       if (edits.size) codeAttr.data = writeCode(rewriteCode(code, edits, c.cp));
     } catch (e) {
       skip(`method ${key} (code rewrite)`, e);
       continue;
     }
     for (const t of widen) widenTarget(t, cls, input, touched);
+    for (const f of fieldWiden) widenField(f, cls, input, touched);
     resolved.push(...kept);
     const index = k++;
 
@@ -547,6 +622,32 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     walk(name);
     return abstract.size === 1;
   };
+  // Mods' access wideners: "extendable" game classes and methods lose `final` (and classes become
+  // public), so peers can extend them, as Fabric Loader does at class load.
+  const extendableDone: string[] = [];
+  const unfinalNested = new Set<string>();
+  for (const e of decl.extendable ?? []) {
+    const [kind, owner, name, desc] = e.split(" ");
+    if (!input.has(owner)) {
+      report.push(`extendable ${e}: not a game class here (skipped)`);
+      continue;
+    }
+    const c = cls(owner);
+    if (kind === "class") {
+      c.access = toPublic(c.access) & ~ACC_FINAL;
+      if (owner.includes("$")) unfinalNested.add(owner);
+      touched.add(owner);
+      extendableDone.push(e);
+    } else if (kind === "method") {
+      for (const m of c.methods) {
+        if (c.memberName(m) !== name || c.memberDesc(m) !== desc || m.access & (ACC_PRIVATE | ACC_STATIC)) continue;
+        m.access &= ~ACC_FINAL;
+        touched.add(owner);
+        extendableDone.push(e);
+      }
+    }
+  }
+  if (extendableDone.length) report.push(`extendable (access wideners): ${extendableDone.length} class(es)/method(s)`);
   const autoPeers = new Set<string>();
   for (const b of bridgeList) {
     if (b.kind === "field") continue;
@@ -609,7 +710,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const outer = n.slice(0, n.lastIndexOf("$"));
       if (input.has(outer)) touched.add(outer);
     }
-    for (const n of touched) widenInnerClassEntries(cls(n), names);
+    for (const n of touched) widenInnerClassEntries(cls(n), names, unfinalNested);
   }
   const classes = new Map(input);
   for (const name of touched) classes.set(name, parsed.get(name)!.write());
@@ -618,7 +719,8 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   for (const owner of Object.keys(decl.classes)) if (known(owner)) tableClasses[owner] = bridgedKeys.get(owner) ?? [];
   for (const h of resolved) tableClasses[h.owner] ??= [];
   const { javaHooks: _j, widen: _w, jdk: _k, peers: _p, ...publicDecl } = decl;
-  const table: HookTable = { ...publicDecl, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id), ...(peers.length ? { peers: peers.map((p) => p.key) } : {}) };
+  const { extendable: _x, ...rest } = publicDecl;
+  const table: HookTable = { ...rest, classes: tableClasses, hooks: resolved.sort((a, b) => a.id - b.id), ...(peers.length ? { peers: peers.map((p) => p.key) } : {}), ...(extendableDone.length ? { extendable: [...new Set(extendableDone)] } : {}) };
   const maxId = Math.max(-1, ...decl.hooks.map((h) => h.id));
   let entry: GenEntry | undefined;
   if (opts.entry) {
@@ -765,6 +867,116 @@ function findCallSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number;
   throw new FormatError("HOOKGEN", `hook ${h.id}: call to ${h.target}${h.ldc !== undefined ? ` after "${h.ldc}"` : ""} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
 }
 
+/** FIELD: the n-th access of the field (any of get/put/getstatic/putstatic, or the hook's fieldOp only). */
+function findFieldSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; opcode: number } {
+  const t = h.target ?? "";
+  const semi = t.indexOf(";"), colon = t.indexOf(":", semi);
+  const owner = t.slice(1, semi), name = t.slice(semi + 1, colon), desc = t.slice(colon + 1);
+  let seen = 0;
+  for (const pc of instructions(code)) {
+    const op = code[pc];
+    if (op < 0xb2 || op > 0xb5) continue;
+    if (h.fieldOp === "get" && op !== 0xb2 && op !== 0xb4) continue;
+    if (h.fieldOp === "put" && op !== 0xb3 && op !== 0xb5) continue;
+    const ref = c.cp.memberRef((code[pc + 1] << 8) | code[pc + 2]);
+    if (ref.owner !== owner || ref.name !== name || (desc && ref.desc !== desc)) continue;
+    if (seen++ === (h.ordinal ?? 0)) return { pc, opcode: op };
+  }
+  throw new FormatError("HOOKGEN", `hook ${h.id}: field access ${t} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
+}
+
+/**
+ * NEW: the n-th `new Owner` (with the constructor desc, if given): new, dup, args..., invokespecial.
+ * The new/dup become nops and the invokespecial a static call returning the object. Only when no
+ * branch target lies inside (a stack map frame there would hold the uninitialized object).
+ */
+function findNewSite(c: RawClass, code: CodeAttr, h: HookDecl): { newPc: number; dupPc: number; initPc: number; owner: string; desc: string } {
+  const t = h.target ?? "";
+  const owner = t.startsWith("L") ? t.slice(1, t.indexOf(";")) : t;
+  const want = t.includes("(") ? t.slice(t.indexOf("(")) : null;
+  const pcs = instructions(code.code);
+  const frames = frameOffsets(code);
+  let seen = 0;
+  for (let k = 0; k < pcs.length; k++) {
+    const pc = pcs[k];
+    if (code.code[pc] !== 0xbb || c.cp.className((code.code[pc + 1] << 8) | code.code[pc + 2]) !== owner) continue;
+    // Its constructor call: the first <init> at nesting depth 0 after it.
+    let depth = 0, initPc = -1, desc = "";
+    for (let j = k + 1; j < pcs.length; j++) {
+      const q = pcs[j], op = code.code[q];
+      if (op === 0xbb) depth++;
+      else if (op === 0xb7) {
+        const ref = c.cp.memberRef((code.code[q + 1] << 8) | code.code[q + 2]);
+        if (ref.name !== "<init>") continue;
+        if (depth === 0) {
+          if (ref.owner === owner) {
+            initPc = q;
+            desc = ref.desc;
+          }
+          break;
+        }
+        depth--;
+      }
+    }
+    if (initPc < 0 || (want && want !== desc)) continue;
+    if (seen++ !== (h.ordinal ?? 0)) continue;
+    const dupPc = pcs[k + 1];
+    if (code.code[dupPc] !== 0x59) throw new FormatError("HOOKGEN", `hook ${h.id}: new ${owner} isn't followed by dup`);
+    if (frames.some((f) => f > pc && f <= initPc)) throw new FormatError("HOOKGEN", `hook ${h.id}: new ${owner} has branches inside its constructor arguments`);
+    return { newPc: pc, dupPc, initPc, owner, desc };
+  }
+  throw new FormatError("HOOKGEN", `hook ${h.id}: new ${owner}${want ?? ""} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
+}
+
+/**
+ * STORE / LOAD: the n-th store to (load of) the local the hook names: by slot, by name, or by type
+ * (the local of that type, or the lord-th one, among locals in scope there). Needs the local variable
+ * table except when the slot is given.
+ */
+function findLocalSite(code: CodeAttr, h: HookDecl, lvt: LocalVar[], store: boolean): { pc: number; local: HookLocal } {
+  const spec = h.local ?? fail(h, "no local variable named");
+  const lord = h.localOrdinal;
+  const kindOf = (d: string) => (d === "J" || d === "F" || d === "D" ? d : d.length === 1 ? "I" : "A");
+  const pcs = instructions(code.code);
+  let seen = 0;
+  for (const pc of pcs) {
+    const a = localAccess(code.code, pc);
+    if (!a || a.store !== store || a.kind !== kindOf(spec.desc)) continue;
+    // The variable at this access: a store starts its scope right after the store.
+    const at = store ? pc + insnLength(code.code, pc) : pc;
+    const inScope = lvt.filter((v) => v.start <= at && at < v.start + v.length);
+    const v = inScope.find((x) => x.slot === a.slot);
+    if (spec.slot >= 0 && a.slot !== spec.slot) continue;
+    if (spec.slot < 0) {
+      if (!v || v.desc !== spec.desc) continue;
+      if (spec.name && v.name !== spec.name) continue;
+      if (!spec.name) {
+        const ofType = inScope.filter((x) => x.desc === spec.desc).sort((x, y) => x.slot - y.slot);
+        if (lord !== undefined ? ofType[lord]?.slot !== a.slot : ofType.length !== 1) continue;
+      }
+    }
+    if (seen++ === (h.ordinal ?? 0)) return { pc, local: { slot: a.slot, desc: spec.desc, ...(v?.name ? { name: v.name } : {}) } };
+  }
+  throw new FormatError("HOOKGEN", `hook ${h.id}: ${store ? "store to" : "load of"} local ${spec.name ?? (spec.slot >= 0 ? `#${spec.slot}` : spec.desc)} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}${lvt.length ? "" : " (no local variable table)"}`);
+}
+
+function fail(h: HookDecl, why: string): never {
+  throw new FormatError("HOOKGEN", `hook ${h.id}: ${why}`);
+}
+
+/** A hooked field access must be reachable from the generated helper; a write site's field can't be final. */
+function widenField(f: { owner: string; name: string; put: boolean }, cls: (n: string) => RawClass, input: Map<string, Uint8Array>, touched: Set<string>): void {
+  if (!input.has(f.owner)) return;
+  const c = cls(f.owner);
+  for (const x of c.fields) {
+    if (c.memberName(x) !== f.name) continue;
+    x.access = toPublic(x.access);
+    if (f.put && !(x.access & ACC_STATIC)) x.access &= ~ACC_FINAL;
+  }
+  c.access = toPublic(c.access);
+  touched.add(f.owner);
+}
+
 function findConstant(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; type: string } {
   const want = h.constant ?? {};
   const type = want.int !== undefined ? "I" : want.float !== undefined ? "F" : want.double !== undefined ? "D" : want.long !== undefined ? "J" : "Ljava/lang/String;";
@@ -806,8 +1018,8 @@ function widenTarget(t: { owner: string; name: string; desc: string }, cls: (n: 
   touched.add(t.owner);
 }
 
-/** Sets public access on InnerClasses entries for these (widened) nested classes. */
-function widenInnerClassEntries(c: RawClass, names: ReadonlySet<string>): void {
+/** Sets public access on InnerClasses entries for these (widened) nested classes (and clears final for extendable ones). */
+function widenInnerClassEntries(c: RawClass, names: ReadonlySet<string>, unfinal: ReadonlySet<string> = new Set()): void {
   for (const a of c.attrs) {
     if (a.name !== "InnerClasses") continue;
     const d = (a.data = a.data.slice()); // never edit the input's bytes in place
@@ -816,7 +1028,7 @@ function widenInnerClassEntries(c: RawClass, names: ReadonlySet<string>): void {
       const at = 2 + i * 8;
       const inner = c.cp.className((d[at] << 8) | d[at + 1]);
       if (!names.has(inner)) continue;
-      const flags = toPublic((d[at + 6] << 8) | d[at + 7]);
+      const flags = toPublic((d[at + 6] << 8) | d[at + 7]) & (unfinal.has(inner) ? ~ACC_FINAL : 0xffff);
       d[at + 6] = flags >> 8;
       d[at + 7] = flags & 0xff;
     }

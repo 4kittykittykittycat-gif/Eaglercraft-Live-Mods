@@ -190,3 +190,31 @@ test("Gson with a mod config object: pretty JSON out, typed fields back (lists, 
   );
   assert.equal(back, "8,FAST,[a, b],7,1.5,42,hi <b>,2,9");
 });
+
+const SVC_SRC: Record<string, string> = {
+  "svc/Platform.java": `package svc; public interface Platform { String name(); }`,
+  "svc/FabricPlatform.java": `package svc; public class FabricPlatform implements Platform { public String name() { return "fabric"; } }`,
+  "svc/Main.java": `package svc;
+import java.util.*;
+public class Main {
+  public static String run() {
+    Platform p = ServiceLoader.load(Platform.class).findFirst().orElseThrow();
+    StringBuilder sb = new StringBuilder(p.name());
+    for (Platform q : ServiceLoader.load(Platform.class)) sb.append(",").append(q.name());
+    sb.append(",").append(ServiceLoader.load(Platform.class).stream().map(ServiceLoader.Provider::get).map(Platform::name).findFirst().get());
+    sb.append(",").append(ServiceLoader.load(Runnable.class).findFirst().isPresent());
+    return sb.toString();
+  }
+}`,
+};
+
+test("ServiceLoader finds providers from the mods' META-INF/services files", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "svc-"));
+  for (const [p, t] of Object.entries(SVC_SRC)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  vm.serviceProviders = (s) => (s === "svc/Platform" ? ["svc/FabricPlatform"] : []);
+  assert.equal(vm.call("svc/Main", "run", "()Ljava/lang/String;", undefined, []), "fabric,fabric,fabric,false");
+});

@@ -380,7 +380,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
       for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) ctors[key] = (args) => fn(name)(0, ...args);
       const originals: Originals = {};
-      for (const h of config.table.hooks) if (h.at === "INVOKE" || h.at === "METHOD") originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
+      for (const h of config.table.hooks) if (h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW" || h.at === "METHOD") originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
       const refs = new HandleRefs();
       const peerSpecs: PeerSpec[] = Object.entries(config.bridge.peers ?? {}).flatMap(([key, p]) => {
         const has = (n: string) => typeof game[n] === "function";
@@ -460,8 +460,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     },
     fireVoid: (id, self, ...a) => need().fireVoid(id, self, ...a),
     fireValue: (id, self, v, ...a) => need().fireValue(id, self, v, ...a),
-    fireCall: (id, self, recv, a, e) => need().fireCall(id, self, recv, a, e),
-    fireConst: (id, self, v, e) => need().fireConst(id, self, v, e),
+    fireCall: (id, self, recv, a, e, l) => need().fireCall(id, self, recv, a, e, l),
+    fireConst: (id, self, v, e, l) => need().fireConst(id, self, v, e, l),
     fireArg: (id, self, v, e) => need().fireArg(id, self, v, e),
     fireMethod: (id, self, a) => need().fireMethod(id, self, a),
     takeCancel: () => need().takeCancel(),

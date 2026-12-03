@@ -18,7 +18,7 @@
  */
 import { ACC } from "../classfile.ts";
 import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../jar.ts";
-import { readMixin, type Injector } from "../mixin.ts";
+import { readMixin, type AtSpec, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JList, JOperation, CI, CIR } from "./classlib.ts";
 import { callListener, eventsForHook, CLIENT_COMMANDS_CB, JClientCommandSource, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
@@ -26,7 +26,7 @@ import { Vfs } from "./vfs.ts";
 
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
-import { argTarget, atsOf, baseIndexOf, matchHooks, parseTarget, type HookDecl, type HookTable } from "./hooktable.ts";
+import { argTarget, atsOf, baseIndexOf, callShape, isCallSite, matchHooks, type HookDecl, type HookTable } from "./hooktable.ts";
 import { HostError, HostRef, JObject, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
 
 export type ModStatus = "active" | "disabled" | "rejected";
@@ -98,6 +98,8 @@ interface Binding {
   /** @ModifyArg: which call argument, and whether the handler takes all of them. */
   argIndex?: number;
   fullArgs?: boolean;
+  /** Extra handler arguments when they aren't a plain enclosing-argument prefix (@Local, locals capture). */
+  extras?: Extra[];
 }
 
 export interface RuntimeOptions {
@@ -151,6 +153,8 @@ export class ModRuntime {
   /** Jars turned away only because a mod they need isn't loaded yet: retried when one loads. */
   private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string }>();
   /** Classes of active mods, callable by other mods (library mods' APIs). First one wins. */
+  /** META-INF/services providers of all loaded mods: service (internal name) -> provider classes. */
+  private readonly services = new Map<string, { cls: string; mod: ModState }[]>();
   /** Classes mods can call across mods (library APIs) -> the interpreter that owns them. */
   private readonly shared = new Map<string, Interp>();
   /** fabric.mod.json details by mod (for FabricLoader.getModContainer / getAllMods). */
@@ -281,6 +285,7 @@ export class ModRuntime {
     mod.vm.fabric = this.fabricServices(mod);
     mod.vm.vfs = this.vfs;
     mod.vm.gameClass = (n) => base.classes.has(n) || !!base.peers?.has(n) || this.shared.has(n);
+    mod.vm.serviceProviders = (svc) => (this.services.get(svc) ?? []).filter((p) => p.mod === mod || p.mod.status === "active").map((p) => p.cls);
 
     if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
       mod.reason = `a mod with id "${id}" is already loaded`;
@@ -379,6 +384,20 @@ export class ModRuntime {
       // Class bytes first, parsed when first used (a bundled library's classes mostly never run);
       // a mixin config plugin (mod code) then decides which mixins apply.
       for (const entry of jar.classEntries) mod.vm.addLazyClass(entry.slice(0, -6), await jar.readEntry(entry));
+      // META-INF/services: java.util.ServiceLoader providers (multi-loader mods find their platform code this way).
+      for (const r of jar.resources) {
+        if (!r.startsWith("META-INF/services/") || r.endsWith("/")) continue;
+        try {
+          const service = r.slice(18).replace(/\./g, "/");
+          const text = await jar.zip.readText(r);
+          for (const line of text.split(/\r?\n/)) {
+            const cls = line.replace(/#.*/, "").trim();
+            if (cls) (this.services.get(service) ?? this.services.set(service, []).get(service)!).push({ cls: cls.replace(/\./g, "/"), mod });
+          }
+        } catch (err) {
+          this.log(mod, `service file ${r} unreadable (${(err as Error).message})`);
+        }
+      }
       const mixinNames = new Map<string, MixinPlugin | null>();
       for (const cfg of jar.mixinConfigs) {
         if (cfg.environment === "server") continue;
@@ -416,7 +435,7 @@ export class ModRuntime {
                   throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
                 }
                 for (const hook of hooks) {
-                  const role = roleOf(inj, hook, at?.shift);
+                  const role = roleOf(inj, hook, at);
                   bindings.push({
                     mod,
                     hook,
@@ -682,6 +701,12 @@ export class ModRuntime {
     return ok ? (out as T) : fallback();
   }
 
+  /** A binding's extra handler arguments: enclosing arguments (a prefix, or picked) and locals. */
+  private extra(b: Binding, enclosing: unknown[], locals: unknown[]): unknown[] {
+    if (!b.extras) return b.enclosing ? enclosing.slice(0, b.enclosing) : [];
+    return b.extras.map((x) => (x.from === "enc" ? enclosing[x.i] : locals[x.i]));
+  }
+
   private invoke(b: Binding, self: HostRef | null, args: unknown[]): unknown {
     return b.mod.vm.call(b.mixin, b.handler.name, b.handler.desc, b.isStatic ? undefined : self, args);
   }
@@ -707,13 +732,13 @@ export class ModRuntime {
       if (b.mod.status !== "active") continue;
       if (b.role === "modifyReturnValue") {
         const v = value;
-        value = this.guard(b, () => this.invoke(b, self, [v]), () => v);
+        value = this.guard(b, () => this.invoke(b, self, [v, ...this.extra(b, args, [])]), () => v);
         continue;
       }
       const returnable = targetRet !== "V";
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, returnable);
       if (returnable && hook.at !== "HEAD") ci.rv = box(targetRet, value);
-      this.guard(b, () => this.invoke(b, self, [...args, ci]), () => undefined);
+      this.guard(b, () => this.invoke(b, self, [...args, ci, ...this.extra(b, args, [])]), () => undefined);
       if (ci.cancelled) {
         if (returnable) value = unbox(targetRet, ci.rv, b.mod.vm);
         return { cancel: true, value };
@@ -732,23 +757,23 @@ export class ModRuntime {
    *   -> @ModifyExpressionValue -> @Inject(shift AFTER)
    * Within each step, priority then load order.
    */
-  fireCall(hookId: number, self: HostRef | null, receiver: unknown, args: unknown[], enclosing: unknown[], original: (receiver: unknown, args: unknown[]) => unknown): CallResult {
+  fireCall(hookId: number, self: HostRef | null, receiver: unknown, args: unknown[], enclosing: unknown[], original: (receiver: unknown, args: unknown[]) => unknown, locals: unknown[] = []): CallResult {
     const list = this.bindingsFor(hookId);
     if (!list.length) return { value: original(receiver, args), cancel: false };
     const hook = this.hooks.get(hookId)!;
-    const target = parseTarget(hook.target!);
+    const target = callShape(hook);
     const tsig = parseMethodDesc(target.desc);
     const esig = parseMethodDesc(descOf(hook.method));
-    const hasRecv = !hook.targetStatic;
+    const hasRecv = !target.static;
     const recvDesc = `L${target.owner};`;
-    const enc = (b: Binding) => enclosing.slice(0, b.enclosing);
+    const enc = (b: Binding) => this.extra(b, enclosing, locals);
     const of = (...roles: Role[]) => list.filter((b) => roles.includes(b.role));
 
     const injects = (role: "injectBefore" | "injectAfter"): CallResult | null => {
       for (const b of of(role)) {
         if (b.mod.status !== "active") continue;
         const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
-        this.guard(b, () => this.invoke(b, self, [...enclosing, ci]), () => undefined);
+        this.guard(b, () => this.invoke(b, self, [...enclosing, ci, ...enc(b)]), () => undefined);
         if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
       }
       return null;
@@ -807,7 +832,7 @@ export class ModRuntime {
 
     for (const b of of("modifyExpressionValue")) {
       const v = value;
-      value = this.guard(b, () => this.invoke(b, self, [v]), () => v);
+      value = this.guard(b, () => this.invoke(b, self, [v, ...enc(b)]), () => v);
     }
 
     return injects("injectAfter") ?? { value, cancel: false };
@@ -816,11 +841,11 @@ export class ModRuntime {
   // ------------------------------------------------------------------------------------------
   // CONSTANT / ARG / METHOD
 
-  fireConst(hookId: number, self: HostRef | null, value: unknown, enclosing: unknown[]): unknown {
+  fireConst(hookId: number, self: HostRef | null, value: unknown, enclosing: unknown[], locals: unknown[] = []): unknown {
     let v = value;
     for (const b of this.bindingsFor(hookId)) {
       const old = v;
-      v = this.guard(b, () => this.invoke(b, self, [old, ...enclosing.slice(0, b.enclosing)]), () => old);
+      v = this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old);
     }
     return v;
   }
@@ -947,88 +972,158 @@ export class ModRuntime {
 // ---------------------------------------------------------------------------------------------
 // Binding helpers
 
-function roleOf(inj: Injector, hook: HookDecl, shift: string | undefined): Role {
-  if (inj.kind === "inject") return hook.at === "INVOKE" ? (shift === "AFTER" ? "injectAfter" : "injectBefore") : "inject";
+function roleOf(inj: Injector, hook: HookDecl, at: AtSpec | null): Role {
+  if (inj.kind === "inject") return isCallSite(hook.at) ? (at?.shift === "AFTER" || at?.value === "INVOKE_ASSIGN" ? "injectAfter" : "injectBefore") : "inject";
   return inj.kind as Role;
 }
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** One extra handler argument: an enclosing-method argument, or a local variable the site passes. */
+type Extra = { from: "enc" | "local"; i: number };
+
+/** The locals a handler can pick from at this hook: the site's captured locals, else the method's arguments. */
+function localsOf(hook: HookDecl): { slot: number; desc: string; name?: string; from: "enc" | "local"; i: number; arg: boolean }[] {
+  const e = parseMethodDesc(descOf(hook.method));
+  const argSlots: number[] = [];
+  let slot = hook.static ? 0 : 1;
+  for (const p of e.params) {
+    argSlots.push(slot);
+    slot += p === "J" || p === "D" ? 2 : 1;
+  }
+  const firstLocal = slot;
+  if (Array.isArray(hook.locals)) return hook.locals.map((l, i) => ({ ...l, from: "local" as const, i, arg: l.slot < firstLocal }));
+  return e.params.map((p, i) => ({ slot: argSlots[i], desc: p, from: "enc" as const, i, arg: true }));
+}
+
 /**
- * Checks the handler's parameters against what this role passes, and works out how many enclosing-
- * method parameters it captures (Mixin lets handlers append a prefix of them). Throws on mismatch so a
- * bad handler is a load-time rejection, never a mid-frame crash.
+ * Checks the handler's parameters against what this role passes, and works out its extra
+ * parameters: a prefix of the enclosing method's arguments (Mixin), @Local parameters (MixinExtras),
+ * or @Inject(locals = CAPTURE_*) locals. Throws on mismatch so a bad handler is a load-time
+ * rejection, never a mid-frame crash.
  */
-function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick<Binding, "enclosing" | "argIndex" | "fullArgs"> {
+function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick<Binding, "enclosing" | "argIndex" | "fullArgs" | "extras"> {
   const h = parseMethodDesc(inj.handler.desc);
   const e = parseMethodDesc(descOf(hook.method));
-  const t: MethodSig | null = hook.target ? parseMethodDesc(parseTarget(hook.target).desc) : null;
-  const recv = hook.target && !hook.targetStatic ? [`L${parseTarget(hook.target).owner};`] : [];
+  const site = isCallSite(hook.at) && hook.target ? callShape(hook) : null;
+  const t: MethodSig | null = site ? parseMethodDesc(site.desc) : null;
+  const recv = site && !site.static ? [`L${site.owner};`] : [];
   const fail = (why: string): never => {
     throw new HostError("UNSUPPORTED", `${where}: ${why}`);
   };
-  /** Required params, then optionally a prefix of the enclosing method's params. */
-  const withEnclosing = (required: string[], ret: string) => {
+  const localParams = new Map((inj.localParams ?? []).map((l) => [l.param, l]));
+  const capturedLocals = Array.isArray(hook.locals);
+  /** The handler's parameters after `from`: enclosing arguments (a prefix), @Local picks, or captured locals. */
+  const extrasFrom = (from: string[] | number, capture = false): Extra[] | undefined => {
+    const start = typeof from === "number" ? from : from.length;
+    const rest = h.params.slice(start);
+    if (!rest.length) return undefined;
+    const locals = localsOf(hook);
+    const out: Extra[] = [];
+    let enc = 0;
+    let cap = locals.findIndex((l) => !l.arg); // CAPTURE: the locals after the method's arguments, in slot order
+    for (let k = 0; k < rest.length; k++) {
+      const type = rest[k];
+      const lp = localParams.get(start + k);
+      if (lp) {
+        if (lp.ref) fail("@Local with a LocalRef (writing a local) isn't supported live");
+        const pool = locals.filter((l) => (lp.argsOnly ? l.arg : true));
+        let pick: (typeof locals)[number] | undefined;
+        if (lp.index !== undefined && lp.index >= 0) pick = pool.find((l) => l.slot === lp.index);
+        else if (lp.name) pick = pool.find((l) => l.name === lp.name);
+        else {
+          const ofType = pool.filter((l) => l.desc === lp.type);
+          if (lp.ordinal !== undefined && lp.ordinal >= 0) pick = ofType[lp.ordinal];
+          else if (ofType.length === 1) pick = ofType[0];
+          else if (ofType.length > 1) fail(`@Local ${lp.type} is ambiguous here (${ofType.length} locals of that type; give an ordinal)`);
+        }
+        if (!pick) fail(capturedLocals ? `@Local ${lp.type} not found at this point` : `@Local ${lp.type}: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
+        if (pick!.desc !== lp.type && lp.type !== "Ljava/lang/Object;") fail(`@Local is ${pick!.desc}, handler wants ${lp.type}`);
+        out.push({ from: pick!.from, i: pick!.i });
+        continue;
+      }
+      if (capture) {
+        if (!capturedLocals) fail(`locals capture: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
+        // Skip second halves are not listed; take locals in slot order.
+        const l = cap >= 0 ? locals[cap] : undefined;
+        if (!l) fail(`locals capture: handler wants more locals than are visible here`);
+        if (l!.desc !== type) fail(`locals capture: local ${l!.name ?? l!.slot} is ${l!.desc}, handler wants ${type}`);
+        out.push({ from: l!.from, i: l!.i });
+        cap++;
+        continue;
+      }
+      if (e.params[enc] !== type) fail("extra parameters aren't the enclosing method's arguments or @Local variables");
+      out.push({ from: "enc", i: enc++ });
+    }
+    return out;
+  };
+  /** Required params, then extras; the handler returns `ret`. */
+  const withExtras = (required: string[], ret: string) => {
     if (h.ret !== ret) fail(`returns ${h.ret}, expected ${ret}`);
     if (!same(h.params.slice(0, required.length), required)) fail(`parameters don't match (expected ${required.join("")} first)`);
-    const extra = h.params.slice(required.length);
-    if (!same(extra, e.params.slice(0, extra.length))) fail("extra parameters aren't the enclosing method's arguments (@Local capture isn't supported live)");
-    return extra.length;
+    const extras = extrasFrom(required);
+    // Plain enclosing-prefix handlers keep the fast path (enclosing.slice).
+    const plain = !extras || extras.every((x, k) => x.from === "enc" && x.i === k);
+    return plain ? { enclosing: extras?.length ?? 0 } : { enclosing: 0, extras };
   };
   switch (role) {
     case "inject":
     case "injectBefore":
     case "injectAfter": {
       const ci = e.ret === "V" ? `L${CI};` : `L${CIR};`;
-      const ok = same(h.params, [...e.params, ci]) || same(h.params, [...e.params, `L${CI};`]);
-      if (!ok || h.ret !== "V") fail("handler parameters don't match the target (local capture isn't supported live)");
-      return { enclosing: 0 };
+      const n = e.params.length;
+      if (!same(h.params.slice(0, n), e.params) || h.ret !== "V") fail("handler parameters don't match the target");
+      if (h.params[n] !== ci && h.params[n] !== `L${CI};`) fail("handler parameters don't match the target (expected a CallbackInfo after the arguments)");
+      const extras = extrasFrom(n + 1, !!inj.localsCapture);
+      return { enclosing: 0, ...(extras ? { extras } : {}) };
     }
     case "modifyReturnValue":
-      if (!same(h.params, [e.ret]) || h.ret !== e.ret) fail("@ModifyReturnValue with extra parameters (@Local) isn't supported live");
-      return { enclosing: 0 };
+      return withExtras([e.ret], e.ret);
     case "redirect":
-      return { enclosing: withEnclosing([...recv, ...t!.params], t!.ret) };
+      return withExtras([...recv, ...t!.params], t!.ret);
     case "wrapOperation": {
       const op = h.params[recv.length + t!.params.length] ?? "";
       if (!op.startsWith("Lcom/llamalad7/mixinextras/") || !op.endsWith("/Operation;")) fail("expected an Operation parameter after the call's arguments");
-      return { enclosing: withEnclosing([...recv, ...t!.params, op], t!.ret) };
+      return withExtras([...recv, ...t!.params, op], t!.ret);
     }
     case "wrapWithCondition":
-      return { enclosing: withEnclosing([...recv, ...t!.params], "Z") };
+      return withExtras([...recv, ...t!.params], "Z");
     case "modifyReceiver":
-      return { enclosing: withEnclosing([...recv, ...t!.params], recv[0] ?? fail("@ModifyReceiver on a static call")) };
+      return withExtras([...recv, ...t!.params], recv[0] ?? fail("@ModifyReceiver on a static call"));
     case "modifyArgs":
-      return { enclosing: withEnclosing(["Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;"], "V") };
+      return withExtras(["Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;"], "V");
     case "modifyArg": {
       const tp = t!.params;
       const index = typeof inj.extra.index === "number" ? inj.extra.index : -1;
       if (h.params.length >= tp.length && tp.length > 1 && same(h.params.slice(0, tp.length), tp)) {
         if (index < 0) fail("@ModifyArg taking all arguments needs an index");
-        return { enclosing: withEnclosing(tp, tp[index]), argIndex: index, fullArgs: true };
+        return { ...withExtras(tp, tp[index]), argIndex: index, fullArgs: true };
       }
       const type = h.params[0];
       const candidates = tp.map((p, i) => (p === type ? i : -1)).filter((i) => i >= 0);
       const i = index >= 0 ? (tp[index] === type ? index : fail(`argument ${index} isn't ${type}`)) : candidates.length === 1 ? candidates[0] : fail(`ambiguous @ModifyArg: ${candidates.length} arguments of type ${type}`);
-      return { enclosing: withEnclosing([type], type), argIndex: i, fullArgs: false };
+      return { ...withExtras([type], type), argIndex: i, fullArgs: false };
     }
     case "modifyExpressionValue":
-      if (!same(h.params, [t!.ret]) || h.ret !== t!.ret) fail("@ModifyExpressionValue with extra parameters (@Local) isn't supported live");
-      return { enclosing: 0 };
+      return withExtras([t!.ret], t!.ret);
     case "modifyConstant": {
       const c = hook.constant ?? {};
       const type = c.int !== undefined ? "I" : c.float !== undefined ? "F" : c.double !== undefined ? "D" : c.long !== undefined ? "J" : "Ljava/lang/String;";
-      return { enclosing: withEnclosing([type], type) };
+      return withExtras([type], type);
     }
     case "modifyVariable": {
+      if (hook.at === "STORE" || hook.at === "LOAD") {
+        const p = hook.local?.desc ?? fail("no local variable");
+        return withExtras([p], p);
+      }
       const p = e.params[hook.param ?? -1] ?? fail("no such parameter");
       if (argTarget(inj, descOf(hook.method), hook.static === true) !== hook.param) fail("parameter doesn't match");
-      return { enclosing: withEnclosing([p], p) };
+      return withExtras([p], p);
     }
     case "wrapMethod": {
       const op = h.params[e.params.length] ?? "";
       if (!op.endsWith("/Operation;")) fail("expected the method's arguments then an Operation");
-      return { enclosing: withEnclosing([...e.params, op], e.ret) };
+      return withExtras([...e.params, op], e.ret);
     }
     case "overwrite":
       if (inj.handler.desc !== descOf(hook.method)) fail("@Overwrite signature doesn't match the target");

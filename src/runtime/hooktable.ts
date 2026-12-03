@@ -10,12 +10,26 @@
  *   CONSTANT              one constant load (value + ordinal)
  *   ARG                   one parameter at method entry (for @ModifyVariable at HEAD)
  *   METHOD                the whole method (for @WrapMethod / @Overwrite)
+ *   FIELD                 one field read or write (target "Lowner;name:desc", fieldOp get/put): a
+ *                         call site whose "call" is the access (@Redirect, @WrapOperation, @Inject...)
+ *   NEW                   one object creation (target "Lowner;<init>(desc)V"): a static call site
+ *                         returning the new object
+ *   STORE / LOAD          one store to / load of a local variable (@ModifyVariable): value in, value out
+ * Call sites (INVOKE/FIELD/NEW) and STORE/LOAD can pass local variables (`locals`, resolved by the
+ * build from the method's local variable table) for @Local and locals capture.
  */
 import type { AtSpec, Injector, InjectorKind, Selector } from "../mixin.ts";
 import type { BaseIndex } from "../scan.ts";
 import { parseMethodDesc } from "./values.ts";
 
-export type HookAt = "HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD";
+export type HookAt = "HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD";
+
+/** A local variable a hook site passes to handlers (slot, erased type, name from the local variable table). */
+export interface HookLocal {
+  slot: number;
+  desc: string;
+  name?: string;
+}
 
 export interface HookConstant {
   int?: number;
@@ -48,7 +62,35 @@ export interface HookDecl {
   param?: number;
   /** ARG hooks from a hook list: the parameter's type (the build picks the first parameter of that type). */
   argType?: string;
+  /** FIELD: read or write (static or not: targetStatic). */
+  fieldOp?: "get" | "put";
+  /** In a hook list: pass the site's local variables. In a built table: the locals passed, in order. */
+  locals?: boolean | HookLocal[];
+  /** STORE/LOAD: the local variable (slot and type; in a hook list slot -1 = by name or type), and which store/load of it (ordinal). */
+  local?: HookLocal;
+  /** STORE/LOAD in a hook list, by type: which local of that type in scope (Mixin's @ModifyVariable ordinal). */
+  localOrdinal?: number;
 }
+
+/**
+ * A call site's "call" as a method: INVOKE its target; FIELD get as ()T / (Owner)T, put as (T)V;
+ * NEW as a static method (args)Owner. `static` = no receiver.
+ */
+export function callShape(h: Pick<HookDecl, "at" | "target" | "targetStatic" | "fieldOp">): { owner: string; name: string; desc: string; static: boolean } {
+  const t = h.target ?? "";
+  if (h.at === "FIELD") {
+    const semi = t.indexOf(";");
+    const colon = t.indexOf(":", semi);
+    const owner = t.slice(1, semi), name = t.slice(semi + 1, colon), type = t.slice(colon + 1);
+    return { owner, name, desc: h.fieldOp === "put" ? `(${type})V` : `()${type}`, static: h.targetStatic === true };
+  }
+  const p = parseTarget(t);
+  if (h.at === "NEW") return { owner: p.owner, name: "<init>", desc: `${p.desc.slice(0, p.desc.indexOf(")") + 1)}L${p.owner};`, static: true };
+  return { ...p, static: h.targetStatic === true };
+}
+
+/** Hook positions that are call sites (INVOKE, FIELD, NEW). */
+export const isCallSite = (at: HookAt): boolean => at === "INVOKE" || at === "FIELD" || at === "NEW";
 
 export interface HookTable {
   schema: 1;
@@ -74,6 +116,11 @@ export interface HookTable {
    * supertypes joined by "&" (superclass first, java/lang/Object when only interfaces).
    */
   peers?: string[];
+  /**
+   * Mods' access wideners' "extendable" entries the build applied ("class owner" / "method owner name
+   * desc"): those game classes and methods aren't final in this client, so peers can extend them.
+   */
+  extendable?: string[];
 }
 
 export function baseIndexOf(t: HookTable): BaseIndex {
@@ -83,7 +130,7 @@ export function baseIndexOf(t: HookTable): BaseIndex {
     if (parts[0] !== "java/lang/Object") peers.add(parts[0]);
     else if (parts.length === 2) peers.add(parts[1]);
   }
-  return { baseBuildId: t.baseBuildId, classes: new Map(Object.entries(t.classes).map(([k, v]) => [k, new Set(v)])), ...(t.peers ? { peers } : {}) };
+  return { baseBuildId: t.baseBuildId, classes: new Map(Object.entries(t.classes).map(([k, v]) => [k, new Set(v)])), ...(t.peers ? { peers } : {}), ...(t.extendable ? { extendable: new Set(t.extendable) } : {}) };
 }
 
 const methodName = (key: string) => key.slice(0, key.indexOf("("));
@@ -102,10 +149,13 @@ export const CALL_SITE_KINDS: ReadonlySet<InjectorKind> = new Set<InjectorKind>(
 /** Which hook position an injector needs, or null if it can't be expressed as a hook. */
 export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt | null {
   const v = at?.value;
-  if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : v === "INVOKE" || v === "INVOKE_STRING" ? "INVOKE" : null;
+  const site = v === "INVOKE" || v === "INVOKE_STRING" || v === "INVOKE_ASSIGN" ? "INVOKE" : v === "FIELD" ? "FIELD" : v === "NEW" ? "NEW" : null;
+  if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : site;
   if (kind === "modifyReturnValue") return v === "RETURN" ? "RETURN" : null;
-  if (CALL_SITE_KINDS.has(kind)) return v === "INVOKE" ? "INVOKE" : null;
-  if (kind === "modifyVariable") return v === "HEAD" ? "ARG" : null;
+  if (kind === "modifyArg" || kind === "modifyArgs") return site === "INVOKE" || site === "NEW" ? site : null;
+  if (kind === "modifyReceiver") return site === "INVOKE" || site === "FIELD" ? site : null;
+  if (CALL_SITE_KINDS.has(kind)) return site;
+  if (kind === "modifyVariable") return v === "HEAD" ? "ARG" : v === "STORE" || v === "LOAD" ? v : null;
   if (kind === "modifyConstant") return "CONSTANT";
   if (kind === "wrapMethod" || kind === "overwrite") return "METHOD";
   return null;
@@ -114,6 +164,34 @@ export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt |
 /** The @At specs an injector binds at; at-less kinds (constant, method) bind once with null. */
 export function atsOf(inj: Injector): (AtSpec | null)[] {
   return inj.kind === "modifyConstant" || inj.kind === "wrapMethod" || inj.kind === "overwrite" || inj.at.length === 0 ? [null] : inj.at;
+}
+
+/** FIELD: "Lowner;name:desc" against a selector (owner and type optional). */
+function sameField(hookTarget: string | undefined, sel: Selector | undefined): boolean {
+  if (!hookTarget || !sel) return false;
+  const semi = hookTarget.indexOf(";");
+  const colon = hookTarget.indexOf(":", semi);
+  const owner = hookTarget.slice(1, semi), name = hookTarget.slice(semi + 1, colon), desc = hookTarget.slice(colon + 1);
+  return (!sel.owner || sel.owner === owner) && sel.name === name && (!sel.desc || sel.desc === desc);
+}
+
+/** NEW: the class ("Lowner;", "owner", or a constructor selector "Lowner;<init>(desc)V"). */
+function sameNew(hookTarget: string | undefined, sel: Selector | undefined): boolean {
+  if (!hookTarget || !sel) return false;
+  const t = parseTarget(hookTarget);
+  const raw = sel.raw.trim();
+  if (!raw.includes("(")) return raw.replace(/^L|;$/g, "").replace(/\./g, "/") === t.owner;
+  return (!sel.owner || sel.owner === t.owner) && (!sel.desc || sel.desc === t.desc);
+}
+
+/** STORE/LOAD: the @ModifyVariable selects this hook's local (index, name, or the only one of its type). */
+function localMatches(inj: Injector, h: HookDecl): boolean {
+  const type = parseMethodDesc(inj.handler.desc).params[0];
+  if (h.local!.desc !== type) return false;
+  if (typeof inj.extra.index === "number" && inj.extra.index >= 0) return inj.extra.index === h.local!.slot;
+  if (typeof inj.extra.name === "string" && inj.extra.name) return inj.extra.name === h.local!.name;
+  if (typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0) return h.localOrdinal === inj.extra.ordinal;
+  return h.localOrdinal === undefined;
 }
 
 function sameTarget(hookTarget: string | undefined, sel: Selector | undefined): boolean {
@@ -170,10 +248,18 @@ export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Sele
   let found = hooks.filter((h) => h.owner === target && h.at === pos && (sel.desc ? h.method === sel.name + sel.desc : methodName(h.method) === sel.name));
   if (!sel.desc && sel.name !== "<init>" && new Set(found.map((h) => h.method)).size > 1) return []; // ambiguous overloads ("<init>": every constructor)
   if (inj.kind === "modifyReturnValue") found = found.filter((h) => h.modifyReturn === true);
+  const ordinalOk = (h: HookDecl) => at?.ordinal === undefined || at.ordinal < 0 || h.ordinal === at.ordinal;
   if (pos === "INVOKE") {
     const ldc = at?.value === "INVOKE_STRING" ? ldcOf(at) : undefined;
-    found = found.filter((h) => sameTarget(h.target, at?.target) && h.ldc === ldc && (at?.ordinal === undefined || at.ordinal < 0 || h.ordinal === at.ordinal));
+    found = found.filter((h) => sameTarget(h.target, at?.target) && h.ldc === ldc && ordinalOk(h));
   }
+  if (pos === "FIELD") {
+    const op = at?.opcode;
+    const want = op === 0xb4 || op === 0xb2 ? "get" : op === 0xb5 || op === 0xb3 ? "put" : undefined;
+    found = found.filter((h) => sameField(h.target, at?.target) && (!want || h.fieldOp === want) && (op === undefined || (op === 0xb2 || op === 0xb3) === (h.targetStatic === true)) && ordinalOk(h));
+  }
+  if (pos === "NEW") found = found.filter((h) => sameNew(h.target, at?.target) && ordinalOk(h));
+  if (pos === "STORE" || pos === "LOAD") found = found.filter((h) => !!h.local && localMatches(inj, h) && ordinalOk(h));
   if (pos === "CONSTANT") found = found.filter((h) => constantMatches(h.constant, inj.extra.constant) && (typeof inj.extra.ordinal !== "number" || inj.extra.ordinal < 0 || h.ordinal === inj.extra.ordinal));
   if (pos === "ARG") found = found.filter((h) => h.param === argTarget(inj, h.method.slice(h.method.indexOf("(")), h.static === true));
   return found;

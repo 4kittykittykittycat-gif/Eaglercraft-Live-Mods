@@ -64,7 +64,8 @@ export const CAPS_STAGE1: EngineCaps = {
   bootstraps: new Set(["java/lang/invoke/LambdaMetafactory", "java/lang/invoke/StringConcatFactory", "java/lang/runtime/ObjectMethods"]),
 };
 
-const INVOKE_ONLY = new Set(["INVOKE"]);
+/** Call sites: method calls, field reads/writes, object creation. */
+const SITES = new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW"]);
 
 /**
  * What the live engine (C2) can do now: every injector that maps to a hook position
@@ -90,17 +91,17 @@ export const CAPS_LIVE: EngineCaps = {
     "wrapMethod",
     "overwrite",
   ]),
-  injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_STRING"]),
+  injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_STRING", "INVOKE_ASSIGN", "FIELD", "NEW"]),
   kindPoints: {
     modifyReturnValue: new Set(["RETURN"]),
-    redirect: INVOKE_ONLY,
-    wrapOperation: INVOKE_ONLY,
-    modifyArg: INVOKE_ONLY,
-    modifyArgs: INVOKE_ONLY,
-    modifyExpressionValue: INVOKE_ONLY,
-    wrapWithCondition: INVOKE_ONLY,
-    modifyReceiver: INVOKE_ONLY,
-    modifyVariable: new Set(["HEAD"]),
+    redirect: SITES,
+    wrapOperation: SITES,
+    modifyArg: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),
+    modifyArgs: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),
+    modifyExpressionValue: SITES,
+    wrapWithCondition: SITES,
+    modifyReceiver: new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD"]),
+    modifyVariable: new Set(["HEAD", "STORE", "LOAD"]),
   },
   languageAdapters: new Set(["default", "kotlin"]), // kotlin: objects, classes and top-level functions (fabric-language-kotlin's rules)
   mixinPlugins: true, // run as mod code: onLoad, getMixins, shouldApplyMixin (pre/postApply's ASM trees don't exist)
@@ -113,6 +114,14 @@ export interface BaseIndex {
   classes: ReadonlyMap<string, ReadonlySet<string>>;
   /** Game classes/interfaces mod classes can extend or implement live (the client's peers). */
   peers?: ReadonlySet<string>;
+  /** Access-widener "extendable" entries the build applied ("class owner" / "method owner name desc"). */
+  extendable?: ReadonlySet<string>;
+}
+
+/** "extendable class a/B" / "transitive-extendable method a/B name (I)V" -> "class a/B" / "method a/B name (I)V". */
+export function extendableKey(line: string): string | null {
+  const m = /^(?:transitive-)?extendable\s+(class|method)\s+(.+)$/.exec(line.trim());
+  return m ? `${m[1]} ${m[2].trim().split(/\s+/).join(" ")}` : null;
 }
 
 export interface ScanEnv {
@@ -267,9 +276,14 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       ctx.add({ rule: "ACCESS_WIDENER", severity: "catalog", message: "uses an access widener (not supported by the live engine yet)", where: { jar: J, entry: mod.accessWidener } });
     } else if (jar.zip.has(mod.accessWidener)) {
       const lines = (await jar.zip.readText(mod.accessWidener)).split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean);
-      const extendable = lines.filter((l) => /^(transitive-)?extendable\s/.test(l));
+      const extendable = lines.map(extendableKey).filter((k): k is string => !!k);
       if (extendable.length) {
-        ctx.add({ rule: "ACCESS_WIDENER_EXTENDABLE", severity: "catalog", message: `access widener makes ${extendable.length} game class(es)/method(s) extendable; subclassing game classes isn't supported live`, where: { jar: J, entry: mod.accessWidener } });
+        // Subclassing game classes goes through the client's peers (GAME_SUBCLASS says which fail);
+        // the build makes these final classes/methods extendable for the mods it was made for.
+        const missing = extendable.filter((k) => !env.base?.extendable?.has(k));
+        if (missing.length)
+          ctx.add({ rule: "ACCESS_WIDENER_EXTENDABLE", severity: "limit", message: `access widener makes ${extendable.length} game class(es)/method(s) extendable; ${missing.length} aren't extendable in this build (e.g. ${missing[0]}), so subclasses relying on those fail`, where: { jar: J, entry: mod.accessWidener } });
+        else ctx.add({ rule: "ACCESS_WIDENER_EXTENDABLE", severity: "info", message: `access widener's ${extendable.length} extendable entries are applied in this build`, where: { jar: J, entry: mod.accessWidener } });
       } else {
         ctx.add({ rule: "ACCESS_WIDENER", severity: "info", message: `access widener with ${lines.length - 1} entries: members are reached through the bridge`, where: { jar: J, entry: mod.accessWidener } });
       }
@@ -293,7 +307,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       ctx.add({ rule: "NATIVE_RESOURCE", severity: "limit", message: `bundles a native library (${r})`, where: { jar: J, entry: r } });
     }
     if (r.startsWith("META-INF/services/")) {
-      ctx.add({ rule: "SERVICE_FILE", severity: "limit", message: `declares a Java service (${r.slice(18)})`, where: { jar: J, entry: r } });
+      ctx.add({ rule: "SERVICE_FILE", severity: "info", message: `declares a Java service (${r.slice(18)}) for ServiceLoader`, where: { jar: J, entry: r } });
     }
   }
 
@@ -537,7 +551,8 @@ export const API_RULES: ApiRule[] = [
   // Blocked at run time like every sandbox escape; bundled libraries (Kotlin coroutines' debug agent) carry such classes unused.
   { rule: "INSTRUMENTATION", severity: "limit", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "contains JVM instrumentation/agent code; it never runs here (blocked if reached)" },
   { rule: "VULKAN", severity: "unsupported", cls: startsWithAny("org/lwjgl/vulkan/"), message: "calls Vulkan directly (no browser equivalent)", alternative: "WebGPU port or a catalog substitute." },
-  { rule: "UNSAFE", severity: "catalog", cls: startsWithAny("sun/misc/Unsafe", "jdk/internal/"), message: "uses JVM internals (Unsafe / jdk.internal)" },
+  // Blocked at run time (a SECURITY strike if reached); libraries often carry it on a fallback path only.
+  { rule: "UNSAFE", severity: "limit", cls: startsWithAny("sun/misc/Unsafe", "jdk/internal/"), message: "uses JVM internals (Unsafe / jdk.internal); blocked if reached" },
   {
     rule: "FABRIC_API_MEMBER",
     severity: "catalog",
@@ -547,7 +562,7 @@ export const API_RULES: ApiRule[] = [
   },
   { rule: "DIRECT_LWJGL", severity: "limit", cls: (c) => c.startsWith("org/lwjgl/") && !c.startsWith("org/lwjgl/vulkan/"), message: "calls LWJGL directly; needs the GL/input shim" },
   { rule: "REFLECTION", severity: "limit", member: (o, n) => (o === "java/lang/Class" && (n === "forName" || n.startsWith("getDeclared") || n === "getMethod" || n === "getField")) || (o === "java/lang/reflect/Method" && n === "invoke") || (o === "java/lang/reflect/Field" && (n.startsWith("get") || n.startsWith("set"))) || (o === "java/lang/invoke/MethodHandles$Lookup" && n.startsWith("find")), message: "uses reflection; works on the mod's own classes (fields, annotations, methods), game classes stay unreachable" },
-  { rule: "SERVICE_LOADER", severity: "limit", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader" },
+  { rule: "SERVICE_LOADER", severity: "info", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader (providers come from the loaded mods' META-INF/services files)" },
   { rule: "THREADS", severity: "limit", member: (o, n) => o === "java/lang/Thread" && (n === "start" || n === "startVirtualThread" || n === "ofPlatform" || n === "ofVirtual"), message: "starts threads (blocked; executors and async tasks run at once on the game thread instead)" },
   { rule: "NETWORK", severity: "limit", cls: startsWithAny("java/net/Socket", "java/net/ServerSocket", "java/net/DatagramSocket", "java/net/http/", "java/nio/channels/SocketChannel", "java/net/HttpURLConnection"), member: (o, n) => o === "java/net/URL" && (n === "openConnection" || n === "openStream"), message: "makes its own network connections; these are blocked" },
   { rule: "DESKTOP_UI", severity: "limit", cls: startsWithAny("java/awt/", "javax/swing/", "javafx/"), message: "uses desktop UI classes (AWT/Swing/JavaFX)" },

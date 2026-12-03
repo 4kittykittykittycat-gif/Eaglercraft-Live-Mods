@@ -96,6 +96,26 @@ export interface Injector {
   annotation: string;
   /** Uses features we only detect, not interpret (e.g. slices, @Desc targets). */
   notes: string[];
+  /**
+   * Local variables the handler asks for: MixinExtras @Local parameters (handler parameter index,
+   * type, and how the local is chosen), and @Inject(locals = CAPTURE_*): the handler's parameters
+   * after its CallbackInfo are the locals in slot order.
+   */
+  localParams?: LocalParam[];
+  localsCapture?: string;
+}
+
+export interface LocalParam {
+  /** Handler parameter index. */
+  param: number;
+  /** The local's type (a LocalRef<T> parameter: the reference's type, unknown when generic). */
+  type: string;
+  ordinal?: number;
+  index?: number;
+  name?: string;
+  argsOnly?: boolean;
+  /** MixinExtras LocalRef: the handler can also write the local (not supported: read only here). */
+  ref?: boolean;
 }
 
 export interface MixinClass {
@@ -174,7 +194,19 @@ export function readMixin(cf: ClassFile): MixinClass | null {
 
     const inj = injectorFor(anns);
     if (inj) {
-      out.injectors.push(readInjector(inj.kind, inj.ann, handler));
+      const r = readInjector(inj.kind, inj.ann, handler);
+      // MixinExtras @Local on handler parameters (sugar).
+      const params = parseDescParams(m.desc);
+      (m.paramAnnotations ?? []).forEach((list, i) => {
+        const a = list.find((x) => x.type === "Lcom/llamalad7/mixinextras/sugar/Local;");
+        if (!a) return;
+        const ref = /^Lcom\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref;$/.test(params[i] ?? "");
+        const num = (k: string) => (typeof constOf(a.values[k]) === "number" ? (constOf(a.values[k]) as number) : undefined);
+        const names = strings(a.values.name);
+        (r.localParams ??= []).push({ param: i, type: ref ? refType(params[i]) : params[i], ordinal: num("ordinal"), index: num("index"), name: names[0], argsOnly: constOf(a.values.argsOnly) === true, ref });
+      });
+      if (r.localParams?.length) r.notes = r.notes.filter((n) => !n.includes("@Local"));
+      out.injectors.push(r);
       continue;
     }
 
@@ -205,9 +237,31 @@ function injectorFor(anns: Annotation[]): { kind: InjectorKind; ann: Annotation 
   return null;
 }
 
+/** Parameter descriptors of a method descriptor. */
+function parseDescParams(desc: string): string[] {
+  const out: string[] = [];
+  let i = 1;
+  while (desc[i] !== ")") {
+    const s = i;
+    while (desc[i] === "[") i++;
+    i = desc[i] === "L" ? desc.indexOf(";", i) + 1 : i + 1;
+    out.push(desc.slice(s, i));
+  }
+  return out;
+}
+
+/** LocalIntRef -> I ... (LocalRef<T>: unknown generic type, any reference). */
+function refType(desc: string): string {
+  const m = /Local(Boolean|Byte|Char|Double|Float|Int|Long|Short)?Ref;$/.exec(desc);
+  const map: Record<string, string> = { Boolean: "Z", Byte: "B", Char: "C", Double: "D", Float: "F", Int: "I", Long: "J", Short: "S" };
+  return m?.[1] ? map[m[1]] : "Ljava/lang/Object;";
+}
+
 function readInjector(kind: InjectorKind, a: Annotation, handler: Injector["handler"]): Injector {
   const inj = base(kind, simpleName(a.type), handler, strings(a.values.method).map(parseSelector));
   inj.cancellable = constOf(a.values.cancellable) === true;
+  const lc = a.values.locals;
+  if (lc && lc.kind === "enum" && lc.name !== "NO_CAPTURE" && lc.name !== "PRINT") inj.localsCapture = lc.name;
   if (a.values.target) inj.notes.push("uses @Desc target selector (not interpreted)");
   if (a.values.slice) inj.notes.push("uses @Slice (not interpreted)");
   for (const at of annotationList(a.values.at)) inj.at.push(readAt(at));
@@ -327,12 +381,34 @@ const argTypeOf = (desc: string): string => {
   return m ? m[1] : "";
 };
 
+/** STORE/LOAD @ModifyVariable: which local ("type=I index=3 name=x" parts given). */
+function localSpec(inj: Injector): string {
+  const p = parseDescParams(inj.handler.desc)[0] ?? "";
+  const parts = [`type=${p}`];
+  if (typeof inj.extra.index === "number" && inj.extra.index >= 0) parts.push(`index=${inj.extra.index}`);
+  if (typeof inj.extra.name === "string" && inj.extra.name) parts.push(`name=${inj.extra.name}`);
+  if (typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0) parts.push(`lord=${inj.extra.ordinal}`);
+  return parts.join(" ");
+}
+
 export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
   const rows: CensusRecord[] = [];
   for (const target of mx.targets) {
     for (const inj of mx.injectors) {
       const positions = inj.at.length
-        ? inj.at.map((a) => [a.value, a.target?.raw, a.ordinal !== undefined ? `#${a.ordinal}` : "", ...(a.value === "INVOKE_STRING" ? a.args.filter((x) => x.startsWith("ldc=")) : [])].filter(Boolean).join(" "))
+        ? inj.at.map((a) =>
+            [
+              a.value,
+              a.target?.raw,
+              a.ordinal !== undefined ? `#${a.ordinal}` : "",
+              ...(a.value === "INVOKE_STRING" ? a.args.filter((x) => x.startsWith("ldc=")) : []),
+              a.value === "FIELD" && a.opcode !== undefined ? `op=${a.opcode}` : "",
+              (a.value === "STORE" || a.value === "LOAD") && inj.kind === "modifyVariable" ? localSpec(inj) : "",
+              inj.localParams?.length || inj.localsCapture ? "+locals" : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          )
         : [inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD"];
       const methods = inj.methods.length ? inj.methods.map((m) => m.raw) : ["?"];
       for (const targetMethod of methods) {

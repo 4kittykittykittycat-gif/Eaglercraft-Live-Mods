@@ -16,13 +16,20 @@ import { parseMethodDesc, type MethodSig } from "../runtime/values.ts";
 import type { GenPeer } from "./peers.ts";
 
 export interface GenSite {
+  /** call: INVOKE / FIELD / NEW sites (a "call" as a method: see callShape); const: CONSTANT, STORE, LOAD (value in, value out). */
   kind: "call" | "const";
   hook: HookDecl;
   targetOwner?: string;
   targetName?: string;
+  /** Method form of the call (FIELD get ()T / put (T)V, NEW (args)Owner). */
   targetDesc?: string;
   targetStatic?: boolean;
   targetItf?: boolean;
+  /** FIELD: the access; NEW: object creation. */
+  field?: "get" | "put";
+  isNew?: boolean;
+  /** Local variables the helper receives after the call's arguments (desc per local). */
+  locals?: string[];
   constType?: string;
 }
 
@@ -304,20 +311,24 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       const tsig: MethodSig = parseMethodDesc(s.targetDesc!);
       const tOwner = jtype(`L${s.targetOwner};`);
       const tParams = tsig.params.map((p, i) => `${jtype(p)} t${i}`);
-      const helperParams = [...(s.targetStatic ? [] : [`${tOwner} recv`]), ...tParams].join(", ");
-      const realCall = `${s.targetStatic ? tOwner : "recv"}.${s.targetName}(${tsig.params.map((_, i) => `t${i}`).join(", ")})`;
+      const locals = s.locals ?? [];
+      const helperParams = [...(s.targetStatic ? [] : [`${tOwner} recv`]), ...tParams, ...locals.map((d, i) => `${jtype(d)} x${i}`)].join(", ");
+      // The real thing: a call, a field read/write, or `new`.
+      const access = (recv: string, args: string[]) =>
+        s.isNew ? `new ${tOwner}(${args.join(", ")})` : s.field === "get" ? `${recv}.${s.targetName}` : s.field === "put" ? `${recv}.${s.targetName} = ${args[0]}` : `${recv}.${s.targetName}(${args.join(", ")})`;
+      const realCall = access(s.targetStatic ? tOwner : "recv", tsig.params.map((_, i) => `t${i}`));
       const nat = `c${id}`;
       const tRet = tsig.ret;
       natives.push({
         name: nat,
         ret: tRet === "V" ? "int" : rawType(tRet),
-        params: [["int", "id"], ["int", "self"], ["int", "recv"], ...tsig.params.map((p, i): [string, string] => [rawType(p), `a${i}`]), ...sig.params.map((p, i): [string, string] => [rawType(p), `e${i}`])],
+        params: [["int", "id"], ["int", "self"], ["int", "recv"], ...tsig.params.map((p, i): [string, string] => [rawType(p), `a${i}`]), ...sig.params.map((p, i): [string, string] => [rawType(p), `e${i}`]), ...locals.map((d, i): [string, string] => [rawType(d), `l${i}`])],
         op: "fireCall",
         plain: ["id", "self", "recv"],
-        arrays: [tsig.params.map((_, i) => `a${i}`), sig.params.map((_, i) => `e${i}`)],
+        arrays: [tsig.params.map((_, i) => `a${i}`), sig.params.map((_, i) => `e${i}`), ...(locals.length ? [locals.map((_, i) => `l${i}`)] : [])],
         voidCall: tRet === "V",
       });
-      const callArgs = [String(id), `${ctx}_self[sp - 1]`, s.targetStatic ? "0" : "H.of(recv)", ...tsig.params.map((p, i) => toRaw(p, `t${i}`)), ...ctxArgs].join(", ");
+      const callArgs = [String(id), `${ctx}_self[sp - 1]`, s.targetStatic ? "0" : "H.of(recv)", ...tsig.params.map((p, i) => toRaw(p, `t${i}`)), ...ctxArgs, ...locals.map((d, i) => toRaw(d, `x${i}`))].join(", ");
       hooks.push(`  public static ${jtype(tRet)} c${id}(${helperParams}) {`, `    final int sp = ${ctx}_sp;`);
       if (tRet === "V") {
         hooks.push(`    if (!ON[${id}] || sp == 0) { ${realCall}; return; }`, `    N.${nat}(${callArgs});`, `    if (N.takeCancel() != 0) throw HookCancel.I;`);
@@ -331,7 +342,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       }
       hooks.push(`  }`);
       // Original: what JS calls to perform the real call.
-      exports.push(...exportFn(backend, `o${id}`, tRet, ["int recv", ...tsig.params.map((p, i) => `${rawType(p)} a${i}`)], `${s.targetStatic ? tOwner : fromRaw(`L${s.targetOwner};`, "recv")}.${s.targetName}(${tsig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
+      exports.push(...exportFn(backend, `o${id}`, tRet, ["int recv", ...tsig.params.map((p, i) => `${rawType(p)} a${i}`)], access(s.targetStatic ? tOwner : fromRaw(`L${s.targetOwner};`, "recv"), tsig.params.map((p, i) => fromRaw(p, `a${i}`)))));
     }
   }
 
@@ -487,6 +498,9 @@ public interface JvmDispatch {
   int fireVoid(int id, int self, Object[] args);
   Object fireValue(int id, int self, Object v, Object[] args);
   Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing);
+  default Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing, Object[] locals) {
+    return fireCall(id, self, recv, args, enclosing);
+  }
   Object fireConst(int id, int self, Object v, Object[] enclosing);
   Object fireArg(int id, int self, Object v, Object[] enclosing);
   Object fireMethod(int id, int self, Object[] args);
@@ -647,7 +661,7 @@ function nativesSource(natives: Native[], backend: "teavm" | "jvm"): string {
           call = `${D}.fireValue(id, self, v, ${arr(nat.plain.slice(3))})`;
           break;
         case "fireCall":
-          call = `${D}.fireCall(id, self, recv, ${arr(nat.arrays[0])}, ${arr(nat.arrays[1])})`;
+          call = `${D}.fireCall(id, self, recv, ${arr(nat.arrays[0])}, ${arr(nat.arrays[1])}${nat.arrays[2] ? `, ${arr(nat.arrays[2])}` : ""})`;
           break;
         case "fireConst":
         case "fireArg":

@@ -11,7 +11,7 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { openJar, type Jar } from "../src/jar.ts";
 import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
-import { CAPS_LIVE, scanBytes } from "../src/scan.ts";
+import { CAPS_LIVE, extendableKey, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 import { ownerKind } from "../src/owners.ts";
 import { checkBlocked, hasStatic } from "../src/runtime/classlib.ts";
@@ -51,6 +51,8 @@ interface ModRefs {
   findings: string[];
   /** Peer keys (hookgen/peers.ts) its classes and lambdas need: game supertypes joined by "&". */
   peers: string[];
+  /** Its access widener's "extendable" entries ("class owner" / "method owner name desc"). */
+  extendable: string[];
 }
 
 /**
@@ -220,6 +222,7 @@ for (const f of files) {
     verdict: report.verdict,
     summary: report.summary,
     peers: peerKeys(acc),
+    extendable: await extendableOf(jar),
   });
 }
 
@@ -247,3 +250,10 @@ for (const r of results) for (const k of r.jdkMissing) missCount.set(k, (missCou
 console.log(`\n=== java library calls not found in the runtime's class library, by number of mods (${missCount.size})`);
 for (const [k, n] of [...missCount].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) console.log(`  ${n}  ${k}`);
 if (jsonOut) writeFileSync(jsonOut, JSON.stringify(results, null, 2));
+
+async function extendableOf(jar: Jar): Promise<string[]> {
+  const aw = jar.mod?.accessWidener;
+  if (!aw || !jar.zip.has(aw)) return [];
+  const text = await jar.zip.readText(aw);
+  return [...new Set(text.split("\n").map((l) => extendableKey(l.replace(/#.*/, ""))).filter((k): k is string => !!k))].sort();
+}

@@ -336,6 +336,9 @@ export class Interp implements lib.VM {
   /** Set by the runtime: whether the client has this game/library class (Class.forName). */
   gameClass: ((name: string) => boolean) | null = null;
 
+  /** Set by the runtime: ServiceLoader providers (META-INF/services of the loaded mods). */
+  serviceProviders: ((service: string) => string[]) | undefined = undefined;
+
   /** A game field read from runtime code (Fabric's command source: Minecraft.player...). */
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown {
     return this.fromHost(desc, this.bridge.getField(owner, name, desc, self instanceof HostRef ? self : null));

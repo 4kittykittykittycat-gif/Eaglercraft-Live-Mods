@@ -40,6 +40,16 @@ export class JStream {
     readonly prim: "I" | "J" | "D" | null = null,
   ) {}
 }
+/** java.util.ServiceLoader over META-INF/services files of the loaded mods (providers are mod classes). */
+export class JServiceLoader {
+  constructor(readonly service: string) {}
+}
+export class JServiceProvider {
+  constructor(
+    readonly cls: string,
+    readonly get: () => unknown,
+  ) {}
+}
 export class JCollector {
   constructor(
     readonly kind: string,
@@ -214,11 +224,13 @@ export class JLogger {
   ) {}
 }
 
-const UTIL_CLASSES = [JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic];
+const UTIL_CLASSES = [JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
 export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
+  if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface;
   if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
   if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
@@ -1079,6 +1091,12 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
 
 export function utilInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JServiceLoader) return serviceLoaderMethod(self, name, args, vm);
+  if (self instanceof JServiceProvider) {
+    if (name === "get") return self.get();
+    if (name === "type") return new JClassRef(self.cls);
+    return NOT_UTIL;
+  }
   if (self instanceof JRandom) return randomMethod(self, name, desc, args, vm);
   if (self instanceof JNativeFn) return nativeFnMethod(self, name, desc, args, vm);
   if (self instanceof JSet) return setMethod(self, key, args, vm);
@@ -2370,3 +2388,51 @@ function pad(s: string, flags: string, width: string | undefined): string {
   return flags.includes("-") ? s + " ".repeat(w - s.length) : " ".repeat(w - s.length) + s;
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// ServiceLoader: providers listed in the mods' META-INF/services files, made on demand (in the
+// calling mod's interpreter, which sees every loaded mod's classes).
+
+const SL = "java/util/ServiceLoader";
+for (const d of ["(Ljava/lang/Class;)Ljava/util/ServiceLoader;", "(Ljava/lang/Class;Ljava/lang/ClassLoader;)Ljava/util/ServiceLoader;"]) {
+  def(S(SL, "load", d), ([c]) => new JServiceLoader((c as JClassRef).name));
+}
+def(S(SL, "loadInstalled", "(Ljava/lang/Class;)Ljava/util/ServiceLoader;"), ([c]) => new JServiceLoader((c as JClassRef).name));
+
+function serviceProviders(sl: JServiceLoader, vm: VM): JServiceProvider[] {
+  const names = vm.serviceProviders?.(sl.service) ?? [];
+  const made = new Map<string, unknown>();
+  return names.map(
+    (n) =>
+      new JServiceProvider(n, () => {
+        if (made.has(n)) return made.get(n);
+        if (!vm.newObject) throw new HostError("UNSUPPORTED", "ServiceLoader outside a mod runtime");
+        const o = vm.newObject(n, "()V", []);
+        made.set(n, o);
+        return o;
+      }),
+  );
+}
+
+function serviceLoaderMethod(sl: JServiceLoader, name: string, args: unknown[], vm: VM): unknown {
+  switch (name) {
+    case "iterator":
+      return new JIterator(serviceProviders(sl, vm).map((p) => p.get()));
+    case "stream":
+      return new JStream(serviceProviders(sl, vm));
+    case "findFirst": {
+      const p = serviceProviders(sl, vm)[0];
+      return new JOptional(p ? p.get() : null);
+    }
+    case "forEach":
+      for (const p of serviceProviders(sl, vm)) call(vm, args[0], "Consumer", [p.get()]);
+      return undefined;
+    case "reload":
+      return undefined;
+    case "toString":
+      return `java.util.ServiceLoader[${sl.service.replace(/\//g, ".")}]`;
+    case "hashCode":
+      return vm.identityHash(sl);
+  }
+  return NOT_UTIL;
+}

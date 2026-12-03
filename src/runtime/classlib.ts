@@ -120,6 +120,10 @@ export interface VM {
   classInfo?(cls: string): { superName: string | null; interfaces: string[]; isInterface: boolean; isEnum: boolean; values: unknown[] | null } | null;
   /** Virtual mod storage (config folder etc.; see vfs.ts), shared by the mods of one runtime. */
   vfs?: import("./vfs.ts").Vfs;
+  /** Provider classes (internal names) for a service (META-INF/services of the loaded mods). */
+  serviceProviders?(service: string): string[];
+  /** `new cls(args)` of a mod class from runtime code (ServiceLoader, reflection). */
+  newObject?(cls: string, desc: string, args: unknown[]): unknown;
   /** A game field (through the bridge). */
   getGameField?(owner: string, name: string, desc: string, self: unknown): unknown;
   /** A static game method (through the bridge). */

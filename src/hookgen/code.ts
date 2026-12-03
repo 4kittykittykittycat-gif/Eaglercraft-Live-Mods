@@ -316,3 +316,87 @@ function remapLocals(data: Uint8Array, at: (pc: number) => number): Uint8Array {
   }
   return w.bytes();
 }
+
+/** Offsets of the StackMapTable's frames (branch targets and handler starts) in a Code attribute. */
+export function frameOffsets(c: CodeAttr): number[] {
+  const a = c.attrs.find((x) => x.name === "StackMapTable");
+  if (!a) return [];
+  const r = new ByteReader(a.data, "StackMapTable");
+  const out: number[] = [];
+  const skip = (count: number) => {
+    for (let k = 0; k < count; k++) {
+      const t = r.u1();
+      if (t === 7 || t === 8) r.u2();
+    }
+  };
+  let prev = -1;
+  for (let n = r.u2(), i = 0; i < n; i++) {
+    const type = r.u1();
+    let delta: number;
+    if (type < 64) delta = type;
+    else if (type < 128) {
+      delta = type - 64;
+      skip(1);
+    } else {
+      delta = r.u2();
+      if (type === 247) skip(1);
+      else if (type >= 252 && type <= 254) skip(type - 251);
+      else if (type === 255) {
+        skip(r.u2());
+        skip(r.u2());
+      }
+    }
+    prev = prev + delta + 1;
+    out.push(prev);
+  }
+  return out;
+}
+
+/** One LocalVariableTable entry: the variable in `slot` holds a `desc` value for pc in [start, start + length). */
+export interface LocalVar {
+  start: number;
+  length: number;
+  name: string;
+  desc: string;
+  slot: number;
+}
+
+/** The method's LocalVariableTable (empty when the class was compiled without it). */
+export function localVariables(c: CodeAttr, utf8: (i: number) => string): LocalVar[] {
+  const out: LocalVar[] = [];
+  for (const a of c.attrs) {
+    if (a.name !== "LocalVariableTable") continue;
+    const r = new ByteReader(a.data, "LocalVariableTable");
+    for (let n = r.u2(); n > 0; n--) {
+      const start = r.u2(), length = r.u2(), name = utf8(r.u2()), desc = utf8(r.u2()), slot = r.u2();
+      out.push({ start, length, name, desc, slot });
+    }
+  }
+  return out;
+}
+
+/** Loads local `slot` of type `desc` (iload/lload/fload/dload/aload, short or wide form). */
+export function loadLocal(desc: string, slot: number): Uint8Array {
+  const base = desc === "J" ? 0x16 : desc === "F" ? 0x17 : desc === "D" ? 0x18 : desc.length === 1 ? 0x15 : 0x19;
+  const short = desc === "J" ? 0x1e : desc === "F" ? 0x22 : desc === "D" ? 0x26 : desc.length === 1 ? 0x1a : 0x2a;
+  if (slot <= 3) return Uint8Array.of(short + slot);
+  if (slot <= 255) return Uint8Array.of(base, slot);
+  return Uint8Array.of(0xc4, base, slot >> 8, slot & 0xff);
+}
+
+/** A local-variable store or load at pc: its slot and kind ("I" for int-like, "J", "F", "D", "A"), or null. */
+export function localAccess(code: Uint8Array, pc: number): { store: boolean; slot: number; kind: string } | null {
+  let op = code[pc];
+  let wide = false;
+  if (op === 0xc4) {
+    wide = true;
+    op = code[pc + 1];
+  }
+  const kinds = "IJFDA";
+  const idx = (o: number) => (wide ? (code[o] << 8) | code[o + 1] : code[o]);
+  if (op >= 0x15 && op <= 0x19) return { store: false, slot: idx(pc + (wide ? 2 : 1)), kind: kinds[op - 0x15] };
+  if (op >= 0x1a && op <= 0x2d) return { store: false, slot: (op - 0x1a) % 4, kind: kinds[Math.floor((op - 0x1a) / 4)] };
+  if (op >= 0x36 && op <= 0x3a) return { store: true, slot: idx(pc + (wide ? 2 : 1)), kind: kinds[op - 0x36] };
+  if (op >= 0x3b && op <= 0x4e) return { store: true, slot: (op - 0x3b) % 4, kind: kinds[Math.floor((op - 0x3b) / 4)] };
+  return null;
+}

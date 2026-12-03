@@ -15,11 +15,11 @@ import { ownerKind } from "../../src/owners.ts";
 
 const [baseFile, refsFile, outFile] = process.argv.slice(2);
 const base = JSON.parse(readFileSync(baseFile, "utf8")) as HookTable;
-const allMods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; verdict?: string; findings?: string[]; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[]; peers?: string[] }[];
+const allMods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | null; verdict?: string; findings?: string[]; hooks: string[]; gameMethods: string[]; gameFields: string[]; shadows: string[]; peers?: string[]; extendable?: string[] }[];
 // Mods blocked for reasons no hook list fixes (JVM internals, injection points or mixin kinds not live
 // yet, access wideners making game classes extendable, mixin plugins, language adapters) add nothing
 // to the client but size: the browser build has a memory ceiling (run 47061922410). Left out.
-const HARD = /^(unsupported \w+|catalog (INJECT_POINT|MIXIN_KIND|UNSAFE|ACCESS_WIDENER_EXTENDABLE|LANGUAGE_ADAPTER|MIXIN_PLUGIN)):/;
+const HARD = /^(unsupported \w+|catalog (INJECT_POINT|MIXIN_KIND|LANGUAGE_ADAPTER)):/;
 const skipFile = new URL("./build-skip.txt", import.meta.url);
 const buildSkip = new Set(existsSync(skipFile) ? readFileSync(skipFile, "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : []);
 const mods = allMods.filter((m) => m.verdict !== "NOT_SUPPORTED" && !(m.findings ?? []).some((f) => HARD.test(f)) && !buildSkip.has(m.modId ?? ""));
@@ -29,8 +29,8 @@ const leftOutMods = allMods.filter((m) => !mods.includes(m)).map((m) => `${m.mod
 // read only). Integrated-server classes stay out: that code runs in a worker built separately.
 const isClientGame = (owner: string) => ownerKind(owner) === "game" || ownerKind(owner) === "library";
 let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
-const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
-const hooks: HookDecl[] = [...base.hooks];
+const hooks: HookDecl[] = base.hooks.map((h) => ({ ...h }));
+const have = new Map<string, HookDecl>(hooks.map((h) => [`${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""} ${h.fieldOp ?? ""}` : ""}`, h] as const));
 const classes: Record<string, string[]> = Object.fromEntries(Object.entries(base.classes).map(([k, v]) => [k, [...v]]));
 // (net/minecraft/data is not only datagen: Cloth Config uses its registries at run time, run 47091400870.)
 const add = (owner: string, member: string) => {
@@ -39,6 +39,7 @@ const add = (owner: string, member: string) => {
   if (!list.includes(member)) list.push(member);
 };
 const skipped: string[] = [];
+const extendable = new Set<string>(base.extendable ?? []);
 // Peers (game subclasses standing in for mod classes): client-side game types only; the build skips
 // what it can't subclass and says why.
 const peers = new Set<string>(base.peers ?? []);
@@ -53,7 +54,16 @@ for (const m of mods) {
     const match = /^(\S+) (\S+) @(\S+)(?: (.*))?$/.exec(h);
     if (!match) continue;
     const [, owner, method, pos, rest = ""] = match;
-    const at = pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" ? pos : pos === "INVOKE" || pos === "INVOKE_STRING" ? "INVOKE" : null;
+    const at =
+      pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" || pos === "FIELD" || pos === "NEW" || pos === "STORE" || pos === "LOAD"
+        ? pos
+        : pos === "INVOKE" || pos === "INVOKE_STRING" || pos === "INVOKE_ASSIGN"
+          ? "INVOKE"
+          : null;
+    // Flags and key=value parts after the target: "#ordinal", "op=180", "type=I index=3 name=x lord=0", "+locals".
+    const words = rest.split(" ").filter(Boolean);
+    const kv = (k: string) => words.find((w) => w.startsWith(`${k}=`))?.slice(k.length + 1);
+    const wantsLocals = words.includes("+locals");
     if (!isClientGame(owner)) {
       skipped.push(`${m.modId}: ${h} (not client-side Minecraft)`);
       continue;
@@ -65,11 +75,40 @@ for (const m of mods) {
     const name = method;
     // Call sites: "INVOKE Lowner;name(desc)ret [#ordinal]" / "INVOKE_STRING Lowner;name(desc)ret ldc=text".
     let target: string | undefined, ordinal: number | undefined, ldc: string | undefined;
+    let fieldOp: "get" | "put" | undefined;
+    let local: HookDecl["local"], localOrdinal: number | undefined;
+    if (at === "FIELD" || at === "NEW") {
+      const t = words.find((w) => !w.startsWith("#") && !w.includes("=") && !w.startsWith("+"));
+      const ord = words.find((w) => w.startsWith("#"));
+      if (!t) {
+        skipped.push(`${m.modId}: ${h} (${at} without a target)`);
+        continue;
+      }
+      target = at === "NEW" && !t.startsWith("L") ? `L${t.replace(/\./g, "/")};` : t;
+      ordinal = ord ? Number(ord.slice(1)) : 0;
+      const op = kv("op");
+      if (op) fieldOp = op === "180" || op === "178" ? "get" : "put";
+      if (at === "FIELD" && !/^L[^;]+;[^:]+:/.test(target)) {
+        skipped.push(`${m.modId}: ${h} (field target without owner and type)`);
+        continue;
+      }
+    }
+    if (at === "STORE" || at === "LOAD") {
+      const type = kv("type");
+      if (!type) {
+        skipped.push(`${m.modId}: ${h} (no variable type)`);
+        continue;
+      }
+      const ord = words.find((w) => w.startsWith("#"));
+      ordinal = ord ? Number(ord.slice(1)) : 0;
+      local = { slot: kv("index") !== undefined ? Number(kv("index")) : -1, desc: type, ...(kv("name") ? { name: kv("name") } : {}) };
+      if (kv("lord") !== undefined) localOrdinal = Number(kv("lord"));
+    }
     if (at === "INVOKE") {
       const li = rest.indexOf(" ldc=");
-      const head = li >= 0 ? rest.slice(0, li) : rest;
-      if (li >= 0) ldc = rest.slice(li + 5);
-      else if (rest.startsWith("ldc=")) ldc = rest.slice(4);
+      const head = (li >= 0 ? rest.slice(0, li) : rest).replace(/ \+locals\b/, "");
+      if (li >= 0) ldc = rest.slice(li + 5).replace(/ \+locals$/, "");
+      else if (rest.startsWith("ldc=")) ldc = rest.slice(4).replace(/ \+locals$/, "");
       const [t, ord] = head.split(" ");
       if (!t || !t.startsWith("L") || !t.includes(";") || !t.includes("(")) {
         skipped.push(`${m.modId}: ${h} (call target without owner and descriptor)`);
@@ -83,16 +122,28 @@ for (const m of mods) {
       }
     }
     // Overloads are separate hook points when the mod names the descriptor.
-    const argType = at === "ARG" ? rest.trim() : undefined;
-    const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""}` : ""}${argType ? ` ${argType}` : ""}`;
-    if (have.has(key)) continue;
-    have.add(key);
+    const argType = at === "ARG" ? rest.replace(/ ?\+locals/, "").trim() : undefined;
+    const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""} ${fieldOp ?? ""}` : ""}${argType ? ` ${argType}` : ""}${local ? ` ${JSON.stringify(local)} ${localOrdinal ?? ""} ${ordinal}` : ""}`;
+    const prior = have.get(key);
+    if (prior) {
+      // Same site: one hook; it passes locals if any mod needs them.
+      if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) prior.locals = true;
+      continue;
+    }
     const d: HookDecl = { id: next++, owner, method: name, at: at as HookDecl["at"] };
+    have.set(key, d);
     if (target) {
       d.target = target;
       d.ordinal = ordinal;
       if (ldc !== undefined) d.ldc = ldc;
+      if (fieldOp) d.fieldOp = fieldOp;
       d.cancellable = true;
+    }
+    if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) d.locals = true;
+    if (local) {
+      d.local = local;
+      d.ordinal = ordinal;
+      if (localOrdinal !== undefined) d.localOrdinal = localOrdinal;
     }
     if (argType) d.argType = argType;
     if (at === "HEAD" || at === "RETURN") d.cancellable = true;
@@ -103,6 +154,10 @@ for (const m of mods) {
   for (const ref of [...m.gameMethods, ...m.gameFields]) {
     const dot = ref.indexOf(".");
     add(ref.slice(0, dot), ref.slice(dot + 1));
+  }
+  for (const e of m.extendable ?? []) {
+    const owner = e.split(" ")[1];
+    if (isClientGame(owner)) extendable.add(e);
   }
   for (const k of m.peers ?? []) {
     if (peerOk(k)) peers.add(k);
@@ -115,7 +170,7 @@ for (const m of mods) {
   }
 }
 
-const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}) };
+const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}), ...(extendable.size ? { extendable: [...extendable].sort() } : {}) };
 writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
 console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes, ${peers.size} peers`);
 for (const m of leftOutMods) console.log(`  mod left out of the build: ${m}`);

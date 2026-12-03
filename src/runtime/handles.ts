@@ -11,7 +11,7 @@ import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
 import { HostError, HostRef, JLambda, JObject, parseMethodDesc } from "./values.ts";
 import { JFile, JPath } from "./vfs.ts";
-import { parseTarget } from "./hooktable.ts";
+import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
 export interface BridgeSpec {
@@ -118,8 +118,9 @@ export interface HookGlue {
   /** RETURN with value (@ModifyReturnValue): returns the (possibly new) value. */
   fireValue(id: number, self: number, value: unknown, ...args: unknown[]): unknown;
   /** INVOKE call site: returns the call's value. Afterwards takeCancel() says whether to return from the enclosing method. */
-  fireCall(id: number, self: number, receiver: number, args: unknown[], enclosing: unknown[]): unknown;
-  fireConst(id: number, self: number, value: unknown, enclosing: unknown[]): unknown;
+  fireCall(id: number, self: number, receiver: number, args: unknown[], enclosing: unknown[], locals?: unknown[]): unknown;
+  /** CONSTANT / STORE / LOAD: value in, value out (locals: the site's local variables, if the build passes them). */
+  fireConst(id: number, self: number, value: unknown, enclosing: unknown[], locals?: unknown[]): unknown;
   fireArg(id: number, self: number, value: unknown, enclosing: unknown[]): unknown;
   /** METHOD (@WrapMethod/@Overwrite): returns the method's result. */
   fireMethod(id: number, self: number, args: unknown[]): unknown;
@@ -138,8 +139,11 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
   const shapes = new Map(
     table.hooks.map((h) => {
       const sig = parseMethodDesc(h.method.slice(h.method.indexOf("(")));
-      const t = h.target ? parseTarget(h.target) : null;
-      return [h.id, { owner: h.owner, params: sig.params, ret: sig.ret, t, tsig: t ? parseMethodDesc(t.desc) : null }] as const;
+      const t = h.target && isCallSite(h.at) ? callShape(h) : null;
+      const c = h.constant;
+      const valueDesc = h.at === "STORE" || h.at === "LOAD" ? (h.local?.desc ?? "I") : c?.string !== undefined ? STRING : "I";
+      const locals = Array.isArray(h.locals) ? h.locals.map((l) => l.desc) : [];
+      return [h.id, { owner: h.owner, params: sig.params, ret: sig.ret, t, tsig: t ? parseMethodDesc(t.desc) : null, valueDesc, locals }] as const;
     }),
   );
   const wrapAll = (descs: string[], raw: unknown[]) => descs.slice(0, raw.length).map((p, i) => wrap(refs, p, raw[i]));
@@ -163,7 +167,7 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
       const r = runtime.fire(id, refs.ref(s.owner, self), wrapAll(s.params, raw), wrap(refs, s.ret, value));
       return out(s.ret, r.value);
     },
-    fireCall(id, self, receiver, rawArgs, rawEnclosing) {
+    fireCall(id, self, receiver, rawArgs, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
       const t = s.t!, tsig = s.tsig!;
       const original = orig(id);
@@ -173,15 +177,17 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
         receiver ? refs.ref(t.owner, receiver) : null,
         wrapAll(tsig.params, rawArgs),
         wrapAll(s.params, rawEnclosing),
-        (recv, xs) => wrap(refs, tsig.ret, original(Number(unwrapValue(refs, recv, `L${t.owner};`)), xs.map((x, i) => unwrapValue(refs, x, tsig.params[i])))),
+        (recv, xs) => wrap(refs, tsig.ret, original(t.static ? 0 : Number(unwrapValue(refs, recv, `L${t.owner};`)), xs.map((x, i) => unwrapValue(refs, x, tsig.params[i])))),
+        wrapAll(s.locals, rawLocals),
       );
       cancelled = r.cancel;
       cancelVal = r.cancelValue;
       return r.cancel ? undefined : out(tsig.ret, r.value);
     },
-    fireConst(id, self, value, rawEnclosing) {
+    fireConst(id, self, value, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
-      return runtime.fireConst(id, refs.ref(s.owner, self), value, wrapAll(s.params, rawEnclosing));
+      const d = s.valueDesc;
+      return out(d, runtime.fireConst(id, refs.ref(s.owner, self), d.startsWith("L") && d !== STRING ? wrap(refs, d, value) : value, wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals)));
     },
     fireArg(id, self, value, rawEnclosing) {
       const s = shapes.get(id)!;

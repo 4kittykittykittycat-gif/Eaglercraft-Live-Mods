@@ -16,3 +16,5 @@ mru                     # needs another mod's API (ohmega) and its own mixin-add
 notenoughcrashes        # Fabric Loader internals; KeyboardHandler.pollDebugCrash not in 26.2
 pickupnotifier          # GuiRenderer/GuiItemRenderState targets not in 26.2
 visuality               # Slime/AmethystClusterBlock targets not in 26.2
+puzzleslib              # too big for the browser build's memory ceiling: 1369 methods, 493 fields, 145 hooks, 101 peers
+creativecore            # too big for the browser build's memory ceiling: 698 methods, 138 fields, 40 peers

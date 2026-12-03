@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "hooktable",
-  "baseBuildId": "eaglercraft-26.2-u1+livemods-5",
+  "baseBuildId": "eaglercraft-26.2-u1+livemods-6",
   "minecraftVersion": "26.2",
   "hooks": [
     {
