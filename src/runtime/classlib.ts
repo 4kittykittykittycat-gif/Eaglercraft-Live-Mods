@@ -747,6 +747,9 @@ function asList(v: unknown, vm: VM): unknown[] {
   throw new HostError("UNSUPPORTED", `iteration over ${String(v)}`);
 }
 
+/** Whether a static method key ("owner.name(desc)") is provided by the class library. */
+export const hasStatic = (key: string): boolean => key in STATIC || jutil.utilHasStatic(key);
+
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   checkBlocked(owner, name);
   if (!STATIC[`${owner}.${name}${desc}`]) {

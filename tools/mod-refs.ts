@@ -14,7 +14,7 @@ import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
 import { CAPS_LIVE, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 import { ownerKind } from "../src/owners.ts";
-import { checkBlocked } from "../src/runtime/classlib.ts";
+import { checkBlocked, hasStatic } from "../src/runtime/classlib.ts";
 import { baseIndexOf, type HookTable } from "../src/runtime/hooktable.ts";
 
 const args = process.argv.slice(2);
@@ -56,12 +56,13 @@ interface ModRefs {
  * runtime's class library sources (virtual methods are dispatched by receiver kind, so the owner
  * isn't part of the key), or its "owner.name(desc)" does (statics).
  */
-const LIB_SRC = ["../src/runtime/classlib.ts", "../src/runtime/vfs.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+const LIB_SRC = ["../src/runtime/classlib.ts", "../src/runtime/vfs.ts", "../src/runtime/jutil.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 function jdkCovered(key: string): boolean {
   const dot = key.indexOf(".");
   const owner = key.slice(0, dot);
   const member = key.slice(dot + 1);
   const name0 = member.slice(0, member.indexOf("("));
+  if (hasStatic(key)) return true;
   // Blocked members are the scanner's business (SECURITY rules), not a coverage gap.
   try {
     checkBlocked(owner, name0);

@@ -573,6 +573,9 @@ def(S("java/util/regex/Pattern", "matches", "(Ljava/lang/String;Ljava/lang/CharS
 def(S("java/util/regex/Pattern", "quote", "(Ljava/lang/String;)Ljava/lang/String;"), ([s], vm) => `\\Q${vm.str(s)}\\E`);
 def(S("java/util/regex/Matcher", "quoteReplacement", "(Ljava/lang/String;)Ljava/lang/String;"), ([s], vm) => vm.str(s).replace(/[\\$]/g, (c) => `\\${c}`));
 
+/** Whether a static method key ("owner.name(desc)") is provided here (tools/mod-refs.ts coverage). */
+export const utilHasStatic = (key: string): boolean => key in STATIC;
+
 export function utilInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const f = STATIC[`${owner}.${name}${desc}`];
   return f ? f(args, vm) : NOT_UTIL;
