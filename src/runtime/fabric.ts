@@ -249,6 +249,8 @@ const SILENT_EVENT_OWNERS = [
   "net/fabricmc/fabric/api/client/rendering/v1/LivingEntityFeatureRendererRegistrationCallback",
   "net/fabricmc/fabric/api/client/rendering/v1/world/",
   "net/fabricmc/fabric/api/client/rendering/v1/WorldRenderEvents",
+  "net/fabricmc/fabric/api/client/rendering/v1/level/",
+  "net/fabricmc/fabric/api/networking/v1/context/",
 ];
 /** Client command builders and their source (see JClientCommandSource). */
 const COMMAND_OWNERS = [CLIENT_COMMANDS, COMMAND_SOURCE];
@@ -293,6 +295,8 @@ const NO_EFFECT_OWNERS = [
   "net/fabricmc/fabric/api/resource/conditions/v1/",
   "net/fabricmc/fabric/api/gamerule/v1/",
   "net/fabricmc/fabric/api/item/v1/",
+  // Mods reaching into Fabric's own networking registry (impl): accepted like the API.
+  "net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl",
 ];
 /** Registration calls that are accepted and do nothing here (the thing they register can't run live). */
 const ACCEPTED_STATIC_OWNERS = [
@@ -356,7 +360,7 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   // Resource reload listeners: accepted; they run on no reload here (limit).
   if (owner === "net/fabricmc/fabric/api/resource/ResourceManagerHelper") return name === "get" || name === "registerReloadListener";
   // Key mappings: KeyMapping's constructor already makes the key work; it isn't added to the Controls screen.
-  if (owner === "net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper" || owner === "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper") return name === "registerKeyMapping" || name === "registerKeyBinding";
+  if (owner === "net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper" || owner === "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper") return ["registerKeyMapping", "registerKeyBinding", "getBoundKeyOf"].includes(name);
   return false;
 }
 
@@ -448,6 +452,8 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     case "net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper":
     case "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper":
       if (name === "registerKeyMapping" || name === "registerKeyBinding") return args[0];
+      // The key a mapping is bound to now (Fabric reads KeyMapping's own field; the build bridges it).
+      if (name === "getBoundKeyOf" && vm.getGameField) return vm.getGameField("net/minecraft/client/KeyMapping", "key", "Lcom/mojang/blaze3d/platform/InputConstants$Key;", args[0]);
       break;
     case CLIENT_COMMANDS:
       // literal(name) / argument(name, type): brigadier's own builders, made by the game.

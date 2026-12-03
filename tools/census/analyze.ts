@@ -214,9 +214,9 @@ for (const r of rows) {
 const sumDl = (c: { downloads: number }[]) => c.reduce((s, x) => s + x.downloads, 0);
 const levels = [
   { level: "v0.2: @Inject HEAD/RETURN/TAIL, @ModifyReturnValue, accessors, invokers, duck interfaces, records", candidates: stage1Candidates, cover: stage1Cover },
-  { level: "v0.3 (now): + call sites (@WrapOperation, @Redirect, @ModifyArg(s), @ModifyExpressionValue, @WrapWithCondition, @Inject at INVOKE), @ModifyConstant, @ModifyVariable at HEAD, @WrapMethod, @Overwrite", candidates: liveCandidates, cover: liveCover },
-  { level: "+ mixin config plugins", candidates: pluginCandidates, cover: pluginCover },
-  { level: "+ every remaining @At (FIELD, NEW, STORE/LOAD locals, ...)", candidates: allCandidates, cover: allCover },
+  { level: "v0.4 beta (now): + call sites, @ModifyConstant, @WrapMethod, @Overwrite, mixin config plugins, @At FIELD/NEW/INVOKE_ASSIGN, @ModifyVariable STORE/LOAD, @Local and locals capture, Kotlin, client commands, extendable wideners", candidates: liveCandidates, cover: liveCover },
+  { level: "+ (check) mixin config plugins", candidates: pluginCandidates, cover: pluginCover },
+  { level: "+ every remaining mixin feature (@Slice, @Share, JUMP, ...)", candidates: allCandidates, cover: allCover },
 ].map((l) => ({ level: l.level, mods: l.candidates.length, downloadsPct: pct(sumDl(l.candidates), totalDownloads), hooksForAll: l.cover.opened.length }));
 
 const at = (c: ReturnType<typeof cover>, hooks: number) => {
@@ -296,7 +296,7 @@ md.push(`# Census: top client-side Fabric mods for Minecraft ${manifest.version}
 md.push(`Scanned **${rows.length}** jars (${manifest.searched} search hits; skipped: ${JSON.stringify(summary.skipped)}). ${summary.withMixins} use mixins; ${summary.needsFabricApi} require Fabric API.`, "");
 md.push("Assumptions: Fabric API and every mod in this census count as available; no base build yet, so hook availability is what the set cover estimates.", "");
 const verdictsLive = countBy(rows, (r) => r.live.verdict);
-md.push("## Verdicts (no hook table: assumes every needed hook exists)", "", "| Verdict | v0.2 | v0.3 (now) | All mixin kinds |", "|---|---|---|---|");
+md.push("## Verdicts (no hook table: assumes every needed hook exists)", "", "| Verdict | v0.2 | v0.4 beta (now) | All mixin kinds |", "|---|---|---|---|");
 for (const v of ["WORKS", "WORKS_WITH_LIMITS", "NEEDS_CATALOG_BUILD", "NOT_SUPPORTED"]) md.push(`| ${v} | ${verdicts1[v] ?? 0} | ${verdictsLive[v] ?? 0} | ${verdictsAll[v] ?? 0} |`);
 md.push("", "## Roadmap: mods that become live-capable at each engine level", "", "(Assuming enough hooks are compiled in; the next table shows how many.)", "", "| Engine level | Mods | % downloads | Hooks for all of them |", "|---|---|---|---|");
 for (const l of levels) md.push(`| ${l.level} | ${l.mods} | ${l.downloadsPct}% | ${l.hooksForAll} |`);
@@ -304,12 +304,12 @@ md.push("", "## What still blocks mods at the last level", "", "| Rule | Mods bl
 for (const [k, v] of Object.entries(summary.remainingBlockers)) md.push(`| ${k} | ${v.mods} | ${v.sole} | ${v.downloadsPct}% |`);
 md.push("", "## Fabric API / Loader parts the live runtime lacks (by class; first finding per mod)", "", "| Class | Mods | Mods where Fabric API is the only blocker | % downloads |", "|---|---|---|---|");
 for (const [k, v] of [...fabricMissing.entries()].sort((a, b) => b[1].mods.size - a[1].mods.size).slice(0, 40)) md.push(`| \`${k}\` | ${v.mods.size} | ${v.sole} | ${pct(v.downloads, totalDownloads)}% |`);
-md.push("", "## Set cover: hooks needed vs. mods unblocked", "", "| Hooks opened | v0.3 mods | % downloads | All-kinds mods | % downloads |", "|---|---|---|---|---|");
+md.push("", "## Set cover: hooks needed vs. mods unblocked", "", "| Hooks opened | v0.4 mods | % downloads | All-kinds mods | % downloads |", "|---|---|---|---|---|");
 for (const h of milestones) {
   const a = at(liveCover, h), b = at(allCover, h);
   md.push(`| ${h} | ${a.mods} | ${a.downloadsPct}% | ${b.mods} | ${b.downloadsPct}% |`);
 }
-md.push("", `v0.3 candidates: ${liveCandidates.length} (need ${liveCover.opened.length} hooks for all). All-kinds candidates: ${allCandidates.length} (need ${allCover.opened.length} hooks for all).`);
+md.push("", `v0.4 candidates: ${liveCandidates.length} (need ${liveCover.opened.length} hooks for all). All-kinds candidates: ${allCandidates.length} (need ${allCover.opened.length} hooks for all).`);
 md.push("", "## Rules hit (stage-1 engine)", "", "| Rule | Severity | Mods | % downloads |", "|---|---|---|---|");
 for (const [k, v] of Object.entries(summary.rules)) md.push(`| ${k} | ${v.severity} | ${v.mods} | ${v.downloadsPct}% |`);
 md.push("", "## Mixin kinds", "", "| Kind | Mods | Injectors |", "|---|---|---|");

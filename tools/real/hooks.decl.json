@@ -96,6 +96,9 @@
     "net/minecraft/world/entity/Entity": [
       "position()Lnet/minecraft/world/phys/Vec3;",
       "getRotationVector()Lnet/minecraft/world/phys/Vec2;"
+    ],
+    "net/minecraft/client/KeyMapping": [
+      "key:Lcom/mojang/blaze3d/platform/InputConstants$Key;"
     ]
   },
   "javaHooks": [
