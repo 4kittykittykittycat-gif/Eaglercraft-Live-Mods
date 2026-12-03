@@ -477,6 +477,21 @@ export class Interp implements lib.VM {
     return this.topLevel(() => this.callLambda(fn, args));
   }
 
+  /** Runs code of this mod for another mod's call: its own budgets if not already running; exceptions pass as they are. */
+  nested<T>(fn: () => T): T {
+    if (this.active) return fn();
+    this.active = true;
+    this.budget = this.limits.maxInstructions;
+    this.depth = 0;
+    this.allocated = 0;
+    try {
+      return fn();
+    } finally {
+      this.instructions += this.limits.maxInstructions - this.budget;
+      this.active = false;
+    }
+  }
+
   private topLevel<T>(fn: () => T): T {
     if (this.active) return fn(); // re-entrant (game called back into mod code): share the budget
     this.active = true;
@@ -1042,6 +1057,11 @@ export class Interp implements lib.VM {
       this.throwJava("java/lang/NullPointerException", null);
     }
     const l = fn as JLambda;
+    // A lambda runs in the mod that made it (its classes), whoever calls it.
+    if (l.vm instanceof Interp && l.vm !== this) {
+      const other = l.vm;
+      return other.nested(() => other.callLambda(fn, args));
+    }
     const impl = l.impl;
     const samSig = parseMethodDesc(l.samDesc);
     const implSig = parseMethodDesc(impl.desc);
