@@ -274,3 +274,13 @@ test("hookgen: a private or protected nested class it bridges becomes callable (
   for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
   run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
 });
+
+test("hookgen never bridges the safety deny-list (links/files without a prompt, clipboard, login tokens)", async () => {
+  const { BRIDGE_DENY } = await import("../src/hookgen/hookgen.ts");
+  const denied = (k: string) => BRIDGE_DENY.some((re) => re.test(k));
+  assert.ok(denied("net/minecraft/Util$OS.openUri(Ljava/net/URI;)V"));
+  assert.ok(denied("net/minecraft/client/KeyboardHandler.getClipboard()Ljava/lang/String;"));
+  assert.ok(denied("net/minecraft/client/User.getAccessToken()Ljava/lang/String;"));
+  assert.ok(!denied("net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;"));
+  assert.ok(!denied("net/minecraft/network/chat/ClickEvent$OpenUrl.<init>(Ljava/net/URI;)V"), "chat links ask the player first");
+});

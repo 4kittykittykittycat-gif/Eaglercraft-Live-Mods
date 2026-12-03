@@ -226,6 +226,7 @@ public class Conformance {
     return f.get() + "," + n.get() + "," + ex.isShutdown() + "," + cf + "," + m.get("k") + "," + ref.compareAndSet("x", "y") + ref.get() + "," + l.addAndGet(10) + "," + n.getAndIncrement() + n.get()
         + "," + java.util.concurrent.CompletableFuture.supplyAsync(() -> { if (true) throw new IllegalStateException("bad"); return 1; }).exceptionally(e -> -1).join();
   }
+  static String t58() { return Void.TYPE.getName() + "," + Integer.TYPE.getName() + "," + Integer.TYPE.isPrimitive() + "," + (Void.TYPE == void.class) + "," + Boolean.TYPE; }
   static String t56() {
     java.math.BigInteger a = new java.math.BigInteger("123456789012345678901234567890"), b = java.math.BigInteger.valueOf(-97);
     StringBuilder sb = new StringBuilder("x").appendCodePoint(0x1F600).appendCodePoint(65);

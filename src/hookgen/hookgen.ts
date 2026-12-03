@@ -26,6 +26,18 @@ const ACC_SYNCHRONIZED = 0x0020, ACC_NATIVE = 0x0100, ACC_INTERFACE = 0x0200, AC
 const ACC_BRIDGE_SYNTH = 0x0040 | 0x1000; // compiler bridge methods / synthetic members
 const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLIC;
 
+/**
+ * Never bridged, whatever a hook list asks for (safety): things outside the game a mod shouldn't
+ * reach without the player — opening links or files with no prompt, the clipboard, login tokens.
+ * Chat links stay possible: the game asks the player before opening them.
+ */
+export const BRIDGE_DENY: readonly RegExp[] = [
+  /^net\/minecraft\/Util\$OS\.open/,
+  /\.(getClipboard|setClipboard)\(/,
+  /\.(getAccessToken|getSessionId|getXuid|getClientId)\(/,
+  /^net\/minecraft\/client\/User\./,
+];
+
 export interface GenOptions {
   backend: "teavm" | "jvm";
   /** Hand-written class (internal name) whose public static methods are re-exported from Exports. */
@@ -287,6 +299,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     for (const key of keys) {
       if (excluded.has(`${owner}.${key}`)) {
         report.push(`bridge ${owner}.${key}: excluded`);
+        continue;
+      }
+      if (BRIDGE_DENY.some((re) => re.test(`${owner}.${key}`))) {
+        report.push(`bridge ${owner}.${key}: denied (safety: never exposed to mods)`);
         continue;
       }
       const isMethod = key.includes("(");

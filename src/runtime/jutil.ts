@@ -797,7 +797,11 @@ export function utilInvokeStatic(owner: string, name: string, desc: string, args
   return f ? f(args, vm) : NOT_UTIL;
 }
 
+const PRIM_REFS: Record<string, JClassRef> = {};
+const PRIM_TYPE: Record<string, string> = { "java/lang/Void": "void", "java/lang/Integer": "int", "java/lang/Long": "long", "java/lang/Boolean": "boolean", "java/lang/Byte": "byte", "java/lang/Short": "short", "java/lang/Character": "char", "java/lang/Float": "float", "java/lang/Double": "double" };
+
 export function utilGetStatic(owner: string, name: string): unknown {
+  if (name === "TYPE" && owner in PRIM_TYPE) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
   if (owner === "java/nio/charset/StandardCharsets") return new JCharset(name.replace(/_/g, "-"));
   if (owner === "java/util/Locale") {
     const tags: Record<string, string> = { ROOT: "", ENGLISH: "en", US: "en_US", UK: "en_GB" };

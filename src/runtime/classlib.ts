@@ -405,7 +405,7 @@ export function builtinToString(v: unknown, vm: VM): string {
   if (v instanceof JList) return `[${v.items.map((x) => vm.str(x)).join(", ")}]`;
   if (v instanceof JMap) return `{${mapEntries(v, vm).map(([k, x]) => `${vm.str(k)}=${vm.str(x)}`).join(", ")}}`;
   if (v instanceof JEntry) return `${vm.str(v.k)}=${vm.str(v.v)}`;
-  if (v instanceof JClassRef) return `class ${dotted(v.name)}`;
+  if (v instanceof JClassRef) return PRIMS.has(v.name) ? v.name : `class ${dotted(v.name)}`;
   if (v instanceof JArray) return `${v.type}@${(vm.identityHash(v) >>> 0).toString(16)}`;
   if (v instanceof HostRef) return `${dotted(v.cls)}@${String(v.key)}`;
   if (v instanceof JLambda) return `${dotted(v.iface)}$$Lambda@${(vm.identityHash(v) >>> 0).toString(16)}`;
@@ -1628,7 +1628,7 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
     case "equals(Ljava/lang/Object;)Z":
       return a[0] instanceof JClassRef && a[0].name === c.name ? 1 : 0;
     case "toString()Ljava/lang/String;":
-      return `${info()?.isInterface || isJdkInterface(c.name) ? "interface" : "class"} ${dotted(c.name)}`;
+      return PRIMS.has(c.name) ? c.name : `${info()?.isInterface || isJdkInterface(c.name) ? "interface" : "class"} ${dotted(c.name)}`;
   }
   return NO;
 }
