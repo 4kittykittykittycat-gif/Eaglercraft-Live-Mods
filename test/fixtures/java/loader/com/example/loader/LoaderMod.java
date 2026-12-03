@@ -40,6 +40,11 @@ public class LoaderMod implements ClientModInitializer {
       }
       Files.writeString(cfg, "{\"starts\": " + starts + "}");
       System.out.println("[loader] config " + cfg + " starts=" + starts);
+      org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LoaderMod.class);
+      log.info("config has {} start(s) in {}", starts, cfg.getFileName());
+      log.debug("hidden");
+      log.warn("careful", new IllegalStateException("boom"));
+      org.apache.logging.log4j.LogManager.getLogger().warn("warned {} {}", 1, "x");
     } catch (IOException e) {
       System.out.println("[loader] config failed: " + e.getMessage());
     }

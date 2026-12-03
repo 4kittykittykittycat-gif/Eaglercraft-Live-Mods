@@ -444,7 +444,8 @@ interface ApiRule {
 }
 
 // Fabric API / Loader references are judged by the FABRIC_API_MEMBER rule (runtime/fabric.ts), not the bridge.
-const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "["];
+// Loggers (slf4j, log4j, Mojang LogUtils) are provided by the class library (runtime/jutil.ts).
+const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "[", "org/slf4j/", "org/apache/logging/log4j/", "com/mojang/logging/LogUtils"];
 
 /** Every game/library member a class references must exist in the base build's bridge (C2). */
 function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>): void {

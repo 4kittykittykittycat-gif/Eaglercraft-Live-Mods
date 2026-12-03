@@ -9,7 +9,7 @@
  *
  * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
  */
-import { HostError, JArray, JBox, JLambda, JObject, JOptional } from "./values.ts";
+import { HostError, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
 import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, type VM } from "./classlib.ts";
 
 export const NOT_UTIL = Symbol("not util");
@@ -84,8 +84,15 @@ export class JCharset {
 export class JLocale {
   constructor(readonly tag: string) {}
 }
+/** slf4j / log4j / Mojang LogUtils logger: lines go to the mod's log (strikes don't apply). */
+export class JLogger {
+  constructor(
+    readonly name: string,
+    readonly api: "slf4j" | "log4j",
+  ) {}
+}
 
-const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale];
+const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -101,6 +108,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JUuid) return cls === "java/util/UUID" || cls === "java/lang/Comparable";
   if (v instanceof JCharset) return cls === "java/nio/charset/Charset";
   if (v instanceof JLocale) return cls === "java/util/Locale";
+  if (v instanceof JLogger) return cls === (v.api === "slf4j" ? "org/slf4j/Logger" : "org/apache/logging/log4j/Logger");
   return undefined;
 }
 
@@ -513,6 +521,13 @@ def(S("java/lang/String", "format", "(Ljava/lang/String;[Ljava/lang/Object;)Ljav
 def(S("java/lang/String", "format", "(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;"), ([_l, f, arr], vm) => javaFormat(vm.str(f), arr === null ? [] : items(arr, vm), vm));
 def(S("java/lang/String", "valueOf", "([CII)Ljava/lang/String;"), ([arr, o, n]) => String.fromCharCode(...((arr as JArray).data as Uint16Array).subarray(o as number, (o as number) + (n as number))));
 def(S("java/lang/String", "copyValueOf", "([C)Ljava/lang/String;"), ([arr]) => String.fromCharCode(...((arr as JArray).data as Uint16Array)));
+// Loggers (slf4j, log4j, Mojang LogUtils): every mod has one.
+const loggerName = (a: unknown[], vm: VM) => (a.length === 0 ? "mod" : a[0] instanceof JClassRef ? a[0].name.replace(/\//g, ".") : vm.str(a[0]));
+for (const d of ["(Ljava/lang/String;)Lorg/slf4j/Logger;", "(Ljava/lang/Class;)Lorg/slf4j/Logger;"]) def(S("org/slf4j/LoggerFactory", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "slf4j"));
+def(S("com/mojang/logging/LogUtils", "getLogger", "()Lorg/slf4j/Logger;"), () => new JLogger("mod", "slf4j"));
+for (const d of ["()Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/Class;)Lorg/apache/logging/log4j/Logger;", "(Ljava/lang/Object;)Lorg/apache/logging/log4j/Logger;"])
+  def(S("org/apache/logging/log4j/LogManager", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "log4j"));
+def(S("org/apache/logging/log4j/LogManager", "getFormatterLogger", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;"), ([n], vm) => new JLogger(vm.str(n), "log4j"));
 // System properties: fixed, harmless values (nothing about the device or the player).
 const PROPS: Record<string, string> = {
   "line.separator": "\n",
@@ -658,9 +673,38 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JUuid) return uuidMethod(self, key, args);
   if (self instanceof JCharset) return key === "name()Ljava/lang/String;" || key === "displayName()Ljava/lang/String;" || key === "toString()Ljava/lang/String;" ? self.name : NOT_UTIL;
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
+  if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
   if (self instanceof JCollector) return NOT_UTIL;
   return NOT_UTIL;
 }
+
+const LEVELS = ["trace", "debug", "info", "warn", "error", "fatal"];
+function loggerMethod(l: JLogger, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (/^is(Trace|Debug|Info|Warn|Error|Fatal)Enabled$/.test(name)) return name === "isTraceEnabled" || name === "isDebugEnabled" ? 0 : 1;
+  if (name === "getName") return l.name;
+  let level = name;
+  let args = a;
+  if (name === "log" && a.length && !(typeof a[0] === "string")) {
+    level = vm.str(a[0]).toLowerCase(); // log(Level, ...)
+    args = a.slice(1);
+  }
+  if (!LEVELS.includes(level)) return NOT_UTIL;
+  if (level === "trace" || level === "debug") return undefined;
+  // (Marker, ...) overloads: drop the marker.
+  if (desc.startsWith("(Lorg/slf4j/Marker;") || desc.startsWith("(Lorg/apache/logging/log4j/Marker;")) args = args.slice(1);
+  if (!args.length) return undefined;
+  let rest = args.slice(1).flatMap((x) => (x instanceof JArray && !(x.type === "[B" || x.type === "[C") ? Array.from(x.data as ArrayLike<unknown>) : [x]));
+  let thrown: unknown = null;
+  if (rest.length && isThrowable(rest[rest.length - 1], vm)) thrown = rest.pop();
+  let msg = typeof args[0] === "string" ? args[0] : vm.str(args[0]);
+  let i = 0;
+  msg = msg.replace(/\{\}/g, () => (i < rest.length ? vm.str(rest[i++]) : "{}"));
+  if (thrown !== null) msg += ` (${vm.str(thrown)})`;
+  vm.log(`${level.toUpperCase()} ${msg}`);
+  rest = [];
+  return undefined;
+}
+const isThrowable = (v: unknown, vm: VM) => v instanceof JObject && (vm as { isInstance?(v: unknown, c: string): boolean }).isInstance?.(v, "java/lang/Throwable") === true;
 
 /** More methods for lists (deques, sub-lists, list iterators, streams, arrays). */
 export function utilListMethod(l: JList, name: string, desc: string, a: unknown[], vm: VM): unknown {
