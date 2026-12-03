@@ -59,12 +59,13 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   run("javac", ["--release", "21", "-d", join(dir, "vanilla"), ...files(join(dir, "game-src"), ".java")]);
   const classes = new Map<string, Uint8Array>();
   for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
-  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base", "game/Flag", "java/lang/Object&game/OnFlag"] };
+  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [{ id: 0, owner: "game/Flag", method: "<init>()V", at: "TAIL" }], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base", "game/Flag", "java/lang/Object&game/OnFlag"] };
   const r = generateHooks(classes, decl, { backend: "jvm" });
   const peers = r.bridge.peers!;
   const w = peers["game/Widget"];
   assert.ok(w, r.report.join("\n"));
   assert.deepEqual(r.table.peers?.includes("game/Widget"), true);
+  assert.ok(r.report.some((l) => l.includes("game/Flag.<init>()V: 0:TAIL (constructor)")), r.report.join("\n"));
   // Package-private constructor and abstract method became reachable; final/long methods aren't routed.
   assert.deepEqual(Object.keys(w.ctors).sort(), ["(I)V", "(Ljava/lang/String;)V"]);
   const k = (name: string) => w.methods.findIndex((m) => m.name === name);
@@ -91,7 +92,8 @@ test("peers: generated subclasses route overridden methods to the page, everythi
 import game.*;
 public class PeerHarness implements JvmDispatch {
   static StringBuilder log = new StringBuilder();
-  public int fireVoid(int id, int self, Object[] args) { return 0; }
+  static int ctorFired;
+  public int fireVoid(int id, int self, Object[] args) { if (id == 0 && H.get(self) instanceof Flag) ctorFired++; return 0; }
   public Object fireValue(int id, int self, Object v, Object[] args) { return v; }
   public Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing) { return null; }
   public Object fireConst(int id, int self, Object v, Object[] enclosing) { return v; }
@@ -127,6 +129,10 @@ public class PeerHarness implements JvmDispatch {
     int rh = Exports.${run1.ctors["()V"]}(3);
     Game.run((Runnable) H.get(rh));
     check(log.toString().contains("3:0;"), "Runnable peer");
+    Hooks.ON[0] = true;
+    new Flag();
+    new Flag();
+    check(ctorFired == 2, "constructor TAIL hook fired " + ctorFired);
     System.out.println("OK peers " + log);
   }
 }

@@ -37,6 +37,8 @@ export interface GenMethod {
   sites: GenSite[];
   /** Calls into Java compiled into the client (javaHooks): always on. */
   java?: { at: "HEAD" | "TAIL" | "RETURN"; call: string; modifyReturn?: boolean }[];
+  /** Constructor TAIL/RETURN hooks: Hooks.t<index>(self, args) is called before each return. */
+  ctor?: boolean;
 }
 
 export interface GenBridge {
@@ -152,6 +154,21 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
 
   for (const m of methods) {
     const sig = parseMethodDesc(m.desc);
+    if (m.ctor) {
+      const owner = jtype(`L${m.owner};`);
+      const ps = sig.params.map((p, i) => `${jtype(p)} p${i}`);
+      const raws = sig.params.map((p, i) => toRaw(p, `p${i}`));
+      const body: string[] = [];
+      if (gated && isClientOnly(m.owner)) body.push(`    if (!installed) install();`);
+      body.push(`    if (!(${m.hooks.map((h) => `ON[${h.id}]`).join(" || ")})) return;`, `    final int hs = H.of(self);`);
+      for (const h of m.hooks) {
+        const nat = `v${h.id}`;
+        natives.push({ name: nat, ret: "int", params: [["int", "id"], ["int", "self"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireVoid", plain: ["id", "self", ...sig.params.map((_, i) => `a${i}`)], arrays: [] });
+        body.push(`    if (ON[${h.id}]) N.${nat}(${[String(h.id), "hs", ...raws].join(", ")});`);
+      }
+      hooks.push(`  // ---- ${m.owner}.<init>${m.desc}  constructor hooks ${m.hooks.map((h) => h.id).join(", ")}`, `  public static void t${m.index}(${[`${owner} self`, ...ps].join(", ")}) {`, ...body, `  }`);
+      continue;
+    }
     const owner = jtype(`L${m.owner};`);
     const params = sig.params.map((p, i) => `${jtype(p)} p${i}`);
     const selfParam = m.isStatic ? [] : [`${owner} self`];

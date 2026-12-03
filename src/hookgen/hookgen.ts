@@ -117,11 +117,18 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     if (!lenient) throw err;
     report.push(`skipped ${what}: ${(err as Error).message}`);
   };
+  // Mixin's "<init>" means every constructor: one hook each (extra ids after the list's own).
+  let extraId = Math.max(-1, ...decl.hooks.map((h) => h.id)) + 1;
   decl = {
     ...decl,
     hooks: decl.hooks.flatMap((h) => {
       try {
         if (unnamable(h.owner) || unnamable(h.method) || (h.target && unnamable(h.target))) throw new FormatError("HOOKGEN", `${h.owner}: anonymous/local classes can't be named in Java`);
+        if (h.method === "<init>" && known(h.owner) && !isLib(h.owner)) {
+          const c = gameCls(h.owner);
+          const ctors = c.methods.filter((m) => c.memberName(m) === "<init>").map((m) => c.memberDesc(m));
+          if (ctors.length > 1) return ctors.map((d, i) => ({ ...h, id: i === 0 ? h.id : extraId++, method: `<init>${d}` }));
+        }
         return [resolveHookDecl(h, gameCls, report)];
       } catch (e) {
         skip(`hook ${h.id} (${h.owner}.${h.method} @${h.at})`, e);
@@ -163,7 +170,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const found = c.findMethod(name, desc);
       if (!found) throw new FormatError("HOOKGEN", `${key}: method not found`);
       m = found;
-      if (name === "<init>" || name === "<clinit>") throw new FormatError("HOOKGEN", `${key}: hooks in constructors aren't supported yet`);
+      if (name === "<clinit>") throw new FormatError("HOOKGEN", `${key}: hooks in static initializers aren't supported yet`);
       if (m.access & (ACC_ABSTRACT | ACC_NATIVE)) throw new FormatError("HOOKGEN", `${key}: abstract or native method has no body to hook`);
       if (c.findMethod(`${name}$vanilla`, desc)) throw new FormatError("HOOKGEN", `${key}: ${name}$vanilla already exists`);
     } catch (e) {
@@ -171,6 +178,51 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       continue;
     }
     const isStatic = (m.access & ACC_STATIC) !== 0;
+
+    // Constructors can't be renamed: TAIL/RETURN hooks become a call to Hooks.t<k>(this, args...)
+    // right before each `return` (the object is fully constructed there). Other positions: not yet.
+    if (name === "<init>") {
+      const tails: HookDecl[] = [];
+      for (const h of declared) {
+        if (h.at === "TAIL" || h.at === "RETURN") tails.push({ ...h, static: false, modifyReturn: undefined, cancellable: false });
+        else skip(`hook ${h.id} (${key} @${h.at})`, new FormatError("HOOKGEN", `${key}: only TAIL/RETURN hooks in constructors`));
+      }
+      if (!tails.length) continue;
+      try {
+        const codeAttr = m.attrs.find((a) => a.name === "Code")!;
+        const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
+        const params = parseMethodDesc(desc).params;
+        const loads: number[] = [0x2a];
+        let slot = 1;
+        for (const p of params) {
+          if (slot > 255) throw new FormatError("HOOKGEN", `${key}: too many constructor parameters`);
+          loads.push(p === "J" ? 0x16 : p === "F" ? 0x17 : p === "D" ? 0x18 : p.length === 1 ? 0x15 : 0x19, slot);
+          slot += isWide(p) ? 2 : 1;
+        }
+        const index = k++;
+        const call = invokestatic(c, HOOKS, `t${index}`, `(L${owner};${params.join("")})V`);
+        const edits: Edits = new Map();
+        for (const pc of instructions(code.code)) {
+          if (code.code[pc] !== 0xb1) continue;
+          const e = new Uint8Array(loads.length + call.length + 1);
+          e.set(loads);
+          e.set(call, loads.length);
+          e[e.length - 1] = 0xb1;
+          edits.set(pc, e);
+        }
+        if (!edits.size) throw new FormatError("HOOKGEN", `${key}: no return instruction`);
+        code.maxStack = Math.max(code.maxStack, slot);
+        codeAttr.data = writeCode(rewriteCode(code, edits, c.cp));
+        c.access = toPublic(c.access);
+        touched.add(owner);
+        resolved.push(...tails);
+        methods.push({ index, owner, name, desc, vanilla: "", isStatic: false, hooks: tails, sites: [], ctor: true });
+        report.push(`hooked ${owner}.${name}${desc}: ${tails.map((h) => `${h.id}:${h.at}`).join(" ")} (constructor)`);
+      } catch (e) {
+        skip(`method ${key} (constructor hooks)`, e);
+      }
+      continue;
+    }
 
     // Body edits: call sites and constants, in the method's own code. A site that can't be found
     // drops only that hook (lenient).

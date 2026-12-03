@@ -167,7 +167,7 @@ export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Sele
   const pos = hookPositionFor(inj.kind, at);
   if (!pos) return [];
   let found = hooks.filter((h) => h.owner === target && h.at === pos && (sel.desc ? h.method === sel.name + sel.desc : methodName(h.method) === sel.name));
-  if (!sel.desc && new Set(found.map((h) => h.method)).size > 1) return []; // ambiguous overloads
+  if (!sel.desc && sel.name !== "<init>" && new Set(found.map((h) => h.method)).size > 1) return []; // ambiguous overloads ("<init>": every constructor)
   if (inj.kind === "modifyReturnValue") found = found.filter((h) => h.modifyReturn === true);
   if (pos === "INVOKE") {
     const ldc = at?.value === "INVOKE_STRING" ? ldcOf(at) : undefined;
