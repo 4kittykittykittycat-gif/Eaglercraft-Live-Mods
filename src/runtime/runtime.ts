@@ -720,18 +720,27 @@ export class ModRuntime {
   // ------------------------------------------------------------------------------------------
   // Frames, control
 
+  private frameStart = -1;
+
   /** Call at the start of each frame. */
   beginFrame(): void {
     for (const m of this.mods) m.frameMs = 0;
+    this.frameStart = this.now();
   }
 
-  /** Call at the end of each frame: enforces the per-mod frame budget. */
+  /**
+   * Call at the end of each frame: enforces the per-mod frame budget. A browser frame can span many
+   * game ticks when the page is slow (CI, a busy device), so a mod is over budget only if it also
+   * took more than a quarter of the real time that passed.
+   */
   endFrame(): void {
     const budget = this.opts.frameBudgetMs ?? 1;
     const limit = this.opts.slowFramesToStrike ?? 60;
+    const elapsed = this.frameStart >= 0 ? this.now() - this.frameStart : 0;
+    const allowed = Math.max(budget, elapsed * 0.25);
     for (const m of this.mods) {
       if (m.status !== "active") continue;
-      if (m.frameMs > budget) {
+      if (m.frameMs > allowed) {
         if (++m.slowFrames >= limit) {
           m.slowFrames = 0;
           this.strike(m, new HostError("BUDGET", `over the ${budget} ms frame budget for ${limit} frames in a row`), "frame budget");

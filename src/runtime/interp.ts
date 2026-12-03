@@ -563,8 +563,77 @@ export class Interp implements lib.VM {
     }
   }
 
+  /**
+   * Map default methods on a game-owned map the build doesn't bridge (computeIfAbsent...): the JDK's
+   * own definitions, over the bridged get/put/containsKey/remove.
+   */
+  private mapDefault(name: string, desc: string, self: HostRef, args: unknown[]): unknown {
+    const M = "java/util/Map";
+    const O = "Ljava/lang/Object;";
+    const get = (k: unknown) => this.bridgeInvoke(M, "get", `(${O})${O}`, self, [k]);
+    const put = (k: unknown, v: unknown) => this.bridgeInvoke(M, "put", `(${O}${O})${O}`, self, [k, v]);
+    const has = (k: unknown) => this.bridgeInvoke(M, "containsKey", `(${O})Z`, self, [k]) !== 0;
+    const remove = (k: unknown) => this.bridgeInvoke(M, "remove", `(${O})${O}`, self, [k]);
+    const [k, a, b] = args;
+    switch (name + desc) {
+      case `getOrDefault(${O}${O})${O}`: {
+        const v = get(k);
+        return v !== null || has(k) ? v : a;
+      }
+      case `putIfAbsent(${O}${O})${O}`: {
+        const v = get(k);
+        if (v === null) put(k, a);
+        return v;
+      }
+      case `computeIfAbsent(${O}Ljava/util/function/Function;)${O}`: {
+        let v = get(k);
+        if (v === null) {
+          v = this.callLambda(a, [k]);
+          if (v !== null && v !== undefined) put(k, v);
+        }
+        return v ?? null;
+      }
+      case `computeIfPresent(${O}Ljava/util/function/BiFunction;)${O}`: {
+        const v = get(k);
+        if (v === null) return null;
+        const n = this.callLambda(a, [k, v]);
+        if (n === null || n === undefined) remove(k);
+        else put(k, n);
+        return n ?? null;
+      }
+      case `compute(${O}Ljava/util/function/BiFunction;)${O}`: {
+        const old = get(k);
+        const n = this.callLambda(a, [k, old]);
+        if (n === null || n === undefined) {
+          if (old !== null || has(k)) remove(k);
+          return null;
+        }
+        put(k, n);
+        return n;
+      }
+      case `merge(${O}${O}Ljava/util/function/BiFunction;)${O}`: {
+        const old = get(k);
+        const n = old === null ? a : this.callLambda(b, [old, a]);
+        if (n === null || n === undefined) remove(k);
+        else put(k, n);
+        return n ?? null;
+      }
+    }
+    return NO;
+  }
+
   private bridgeInvoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown {
     lib.checkBlocked(owner, name);
+    if (self && isJdk(owner) && /Map$/.test(owner) && !["get", "put", "containsKey", "remove"].includes(name)) {
+      try {
+        return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args, this));
+      } catch (e) {
+        if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
+        const r = this.mapDefault(name, desc, self, args);
+        if (r !== NO) return r;
+        throw e;
+      }
+    }
     // Java library methods on game-owned objects (a game List, Map, Iterator...) go through the
     // bridge when the build exposes them (hook list "jdk" section); static JDK calls never do.
     if (isJdk(owner) && !self) throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
