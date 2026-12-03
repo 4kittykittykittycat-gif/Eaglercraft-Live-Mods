@@ -52,6 +52,8 @@ export interface GenBridge {
   tv?: boolean[];
   /** Declaring class when it isn't `owner` (an ancestor): the call goes through it. */
   decl?: string;
+  /** Argument types to cast to, when they differ from `desc` (a generic JDK method the game class fixes). */
+  castDesc?: string;
 }
 
 const STRING = "Ljava/lang/String;";
@@ -314,7 +316,8 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       exports.push(...exportFn(backend, `n${b.id}`, `L${b.owner};`, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `new ${owner}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
     } else if (b.kind === "method") {
       const sig = parseMethodDesc(b.desc);
-      const arg = (p: string, i: number) => (b.tv?.[i] && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(p, `a${i}`));
+      const casts = b.castDesc ? parseMethodDesc(b.castDesc).params : sig.params;
+      const arg = (p: string, i: number) => (b.tv?.[i] && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(isObj(p) && isObj(casts[i] ?? p) ? (casts[i] ?? p) : p, `a${i}`));
       exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map(arg).join(", ")})`));
     } else {
       exports.push(...exportFn(backend, `g${b.id}`, b.desc, ["int self"], `${self}.${b.name}`));

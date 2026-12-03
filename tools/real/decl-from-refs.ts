@@ -44,7 +44,7 @@ for (const m of mods) {
     const match = /^(\S+) (\S+) @(\S+)(?: (.*))?$/.exec(h);
     if (!match) continue;
     const [, owner, method, pos, rest = ""] = match;
-    const at = pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" ? pos : pos === "INVOKE" || pos === "INVOKE_STRING" ? "INVOKE" : null;
+    const at = pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" ? pos : pos === "INVOKE" || pos === "INVOKE_STRING" ? "INVOKE" : null;
     if (!isClientGame(owner)) {
       skipped.push(`${m.modId}: ${h} (not client-side Minecraft)`);
       continue;
@@ -74,7 +74,8 @@ for (const m of mods) {
       }
     }
     // Overloads are separate hook points when the mod names the descriptor.
-    const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""}` : ""}`;
+    const argType = at === "ARG" ? rest.trim() : undefined;
+    const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""}` : ""}${argType ? ` ${argType}` : ""}`;
     if (have.has(key)) continue;
     have.add(key);
     const d: HookDecl = { id: next++, owner, method: name, at: at as HookDecl["at"] };
@@ -84,6 +85,7 @@ for (const m of mods) {
       if (ldc !== undefined) d.ldc = ldc;
       d.cancellable = true;
     }
+    if (argType) d.argType = argType;
     if (at === "HEAD" || at === "RETURN") d.cancellable = true;
     if (at === "RETURN") d.modifyReturn = true;
     hooks.push(d);

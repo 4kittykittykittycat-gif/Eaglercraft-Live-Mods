@@ -212,7 +212,8 @@ for (const f of files) {
     shadows: sorted(acc.shadows),
     fabricApi: sorted(acc.fabric),
     otherLibs: sorted(acc.libs),
-    hooks: [...new Set(report.census.map((c) => `${c.targetClass} ${c.targetMethod} @${c.position}`))].sort(),
+    // @ModifyVariable at HEAD changes an argument: an ARG hook on the first parameter of that type.
+    hooks: [...new Set(report.census.map((c) => (c.kind === "modifyVariable" && c.position === "HEAD" && c.argType ? `${c.targetClass} ${c.targetMethod} @ARG ${c.argType}` : `${c.targetClass} ${c.targetMethod} @${c.position}`)))].sort(),
     jdkMissing: sorted(acc.jdk).filter((k) => !jdkCovered(k)),
     missing: report.missingSymbols,
     findings: report.findings.filter((f) => f.severity !== "info").map((f) => `${f.severity} ${f.rule}: ${f.message}`),

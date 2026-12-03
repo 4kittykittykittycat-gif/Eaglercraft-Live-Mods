@@ -317,7 +317,15 @@ export interface CensusRecord {
   kind: InjectorKind;
   position: string; // e.g. "HEAD", "RETURN", "INVOKE Lnet/...;foo()V #0", "METHOD" for overwrite
   cancellable: boolean;
+  /** @ModifyVariable: the type of the variable it modifies (its handler's first parameter). */
+  argType?: string;
 }
+
+const argTypeOf = (desc: string): string => {
+  const p = desc.slice(1, desc.indexOf(")"));
+  const m = /^(\[*(?:L[^;]+;|[BCDFIJSZ]))/.exec(p);
+  return m ? m[1] : "";
+};
 
 export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
   const rows: CensusRecord[] = [];
@@ -329,7 +337,7 @@ export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
       const methods = inj.methods.length ? inj.methods.map((m) => m.raw) : ["?"];
       for (const targetMethod of methods) {
         for (const position of positions) {
-          rows.push({ modId, mixinClass: mx.className, targetClass: target, targetMethod, kind: inj.kind, position, cancellable: inj.cancellable });
+          rows.push({ modId, mixinClass: mx.className, targetClass: target, targetMethod, kind: inj.kind, position, cancellable: inj.cancellable, ...(inj.kind === "modifyVariable" ? { argType: argTypeOf(inj.handler.desc) } : {}) });
         }
       }
     }

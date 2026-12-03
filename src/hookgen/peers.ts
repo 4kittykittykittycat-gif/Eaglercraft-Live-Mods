@@ -265,6 +265,12 @@ export function typeVarParams(sig: string | null): boolean[] | null {
   return out;
 }
 
+/** Other methods of that name and arity in the class (overloads a generic call could confuse). */
+export function hasSameArityOverload(c: RawClass, name: string, desc: string): boolean {
+  const n = parseMethodDesc(desc).params.length;
+  return c.methods.filter((x) => c.memberName(x) === name && !(x.access & ACC_BRIDGE_SYNTH) && parseMethodDesc(c.memberDesc(x)).params.length === n).length > 1;
+}
+
 export function signatureOf(c: RawClass, m: RawMember): string | null {
   const a = m.attrs.find((x) => x.name === "Signature");
   if (!a || a.data.length < 2) return null;
@@ -473,7 +479,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(c, m);
-      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
+      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(c, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
     }
   }
 
@@ -521,7 +527,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(ic, m);
-      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
+      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(ic, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
     }
   }
   if (superName !== "java/lang/Object") ancestors.add("java/lang/Object");

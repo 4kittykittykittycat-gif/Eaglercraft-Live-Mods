@@ -16,7 +16,7 @@ import { parseMethodDesc, isWide } from "../runtime/values.ts";
 import { parseTarget, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
 import { instructions, insnLength, readCode, rewriteCode, writeCode, type Edits } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
-import { analyzePeers, BASE_PEERS, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
+import { analyzePeers, BASE_PEERS, hasSameArityOverload, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
 
 export const GEN_PKG = "modlab/gen";
@@ -358,9 +358,14 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         const id = n++;
         (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
         bridge.methods[`${owner}.${key}`] = `b${id}`;
-        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic: false });
-        widenTypesIn(desc);
-        report.push(`bridge ${owner}.${key}: not declared in game or library classes; assumed inherited from Java (javac checks)`);
+        // A Java generic method a game class fixes the types of (ListTag.add(Object) is add(Tag)
+        // there): the one same-name, same-arity method the game declares gives the argument types.
+        const arity = parseMethodDesc(desc).params.length;
+        const same = ancestors(owner).flatMap((a) => a.methods.filter((x) => a.memberName(x) === name && !(x.access & ACC_BRIDGE_SYNTH) && parseMethodDesc(a.memberDesc(x)).params.length === arity).map((x) => a.memberDesc(x)));
+        const castDesc = new Set(same).size === 1 && same[0] !== desc ? same[0] : undefined;
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic: false, ...(castDesc ? { castDesc } : {}) });
+        widenTypesIn(castDesc ?? desc);
+        report.push(`bridge ${owner}.${key}: not declared in game or library classes; assumed inherited from Java (javac checks)${castDesc ? `; arguments as ${castDesc}` : ""}`);
         continue;
       }
       if (!found) {
@@ -390,7 +395,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       if (isMethod) {
         bridge.methods[`${owner}.${key}`] = `b${id}`;
         const gsig = signatureOf(found.c, found.mem);
-        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv: gsig?.startsWith("<") ? (typeVarParams(gsig) ?? undefined) : undefined, ...(decl ? { decl } : {}) });
+        // Bare type-variable arguments go through H.u (intersection bounds), unless an overload of the
+        // same arity would make that ambiguous: then plain casts pick the right one.
+        const tv = gsig?.startsWith("<") && !hasSameArityOverload(found.c, name, desc) ? (typeVarParams(gsig) ?? undefined) : undefined;
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv, ...(decl ? { decl } : {}) });
       } else {
         const final = (found.mem.access & ACC_FINAL) !== 0;
         bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };
@@ -538,6 +546,12 @@ function resolveHookDecl(h: HookDecl, cls: (n: string) => RawClass, report: stri
     }
     out.method = `${h.method}${all[0].desc}`;
     report.push(`resolved hook ${h.id}: ${h.owner}.${out.method}`);
+  }
+  if (h.at === "ARG" && h.param === undefined && h.argType) {
+    const ps = parseMethodDesc(out.method.slice(out.method.indexOf("("))).params;
+    const i = ps.indexOf(h.argType);
+    if (i < 0) throw new FormatError("HOOKGEN", `${h.owner}.${out.method}: no parameter of type ${h.argType} for ARG hook ${h.id}`);
+    out.param = i;
   }
   if (h.at === "INVOKE" && h.target && !h.target.includes("(")) {
     // "Lowner;name": take the descriptor from the calls of that name inside the hooked method.

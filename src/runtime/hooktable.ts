@@ -46,6 +46,8 @@ export interface HookDecl {
   constant?: HookConstant;
   /** ARG: parameter index (0-based, excluding `this`). */
   param?: number;
+  /** ARG hooks from a hook list: the parameter's type (the build picks the first parameter of that type). */
+  argType?: string;
 }
 
 export interface HookTable {
