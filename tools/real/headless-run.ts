@@ -14,7 +14,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ModRuntime } from "../../src/runtime/runtime.ts";
 import type { Bridge } from "../../src/runtime/interp.ts";
-import type { HookTable } from "../../src/runtime/hooktable.ts";
+import { callShape, type HookTable } from "../../src/runtime/hooktable.ts";
 import { HostRef, parseMethodDesc } from "../../src/runtime/values.ts";
 
 const [dir, tablePath] = process.argv.slice(2);
@@ -91,6 +91,36 @@ for (const m of rt.list().filter((x) => x.status === "active")) {
 if (rt.hasClientCommands()) {
   rt.registerClientCommands(new HostRef("com/mojang/brigadier/CommandDispatcher", "dispatcher", 9998));
   console.log("client commands: registration callbacks ran");
+}
+
+// Every bound hook, a few times, with stand-in arguments: handlers run (render, tick, tooltips...).
+// Errors from here can come from the stand-in values themselves (a real game passes real ones).
+const before = new Map(rt.list().map((m) => [m.id, m.errors.length]));
+const hookErrors: string[] = [];
+for (let round = 0; round < 3; round++) {
+  for (const h of table.hooks) {
+    if (!rt.isHookActive(h.id)) continue;
+    const sig = parseMethodDesc(h.method.slice(h.method.indexOf("(")));
+    const self = h.static ? null : (stand(`L${h.owner};`) as HostRef);
+    const args = sig.params.map(stand);
+    try {
+      if (h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL") rt.fire(h.id, self, args, h.at === "HEAD" ? undefined : stand(sig.ret));
+      else if (h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW") {
+        const t = callShape(h);
+        const ts = parseMethodDesc(t.desc);
+        rt.fireCall(h.id, self, t.static ? null : stand(`L${t.owner};`), ts.params.map(stand), args, () => stand(ts.ret), Array.isArray(h.locals) ? h.locals.map((l) => stand(l.desc)) : []);
+      } else if (h.at === "CONSTANT" || h.at === "ARG" || h.at === "STORE" || h.at === "LOAD") rt.fireConst(h.id, self, h.at === "ARG" ? stand(sig.params[h.param ?? 0]) : 0, args);
+      else if (h.at === "METHOD") rt.fireMethod(h.id, self, args, () => stand(sig.ret));
+    } catch (e) {
+      hookErrors.push(`hook ${h.id} ${h.owner}.${h.method}: ${(e as Error).message}`);
+    }
+  }
+}
+console.log(`\nfired ${table.hooks.filter((h) => rt.isHookActive(h.id)).length} active hooks x3 (stand-in arguments)`);
+for (const e of hookErrors.slice(0, 20)) console.log(`  engine: ${e.slice(0, 300)}`);
+for (const m of rt.list()) {
+  const fresh = m.errors.length - (before.get(m.id) ?? 0);
+  if (fresh > 0) console.log(`  ${m.id}: ${fresh} new error(s) in handlers`);
 }
 
 console.log("\n== mods");
