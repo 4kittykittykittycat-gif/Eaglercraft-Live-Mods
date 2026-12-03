@@ -281,3 +281,49 @@ test("class library extras match the JVM: Class/record map keys, Vector, Stack, 
   vm.resource = (n) => (n === "x/data.json" ? new TextEncoder().encode('{"ok":true}\n') : null);
   assert.equal(vm.call("x/Main", "run", "()Ljava/lang/String;", undefined, []), want);
 });
+
+const FMT_SRC: Record<string, string> = {
+  "y/Tag.java": `package y; import java.lang.annotation.*; @Retention(RetentionPolicy.RUNTIME) @Repeatable(Tags.class) public @interface Tag { String value(); }`,
+  "y/Tags.java": `package y; import java.lang.annotation.*; @Retention(RetentionPolicy.RUNTIME) public @interface Tags { Tag[] value(); }`,
+  "y/Main.java": `package y;
+import java.text.*;
+import java.time.*;
+import java.math.RoundingMode;
+@Tag("a") @Tag("b")
+public class Main {
+  public static String run() throws Exception {
+    StringBuilder sb = new StringBuilder();
+    double[] vs = {0, 1.5, 2.675, 0.125, -3.14159, 1234567.891, 0.005, 1e-7, 12.0};
+    for (String p : new String[] {"#.##", "0.0", "#,##0.###", "0.#%", "00.00", "#", "0.00 'hp'"}) {
+      DecimalFormat f = new DecimalFormat(p);
+      sb.append(p).append(':');
+      for (double v : vs) sb.append(f.format(v)).append('|');
+      sb.append(f.format(42L)).append(';');
+    }
+    DecimalFormat up = new DecimalFormat("0.0");
+    up.setRoundingMode(RoundingMode.HALF_UP);
+    sb.append(up.format(0.25)).append(up.format(0.35)).append(';');
+    Duration d = Duration.ofMillis(90500);
+    sb.append(d).append(',').append(d.toSeconds()).append(',').append(d.toMillis()).append(',').append(Duration.ofSeconds(-5).toString()).append(',').append(d.plus(Duration.ofMinutes(2)).toMinutes()).append(',').append(Duration.ZERO.isZero()).append(';');
+    String s = "a.b.c.d";
+    sb.append(s.indexOf('.', 2)).append(s.indexOf(".", 4)).append(s.lastIndexOf('.', 4)).append(s.lastIndexOf(".", 2)).append(';');
+    java.net.URI u = java.net.URI.create("https://example.com:8080/a/b?q=1#top");
+    sb.append(u.getScheme()).append(u.getHost()).append(u.getPort()).append(u.getPath()).append(u.getQuery()).append(u.getFragment()).append(';');
+    Tag[] tags = Main.class.getAnnotationsByType(Tag.class);
+    sb.append(tags.length).append(tags[0].value()).append(tags[1].value());
+    return sb.toString();
+  }
+  public static void main(String[] a) throws Exception { System.out.print(run()); }
+}`,
+};
+
+test("DecimalFormat, Duration, URI, indexOf(from) and repeatable annotations match the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "fmt-"));
+  for (const [p, t] of Object.entries(FMT_SRC)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const want = execFileSync("java", ["-Duser.language=en", "-Duser.country=US", "-cp", out, "y.Main"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("y/Main", "run", "()Ljava/lang/String;", undefined, []), want);
+});

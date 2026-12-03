@@ -10,7 +10,7 @@ import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
 import { HostError, HostRef, JLambda, JObject, parseMethodDesc } from "./values.ts";
-import { JFile, JPath } from "./vfs.ts";
+import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -27,6 +27,10 @@ export class HandleRefs {
   readonly peerTargets = new Map<number, unknown>();
   /** Set by PeerHost: turns mod objects and lambdas into game objects. */
   peers: PeerHost | null = null;
+  /** Set by the page when the client has them: game-side text readers/writers for mod files (vfs.ts). */
+  io: { reader(text: string): number; writer(): number; writerText(h: number): string } | null = null;
+  /** Writers handed to the game during one bridge call: their text goes back into the mod's writer after it. */
+  readonly pendingWriters: { h: number; w: JWriter }[] = [];
   /** Canonical HostRef per (class, handle), so side tables and identity checks are stable. 0 = null. */
   ref(cls: string, handle: number): HostRef | null {
     if (!handle) return null;
@@ -45,6 +49,17 @@ const STRING = "Ljava/lang/String;";
 /** Interpreter value -> raw game value for a parameter of type `desc` (mod objects and lambdas become their peers). */
 export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefined, vm?: Interp): unknown {
   if (v instanceof HostRef) return v.handle;
+  // A mod file's reader/writer (vfs.ts) where the game wants java.io.Reader/Writer: a game-side copy.
+  if (v instanceof JReader && refs.io && (desc === "Ljava/io/Reader;" || desc === "Ljava/lang/Object;" || desc === "Ljava/lang/Readable;")) {
+    const text = v.text.slice(v.pos);
+    v.pos = v.text.length;
+    return refs.io.reader(text);
+  }
+  if (v instanceof JWriter && refs.io && (desc === "Ljava/io/Writer;" || desc === "Ljava/lang/Appendable;" || desc === "Ljava/lang/Object;")) {
+    const h = refs.io.writer();
+    refs.pendingWriters.push({ h, w: v });
+    return h;
+  }
   if (v === null || v === undefined) return desc && desc.length === 1 ? 0 : 0;
   if (v instanceof JObject || v instanceof JLambda) {
     if (v instanceof JObject && v.host) return v.host.handle;
@@ -87,7 +102,13 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       const fn = spec.methods[key];
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
       const sig = parseMethodDesc(desc);
-      return wrap(refs, sig.ret, fn(self ? (self.handle as number) : 0, args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm))));
+      const mark = refs.pendingWriters.length;
+      try {
+        return wrap(refs, sig.ret, fn(self ? (self.handle as number) : 0, args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm))));
+      } finally {
+        // Text the game wrote into a stand-in writer goes back into the mod's writer.
+        for (const { h, w } of refs.pendingWriters.splice(mark)) w.buf += refs.io!.writerText(h);
+      }
     },
     getField(owner, name, desc, self) {
       const key = `${owner}.${name}:${desc}`;

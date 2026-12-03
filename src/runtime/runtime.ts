@@ -997,6 +997,10 @@ function roleOf(inj: Injector, hook: HookDecl, at: AtSpec | null): Role {
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
+const INT_LIKE = new Set(["I", "Z", "B", "C", "S"]);
+/** A local of type `have` can fill a handler parameter of type `want` (frames only know "int" for booleans etc.). */
+const localFits = (have: string, want: string) => have === want || (INT_LIKE.has(have) && INT_LIKE.has(want)) || (want === "Ljava/lang/Object;" && (have.startsWith("L") || have.startsWith("[")));
+
 /** One extra handler argument: an enclosing-method argument, or a local variable the site passes. */
 type Extra = { from: "enc" | "local"; i: number };
 
@@ -1050,13 +1054,13 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         if (lp.index !== undefined && lp.index >= 0) pick = pool.find((l) => l.slot === lp.index);
         else if (lp.name) pick = pool.find((l) => l.name === lp.name);
         else {
-          const ofType = pool.filter((l) => l.desc === lp.type);
+          const ofType = pool.filter((l) => localFits(l.desc, lp.type) && (l.desc === lp.type || !pool.some((x) => x.desc === lp.type)));
           if (lp.ordinal !== undefined && lp.ordinal >= 0) pick = ofType[lp.ordinal];
           else if (ofType.length === 1) pick = ofType[0];
           else if (ofType.length > 1) fail(`@Local ${lp.type} is ambiguous here (${ofType.length} locals of that type; give an ordinal)`);
         }
         if (!pick) fail(capturedLocals ? `@Local ${lp.type} not found at this point` : `@Local ${lp.type}: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
-        if (pick!.desc !== lp.type && lp.type !== "Ljava/lang/Object;") fail(`@Local is ${pick!.desc}, handler wants ${lp.type}`);
+        if (!localFits(pick!.desc, lp.type)) fail(`@Local is ${pick!.desc}, handler wants ${lp.type}`);
         out.push({ from: pick!.from, i: pick!.i });
         continue;
       }
@@ -1065,7 +1069,7 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         // Skip second halves are not listed; take locals in slot order.
         const l = cap >= 0 ? locals[cap] : undefined;
         if (!l) fail(`locals capture: handler wants more locals than are visible here`);
-        if (l!.desc !== type) fail(`locals capture: local ${l!.name ?? l!.slot} is ${l!.desc}, handler wants ${type}`);
+        if (!localFits(l!.desc, type)) fail(`locals capture: local ${l!.name ?? l!.slot} is ${l!.desc}, handler wants ${type}`);
         out.push({ from: l!.from, i: l!.i });
         cap++;
         continue;

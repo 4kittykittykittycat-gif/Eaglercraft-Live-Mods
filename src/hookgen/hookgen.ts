@@ -14,7 +14,7 @@
 import { FormatError } from "../errors.ts";
 import { parseMethodDesc, isWide } from "../runtime/values.ts";
 import { callShape, parseTarget, type HookDecl, type HookLocal, type HookTable } from "../runtime/hooktable.ts";
-import { frameOffsets, instructions, insnLength, loadLocal, localAccess, localVariables, readCode, rewriteCode, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
+import { frameLocals, frameOffsets, instructions, insnLength, loadLocal, localAccess, localVariables, readCode, rewriteCode, slotsOf, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
 import { analyzePeers, BASE_PEERS, hasSameArityOverload, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
@@ -235,18 +235,41 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const fieldWiden: { owner: string; name: string; put: boolean }[] = [];
     let lvtMemo: LocalVar[] | null = null;
     const lvt = () => (lvtMemo ??= localVariables(code, (i) => c.cp.utf8(i)));
-    /** Locals in scope at pc (not `this`), in slot order: what @Local / locals capture can pick from. */
+    let framesMemo: { offset: number; locals: (string | null)[] }[] | null = null;
+    const frames = () => {
+      if (framesMemo) return framesMemo;
+      const init: (string | null)[] = isStatic ? [] : [`L${owner};`];
+      for (const p of parseMethodDesc(desc).params) init.push(p === "Z" || p === "B" || p === "C" || p === "S" ? "I" : p);
+      return (framesMemo = frameLocals(code, (i) => c.cp.className(i), init));
+    };
+    /**
+     * Locals at pc (not `this`), in slot order: what @Local / locals capture can pick from. Named ones
+     * from the local variable table; others (compiler-made, like a for-each loop's iterator) from the
+     * last stack map frame, when nothing stored to that slot since (as Mixin sees them).
+     */
     const localsAt = (pc: number): HookLocal[] => {
-      const seen = new Set<number>();
-      const out: HookLocal[] = [];
-      for (const v of lvt()
-        .filter((v) => v.start <= pc && pc < v.start + v.length && !(v.slot === 0 && !isStatic))
-        .sort((a, b) => a.slot - b.slot)) {
-        if (seen.has(v.slot) || out.length >= 16) continue;
-        seen.add(v.slot);
-        out.push({ slot: v.slot, desc: v.desc, name: v.name });
+      const bySlot = new Map<number, HookLocal>();
+      for (const v of lvt()) if (v.start <= pc && pc < v.start + v.length && !(v.slot === 0 && !isStatic) && !bySlot.has(v.slot)) bySlot.set(v.slot, { slot: v.slot, desc: v.desc, name: v.name });
+      const fr = frames().filter((f) => f.offset <= pc).at(-1);
+      if (fr) {
+        const stored = new Set<number>();
+        for (const q of instructions(code.code)) {
+          if (q < fr.offset || q >= pc) continue;
+          const acc = localAccess(code.code, q);
+          if (acc?.store) {
+            stored.add(acc.slot);
+            if (acc.kind === "J" || acc.kind === "D") stored.add(acc.slot + 1);
+          }
+        }
+        for (const [slot, d] of slotsOf(fr.locals)) {
+          if (slot === 0 && !isStatic) continue;
+          if (bySlot.has(slot) || stored.has(slot)) continue;
+          // A wide local's second slot can't hold another local.
+          if ([...bySlot.values()].some((l) => (l.desc === "J" || l.desc === "D") && l.slot + 1 === slot)) continue;
+          bySlot.set(slot, { slot, desc: d });
+        }
       }
-      return out;
+      return [...bySlot.values()].sort((a, b) => a.slot - b.slot).slice(0, 16);
     };
     const loads = (ls: HookLocal[]) => {
       const parts = ls.map((l) => loadLocal(l.desc, l.slot));

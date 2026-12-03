@@ -400,3 +400,72 @@ export function localAccess(code: Uint8Array, pc: number): { store: boolean; slo
   if (op >= 0x3b && op <= 0x4e) return { store: true, slot: (op - 0x3b) % 4, kind: kinds[Math.floor((op - 0x3b) / 4)] };
   return null;
 }
+
+/**
+ * The method's local variable types at each stack map frame (entries in frame order: a long or double
+ * is one entry spanning two slots). Types are descriptors ("I", "J", "F", "D", "Lpkg/C;", "[I"), or
+ * null where the verifier has no usable type (top, null, uninitialized).
+ */
+export function frameLocals(c: CodeAttr, className: (i: number) => string, initial: (string | null)[]): { offset: number; locals: (string | null)[] }[] {
+  const a = c.attrs.find((x) => x.name === "StackMapTable");
+  const out: { offset: number; locals: (string | null)[] }[] = [{ offset: 0, locals: [...initial] }];
+  if (!a) return out;
+  const r = new ByteReader(a.data, "StackMapTable");
+  const vtype = (): string | null => {
+    const t = r.u1();
+    switch (t) {
+      case 1:
+        return "I";
+      case 2:
+        return "F";
+      case 3:
+        return "D";
+      case 4:
+        return "J";
+      case 7: {
+        const n = className(r.u2());
+        return n.startsWith("[") ? n : `L${n};`;
+      }
+      case 8:
+        r.u2();
+        return null;
+      default:
+        return null; // top, null, uninitializedThis
+    }
+  };
+  let locals = [...initial];
+  let prev = -1;
+  for (let n = r.u2(), i = 0; i < n; i++) {
+    const type = r.u1();
+    let delta: number;
+    if (type < 64) delta = type;
+    else if (type < 128) {
+      delta = type - 64;
+      vtype();
+    } else {
+      delta = r.u2();
+      if (type === 247) vtype();
+      else if (type >= 248 && type <= 250) locals = locals.slice(0, Math.max(0, locals.length - (251 - type)));
+      else if (type >= 252 && type <= 254) for (let k = 0; k < type - 251; k++) locals.push(vtype());
+      else if (type === 255) {
+        locals = [];
+        for (let k = r.u2(); k > 0; k--) locals.push(vtype());
+        for (let k = r.u2(); k > 0; k--) vtype();
+      }
+    }
+    prev = prev + delta + 1;
+    out.push({ offset: prev, locals: [...locals] });
+  }
+  return out;
+}
+
+/** Frame entries -> slot -> type (a long/double takes its slot and the next). */
+export function slotsOf(entries: (string | null)[]): Map<number, string> {
+  const m = new Map<number, string>();
+  let slot = 0;
+  for (const e of entries) {
+    if (e) m.set(slot, e);
+    slot += e === "J" || e === "D" ? 2 : 1;
+  }
+  return m;
+}

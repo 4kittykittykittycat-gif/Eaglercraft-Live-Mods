@@ -120,6 +120,20 @@ function annotationArray(list: Annotation[] | undefined, vm: ReflectVM): JArray 
   return new JArray("[Ljava/lang/annotation/Annotation;", visible(list).map((a) => new JAnnotation(a, vm)));
 }
 
+/** getAnnotationsByType: direct ones, and those inside a @Repeatable container. */
+function annotationsByType(list: Annotation[] | undefined, c: unknown, vm: ReflectVM): JArray {
+  const t = annType(c);
+  const out: JAnnotation[] = [];
+  for (const a of visible(list)) {
+    if (a.type === t) out.push(new JAnnotation(a, vm));
+    else {
+      const v = a.values.value;
+      if (v?.kind === "array") for (const x of v.values) if (x.kind === "annotation" && x.value.type === t) out.push(new JAnnotation(x.value, vm));
+    }
+  }
+  return new JArray(`[${t || "Ljava/lang/annotation/Annotation;"}`, out);
+}
+
 function findAnnotation(list: Annotation[] | undefined, c: unknown, vm: ReflectVM): JAnnotation | null {
   const t = annType(c);
   const a = visible(list).find((x) => x.type === t);
@@ -153,6 +167,9 @@ export function reflectClassMethod(c: JClassRef, rc: RClass, name: string, desc:
       return findAnnotation(cf.annotations, a[0], vm);
     case "isAnnotationPresent(Ljava/lang/Class;)Z":
       return findAnnotation(cf.annotations, a[0], vm) ? 1 : 0;
+    case "getAnnotationsByType(Ljava/lang/Class;)[Ljava/lang/annotation/Annotation;":
+    case "getDeclaredAnnotationsByType(Ljava/lang/Class;)[Ljava/lang/annotation/Annotation;":
+      return annotationsByType(cf.annotations, a[0], vm);
     case "getAnnotations()[Ljava/lang/annotation/Annotation;":
     case "getDeclaredAnnotations()[Ljava/lang/annotation/Annotation;":
       return annotationArray(cf.annotations, vm);
@@ -273,6 +290,9 @@ export function reflectInvoke(self: unknown, name: string, desc: string, a: unkn
         return findAnnotation(m.annotations, a[0], vm);
       case "isAnnotationPresent":
         return findAnnotation(m.annotations, a[0], vm) ? 1 : 0;
+      case "getAnnotationsByType":
+      case "getDeclaredAnnotationsByType":
+        return annotationsByType(m.annotations, a[0], vm);
       case "getAnnotations":
       case "getDeclaredAnnotations":
         return annotationArray(m.annotations, vm);

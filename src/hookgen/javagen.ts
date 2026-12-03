@@ -389,6 +389,11 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
 
   // Game control + the hand-written entry's functions. Exports is the TeaVM main class.
   exports.push(...exportFn(backend, "setHook", "V", ["int id", "int on"], "Hooks.ON[id] = on != 0"));
+  // Text readers/writers for game methods taking java.io.Reader/Writer (Gson's JsonReader, toJson(o, w)):
+  // the page hands over a mod file's text, and copies written text back into the mod's file.
+  exports.push(...exportFn(backend, "lmReader", "Ljava/io/Reader;", ["String s"], "new java.io.StringReader(s)"));
+  exports.push(...exportFn(backend, "lmWriter", "Ljava/io/Writer;", [], "new java.io.StringWriter()"));
+  exports.push(...exportFn(backend, "lmWriterText", "Ljava/lang/String;", ["int w"], "String.valueOf(H.get(w))"));
   const installed = [...installs];
   const entryJ = entry ? jtype(`L${entry.name};`) : null;
   const hasMain = entry?.methods.some((m) => m.name === "main" && m.desc === "([Ljava/lang/String;)V");

@@ -24,6 +24,7 @@ import * as vfs from "./vfs.ts";
 import * as jutil from "./jutil.ts";
 import * as reflect from "./reflect.ts";
 import * as threads from "./threads.ts";
+import * as jtext from "./jtext.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -172,6 +173,8 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/util/EmptyStackException": RE,
   "java/lang/IllegalThreadStateException": "java/lang/IllegalArgumentException",
   "java/lang/IllegalMonitorStateException": RE,
+  "java/net/URISyntaxException": "java/lang/Exception",
+  "java/text/ParseException": "java/lang/Exception",
   "java/lang/ReflectiveOperationException": "java/lang/Exception",
   "java/lang/ClassNotFoundException": "java/lang/ReflectiveOperationException",
   "java/lang/NoSuchFieldException": "java/lang/ReflectiveOperationException",
@@ -238,6 +241,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
   if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
   if (threads.isThreadObject(v)) return threads.threadInstanceOf(v, cls);
+  if (jtext.isTextObject(v)) return jtext.textInstanceOf(v, cls);
   if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
   if (v instanceof JOperation) return isOperationClass(cls);
   if (v instanceof JArgs) return cls === ARGS;
@@ -428,6 +432,10 @@ export function boxToString(b: JBox): string {
 
 /** Default toString for built-in kinds; JObjects are handled by the VM (they may override). */
 export function builtinToString(v: unknown, vm: VM): string {
+  if (jtext.isTextObject(v) || threads.isThreadObject(v)) {
+    const r = jtext.isTextObject(v) ? jtext.textInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm) : threads.threadInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm);
+    if (typeof r === "string") return r;
+  }
   if (v === null || v === undefined) return "null";
   if (typeof v === "string") return v;
   if (v instanceof JBox) return boxToString(v);
@@ -808,6 +816,10 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = threads.threadInvokeStatic(owner, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
+  if (owner === "java/text/NumberFormat" || owner === "java/text/DecimalFormat" || owner === "java/time/Duration" || owner === "java/time/Instant" || owner === "java/net/URI") {
+    const r = jtext.textInvokeStatic(owner, name, desc, args, vm);
+    if (r !== jtext.NOT_TEXT) return r;
+  }
   checkBlocked(owner, name);
   if (!STATIC[`${owner}.${name}${desc}`]) {
     const u = jutil.utilInvokeStatic(owner, name, desc, args, vm);
@@ -905,6 +917,16 @@ function stringMethod(s: string, key: string, a: unknown[], vm: VM): unknown {
       return s.indexOf(a[0] as string);
     case "indexOf(I)I":
       return s.indexOf(String.fromCodePoint(a[0] as number));
+    case "indexOf(Ljava/lang/String;I)I":
+      return s.indexOf(vm.str(a[0]), Math.max(0, a[1] as number));
+    case "indexOf(II)I":
+      return s.indexOf(String.fromCodePoint(a[0] as number), Math.max(0, a[1] as number));
+    case "lastIndexOf(I)I":
+      return s.lastIndexOf(String.fromCodePoint(a[0] as number));
+    case "lastIndexOf(Ljava/lang/String;I)I":
+      return (a[1] as number) < 0 ? -1 : s.lastIndexOf(vm.str(a[0]), a[1] as number);
+    case "lastIndexOf(II)I":
+      return (a[1] as number) < 0 ? -1 : s.lastIndexOf(String.fromCodePoint(a[0] as number), a[1] as number);
     case "lastIndexOf(Ljava/lang/String;)I":
       return s.lastIndexOf(a[0] as string);
     case "contains(Ljava/lang/CharSequence;)Z":
@@ -1221,6 +1243,10 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = threads.threadInvokeVirtual(self, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
+  if (jtext.isTextObject(self)) {
+    const r = jtext.textInvokeVirtual(self, name, desc, args, vm);
+    if (r !== jtext.NOT_TEXT) return r;
+  }
   if (self instanceof JObject && (owner === "java/lang/Thread" || owner === "java/lang/Runnable" || !owner.startsWith("java/")) && threads.extendsThread(self, vm)) {
     const r = threads.threadSubclassMethod(self, name, args, vm);
     if (r !== threads.NOT_THREAD) return r;
@@ -1237,7 +1263,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       if (r !== reflect.NOT_REFLECT) return r;
     } else if (name === "getAnnotation" || name === "getDeclaredAnnotation") return null;
     else if (name === "isAnnotationPresent") return 0;
-    else if (name === "getAnnotations" || name === "getDeclaredAnnotations") return new JArray("[Ljava/lang/annotation/Annotation;", []);
+    else if (name === "getAnnotations" || name === "getDeclaredAnnotations" || name === "getAnnotationsByType" || name === "getDeclaredAnnotationsByType") return new JArray("[Ljava/lang/annotation/Annotation;", []);
   }
   checkBlocked(owner, name);
   const key = name + desc;
@@ -1407,6 +1433,10 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     const r = threads.threadConstruct(owner, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
+  if (owner === "java/text/DecimalFormat" || owner === "java/net/URI") {
+    const r = jtext.textConstruct(owner, desc, args, vm);
+    if (r !== jtext.NOT_TEXT) return r;
+  }
   checkBlocked(owner, "<init>");
   if (owner.startsWith("java/io/")) {
     const r = vfs.vfsConstruct(owner, desc, args, vm);
@@ -1516,6 +1546,11 @@ export function getStatic(owner: string, name: string, vm?: VM): unknown {
     const r = jutil.utilGetStatic(owner, name);
     if (r !== jutil.NOT_UTIL) return r;
   }
+  if (owner === "java/time/Duration" || owner === "java/time/Instant") {
+    const r = jtext.textGetStatic(owner, name);
+    if (r !== jtext.NOT_TEXT) return r;
+  }
+  if (owner === "java/math/RoundingMode") return name; // setRoundingMode reads the name
   if (owner.startsWith("java/nio/file/") || owner === "java/io/File") {
     const r = vfs.vfsGetStatic(owner, name);
     if (r !== vfs.NOT_VFS) return r;
@@ -1750,3 +1785,5 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
   }
   return NO;
 }
+
+jtext.setBox(box);

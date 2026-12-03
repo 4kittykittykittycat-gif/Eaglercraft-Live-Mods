@@ -37,6 +37,11 @@ public class Game {
     int stored = v + 1;
     return name + ":" + b.size + ":" + level + ":" + stored;
   }
+  public int sum(java.util.List<Integer> xs) {
+    int t = 0;
+    for (Integer x : xs) t += x.intValue();
+    return t;
+  }
 }`,
 };
 
@@ -59,11 +64,17 @@ test("hook sites: FIELD get/put, NEW, STORE and call sites passing locals run ve
       { id: 2, owner: "g/Game", method: M, at: "FIELD", target: "Lg/Box;size:I", fieldOp: "get", ordinal: 0 },
       { id: 3, owner: "g/Game", method: M, at: "NEW", target: "Lg/Box;", ordinal: 0 },
       { id: 4, owner: "g/Game", method: M, at: "STORE", local: { slot: -1, desc: "I", name: "stored" }, ordinal: 0 },
+      { id: 5, owner: "g/Game", method: "sum(Ljava/util/List;)I", at: "INVOKE", target: "Ljava/lang/Integer;intValue()I", ordinal: 0, locals: true },
     ],
     classes: {},
   };
   const r = generateHooks(classes, decl, { backend: "jvm" });
-  assert.equal(r.table.hooks.length, 5, r.report.join("\n"));
+  assert.equal(r.table.hooks.length, 6, r.report.join("\n"));
+  // A for-each loop's iterator has no local variable table entry: its type comes from the stack map frame.
+  assert.deepEqual(
+    (r.table.hooks.find((h) => h.id === 5)!.locals as { slot: number; desc: string; name?: string }[]).map((l) => `${l.slot}:${l.name ?? "-"}:${l.desc}`),
+    ["1:xs:Ljava/util/List;", "2:t:I", "3:-:Ljava/util/Iterator;", "4:x:Ljava/lang/Integer;"],
+  );
   const h0 = r.table.hooks.find((h) => h.id === 0)!;
   assert.deepEqual(
     (h0.locals as { slot: number; desc: string; name?: string }[]).map((l) => `${l.slot}:${l.name}:${l.desc}`),
@@ -77,6 +88,7 @@ test("hook sites: FIELD get/put, NEW, STORE and call sites passing locals run ve
   const harness = `import modlab.gen.*;
 public class SitesHarness implements JvmDispatch {
   static String seen = "";
+  static String seen5 = "";
   public int fireVoid(int id, int self, Object[] args) { return 0; }
   public Object fireValue(int id, int self, Object v, Object[] args) { return v; }
   public Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing) { return fireCall(id, self, recv, args, enclosing, new Object[0]); }
@@ -88,6 +100,7 @@ public class SitesHarness implements JvmDispatch {
       case 1: Exports.o1(recv, ((Integer) args[0]) * 10); return null;
       case 2: return Exports.o2(recv) + 1000;
       case 3: return Exports.o3(0, ((Integer) args[0]) + 5);
+      case 5: seen5 += locals.length + ":" + (H.get((Integer) locals[2]) instanceof java.util.Iterator) + ";"; return Exports.o5(recv);
     }
     return null;
   }
@@ -99,8 +112,9 @@ public class SitesHarness implements JvmDispatch {
   public static void main(String[] a) {
     String off = new g.Game().run(5);
     JvmDispatch.Holder.d = new SitesHarness();
-    for (int i = 0; i < 5; i++) Hooks.ON[i] = true;
+    for (int i = 0; i < 6; i++) Hooks.ON[i] = true;
     String on = new g.Game().run(5);
+    System.out.println("SUM " + new g.Game().sum(java.util.List.of(1, 2, 3)) + " " + seen5);
     System.out.println("OFF " + off);
     System.out.println("ON " + on);
     System.out.println("LOCALS " + seen);
@@ -116,6 +130,7 @@ public class SitesHarness implements JvmDispatch {
   // On: new Box(10 + 5); grow -> 18 + 100; level put x10 = (1 + 118) * 10; size read + 1000; stored (118 + 1) + 7.
   assert.match(out, /^ON n5:1015:1190:126$/m);
   assert.match(out, /^LOCALS 4\/5\/10\/n5\/true\/5$/m);
+  assert.match(out, /^SUM 6 4:true;4:true;4:true;$/m);
 });
 
 test("extendable access wideners: final game classes and methods open up for peers", { skip: !java && "no java on PATH" }, () => {
