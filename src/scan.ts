@@ -391,6 +391,10 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
       ctx.add({ rule: "MIXIN_FOREIGN_TARGET", severity: "limit", message: `mixes into ${t}, which is not Minecraft (another mod or library)`, where });
       continue;
     }
+    if (env.base && !env.base.classes.has(t) && t.startsWith("net/minecraft/server/")) {
+      ctx.add({ rule: "SERVER_SIDE_CODE", severity: "limit", message: `mixes into integrated-server class ${t}; the server runs separately here, so that part doesn't run`, where });
+      continue;
+    }
     if (env.base && !env.base.classes.has(t)) {
       ctx.add({
         rule: "MIXIN_TARGET_MISSING",
@@ -442,7 +446,9 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
       for (const t of mx.targets) {
         const members = env.base.classes.get(t);
         const key = inj.kind === "accessor" ? null : `${sel.name}${sel.desc}`;
-        if (members && key && !members.has(key)) {
+        // A hooked method exists in the build even when it isn't bridged.
+        const hooked = key && env.hooks?.some((h) => h.owner === t && h.method === key);
+        if (members && key && !members.has(key) && !hooked) {
           ctx.add({ rule: "MIXIN_METHOD_MISSING", severity: "catalog", message: `target method ${t}.${key} is not in the base build`, where: { ...where, member } });
           ctx.missing.add(`${t}.${key}`);
         }

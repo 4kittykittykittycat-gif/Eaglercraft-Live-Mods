@@ -21,7 +21,7 @@ const mods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | nul
 // read only). Integrated-server classes stay out: that code runs in a worker built separately.
 const isClientGame = (owner: string) => ownerKind(owner) === "game" || ownerKind(owner) === "library";
 let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
-const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method.replace(/\(.*$/, "")} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
+const have = new Set(base.hooks.map((h) => `${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""}` : ""}`));
 const hooks: HookDecl[] = [...base.hooks];
 const classes: Record<string, string[]> = Object.fromEntries(Object.entries(base.classes).map(([k, v]) => [k, [...v]]));
 const add = (owner: string, member: string) => {
@@ -66,7 +66,8 @@ for (const m of mods) {
         continue;
       }
     }
-    const key = `${owner} ${name.replace(/\(.*$/, "")} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""}` : ""}`;
+    // Overloads are separate hook points when the mod names the descriptor.
+    const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""}` : ""}`;
     if (have.has(key)) continue;
     have.add(key);
     const d: HookDecl = { id: next++, owner, method: name, at: at as HookDecl["at"] };
