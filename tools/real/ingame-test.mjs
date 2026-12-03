@@ -299,7 +299,7 @@ try {
       }
       await shot("world-3.png");
     }
-    st = await waitState(["world"], 240000);
+    st = await waitState(["world"], 480000); // the integrated server boots in a worker; world generation is slow in CI
     trail.push(st);
   }
   check("a singleplayer world loads (clicked through the menus)", st === "world", trail.join(" > "));
