@@ -247,11 +247,11 @@ export function classLoaderMethod(c: JClassRef, name: string, args: unknown[], v
 
 /** Whether a mod object's class extends java.lang.Thread. */
 export function extendsThread(self: JObject, vm: VM): boolean {
-  const mc = (vm as { modClass?(n: string): { superName: string | null } | null }).modClass;
+  const v = vm as { modClass?(n: string): { superName: string | null } | null };
   let sup = self.cls.superName;
   for (let i = 0; sup && i < 32; i++) {
     if (sup === "java/lang/Thread") return true;
-    sup = mc?.(sup)?.superName ?? null;
+    sup = v.modClass?.(sup)?.superName ?? null;
   }
   return false;
 }
