@@ -73,7 +73,7 @@ const SITES = new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW"]);
  */
 export const CAPS_LIVE: EngineCaps = {
   ...CAPS_STAGE1,
-  engineVersion: "0.3.0-live",
+  engineVersion: "0.4.0-beta",
   injectors: new Set<InjectorKind>([
     "inject",
     "modifyReturnValue",

@@ -224,6 +224,44 @@ export function reflectClassMethod(c: JClassRef, rc: RClass, name: string, desc:
   return NOT_REFLECT;
 }
 
+const MODIFIER_NAMES: [number, string][] = [[0x1, "public"], [0x4, "protected"], [0x2, "private"], [0x400, "abstract"], [0x8, "static"], [0x10, "final"], [0x80, "transient"], [0x40, "volatile"], [0x20, "synchronized"], [0x100, "native"]];
+
+/** A type descriptor as Java prints it: int, java.lang.String, int[]. */
+function typeString(d: string): string {
+  let dims = 0;
+  while (d[dims] === "[") dims++;
+  const base = d.slice(dims);
+  const n = base.length === 1 ? ({ I: "int", J: "long", Z: "boolean", B: "byte", C: "char", S: "short", F: "float", D: "double", V: "void" } as Record<string, string>)[base] : dotted(base.slice(1, -1));
+  return n + "[]".repeat(dims);
+}
+
+/** Field/Method/Constructor.toString as Java prints them ("public int com.x.Config.size"). */
+function memberString(m: Member, rc: RClass): string {
+  const isField = !m.desc.startsWith("(");
+  const mask = isField ? 0xdf : m.name === "<init>" ? 0x7 : 0xd3f;
+  const mods = MODIFIER_NAMES.filter(([b]) => m.access & mask & b).map(([, n]) => n);
+  const pre = mods.length ? `${mods.join(" ")} ` : "";
+  if (isField) return `${pre}${typeString(m.desc)} ${dotted(rc.name)}.${m.name}`;
+  const sig = parseMethodDesc(m.desc);
+  const params = sig.params.map(typeString).join(",");
+  return m.name === "<init>" ? `${pre}${dotted(rc.name)}(${params})` : `${pre}${typeString(sig.ret)} ${dotted(rc.name)}.${m.name}(${params})`;
+}
+
+/** The runtime class of a value, as Java names it (for error messages). */
+function valueTypeName(v: unknown): string {
+  if (v instanceof JObject) return dotted(v.cls.name);
+  if (typeof v === "string") return "java.lang.String";
+  if (v instanceof JArray) return typeString(v.type);
+  const c = (v as { cls?: unknown })?.cls;
+  if (typeof c === "string") return dotted(c);
+  return (v as object)?.constructor?.name ?? typeof v;
+}
+
+function wrongObject(f: JField, obj: unknown, vm: ReflectVM): never {
+  if (obj === null) return vm.throwJava("java/lang/NullPointerException", `Cannot invoke "Object.getClass()" because "obj" is null`) as never;
+  return vm.throwJava("java/lang/IllegalArgumentException", `Can not set ${typeString(f.m.desc)} field ${dotted(f.rc.name)}.${f.m.name} to ${valueTypeName(obj)}`) as never;
+}
+
 function fieldKey(f: JField): string {
   return `${f.rc.name}.${f.m.name}`;
 }
@@ -233,7 +271,7 @@ function readField(f: JField, obj: unknown, vm: ReflectVM): unknown {
     const st = vm.statics?.(f.rc) ?? f.rc.statics;
     return st.has(f.m.name) ? st.get(f.m.name) : defaultValue(f.m.desc);
   }
-  if (!(obj instanceof JObject)) vm.throwJava(obj === null ? "java/lang/NullPointerException" : "java/lang/IllegalArgumentException", "not an instance of the field's class");
+  if (!(obj instanceof JObject)) wrongObject(f, obj, vm);
   return obj.fields.has(fieldKey(f)) ? obj.fields.get(fieldKey(f)) : defaultValue(f.m.desc);
 }
 
@@ -242,7 +280,7 @@ function writeField(f: JField, obj: unknown, v: unknown, vm: ReflectVM): void {
     (vm.statics?.(f.rc) ?? f.rc.statics).set(f.m.name, v);
     return;
   }
-  if (!(obj instanceof JObject)) vm.throwJava(obj === null ? "java/lang/NullPointerException" : "java/lang/IllegalArgumentException", "not an instance of the field's class");
+  if (!(obj instanceof JObject)) wrongObject(f, obj, vm);
   obj.fields.set(fieldKey(f), v);
 }
 
@@ -301,7 +339,7 @@ export function reflectInvoke(self: unknown, name: string, desc: string, a: unkn
       case "equals":
         return a[0] instanceof Object && (a[0] as { m?: Member }).m === m ? 1 : 0;
       case "toString":
-        return `${dotted(rc.name)}.${m.name}`;
+        return memberString(m, rc);
     }
     return NOT_REFLECT;
   };

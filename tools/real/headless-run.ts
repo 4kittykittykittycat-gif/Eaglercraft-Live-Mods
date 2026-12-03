@@ -6,18 +6,22 @@
  * is the runtime side: class library gaps, Kotlin start-up, reflection and config libraries,
  * ServiceLoader, mixin plugins, handler shapes. Minutes instead of a full client build.
  *
- *   npx tsx tools/real/headless-run.ts <jar dir> <hooktable.json>
+ *   npx tsx tools/real/headless-run.ts <jar dir> <hooktable.json> [bridge.json]
+ *
+ * With bridge.json, mod classes extending game classes the build has peers for (screens, widgets)
+ * get stand-in peers, so their constructors run (config screens get built) as in the real client.
  *
  * Mod jars are third-party data: they run only inside the interpreter, as in the browser.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { ModRuntime } from "../../src/runtime/runtime.ts";
-import type { Bridge } from "../../src/runtime/interp.ts";
+import type { Bridge, Interp, PeerBridge } from "../../src/runtime/interp.ts";
+import type { BridgeJson } from "../../src/hookgen/hookgen.ts";
 import { callShape, type HookTable } from "../../src/runtime/hooktable.ts";
-import { HostRef, parseMethodDesc } from "../../src/runtime/values.ts";
+import { HostError, HostRef, type JObject, parseMethodDesc } from "../../src/runtime/values.ts";
 
-const [dir, tablePath] = process.argv.slice(2);
+const [dir, tablePath, bridgePath] = process.argv.slice(2);
 if (!dir || !tablePath) {
   console.error("usage: headless-run.ts <jar dir> <hooktable.json>");
   process.exit(2);
@@ -53,6 +57,42 @@ const bridge: Bridge = {
     return ref.cls === cls;
   },
 };
+
+// Stand-in peers: only for game classes the build compiled a peer for (as in the real client).
+const peerJson = bridgePath ? ((JSON.parse(readFileSync(bridgePath, "utf8")) as BridgeJson).peers ?? {}) : null;
+if (peerJson) {
+  const supers = new Set(Object.values(peerJson).map((p) => p.super));
+  const ifaces = new Set(Object.values(peerJson).flatMap((p) => p.interfaces));
+  const ancestors = new Map<string, string[]>();
+  for (const p of Object.values(peerJson)) for (const t of [p.super, ...p.interfaces]) if (!ancestors.has(t)) ancestors.set(t, p.ancestors);
+  const peer: PeerBridge = {
+    construct(_vm: Interp, self: JObject, owner: string, desc: string) {
+      if (!supers.has(owner)) throw new HostError("UNSUPPORTED", `mod class ${self.cls.name} extends ${owner}, which this build can't subclass live`, `${owner}.<init>${desc}`);
+      return new HostRef(owner, `p${next}`, next++);
+    },
+    hostOf(vm: Interp, self: JObject) {
+      if (self.host) return self.host;
+      const { superName, interfaces } = vm.gameSupertypes(self.cls);
+      if (superName || !interfaces.some((i) => ifaces.has(i))) return null;
+      self.host = new HostRef(interfaces[0], `p${next}`, next++);
+      return self.host;
+    },
+    invokeSuper(_vm: Interp, _self: JObject, name: string, desc: string) {
+      count(`super ${name}`);
+      return stand(parseMethodDesc(desc).ret);
+    },
+    getField(_vm: Interp, _self: JObject, _name: string, desc: string) {
+      return stand(desc);
+    },
+    setField() {
+      return true;
+    },
+    supertypes(cls: string) {
+      return ancestors.get(cls) ?? null;
+    },
+  };
+  bridge.peer = peer;
+}
 
 const mc = new HostRef("net/minecraft/client/Minecraft", "mc", 0);
 const rt = new ModRuntime({

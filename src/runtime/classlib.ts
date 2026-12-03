@@ -120,6 +120,7 @@ export interface VM {
   /** instanceof (mod classes, built-ins, game objects). */
   isInstance?(v: unknown, cls: string): boolean;
   /** A mod class's shape, or null for classes that aren't the mod's own. */
+  gameEnumConstants?: ((cls: string) => unknown[] | null) | null;
   classInfo?(cls: string): { superName: string | null; interfaces: string[]; isInterface: boolean; isEnum: boolean; values: unknown[] | null } | null;
   /** Virtual mod storage (config folder etc.; see vfs.ts), shared by the mods of one runtime. */
   vfs?: import("./vfs.ts").Vfs;
@@ -1326,6 +1327,13 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     if (rc) {
       const r = reflect.reflectClassMethod(self, rc, name, desc, args, vm as reflect.ReflectVM);
       if (r !== reflect.NOT_REFLECT) return r;
+    } else if (jdkLike(self.name) && JDK_EMPTY_REFLECT.has(name)) {
+      // Java's own classes (and primitives, arrays): member lists come back empty and lookups fail
+      // as "no such member", so a config library probing field types moves on. Nothing about them
+      // is reachable; game classes stay blocked below.
+      if (name === "getDeclaredField" || name === "getField") return vm.throwJava("java/lang/NoSuchFieldException", vm.str(args[0]));
+      if (name === "getDeclaredMethod" || name === "getMethod" || name === "getDeclaredConstructor" || name === "getConstructor") return vm.throwJava("java/lang/NoSuchMethodException", name.endsWith("Constructor") ? `${dotted(self.name)}.<init>` : vm.str(args[0]));
+      return new JArray(JDK_EMPTY_REFLECT.get(name)!, []);
     } else if (name === "getAnnotation" || name === "getDeclaredAnnotation") return null;
     else if (name === "isAnnotationPresent") return 0;
     else if (name === "getAnnotations" || name === "getDeclaredAnnotations" || name === "getAnnotationsByType" || name === "getDeclaredAnnotationsByType") return new JArray("[Ljava/lang/annotation/Annotation;", []);
@@ -1432,6 +1440,26 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
   }
   return NO;
 }
+
+/** Java's own classes, primitives and arrays: reflection lists nothing on them (see invokeVirtual). */
+const jdkLike = (n: string) => n.startsWith("java/") || n.startsWith("javax/") || n.startsWith("[") || PRIMS.has(n);
+const JDK_EMPTY_REFLECT = new Map<string, string>([
+  ["getDeclaredFields", "[Ljava/lang/reflect/Field;"],
+  ["getFields", "[Ljava/lang/reflect/Field;"],
+  ["getDeclaredMethods", "[Ljava/lang/reflect/Method;"],
+  ["getMethods", "[Ljava/lang/reflect/Method;"],
+  ["getDeclaredConstructors", "[Ljava/lang/reflect/Constructor;"],
+  ["getConstructors", "[Ljava/lang/reflect/Constructor;"],
+  ["getRecordComponents", "[Ljava/lang/reflect/RecordComponent;"],
+  ["getDeclaredClasses", "[Ljava/lang/Class;"],
+  ["getClasses", "[Ljava/lang/Class;"],
+  ["getDeclaredField", ""],
+  ["getField", ""],
+  ["getDeclaredMethod", ""],
+  ["getMethod", ""],
+  ["getDeclaredConstructor", ""],
+  ["getConstructor", ""],
+]);
 
 /** Methods a mod class inherits from built-in classes: Object, Throwable, Enum. */
 function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown {
@@ -1556,7 +1584,17 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
       return new JList([...asList(args[0], vm)]);
     case "java/util/HashMap()V":
     case "java/util/HashMap(I)V":
+    case "java/util/HashMap(IF)V":
     case "java/util/LinkedHashMap()V":
+    case "java/util/LinkedHashMap(I)V":
+    case "java/util/LinkedHashMap(IF)V":
+    case "java/util/LinkedHashMap(IFZ)V":
+    case "java/util/Hashtable()V":
+    case "java/util/Hashtable(I)V":
+    case "java/util/concurrent/ConcurrentHashMap(IF)V":
+    case "java/util/concurrent/ConcurrentHashMap(IFI)V":
+    case "java/util/IdentityHashMap(I)V":
+    case "java/util/WeakHashMap(I)V":
       vm.alloc(48);
       return new JMap();
     case "java/lang/String()V":
@@ -1818,7 +1856,13 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
     case "isRecord()Z":
       return info()?.superName === "java/lang/Record" ? 1 : 0;
     case "getEnumConstants()[Ljava/lang/Object;": {
-      const v = info()?.values;
+      const i = info();
+      if (!i) {
+        const g = vm.gameEnumConstants?.(c.name);
+        if (g) return new JArray(`[L${c.name};`, g);
+        vm.log(`getEnumConstants: ${dotted(c.name)} is not a mod enum (null)`);
+      }
+      const v = i?.values;
       return v ? new JArray(`[L${c.name};`, [...v]) : null;
     }
     case "isInstance(Ljava/lang/Object;)Z":

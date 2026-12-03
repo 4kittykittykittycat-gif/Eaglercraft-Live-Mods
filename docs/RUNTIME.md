@@ -1,4 +1,4 @@
-# Live runtime (C2: Wasm base + hooks), v0.3
+# Live runtime (C2: Wasm base + hooks), v0.4 beta
 
 How a dropped-in `.jar` runs in a game that was compiled ahead of time, with no rebuild.
 
@@ -112,18 +112,34 @@ Hookgen limits (v1):
   Ranges are across two CI runs (micro-benchmarks on shared runners are noisy). An unused hook costs well under 1 ns. An *active* hook pays ~0.5 µs to cross into JS before any mod code runs, so at the 1 ms/frame budget that's roughly 2,000 active hook calls per frame. Hooks on per-entity or per-block paths need a cheaper path (see "Next").
 - **Interpreter speed:** roughly 9M bytecode instructions/s on Node 22. That's fine for light handlers (goodmod: ~9 µs per call) but too slow for heavy per-frame logic. The worst case for an endless loop is ~27 ms per strike.
 
+## Beta features (v0.4)
+
+- **Mixin config plugins:** a config's `plugin` class runs as mod code at load (`onLoad`, `getRefMapperConfig`, `getMixins`, `shouldApplyMixin`), so the mixins it turns off stay off. `preApply`/`postApply` get no ASM class tree (there is none here): plugins with real code there are a `MIXIN_PLUGIN` limit.
+- **More hook positions:** `@At("FIELD")` (field reads and writes, `opcode` honoured), `@At("NEW")`, `@At("INVOKE_ASSIGN")`, `@ModifyVariable` at `STORE` and `LOAD`. All become call-site hooks in the build (`Hooks.c<id>`): a field read is a call returning the value, a write a call taking it, `new` a call returning the object.
+- **Local capture:** `@Local` (by type, ordinal, index or name), `@Inject(locals = CAPTURE_*)`, `@ModifyVariable` by name or ordinal. The build reads locals from the official jar's `LocalVariableTable` and, for unnamed slots, from the method's stack-map frames; each hook passes the locals its mods asked for.
+- **Kotlin mods:** the `kotlin` language adapter (`object` declarations, top-level functions, classes) plus the Kotlin standard library through fabric-language-kotlin loaded as a mod. The class library covers what Kotlin's runtime reaches (collections through JDK interfaces, intrinsics, `ThreadLocal`, locks).
+- **Mod objects as plain `Object`:** a mod object passed where the game takes `Object` gets a plain peer (`java/lang/Object`), so it survives a trip through the game and comes back as itself.
+- **Reflection on a mod's own classes:** annotations (with defaults), fields, methods, constructors, generic field types, `getEnumConstants`, `isAnnotationPresent`; `Gson` `toJson`/`fromJson` on mod objects; `ServiceLoader` from `META-INF/services`. `Class` objects are unique per class, so they work as map keys. Game and Java classes stay out of reach: reflection on them is a `SECURITY` strike.
+- **Client commands:** Fabric's `ClientCommandRegistrationCallback` runs at the first chat command; commands typed in chat that a mod registered run through Brigadier in the page, with errors shown in chat. Other commands go to the server as before.
+- **Extendable access wideners:** for the mods the client is built for, the build removes `final` from the classes and methods their wideners mark `extendable`, so their subclasses get peers.
+- **Fabric API additions** (from the census gap table): custom values in `fabric.mod.json`, contact info, licence, icon, `TriState`, `SemanticVersion`/`Version.parse`, mod origins, the object share, packet senders. Gameplay and server events (block break, use item/block/entity, loot tables, server player events) and content registries (renderers, model layers, colours, tags, menus) are accepted with no effect and reported as `FABRIC_LIMITED`.
+- **More Java:** threads (a started thread's task runs at once on the game thread), locks, `ThreadLocal`, `DecimalFormat` (exact HALF_EVEN), `Duration`, `Instant`, `URI`/`URL` as values, `Abstract*` collections extended by mod classes, `Vector`/`Stack`, more collectors, stack traces in error reports.
+- **Headless smoke run** (`tools/real/headless-run.ts`, in the API check): loads the real Modrinth jars against the real build's hook table with a stand-in game, fires every bound hook, opens config screens and registers client commands, and prints each mod's failures, so most runtime bugs show up in 3 minutes instead of a 20–55 minute client build.
+
 ## Not done / known limits
 
-- Not live yet: `@At` positions other than HEAD/RETURN/TAIL/INVOKE/INVOKE_STRING (e.g. `FIELD`, `NEW`, `INVOKE_ASSIGN`), `@ModifyVariable` at STORE/LOAD, `@Local`/`@Share` capture, `@Slice`, field redirects, mixin config plugins.
+- Not live yet: `@Slice`, `@Share`, `@At("CONSTANT")` outside `@ModifyConstant`, `@At("JUMP")`, hooks on `invokespecial` calls, HEAD of constructors.
+- Mixin config plugins: `preApply`/`postApply` don't run (no ASM tree).
 - Call-site ordering across different injector types follows a fixed order (inject-before → receiver → args → condition → wrap/redirect → expression → inject-after). Real Mixin orders by application; edge cases with several kinds on one call from different mods may differ.
 - A failing `@WrapOperation` falls back to calling the inner operation again, so if it had already called the original before throwing, that call happens twice.
 - Data packs inside jars (`data/`: recipes, tags, worldgen, loot) don't load; assets do (see Mod assets). New items, blocks and entities need the server's registries, so mods adding them need a catalog build.
-- Fabric API beyond the parts listed above is reported by the scanner (`FABRIC_API_MEMBER`). Game objects are constructed from mod code only through bridged constructors in the build.
-- Mod classes extending game classes need a peer in the build (see Peers); extending a class without one is a `GAME_SUBCLASS` limit. Peers don't route methods with `long` values to mod code, and `equals/hashCode/toString` overrides aren't seen by the game. Mod objects passed as plain `Object` (not a game or functional interface type) can't reach the game. Pattern-matching switches aren't supported (`SwitchBootstraps`). Records are.
+- Fabric API: server-side and gameplay events don't fire (the integrated server runs in a worker). Fabric API beyond what's listed is reported by the scanner (`FABRIC_API_MEMBER`). Game objects are constructed from mod code only through bridged constructors in the build.
+- Mod classes extending game classes need a peer in the build (see Peers). Peers don't route methods with `long` values to mod code, and `equals/hashCode/toString` overrides aren't seen by the game. Pattern-matching switches aren't supported (`SwitchBootstraps`). Records are.
+- One thread: background tasks run at once on the game thread; scheduled and repeating tasks don't run.
 - HashMap iteration order is insertion order, not Java's. `==` on two equal but separately built strings is true here, false in Java.
 - Mixin-added fields on game objects live in a side table, freed only when the game calls `forget(handle)`.
 - Time spent in a nested hook counts for both the outer and inner mod's frame budget.
-- The interpreter runs on the main thread by design (handlers must change values mid-frame). The sandbox / origin split is still to do and is required before any user jar ships.
+- The interpreter runs on the main thread by design (handlers must change values mid-frame). **The sandbox / origin split (game in its own origin, accounts in the launcher's, CSP) is still to do and is required before any user jar ships.** Until then the built client is a test build only.
 
 ## Census of 200 real mods (Modrinth, top client-side Fabric 26.2, run 2026-12-02)
 

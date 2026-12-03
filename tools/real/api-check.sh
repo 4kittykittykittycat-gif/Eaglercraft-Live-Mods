@@ -98,5 +98,5 @@ if [ -s "$out/mod-refs.json" ]; then
   [ -f work/full-out/hooktable.json ] && npx tsx tools/mod-refs.ts work/apimods --table work/full-out/hooktable.json --json "$out/mod-refs-live.json" > "$out/mod-refs-live.txt" 2>&1 && grep -E "^===" "$out/mod-refs-live.txt" | tee -a "$out/preview.txt"
   tail -5 "$out/preview.txt"
   # Headless smoke run: the real jars in the page runtime against the previewed table, with a stand-in game.
-  [ -f work/full-out/hooktable.json ] && timeout 600 npx tsx tools/real/headless-run.ts work/apimods work/full-out/hooktable.json > "$out/headless.txt" 2>&1; tail -3 "$out/headless.txt"
+  [ -f work/full-out/hooktable.json ] && timeout 600 npx tsx tools/real/headless-run.ts work/apimods work/full-out/hooktable.json work/full-out/bridge.json > "$out/headless.txt" 2>&1; tail -3 "$out/headless.txt"
 fi

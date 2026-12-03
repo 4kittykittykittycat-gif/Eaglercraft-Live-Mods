@@ -335,6 +335,8 @@ export class Interp implements lib.VM {
 
   /** Set by the runtime: whether the client has this game/library class (Class.forName). */
   gameClass: ((name: string) => boolean) | null = null;
+  /** Set by ModRuntime: a game enum's constants the build bridges (its static fields of its own type), or null. */
+  gameEnumConstants: ((name: string) => unknown[] | null) | null = null;
 
   /** Set by the runtime: ServiceLoader providers (META-INF/services of the loaded mods). */
   serviceProviders: ((service: string) => string[]) | undefined = undefined;

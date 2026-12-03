@@ -288,6 +288,16 @@ export class ModRuntime {
     mod.vm.fabric = this.fabricServices(mod);
     mod.vm.vfs = this.vfs;
     mod.vm.gameClass = (n) => base.classes.has(n) || !!base.peers?.has(n) || this.shared.has(n);
+    mod.vm.gameEnumConstants = (n) => {
+      const own = `:L${n};`;
+      const names = [...(base.classes.get(n) ?? [])].filter((k) => k.endsWith(own) && !k.includes("("));
+      if (!names.length) return null;
+      try {
+        return names.map((k) => this.opts.bridge.getField(n, k.slice(0, -own.length), own.slice(1), null));
+      } catch {
+        return null;
+      }
+    };
     mod.vm.serviceProviders = (svc) => (this.services.get(svc) ?? []).filter((p) => p.mod === mod || p.mod.status === "active").map((p) => p.cls);
 
     if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
