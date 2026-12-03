@@ -60,8 +60,10 @@ export interface PeerMethod {
   desc: string;
   abstract: boolean;
   final: boolean;
-  /** Generic method (own type parameters): arguments to super calls go through an unchecked cast. */
+  /** Generic method (own type parameters): arguments that are bare type variables go through an unchecked cast. */
   generic: boolean;
+  /** Per parameter: a bare type variable (`<T extends A & B> m(T)`), passed through H.u. */
+  tv?: boolean[];
   /** Interface named in `I.super.m()` for a default method reached through a direct interface; null: `super.m()`. */
   via: string | null;
   /** long values don't cross the JS boundary: such methods are never routed to mod code. */
@@ -79,6 +81,7 @@ export interface PeerCtor {
   gid: number;
   desc: string;
   generic: boolean;
+  tv?: boolean[];
 }
 
 export interface GenPeer {
@@ -109,6 +112,149 @@ export interface PeerCtx {
 
 const OBJECT_METHODS = new Set(["equals(Ljava/lang/Object;)Z", "hashCode()I", "toString()Ljava/lang/String;", "finalize()V", "clone()Ljava/lang/Object;"]);
 const toProtected = (a: number) => (a & ~ACC_PRIVATE) | (a & ACC_PUBLIC ? 0 : ACC_PROTECTED);
+
+// ---- Generic signatures (JVMS 4.7.9.1), just enough to substitute class type arguments.
+
+/** Reads one type signature at s[i]; returns [erased descriptor (type variables as "T<name>;"), args of the last class segment, next index]. */
+function readTypeSig(s: string, i: number): [string, string[], number] {
+  const c = s[i];
+  if (c === "[") {
+    const [d, , j] = readTypeSig(s, i + 1);
+    return [`[${d}`, [], j];
+  }
+  if (c === "T") {
+    const j = s.indexOf(";", i);
+    return [s.slice(i, j + 1), [], j + 1];
+  }
+  if (c !== "L") return [c, [], i + 1];
+  let name = "";
+  let args: string[] = [];
+  i++;
+  for (;;) {
+    const ch = s[i];
+    if (ch === "<") {
+      args = [];
+      i++;
+      while (s[i] !== ">") {
+        if (s[i] === "*") {
+          args.push("Ljava/lang/Object;");
+          i++;
+          continue;
+        }
+        if (s[i] === "-") {
+          const [, , j] = readTypeSig(s, i + 1);
+          args.push("Ljava/lang/Object;");
+          i = j;
+          continue;
+        }
+        const [d, , j] = readTypeSig(s, s[i] === "+" ? i + 1 : i);
+        args.push(d);
+        i = j;
+      }
+      i++;
+    } else if (ch === ".") {
+      name += "$";
+      args = [];
+      i++;
+    } else if (ch === ";") return [`L${name};`, args, i + 1];
+    else {
+      name += ch;
+      i++;
+    }
+  }
+}
+
+/** A class Signature: its type parameter names, and its superclass and interfaces with their type arguments. */
+function classSig(sig: string): { params: string[]; supers: { desc: string; args: string[] }[] } {
+  let i = 0;
+  const params: string[] = [];
+  if (sig[0] === "<") {
+    i = 1;
+    while (sig[i] !== ">") {
+      const colon = sig.indexOf(":", i);
+      params.push(sig.slice(i, colon));
+      i = colon;
+      while (sig[i] === ":") {
+        i++;
+        if (sig[i] === ":") continue;
+        if (sig[i] === ">" ) break;
+        const [, , j] = readTypeSig(sig, i);
+        i = j;
+      }
+    }
+    i++;
+  }
+  const supers: { desc: string; args: string[] }[] = [];
+  while (i < sig.length) {
+    const [d, a, j] = readTypeSig(sig, i);
+    supers.push({ desc: d, args: a });
+    i = j;
+  }
+  return { params, supers };
+}
+
+/** Method Signature parameter and return types (type variables kept as "T<name>;"), and its own type parameter names. */
+function methodSig(sig: string): { own: Set<string>; params: string[]; ret: string } | null {
+  let i = 0;
+  const own = new Set<string>();
+  if (sig[0] === "<") {
+    const cs = classSig(sig.slice(0, sig.indexOf(">(") + 1));
+    cs.params.forEach((p) => own.add(p));
+    i = sig.indexOf(">(") + 1;
+  }
+  if (sig[i] !== "(") return null;
+  i++;
+  const params: string[] = [];
+  while (sig[i] !== ")") {
+    const [d, , j] = readTypeSig(sig, i);
+    params.push(d);
+    i = j;
+  }
+  const [ret] = readTypeSig(sig, i + 1);
+  return { own, params, ret };
+}
+
+/** For each parameter of a generic method signature: whether it is a bare type variable (`T`). */
+export function typeVarParams(sig: string | null): boolean[] | null {
+  if (!sig) return null;
+  let i = 0;
+  if (sig[0] === "<") {
+    let depth = 0;
+    for (; i < sig.length; i++) {
+      if (sig[i] === "<") depth++;
+      else if (sig[i] === ">" && --depth === 0) {
+        i++;
+        break;
+      }
+    }
+  }
+  if (sig[i] !== "(") return null;
+  i++;
+  const out: boolean[] = [];
+  const skipType = (): void => {
+    const c = sig[i];
+    if (c === "[") {
+      i++;
+      skipType();
+    } else if (c === "L") {
+      let depth = 0;
+      for (; i < sig.length; i++) {
+        if (sig[i] === "<") depth++;
+        else if (sig[i] === ">") depth--;
+        else if (sig[i] === ";" && depth === 0) {
+          i++;
+          return;
+        }
+      }
+    } else if (c === "T") i = sig.indexOf(";", i) + 1;
+    else i++;
+  };
+  while (i < sig.length && sig[i] !== ")") {
+    out.push(sig[i] === "T");
+    skipType();
+  }
+  return out;
+}
 
 export function signatureOf(c: RawClass, m: RawMember): string | null {
   const a = m.attrs.find((x) => x.name === "Signature");
@@ -196,13 +342,70 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
   for (const c of classChain) for (const i of c.interfaceNames()) ifaceQueue.push({ name: i, via: null });
   for (const i of interfaces) ifaceQueue.push({ name: i, via: i });
 
+  // Type arguments the class chain fixes (KeyBindsList extends ContainerObjectSelectionList<KeyBindsList.Entry>):
+  // inherited members are seen with those types, so the peer must use them too. A generic superclass
+  // is extended raw, where everything is erased and nothing needs substituting.
+  const env = new Map<string, Map<string, string>>();
+  const sigAttr = (c: RawClass): string | null => {
+    const a = c.attrs.find((x) => x.name === "Signature");
+    return a && a.data.length >= 2 ? c.cp.utf8((a.data[0] << 8) | a.data[1]) : null;
+  };
+  const resolveArg = (d: string, own: Map<string, string>): string => {
+    if (d.startsWith("T")) return own.get(d.slice(1, -1)) ?? "Ljava/lang/Object;";
+    if (d.startsWith("[")) return `[${resolveArg(d.slice(1), own)}`;
+    return d;
+  };
+  const rootSig = superName !== "java/lang/Object" && ctx.known(superName) ? sigAttr(ctx.cls(superName)) : null;
+  if (superName !== "java/lang/Object" && !rootSig?.startsWith("<")) {
+    const queue: { name: string; own: Map<string, string> }[] = [{ name: superName, own: new Map() }];
+    while (queue.length) {
+      const { name, own } = queue.shift()!;
+      if (env.has(name) || !ctx.known(name)) continue;
+      env.set(name, own);
+      const cs = sigAttr(ctx.cls(name));
+      if (!cs) continue;
+      for (const sup of classSig(cs).supers) {
+        const sn = sup.desc.slice(1, -1);
+        if (!ctx.known(sn)) continue;
+        const ss = sigAttr(ctx.cls(sn));
+        const names = ss ? classSig(ss).params : [];
+        const m = new Map<string, string>();
+        names.forEach((tv, k) => m.set(tv, sup.args[k] ? resolveArg(sup.args[k], own) : "Ljava/lang/Object;"));
+        queue.push({ name: sn, own: m });
+      }
+    }
+  }
+  /** A member's descriptor as seen from the peer: class type variables replaced by what the chain fixed. */
+  const seenDesc = (c: RawClass, m: RawMember, desc: string): string => {
+    const bound = env.get(c.name);
+    if (!bound?.size) return desc;
+    const sig = signatureOf(c, m);
+    const ms = sig ? methodSig(sig) : null;
+    if (!ms) return desc;
+    const orig = parseMethodDesc(desc);
+    if (ms.params.length !== orig.params.length) return desc;
+    const sub = (gen: string, erased: string): string => {
+      const tvd = gen.replace(/^\[+/, "");
+      if (!tvd.startsWith("T")) return erased;
+      const tv = tvd.slice(1, -1);
+      if (ms.own.has(tv) || !bound.has(tv)) return erased;
+      const b = bound.get(tv)!;
+      return b.startsWith("T") ? erased : gen.slice(0, gen.length - tvd.length) + b;
+    };
+    return `(${ms.params.map((g, k) => sub(g, orig.params[k])).join("")})${sub(ms.ret, orig.ret)}`;
+  };
+
   const methods: PeerMethod[] = [];
   const byKey = new Map<string, PeerMethod>();
+  /** name + parameter types: Java can't declare two methods differing only in return type. */
+  const bySig = new Set<string>();
+  const sigKey = (name: string, desc: string) => name + desc.slice(0, desc.indexOf(")") + 1);
   const add = (m: Omit<PeerMethod, "k" | "gid">) => {
     const mk = m.name + m.desc;
     const pm: PeerMethod = { ...m, k: methods.length, gid: gid() };
     methods.push(pm);
     byKey.set(mk, pm);
+    bySig.add(sigKey(m.name, m.desc));
   };
   const skippedKeys = new Set<string>();
   const usable = (desc: string, owner: string): boolean => {
@@ -223,10 +426,10 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
     const lib = ctx.isLib(c.name);
     for (const m of c.methods) {
       const name = c.memberName(m);
-      const desc = c.memberDesc(m);
-      const mk = name + desc;
       if (name === "<init>" || name === "<clinit>" || m.access & ACC_STATIC || m.access & ACC_BRIDGE_SYNTH) continue;
-      if (byKey.has(mk) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
+      const desc = seenDesc(c, m, c.memberDesc(m));
+      const mk = name + desc;
+      if (byKey.has(mk) || bySig.has(sigKey(name, desc)) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
       if (m.access & ACC_PRIVATE) continue;
       const abstract = (m.access & ACC_ABSTRACT) !== 0;
       if (!(m.access & (ACC_PUBLIC | ACC_PROTECTED))) {
@@ -247,7 +450,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(c, m);
-      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), via: null, noJs: hasLong(desc) });
+      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc) });
     }
   }
 
@@ -262,7 +465,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
     if (sam) {
       for (const s of sam.supers ?? []) ifaceQueue.push({ name: s, via });
       const mk = sam.name + sam.desc;
-      if (!byKey.has(mk)) add({ name: sam.name, desc: sam.desc, abstract: true, final: false, generic: false, via, noJs: false });
+      if (!byKey.has(mk) && !bySig.has(sigKey(sam.name, sam.desc))) add({ name: sam.name, desc: sam.desc, abstract: true, final: false, generic: false, via, noJs: false });
       continue;
     }
     if (iname.startsWith("java/") || !ctx.known(iname)) continue;
@@ -271,10 +474,10 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
     const lib = ctx.isLib(iname);
     for (const m of ic.methods) {
       const name = ic.memberName(m);
-      const desc = ic.memberDesc(m);
-      const mk = name + desc;
       if (name === "<clinit>" || m.access & (ACC_STATIC | ACC_PRIVATE | ACC_BRIDGE_SYNTH)) continue;
-      if (byKey.has(mk) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
+      const desc = seenDesc(ic, m, ic.memberDesc(m));
+      const mk = name + desc;
+      if (byKey.has(mk) || bySig.has(sigKey(name, desc)) || skippedKeys.has(mk) || OBJECT_METHODS.has(mk)) continue;
       const abstract = (m.access & ACC_ABSTRACT) !== 0;
       if (ex(mk) || !usable(desc, iname)) {
         if (abstract) return (ctx.report.push(`peer ${key}: abstract method ${mk} can't be implemented (skipped)`), null);
@@ -283,7 +486,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(ic, m);
-      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), via, noJs: hasLong(desc) });
+      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc) });
     }
   }
   if (superName !== "java/lang/Object") ancestors.add("java/lang/Object");
@@ -326,7 +529,8 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
         ctx.touch(superName);
       }
       if (!lib) ctx.widenTypesIn(desc);
-      ctors.push({ gid: gid(), desc, generic: !!signatureOf(c, m)?.startsWith("<") });
+      const sig = signatureOf(c, m);
+      ctors.push({ gid: gid(), desc, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") ? (typeVarParams(sig) ?? undefined) : undefined });
     }
     if (!ctors.length) return (ctx.report.push(`peer ${key}: ${superName} has no usable constructor (skipped)`), null);
     if (!lib) ctx.widenClass(superName);

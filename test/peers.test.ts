@@ -32,6 +32,12 @@ public abstract class Widget {
   "game/Clicky.java": `package game;
 public interface Clicky { boolean click(int b); default int clicks() { return 1; } }
 `,
+  "game/Base.java": `package game;
+public abstract class Base<E> { protected int added; public void addEntry(E e) { added++; } public E pick() { return null; } public Base<E> self() { return this; } }
+`,
+  "game/Concrete.java": `package game;
+public class Concrete extends Base<String> { public Concrete() {} @Override public Concrete self() { return this; } }
+`,
   "game/Game.java": `package game;
 public class Game {
   public static String show(Widget w) { return w.describe(); }
@@ -47,7 +53,7 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   run("javac", ["--release", "21", "-d", join(dir, "vanilla"), ...files(join(dir, "game-src"), ".java")]);
   const classes = new Map<string, Uint8Array>();
   for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
-  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky"] };
+  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base"] };
   const r = generateHooks(classes, decl, { backend: "jvm" });
   const peers = r.bridge.peers!;
   const w = peers["game/Widget"];
@@ -60,6 +66,12 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   assert.equal(w.methods[k("fin")].sup !== undefined, true);
   assert.equal(w.methods[k("big")].js, false);
   assert.ok(w.ancestors.includes("game/Widget"));
+  // Type arguments fixed by the chain are what the peer overrides; covariant returns appear once.
+  const conc = peers["game/Concrete"];
+  assert.ok(conc, r.report.join("\n"));
+  assert.ok(conc.methods.some((m) => m.name === "addEntry" && m.desc === "(Ljava/lang/String;)V"), JSON.stringify(conc.methods));
+  assert.equal(conc.methods.filter((m) => m.name === "self").length, 1);
+  assert.ok(peers["game/Base"].methods.some((m) => m.name === "addEntry" && m.desc === "(Ljava/lang/Object;)V"));
   const c = peers["java/lang/Object&game/Clicky"];
   const run1 = peers["java/lang/Object&java/lang/Runnable"];
   assert.ok(c && run1);

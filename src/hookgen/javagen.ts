@@ -47,8 +47,9 @@ export interface GenBridge {
   desc: string;
   isStatic: boolean;
   final?: boolean;
-  /** Generic method (own type parameters, e.g. <T extends A & B> T add(T)): arguments go through H.u. */
+  /** Generic method (own type parameters, e.g. <T extends A & B> T add(T)): bare type-variable arguments go through H.u. */
   generic?: boolean;
+  tv?: boolean[];
 }
 
 const STRING = "Ljava/lang/String;";
@@ -310,7 +311,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       exports.push(...exportFn(backend, `n${b.id}`, `L${b.owner};`, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `new ${owner}(${sig.params.map((p, i) => fromRaw(p, `a${i}`)).join(", ")})`));
     } else if (b.kind === "method") {
       const sig = parseMethodDesc(b.desc);
-      const arg = (p: string, i: number) => (b.generic && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(p, `a${i}`));
+      const arg = (p: string, i: number) => (b.tv?.[i] && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(p, `a${i}`));
       exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map(arg).join(", ")})`));
     } else {
       exports.push(...exportFn(backend, `g${b.id}`, b.desc, ["int self"], `${self}.${b.name}`));
@@ -610,7 +611,7 @@ export function peerClassSource(p: GenPeer): string {
   for (const c of p.ctors) {
     const sig = parseMethodDesc(c.desc);
     const ps = sig.params.map((x, i) => `${jtype(x)} a${i}`);
-    const args = sig.params.map((x, i) => (c.generic && isObj(x) ? `H.u(a${i})` : `a${i}`)).join(", ");
+    const args = sig.params.map((x, i) => (c.tv?.[i] && isObj(x) ? `H.u(a${i})` : `a${i}`)).join(", ");
     L.push(`  /*@peer ${p.key}#<init>${c.desc}*/`, `  public ${p.cls}(${["int lm$o", ...ps].join(", ")}) {`, `    super(${args});`, `    this.lm$o = lm$o;`, `    this.lm$m = PN.mask(lm$o);`, `  }`, ``);
   }
   L.push(`  public int lm$id() {`, `    return lm$o;`, `  }`, ``);
@@ -619,7 +620,7 @@ export function peerClassSource(p: GenPeer): string {
     const sig = parseMethodDesc(m.desc);
     const R = jtype(sig.ret);
     const ps = sig.params.map((x, i) => `${jtype(x)} a${i}`).join(", ");
-    const args = sig.params.map((x, i) => (m.generic && isObj(x) ? `H.u(a${i})` : `a${i}`)).join(", ");
+    const args = sig.params.map((x, i) => (m.tv?.[i] && isObj(x) ? `H.u(a${i})` : isObj(x) ? `(${jtype(x)}) a${i}` : `a${i}`)).join(", ");
     const superCall = m.abstract ? null : `${m.via ? `${jtype(`L${m.via};`)}.super` : "super"}.${m.name}(${args})`;
     const ret = sig.ret === "V";
     L.push(`  /*@peer ${p.key}#${m.name}${m.desc}*/`);

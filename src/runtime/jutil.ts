@@ -51,6 +51,91 @@ export class JOptionalPrim {
     readonly v: number | bigint | null,
   ) {}
 }
+/** java.util.Random with Java's exact generator (seeded sequences match the JVM's). */
+export class JRandom {
+  seed: bigint;
+  gauss: number | null = null;
+  constructor(seed: bigint) {
+    this.seed = (seed ^ 0x5deece66dn) & MASK48;
+  }
+}
+const MASK48 = (1n << 48n) - 1n;
+function rnext(r: JRandom, bits: number): number {
+  r.seed = (r.seed * 0x5deece66dn + 0xbn) & MASK48;
+  return Number(BigInt.asIntN(32, r.seed >> BigInt(48 - bits)));
+}
+function randomSeed(): bigint {
+  const b = new Uint32Array(2);
+  crypto.getRandomValues(b);
+  return (BigInt(b[0]) << 32n) | BigInt(b[1]);
+}
+function rNextInt(r: JRandom, bound: number, vm: VM): number {
+  if (bound <= 0) vm.throwJava("java/lang/IllegalArgumentException", "bound must be positive");
+  let x = rnext(r, 31);
+  const m = bound - 1;
+  if ((bound & m) === 0) return Number((BigInt(bound) * BigInt(x)) >> 31n);
+  for (let u = x; ((u - (x = u % bound) + m) | 0) < 0; u = rnext(r, 31));
+  return x;
+}
+function randomMethod(r: JRandom, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  switch (name + desc) {
+    case "nextInt()I":
+      return rnext(r, 32);
+    case "nextInt(I)I":
+      return rNextInt(r, a[0] as number, vm);
+    case "nextInt(II)I": {
+      const lo = a[0] as number, hi = a[1] as number;
+      if (lo >= hi) vm.throwJava("java/lang/IllegalArgumentException", "bound must be greater than origin");
+      const n = hi - lo;
+      return n > 0 ? lo + rNextInt(r, n, vm) : lo + (rnext(r, 32) >>> 0) % (hi - lo);
+    }
+    case "nextLong()J":
+      return BigInt.asIntN(64, (BigInt(rnext(r, 32)) << 32n) + BigInt(rnext(r, 32)));
+    case "nextBoolean()Z":
+      return rnext(r, 1) !== 0 ? 1 : 0;
+    case "nextFloat()F":
+      return Math.fround(rnext(r, 24) / (1 << 24));
+    case "nextFloat(F)F":
+      return Math.fround((rnext(r, 24) / (1 << 24)) * (a[0] as number));
+    case "nextFloat(FF)F":
+      return Math.fround((a[0] as number) + (rnext(r, 24) / (1 << 24)) * ((a[1] as number) - (a[0] as number)));
+    case "nextDouble()D":
+      return (rnext(r, 26) * 2 ** 27 + rnext(r, 27)) * 2 ** -53;
+    case "nextDouble(D)D":
+      return (rnext(r, 26) * 2 ** 27 + rnext(r, 27)) * 2 ** -53 * (a[0] as number);
+    case "nextDouble(DD)D":
+      return (a[0] as number) + (rnext(r, 26) * 2 ** 27 + rnext(r, 27)) * 2 ** -53 * ((a[1] as number) - (a[0] as number));
+    case "nextGaussian()D": {
+      if (r.gauss !== null) {
+        const g = r.gauss;
+        r.gauss = null;
+        return g;
+      }
+      let v1: number, v2: number, s: number;
+      do {
+        v1 = 2 * ((rnext(r, 26) * 2 ** 27 + rnext(r, 27)) * 2 ** -53) - 1;
+        v2 = 2 * ((rnext(r, 26) * 2 ** 27 + rnext(r, 27)) * 2 ** -53) - 1;
+        s = v1 * v1 + v2 * v2;
+      } while (s >= 1 || s === 0);
+      const mul = Math.sqrt((-2 * Math.log(s)) / s);
+      r.gauss = v2 * mul;
+      return v1 * mul;
+    }
+    case "setSeed(J)V":
+      r.seed = (BigInt(a[0] as bigint) ^ 0x5deece66dn) & MASK48;
+      r.gauss = null;
+      return undefined;
+    case "nextBytes([B)V": {
+      const d = (a[0] as JArray).data as Int8Array;
+      for (let i = 0; i < d.length; ) for (let rnd = rnext(r, 32), n = Math.min(d.length - i, 4); n-- > 0; rnd >>= 8) d[i++] = rnd;
+      return undefined;
+    }
+    case "hashCode()I":
+      return vm.identityHash(r);
+  }
+  return NOT_UTIL;
+}
+
 export class JListIter {
   last = -1;
   constructor(
@@ -128,7 +213,7 @@ export class JLogger {
   ) {}
 }
 
-const UTIL_CLASSES = [JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic];
+const UTIL_CLASSES = [JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -707,7 +792,9 @@ const EMULATED_VIRTUAL: Record<string, string[]> = {
   "org/apache/commons/lang3/tuple/ImmutablePair": ["getLeft", "getRight", "getKey", "getValue", "toString", "equals", "hashCode"],
   "org/apache/commons/lang3/mutable/MutableObject": ["get", "getValue", "setValue", "toString", "equals", "hashCode"],
 };
-const EMULATED_CTORS = new Set(["org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
+EMULATED_VIRTUAL["java/util/Random"] = ["nextInt", "nextLong", "nextBoolean", "nextFloat", "nextDouble", "nextGaussian", "setSeed", "nextBytes"];
+EMULATED_VIRTUAL["java/util/concurrent/ThreadLocalRandom"] = EMULATED_VIRTUAL["java/util/Random"];
+const EMULATED_CTORS = new Set(["java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
 export function utilProvides(owner: string, name: string, desc: string): boolean {
   if (`${owner}.${name}${desc}` in STATIC) return true;
   if (name === "<init>") return EMULATED_CTORS.has(`${owner}${desc}`);
@@ -789,6 +876,15 @@ def(S("java/util/regex/Pattern", "matches", "(Ljava/lang/String;Ljava/lang/CharS
 def(S("java/util/regex/Pattern", "quote", "(Ljava/lang/String;)Ljava/lang/String;"), ([s], vm) => `\\Q${vm.str(s)}\\E`);
 def(S("java/util/regex/Matcher", "quoteReplacement", "(Ljava/lang/String;)Ljava/lang/String;"), ([s], vm) => vm.str(s).replace(/[\\$]/g, (c) => `\\${c}`));
 
+// Random, primitive optionals, synchronized wrappers (single-threaded: the collection itself).
+def(S("java/util/concurrent/ThreadLocalRandom", "current", "()Ljava/util/concurrent/ThreadLocalRandom;"), () => new JRandom(randomSeed()));
+for (const [o, p] of [["java/util/OptionalInt", "I"], ["java/util/OptionalLong", "J"], ["java/util/OptionalDouble", "D"]] as const) {
+  def(S(o, "empty", `()L${o};`), () => new JOptionalPrim(p, null));
+  def(S(o, "of", `(${p})L${o};`), ([v]) => new JOptionalPrim(p, v as number | bigint));
+}
+for (const t of ["Map", "List", "Set", "Collection", "SortedMap", "SortedSet", "NavigableMap"]) def(S(C, `synchronized${t}`, `(Ljava/util/${t};)Ljava/util/${t};`), ([c]) => c);
+def(S(C, "newSetFromMap", "(Ljava/util/Map;)Ljava/util/Set;"), () => new JSet("linked"));
+
 /** Whether a static method key ("owner.name(desc)") is provided here (tools/mod-refs.ts coverage). */
 export const utilHasStatic = (key: string): boolean => key in STATIC;
 
@@ -823,6 +919,13 @@ export function utilGetStatic(owner: string, name: string): unknown {
 
 export function utilConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
   switch (`${owner}${desc}`) {
+    case "java/util/Random()V":
+      return new JRandom(randomSeed());
+    case "java/util/Random(J)V":
+      return new JRandom(BigInt(args[0] as bigint));
+    case "java/util/EnumMap(Ljava/lang/Class;)V":
+      vm.alloc(32);
+      return new JMap();
     case "java/util/HashSet()V":
     case "java/util/HashSet(I)V":
     case "java/util/HashSet(IF)V":
@@ -926,6 +1029,7 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
 
 export function utilInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JRandom) return randomMethod(self, name, desc, args, vm);
   if (self instanceof JNativeFn) return nativeFnMethod(self, name, desc, args, vm);
   if (self instanceof JSet) return setMethod(self, key, args, vm);
   if (self instanceof JStream) return streamMethod(self, name, desc, args, vm);
@@ -1236,6 +1340,7 @@ export function utilListMethod(l: JList, name: string, desc: string, a: unknown[
     if (l.immutable) vm.throwJava("java/lang/UnsupportedOperationException", null);
   };
   const empty = () => vm.throwJava("java/util/NoSuchElementException", null);
+  if (name === "trimToSize" || name === "ensureCapacity") return undefined;
   switch (name + desc) {
     case "stream()Ljava/util/stream/Stream;":
     case "parallelStream()Ljava/util/stream/Stream;":

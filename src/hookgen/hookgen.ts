@@ -16,7 +16,7 @@ import { parseMethodDesc, isWide } from "../runtime/values.ts";
 import { parseTarget, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
 import { instructions, insnLength, readCode, rewriteCode, writeCode, type Edits } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
-import { analyzePeers, BASE_PEERS, signatureOf, type GenPeer } from "./peers.ts";
+import { analyzePeers, BASE_PEERS, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
 
 export const GEN_PKG = "modlab/gen";
@@ -396,7 +396,8 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
       if (isMethod) {
         bridge.methods[`${owner}.${key}`] = `b${id}`;
-        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!signatureOf(found.c, found.mem)?.startsWith("<") });
+        const gsig = signatureOf(found.c, found.mem);
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv: gsig?.startsWith("<") ? (typeVarParams(gsig) ?? undefined) : undefined });
       } else {
         const final = (found.mem.access & ACC_FINAL) !== 0;
         bridge.fields[`${owner}.${key}`] = final ? { get: `g${id}` } : { get: `g${id}`, set: `s${id}` };

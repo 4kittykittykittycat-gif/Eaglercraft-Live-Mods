@@ -23,6 +23,9 @@ release=$(javac -version 2>&1 | grep '^javac ' | grep -oE '[0-9]+' | head -1)
 # Our built-in UI (tools/real/ui-src) goes in when the hook list calls into it (javaHooks).
 ui=""; python3 -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get("javaHooks") else 1)' "$decl" && ui="$here/tools/real/ui-src"
 for attempt in 1 2 3 4 5 6; do
+  # Start each attempt clean: pristine classes, and no generated sources/classes of the last attempt
+  # (a peer or export it dropped would otherwise still be compiled).
+  rm -rf "$classes/modlab" "$out/src"
   (cd "$pristine" && tar cf - .) | (cd "$classes" && tar xf -)
   (cd "$here" && npx tsx tools/hookgen.ts --classes "$classes" --decl "$decl" --out "$out" --backend teavm --in-place --no-js-exports --lenient --exclude-bridge "$out/excluded-bridge.txt" ${libs:+--lib-jars "$libs"})
   # Generated glue + our built-in UI (tools/real/ui-src), compiled into the game classes.
