@@ -41,7 +41,7 @@ else
   standalone --reuse-client 2>&1 | tee "$log" || oversize || exit 1
 fi
 echo "== outputs ($(date -u +%T))"
-ls -la "$html" "$proj/target_teavm_wasm_gc/build/web" 2>/dev/null | head -30
+ls -la "$html" "$proj/target_teavm_wasm_gc/build/web" 2>/dev/null | head -30 || true # the HTML may be absent (over the size target)
 cls=$(find "$proj/game/build" -type d -path '*classes/java/main' | head -1)
 if [ -f "$cls/modlab/gen/Hooks.class" ] && javap -p -cp "$cls" net.minecraft.client.Minecraft 2>/dev/null | grep -q 'tick\$vanilla'; then
   echo "== hooks present in the built game classes ($cls)"
