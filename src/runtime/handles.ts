@@ -10,6 +10,7 @@ import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
 import { HostError, HostRef, JLambda, JObject, parseMethodDesc } from "./values.ts";
+import { JFile, JPath } from "./vfs.ts";
 import { parseTarget } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -62,6 +63,9 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
 
 /** Raw game value -> interpreter value for type `desc` (handles become HostRefs, or the mod object behind a peer). */
 export function wrapValue(refs: HandleRefs, desc: string, v: unknown): unknown {
+  // Files and paths the game hands out (Minecraft.gameDirectory...) are the mod's virtual game folder:
+  // mods never reach the device's files (vfs.ts).
+  if ((desc === "Ljava/io/File;" || desc === "Ljava/nio/file/Path;") && Number(v)) return desc === "Ljava/io/File;" ? new JFile("/") : new JPath("/");
   if (desc.startsWith("L") && desc !== STRING) {
     const h = Number(v);
     const t = refs.peerTargets.get(h);

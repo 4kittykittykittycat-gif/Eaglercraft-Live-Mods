@@ -887,6 +887,39 @@ for (const [o, p] of [["java/util/OptionalInt", "I"], ["java/util/OptionalLong",
 for (const t of ["Map", "List", "Set", "Collection", "SortedMap", "SortedSet", "NavigableMap"]) def(S(C, `synchronized${t}`, `(Ljava/util/${t};)Ljava/util/${t};`), ([c]) => c);
 def(S(C, "newSetFromMap", "(Ljava/util/Map;)Ljava/util/Set;"), () => new JSet("linked"));
 
+/** Elements of any Java Iterable (a mod list, a set, a game collection). */
+function iterItems(v: unknown, vm: VM): unknown[] {
+  if (v instanceof JList) return [...v.items];
+  const call = (o: unknown, owner: string, name: string, desc: string) => (vm.invokeVirtual ? vm.invokeVirtual(owner, name, desc, o, []) : vm.callVirtual(o, name, desc, []));
+  const it = call(v, "java/lang/Iterable", "iterator", "()Ljava/util/Iterator;");
+  const out: unknown[] = [];
+  while (call(it, "java/util/Iterator", "hasNext", "()Z")) out.push(call(it, "java/util/Iterator", "next", "()Ljava/lang/Object;"));
+  return out;
+}
+
+// Guava's collection factories: made here, so mod objects can go in them (a game-made Java map can
+// only hold game objects; run 47113143610: Cloth Config's categories in Maps.newLinkedHashMap()).
+{
+  const G = "com/google/common/collect/";
+  const items = (v: unknown, vm: VM): unknown[] => (v instanceof JArray ? [...(v.data as unknown[])] : v === null || v === undefined ? [] : [...iterItems(v, vm)]);
+  for (const [cls, name, ret] of [["Lists", "newArrayList", "Ljava/util/ArrayList;"], ["Lists", "newLinkedList", "Ljava/util/LinkedList;"], ["Lists", "newCopyOnWriteArrayList", "Ljava/util/concurrent/CopyOnWriteArrayList;"]] as const) {
+    def(S(G + cls, name, `()${ret}`), () => list([]));
+    def(S(G + cls, name, `(Ljava/lang/Iterable;)${ret}`), ([c], vm) => list(items(c, vm)));
+  }
+  def(S(G + "Lists", "newArrayList", "([Ljava/lang/Object;)Ljava/util/ArrayList;"), ([a], vm) => list(items(a, vm)));
+  def(S(G + "Lists", "newArrayListWithCapacity", "(I)Ljava/util/ArrayList;"), () => list([]));
+  def(S(G + "Lists", "newArrayListWithExpectedSize", "(I)Ljava/util/ArrayList;"), () => list([]));
+  for (const [name, ret] of [["newHashMap", "Ljava/util/HashMap;"], ["newLinkedHashMap", "Ljava/util/LinkedHashMap;"], ["newConcurrentMap", "Ljava/util/concurrent/ConcurrentMap;"], ["newIdentityHashMap", "Ljava/util/IdentityHashMap;"]] as const) def(S(G + "Maps", name, `()${ret}`), () => new JMap());
+  def(S(G + "Maps", "newHashMapWithExpectedSize", "(I)Ljava/util/HashMap;"), () => new JMap());
+  def(S(G + "Maps", "newLinkedHashMapWithExpectedSize", "(I)Ljava/util/LinkedHashMap;"), () => new JMap());
+  for (const [name, kind, ret] of [["newHashSet", "hash", "Ljava/util/HashSet;"], ["newLinkedHashSet", "linked", "Ljava/util/LinkedHashSet;"]] as const) {
+    def(S(G + "Sets", name, `()${ret}`), () => new JSet(kind));
+    def(S(G + "Sets", name, `(Ljava/lang/Iterable;)${ret}`), ([c], vm) => newSet(kind, items(c, vm), vm));
+  }
+  def(S(G + "Sets", "newHashSet", "([Ljava/lang/Object;)Ljava/util/HashSet;"), ([a], vm) => newSet("hash", items(a, vm), vm));
+  def(S(G + "Sets", "newConcurrentHashSet", "()Ljava/util/Set;"), () => new JSet("hash"));
+}
+
 /** Whether a static method key ("owner.name(desc)") is provided here (tools/mod-refs.ts coverage). */
 export const utilHasStatic = (key: string): boolean => key in STATIC;
 
