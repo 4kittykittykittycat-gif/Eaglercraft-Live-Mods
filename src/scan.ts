@@ -326,7 +326,8 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     const isMixinClass = mixinEntries.has(entry);
     if (!isMixinClass && sup && !ownClasses.has(sup) && ["game", "server", "library"].includes(ownerKind(sup))) gameSubclasses.set(cf.name, sup);
     checkApis(cf, J, ctx, env.caps);
-    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing, env.providedClasses, gameSubclasses.has(cf.name) ? gameSubclasses.get(cf.name) : undefined);
+    // A mixin class's superclass constructor is never called (mixins aren't instantiated).
+    if (env.base) checkHostSymbols(cf, ownClasses, env.base, ctx, hostMissing, env.providedClasses, gameSubclasses.get(cf.name) ?? (isMixinClass && sup ? sup : undefined));
     if (mixinEntries.has(entry)) {
       const mx = readMixin(cf);
       if (!mx) {
@@ -425,7 +426,9 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
             if (!hookPositionFor(inj.kind, at)) continue;
             if (matchHooks(env.hooks, t, sel, inj, at).length === 0) {
               const pos = at ? `${at.value}${at.target ? ` ${at.target.raw}` : ""}` : inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD";
-              ctx.add({ rule: "NO_HOOK", severity: "catalog", message: `no hook for ${t}.${sel.raw} at ${pos} in this build`, where: { ...where, member } });
+              // Mixins into the integrated server's classes: that code runs in a worker here (a limit).
+              if (t.startsWith("net/minecraft/server/")) ctx.add({ rule: "SERVER_SIDE_CODE", severity: "limit", message: `mixes into integrated-server code (${t}.${sel.raw}); the server runs separately here, so that part doesn't run`, where: { ...where, member } });
+              else ctx.add({ rule: "NO_HOOK", severity: "catalog", message: `no hook for ${t}.${sel.raw} at ${pos} in this build`, where: { ...where, member } });
               ctx.missing.add(`hook:${t}.${sel.raw}@${pos}`);
             }
           }
@@ -477,7 +480,8 @@ interface ApiRule {
 
 // Fabric API / Loader references are judged by the FABRIC_API_MEMBER rule (runtime/fabric.ts), not the bridge.
 // Loggers (slf4j, log4j, Mojang LogUtils) are provided by the class library (runtime/jutil.ts).
-const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "[", "org/slf4j/", "org/apache/logging/log4j/", "com/mojang/logging/LogUtils"];
+// LWJGL calls are judged by DIRECT_LWJGL (and the GLFW input shim in runtime/fabric.ts).
+const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "[", "org/slf4j/", "org/apache/logging/log4j/", "com/mojang/logging/LogUtils", "org/lwjgl/"];
 
 /** Every game/library member a class references must exist in the base build's bridge (C2). */
 function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx: Ctx, missing: Map<string, number>, provided?: ReadonlySet<string>, gameSuper?: string): void {

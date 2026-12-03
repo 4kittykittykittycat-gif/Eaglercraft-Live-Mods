@@ -247,6 +247,18 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   };
   const excluded = opts.excludeBridge ?? new Set<string>();
   const bridgedKeys = new Map<string, string[]>();
+  // Types in a bridged member's descriptor appear in the generated Java (casts): game classes among
+  // them are made public too (nested ones also in InnerClasses, below).
+  const widenTypesIn = (desc: string) => {
+    for (const m of desc.matchAll(/L([^;]+);/g)) {
+      const t = m[1];
+      if (!input.has(t)) continue;
+      const c = cls(t);
+      if ((c.access & ACC_PUBLIC) && !t.includes("$")) continue;
+      c.access = toPublic(c.access);
+      touched.add(t);
+    }
+  };
   for (const [owner, members] of Object.entries(decl.classes)) {
     if (!known(owner)) {
       report.push(`bridge: ${owner} is not in the input or the libraries (skipped)`);
@@ -300,6 +312,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         const id = n++;
         (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
         (bridge.ctors ??= {})[`${owner}.${key}`] = `n${id}`;
+        widenTypesIn(desc);
         bridgeList.push({ kind: "ctor", id, owner, name, desc, isStatic: true });
         continue;
       }
@@ -312,6 +325,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
         bridge.methods[`${owner}.${key}`] = `b${id}`;
         bridgeList.push({ kind: "method", id, owner, name, desc, isStatic: false });
+        widenTypesIn(desc);
         report.push(`bridge ${owner}.${key}: not declared in game or library classes; assumed inherited from Java (javac checks)`);
         continue;
       }
@@ -334,6 +348,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         for (const x of isMethod ? d.methods : d.fields) if (d.memberName(x) === name && d.memberDesc(x) === desc) x.access = toPublic(x.access);
       }
       const isStatic = (found.mem.access & ACC_STATIC) !== 0;
+      widenTypesIn(desc);
       const id = n++;
       (bridgedKeys.get(owner) ?? bridgedKeys.set(owner, []).get(owner)!).push(key);
       if (isMethod) {

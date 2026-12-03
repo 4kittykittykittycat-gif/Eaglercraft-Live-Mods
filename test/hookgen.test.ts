@@ -265,10 +265,10 @@ test("hookgen bridges public members of the game's libraries without rewriting t
 test("hookgen: a private or protected nested class it bridges becomes callable (InnerClasses access too)", { skip: !java && "no java on PATH" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "hookgen-nested-"));
   const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
-  put(join(dir, "src/g/Biome.java"), "package g; public class Biome { private static final class Climate { float downfall() { return 0.5f; } } protected abstract static class Entry { public int size() { return 1; } } public void tick() {} }");
+  put(join(dir, "src/g/Biome.java"), "package g; public class Biome { private static final class Climate { float downfall() { return 0.5f; } } protected abstract static class Entry { public int size() { return 1; } } protected static class Slot {} public void pick(Slot s) {} public void tick() {} }");
   run("javac", ["--release", "21", "-d", join(dir, "classes"), join(dir, "src/g/Biome.java")]);
   const classes = new Map(files(join(dir, "classes"), ".class").map((f) => [relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f))] as const));
-  const d: HookTable = { ...decl, hooks: [{ id: 0, owner: "g/Biome", method: "tick", at: "HEAD" }], classes: { "g/Biome$Climate": ["downfall()F"], "g/Biome$Entry": ["size()I"] } };
+  const d: HookTable = { ...decl, hooks: [{ id: 0, owner: "g/Biome", method: "tick", at: "HEAD" }], classes: { "g/Biome$Climate": ["downfall()F"], "g/Biome$Entry": ["size()I"], "g/Biome": ["pick(Lg/Biome$Slot;)V"] } };
   const r = generateHooks(classes, d, { backend: "jvm" });
   for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
   for (const [p, t] of r.sources) put(join(dir, "gen", p), t);

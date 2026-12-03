@@ -92,6 +92,13 @@ async function walk(jar: Jar, acc: { methods: Set<string>; fields: Set<string>; 
     }
     const mixin = findAnnotation(cf.annotations, MIXIN);
     const targets = mixin ? [...strings(mixin.values.value), ...strings(mixin.values.targets).map((t) => t.replaceAll(".", "/"))] : [];
+    // Every game/library member in the constant pool (calls, field access, method references in
+    // lambdas): the same view the scanner judges, so all of them get bridged.
+    for (const r of cf.cpMembers) {
+      if (!isGame(r.owner) || (r.name === "<init>" && r.owner === cf.superName)) continue; // super(...) calls aren't bridged
+      const isField = !r.desc.startsWith("(");
+      (isField ? acc.fields : acc.methods).add(`${r.owner}.${r.name}${isField ? ":" : ""}${r.desc}`);
+    }
     for (const m of [...cf.fields, ...cf.methods]) {
       const isField = cf.fields.includes(m);
       if (mixin && findAnnotation(m.annotations, SHADOW)) for (const t of targets) acc.shadows.add(`${t}.${m.name}${isField ? ":" : ""}${m.desc}`);
