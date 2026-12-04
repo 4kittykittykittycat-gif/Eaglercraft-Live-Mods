@@ -83,3 +83,22 @@ test("scanner and binder agree: a missing hook is NO_HOOK at scan time", async (
   const info = await runtime.addJar(fixture("good"), "good.jar");
   assert.equal(info.status, "rejected");
 });
+
+test("log rate limit: a mod repeating a line every frame is held back and summed up (HANDOFF §8.5)", async () => {
+  let clock = 0;
+  const events: string[] = [];
+  const { runtime } = setup({ now: () => clock, onEvent: (e) => e.type === "log" && events.push(e.detail) });
+  await runtime.addJar(fixture("good"), "good.jar");
+  const internals = runtime as unknown as { mods: object[]; log(m: object, t: string): void };
+  const mod = internals.mods[0];
+  events.length = 0;
+  for (let i = 0; i < 1466; i++) internals.log(mod, "Failed to load service IPlatformHelper");
+  internals.log(mod, "a different line");
+  assert.equal(events.filter((e) => e.startsWith("Failed to load service")).length, 20);
+  assert.match(events[19], /repeated 20 times/);
+  assert.ok(events.includes("a different line"));
+  clock += 10_001;
+  internals.log(mod, "Failed to load service IPlatformHelper");
+  assert.match(events.at(-2)!, /^\(1446 more log line\(s\) held back/);
+  assert.equal(events.at(-1), "Failed to load service IPlatformHelper");
+});

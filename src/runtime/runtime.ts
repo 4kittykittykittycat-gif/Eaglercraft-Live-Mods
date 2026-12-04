@@ -144,6 +144,10 @@ export interface CallResult {
 }
 
 const LOG_LIMIT = 200;
+/** Log rate limits per mod (log()): the same line at most LOG_REPEAT times, at most LOG_BURST lines shown, per LOG_WINDOW_MS. */
+const LOG_WINDOW_MS = 10_000;
+const LOG_REPEAT = 20;
+const LOG_BURST = 300;
 const descOf = (method: string) => method.slice(method.indexOf("("));
 
 function infoOf({ vm: _vm, report: _r, frameMs: _f, slowFrames: _s, ...info }: ModState): ModInfo {
@@ -711,9 +715,32 @@ export class ModRuntime {
   }
 
   /** Whether an active mod has its own settings screen (a Mod Menu "modmenu" entrypoint). */
+  private readonly hasConfigCache = new WeakMap<ModState, boolean>();
+
+  /**
+   * Whether a mod has its own settings screen: a Mod Menu entrypoint that overrides
+   * getModConfigScreenFactory. JamLib's only provides screens for other mods
+   * (getProvidedConfigScreenFactories), so its "settings" button opened nothing (HANDOFF §8.6).
+   */
   hasConfigScreen(id: string): boolean {
     const mod = this.mods.find((m) => m.id === id && m.status === "active");
-    return !!mod && !!this.entrypoints.get(mod)?.modmenu?.length;
+    if (!mod) return false;
+    const eps = this.entrypoints.get(mod)?.modmenu ?? [];
+    if (!eps.length) return false;
+    const cached = this.hasConfigCache.get(mod);
+    if (cached !== undefined) return cached;
+    const desc = "()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory;";
+    let yes = false;
+    for (const ep of eps) {
+      try {
+        const api = this.entrypointObject(mod, ep);
+        if (api instanceof JObject && mod.vm.modImplements(api, "getModConfigScreenFactory", desc)) yes = true;
+      } catch {
+        yes = true; // let the button show it: opening reports the error
+      }
+    }
+    this.hasConfigCache.set(mod, yes);
+    return yes;
   }
 
   /**
@@ -1077,7 +1104,34 @@ export class ModRuntime {
     if (changed) this.opts.onHooksChanged?.(next);
   }
 
+  /** Per mod: lines seen in the current window (text -> count) and lines held back (HANDOFF §8.5). */
+  private readonly logWindows = new WeakMap<ModState, { start: number; total: number; lines: Map<string, number>; held: number }>();
+
+  /**
+   * A mod's log line. A mod that logs the same line every frame (Advancement Plaques: 1,466 times in
+   * one run) would bury the console and cost time: within a 10 s window the same line shows at most
+   * LOG_REPEAT times and a mod at most LOG_BURST lines; the rest are counted and summed up in one line
+   * when the window ends.
+   */
   private log(mod: ModState, text: string): void {
+    const now = this.now();
+    let w = this.logWindows.get(mod);
+    if (!w || now - w.start >= LOG_WINDOW_MS) {
+      if (w && w.held) this.emitLog(mod, `(${w.held} more log line(s) held back in ${LOG_WINDOW_MS / 1000} s: repeated or too many)`);
+      this.logWindows.set(mod, (w = { start: now, total: 0, lines: new Map(), held: 0 }));
+    }
+    const n = (w.lines.get(text) ?? 0) + 1;
+    if (w.lines.size < 1000 || w.lines.has(text)) w.lines.set(text, n);
+    if (n > LOG_REPEAT || w.total >= LOG_BURST) {
+      w.held++;
+      return;
+    }
+    w.total++; // lines shown: held-back copies don't use up the burst
+    if (n === LOG_REPEAT) text += ` (repeated ${LOG_REPEAT} times; holding back more copies for a while)`;
+    this.emitLog(mod, text);
+  }
+
+  private emitLog(mod: ModState, text: string): void {
     mod.log.push(text);
     if (mod.log.length > LOG_LIMIT) mod.log.shift();
     this.event(mod, "log", text);

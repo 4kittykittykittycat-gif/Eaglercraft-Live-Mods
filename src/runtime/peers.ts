@@ -11,7 +11,7 @@
  * implementations of the class the mod extends; everything else still goes through the bridge.
  */
 import type { Interp, PeerBridge } from "./interp.ts";
-import { HandleRefs, gameCall, unwrapValue, wrapValue } from "./handles.ts";
+import { HandleRefs, checkedRaw, defaultRaw, gameCall, unwrapValue, wrapValue } from "./handles.ts";
 import { HostError, HostRef, JLambda, JObject, PEER_NONE, parseMethodDesc } from "./values.ts";
 
 type RawFn = (handle: number, args: unknown[]) => unknown;
@@ -213,14 +213,16 @@ export class PeerHost implements PeerBridge {
     const m = e?.spec.methods[k];
     if (!e || !m) return 0;
     const sig = parseMethodDesc(m.desc);
-    const fallback = () => (m.sup ? m.sup(e.handle, raw) : sig.ret === "V" ? 0 : sig.ret.length === 1 ? 0 : null);
+    // Fallback: the game's own method, else null/0/false (as raw values the generated code reads).
+    const fallback = () => (m.sup ? m.sup(e.handle, raw) : sig.ret === "V" ? 0 : defaultRaw(sig.ret));
     return this.guard(
       e.vm,
       `${dotted(e.iface)}.${m.name}`,
       () => {
         const args = raw.map((v, i) => wrapValue(this.refs, sig.params[i], v));
         const r = e.vm.peerInvoke(e.target, e.iface, m.name, m.desc, args);
-        return sig.ret === "V" ? 0 : unwrapValue(this.refs, r, sig.ret, e.vm);
+        // Checked: anything but a handle/number/string here would read as garbage or trap in the game.
+        return sig.ret === "V" ? 0 : checkedRaw(sig.ret, unwrapValue(this.refs, r, sig.ret, e.vm), r);
       },
       fallback,
     );
