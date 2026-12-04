@@ -10,6 +10,7 @@
  */
 import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
 import { CallTrace } from "./trace.ts";
+import { launcherMessage, stateMessage } from "./messages.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
 import type { HookTable } from "../runtime/hooktable.ts";
 import { ModLibrary, type SavedMod } from "./library.ts";
@@ -40,6 +41,11 @@ export interface PageConfig {
   ui?: boolean;
   /** Saved-mods store; default: IndexedDB in browsers, memory elsewhere. */
   library?: ModLibrary;
+  /**
+   * Sandbox phase 1 (docs/SANDBOX.md): the launcher's origin when the game runs in its iframe. Jars and
+   * on/off come only from there, as messages checked by messages.ts; unset: no messages are accepted.
+   */
+  launcherOrigin?: string;
 }
 
 /** One row of the in-game Mods screens (built-ins first, then saved jars). */
@@ -169,6 +175,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const need = () => {
     if (!glue) throw new Error("modlab: a hook fired before the game registered itself");
     return glue;
+  };
+  /** To the launcher frame only (never "*"), when configured. */
+  const postToLauncher = (msg: unknown) => {
+    const parent = (g as { parent?: { postMessage?(m: unknown, origin: string): void } }).parent;
+    if (config.launcherOrigin && config.launcherOrigin !== "*" && parent && parent !== (g as unknown) && typeof parent.postMessage === "function") parent.postMessage(msg, config.launcherOrigin);
   };
   const traced = <R>(what: string, id: unknown, run: () => R): R => {
     const slot = trace.enter(what, id);
@@ -534,6 +545,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         requestAnimationFrame(tick);
       }
       resolveReady();
+      postToLauncher({ type: "lm-ready" });
       // Saved mods: show all, load the enabled ones.
       void library.list().then(async (list) => {
         for (const s of list) if (!saved.has(s.key)) saved.set(s.key, s);
@@ -570,6 +582,19 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     peerMask: (o) => peers?.mask(o) ?? "",
     callTrace: () => trace.lines(),
   };
+  // Sandbox phase 1: the launcher (parent frame, one configured origin) sends jars and on/off.
+  if (config.launcherOrigin && typeof addEventListener === "function") {
+    addEventListener("message", (e: MessageEvent) => {
+      const msg = launcherMessage(e.data, e.origin, config.launcherOrigin!);
+      if (!msg) return;
+      void (async () => {
+        if (msg.type === "lm-jars") for (const j of msg.jars) await m.loadJar(new Uint8Array(j.bytes), j.name);
+        else m.setEnabled(msg.id, msg.on);
+        postToLauncher(stateMessage(m.list()));
+      })();
+    });
+  }
+
   // The game registers its reload function once its menu is up. The first resource load happens
   // before the game's first client hook, so if saved mods have assets it hasn't seen, reload once.
   let reloadFn: (() => void) | undefined;
