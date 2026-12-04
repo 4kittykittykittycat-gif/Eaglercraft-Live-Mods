@@ -60,6 +60,7 @@ const table: HookTable = {
     { id: 3, owner: GAME, method: "twice()I", at: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0 },
     { id: 5, owner: GAME, method: "seven()I", at: "CONSTANT", constant: { int: 7 } },
     { id: 6, owner: GAME, method: "<init>()V", at: "CTOR_HEAD" },
+    { id: 9, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "HEAD", cancellable: true },
     { id: 7, owner: GAME, method: "addOne(I)I", at: "LOAD", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 8, owner: GAME, method: "addOne(I)I", at: "STORE", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 4, owner: GAME, method: "addOne(I)I", at: "VAR", varAt: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0, local: { slot: 2, desc: "I", name: "a" } },
@@ -149,6 +150,8 @@ public class TipsMixin {
   private void lm$atSeven(CallbackInfoReturnable<Integer> cir) { atSeven++; cir.setReturnValue(99); }
   @Inject(method = "<init>", at = @At("CTOR_HEAD"))
   private void lm$ctorHead(CallbackInfo ci) { ctorHeads++; }
+  @Inject(method = "any", at = @At("HEAD"), cancellable = true)
+  private void lm$anyHead(Object o, CallbackInfoReturnable<Object> cir) { if ("gamma".equals(o)) cir.setReturnValue(2.5); }
   public static int stores = 0;
   @com.llamalad7.mixinextras.expression.Definition(id = "a", local = @com.llamalad7.mixinextras.sugar.Local(type = int.class, name = "a"))
   @com.llamalad7.mixinextras.expression.Expression("a")
@@ -193,6 +196,14 @@ test("hook values: a cancelled call-site hook's return value reaches the game as
   glue.fireCall(1, self, self, [], []);
   assert.equal(glue.takeCancel(), 1);
   assert.equal(glue.cancelValue(), self, "the game object's handle, not an interpreter HostRef");
+});
+
+test("hook values: a boxed Double a HEAD cancel returns for an Object method reaches the game boxed (GammaUtils' OptionInstance.get)", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, heap } = await setup(MIXIN);
+  const self = of({ tips: true });
+  assert.equal(glue.fireVoid(9, self, of({ str: "gamma" })), 1);
+  const h = glue.cancelValue() as number;
+  assert.deepEqual(heap[h], { box: 4, v: 2.5 }, "a game Double, not the raw number 2.5");
 });
 
 test("hook values: a value the game can't take strikes the mod and the game keeps its own value", { skip: !java && "no java on PATH" }, async () => {

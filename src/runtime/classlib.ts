@@ -502,6 +502,10 @@ export const boxClassOf = (desc: string): string | undefined => BOX_OF[desc];
 export function unbox(desc: string, v: unknown, vm: VM): unknown {
   if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", `Cannot unbox a null value to ${desc}`);
   if (!(v instanceof JBox)) return v;
+  // A reference type (Object, Double, a generic T...) keeps the box: only primitives unbox. (Unboxing
+  // here handed GammaUtils' Double gamma to the game as a raw number for OptionInstance.get(), which
+  // the game read as an object handle: the ClassCastException in run 47409665832.)
+  if (desc.length !== 1) return v;
   const x = v.v;
   switch (desc) {
     case "J":
