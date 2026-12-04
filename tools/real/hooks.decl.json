@@ -218,6 +218,42 @@
     "java/lang/Enum": [
       "name()Ljava/lang/String;",
       "ordinal()I"
+    ],
+    "java/util/function/Supplier": [
+      "get()Ljava/lang/Object;"
+    ],
+    "java/util/function/IntSupplier": [
+      "getAsInt()I"
+    ],
+    "java/util/function/BooleanSupplier": [
+      "getAsBoolean()Z"
+    ],
+    "java/util/function/DoubleSupplier": [
+      "getAsDouble()D"
+    ],
+    "java/util/function/Function": [
+      "apply(Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "java/util/function/BiFunction": [
+      "apply(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;"
+    ],
+    "java/util/function/Consumer": [
+      "accept(Ljava/lang/Object;)V"
+    ],
+    "java/util/function/BiConsumer": [
+      "accept(Ljava/lang/Object;Ljava/lang/Object;)V"
+    ],
+    "java/util/function/Predicate": [
+      "test(Ljava/lang/Object;)Z"
+    ],
+    "java/lang/Runnable": [
+      "run()V"
+    ],
+    "java/util/Comparator": [
+      "compare(Ljava/lang/Object;Ljava/lang/Object;)I"
+    ],
+    "java/lang/Comparable": [
+      "compareTo(Ljava/lang/Object;)I"
     ]
   },
   "peers": [

@@ -118,11 +118,24 @@ public class Files2 {
     c.setLastModified(5000L);
     File[] txt = new File("config").listFiles((d, n) -> n.endsWith(".txt"));
     File[] files = new File("config").listFiles(f -> f.getName().startsWith("b"));
+    java.util.List<String> lines = com.google.common.io.Files.readLines(c, java.nio.charset.StandardCharsets.UTF_8);
+    com.google.common.io.Files.write("x\\ny\\n", new File("config/g.txt"), java.nio.charset.StandardCharsets.UTF_8);
+    if (!lines.equals(java.util.List.of("hi")) || !com.google.common.io.Files.readLines(new File("config/g.txt"), java.nio.charset.StandardCharsets.UTF_8).equals(java.util.List.of("x", "y"))) return "guava";
     return moved + " " + a.exists() + " " + Files.readString(c.toPath()) + " " + (t > 0) + " " + c.lastModified() + " " + txt.length + ":" + txt[0].getName() + " " + files[0].getName() + " " + new File("config/none").lastModified();
   }
 }`,
   );
-  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Files2.java")], { stdio: "ignore" });
+  // A compile-only stand-in for Guava's Files (the runtime serves the real calls over mod storage).
+  put(
+    join(dir, "stub/com/google/common/io/Files.java"),
+    `package com.google.common.io;
+public final class Files {
+  public static java.util.List<String> readLines(java.io.File f, java.nio.charset.Charset c) { throw new Error(); }
+  public static void write(CharSequence s, java.io.File f, java.nio.charset.Charset c) { throw new Error(); }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubout"), join(dir, "stub/com/google/common/io/Files.java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubout"), "-d", join(dir, "out"), join(dir, "src/mod/Files2.java")], { stdio: "ignore" });
   const vm = new Interp({ invoke: no, getField: no, setField: no });
   (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));

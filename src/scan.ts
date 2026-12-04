@@ -4,6 +4,7 @@
  */
 import { ownerKind, denied } from "./owners.ts";
 import { utilProvides } from "./runtime/jutil.ts";
+import { guavaFilesProvides } from "./runtime/vfs.ts";
 import { fabricMemberLimit, fabricMemberSupported, isFabricApiModule, isRenderStateData } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
 import { type ClassFile } from "./classfile.ts";
@@ -540,6 +541,7 @@ function checkHostSymbols(cf: ClassFile, own: Set<string>, base: BaseIndex, ctx:
     if (own.has(r.owner) || NOT_HOST.some((p) => r.owner.startsWith(p)) || provided?.has(r.owner)) continue;
     if (gameSuper && r.owner === gameSuper && r.name === "<init>") continue; // GAME_SUBCLASS reports it
     if (utilProvides(r.owner, r.name, r.desc)) continue; // emulated by the class library (commons-lang...)
+    if (guavaFilesProvides(r.owner, r.name)) continue; // Guava Files over mod storage (vfs.ts)
     if (isRenderStateData(r.name, r.desc)) continue; // Fabric's render-state data, injected into game render states (fabric.ts)
     const key = r.desc.startsWith("(") ? r.name + r.desc : `${r.name}:${r.desc}`;
     if (base.classes.get(r.owner)?.has(key)) continue;

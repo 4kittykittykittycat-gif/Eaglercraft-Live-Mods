@@ -173,6 +173,7 @@ export const isVfsObject = (v: unknown): boolean =>
 /** Owners this file answers for (the rest of java/io/File* and java/nio/file stays blocked). */
 export function isVfsOwner(owner: string): boolean {
   return (
+    owner === GUAVA_FILES ||
     owner === "java/nio/file/Path" ||
     owner === "java/nio/file/Paths" ||
     owner === "java/nio/file/Files" ||
@@ -297,7 +298,67 @@ export function vfsGetStatic(owner: string, name: string): unknown {
   return NOT_VFS;
 }
 
+/** Guava's com.google.common.io.Files (JamLib reads a list file with it): over mod storage too. */
+const GUAVA_FILES = "com/google/common/io/Files";
+/** Guava Files methods served here (the scan counts them as provided). */
+export const GUAVA_FILES_PROVIDED = new Set(["readLines", "readFirstLine", "toString", "toByteArray", "write", "append", "createParentDirs", "touch", "getFileExtension", "getNameWithoutExtension"]);
+export const guavaFilesProvides = (owner: string, name: string): boolean => owner === GUAVA_FILES && GUAVA_FILES_PROVIDED.has(name);
+function guavaFiles(name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const file = (x: unknown) => (x instanceof JFile ? x.p : vm.throwJava("java/lang/NullPointerException", null));
+  const text = (p: string) => new TextDecoder().decode(readFile(p, vm));
+  switch (name + desc) {
+    case "readLines(Ljava/io/File;Ljava/nio/charset/Charset;)Ljava/util/List;": {
+      const t = text(file(args[0]));
+      const lines = t.split(/\r\n|\n|\r/);
+      if (lines.length && lines[lines.length - 1] === "") lines.pop();
+      return vm.newList(lines);
+    }
+    case "readFirstLine(Ljava/io/File;Ljava/nio/charset/Charset;)Ljava/lang/String;": {
+      const t = text(file(args[0]));
+      return t ? t.split(/\r\n|\n|\r/)[0] : null;
+    }
+    case "toString(Ljava/io/File;Ljava/nio/charset/Charset;)Ljava/lang/String;":
+      return text(file(args[0]));
+    case "toByteArray(Ljava/io/File;)[B": {
+      const b = readFile(file(args[0]), vm);
+      return new JArray("[B", Int8Array.from(b, (x) => (x << 24) >> 24));
+    }
+    case "write(Ljava/lang/CharSequence;Ljava/io/File;Ljava/nio/charset/Charset;)V":
+      writeFile(file(args[1]), new TextEncoder().encode(vm.str(args[0])), vm);
+      return undefined;
+    case "append(Ljava/lang/CharSequence;Ljava/io/File;Ljava/nio/charset/Charset;)V":
+      writeFile(file(args[1]), new TextEncoder().encode(vm.str(args[0])), vm, ["APPEND"]);
+      return undefined;
+    case "write([BLjava/io/File;)V":
+      writeFile(file(args[1]), Uint8Array.from((args[0] as JArray).data as Int8Array, (x) => x & 0xff), vm);
+      return undefined;
+    case "createParentDirs(Ljava/io/File;)V": {
+      const par = parent(file(args[0]));
+      if (par) mkdirs(par, vm);
+      return undefined;
+    }
+    case "touch(Ljava/io/File;)V": {
+      const p = file(args[0]);
+      if (!vfs(vm).files.has(p)) writeFile(p, new Uint8Array(), vm);
+      else vfs(vm).mtimes.set(p, Date.now());
+      return undefined;
+    }
+    case "getFileExtension(Ljava/lang/String;)Ljava/lang/String;": {
+      const n = baseName(vm.str(args[0]));
+      const i = n.lastIndexOf(".");
+      return i < 0 ? "" : n.slice(i + 1);
+    }
+    case "getNameWithoutExtension(Ljava/lang/String;)Ljava/lang/String;": {
+      const n = baseName(vm.str(args[0]));
+      const i = n.lastIndexOf(".");
+      return i < 0 ? n : n.slice(0, i);
+    }
+  }
+  return NOT_VFS;
+}
+
 export function vfsInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === GUAVA_FILES) return guavaFiles(name, desc, args, vm);
   const v = () => vfs(vm);
   if (owner === "java/nio/file/Paths" || owner === "java/nio/file/Path") {
     if (name === "get" || name === "of") {
