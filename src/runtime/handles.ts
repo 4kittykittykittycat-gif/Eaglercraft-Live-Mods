@@ -406,6 +406,8 @@ export interface HookGlue {
   /** 1 if the last fireCall asked to return from the enclosing method (then cancelValue() is the value). */
   takeCancel(): number;
   cancelValue(): unknown;
+  /** For the page's call trace: what the last cancel's value was before it went to the game (hook id, kind). */
+  cancelInfo?(): string;
 }
 
 /**
@@ -489,9 +491,11 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
   };
   let cancelled = false;
   let cancelVal: unknown;
+  let cancelNote = "";
   /** A cancel with a return value: 1 if the value could be handed over (then cancelValue() has it), else 0 (no cancel). */
   const cancelWith = (id: number, ret: string, v: unknown): number => {
     if (ret === "V") return 1;
+    cancelNote = `hook ${id} ${ret} <- ${v instanceof JBox ? v.cls : v === null || v === undefined ? "null" : typeof v === "object" ? ((v as object).constructor?.name ?? "object") : typeof v}`;
     let ok = true;
     cancelVal = out(id, ret, v, () => ((ok = false), defaultRaw(ret)));
     return ok ? 1 : 0;
@@ -564,6 +568,9 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
     },
     cancelValue() {
       return cancelVal;
+    },
+    cancelInfo() {
+      return cancelNote;
     },
   };
 }

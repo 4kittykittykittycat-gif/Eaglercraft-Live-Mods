@@ -614,7 +614,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     fireArg: (id, self, v, e) => traced("fireArg", id, () => need().fireArg(id, self, v, e)),
     fireMethod: (id, self, a) => traced("fireMethod", id, () => need().fireMethod(id, self, a)),
     takeCancel: () => need().takeCancel(),
-    cancelValue: () => traced("cancelValue", "", () => need().cancelValue()),
+    cancelValue: () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue()),
     peerCall: (o, k, args) => traced("peerCall", k, () => (peers ? peers.call(o, k, args) : 0)),
     peerMask: (o) => peers?.mask(o) ?? "",
     callTrace: () => trace.lines(),
