@@ -71,10 +71,32 @@ interface LoaderVM extends VM {
   forNameNoInit?(name: string): unknown;
 }
 
+/**
+ * A started thread's task runs at once on the game thread. When it would block a second time (sleep,
+ * LockSupport.park: a watcher loop waiting for work that can't come), it ends there: one pass of
+ * the loop runs, a one-off delayed task still runs, and the game never spins.
+ */
+class ThreadParked extends Error {}
+const running: { blocks: number }[] = [];
+function blockPoint(): void {
+  const t = running[running.length - 1];
+  if (t && ++t.blocks > 1) throw new ThreadParked("background thread stopped where it would wait");
+}
+function runInThread(run: () => void): void {
+  running.push({ blocks: 0 });
+  try {
+    run();
+  } catch (e) {
+    if (!(e instanceof ThreadParked)) throw e;
+  } finally {
+    running.pop();
+  }
+}
+
 function runTask(t: JThread, vm: VM): void {
   if (t.started) vm.throwJava("java/lang/IllegalThreadStateException", null);
   t.started = true;
-  if (t.task !== null && t.task !== undefined) vm.callVirtual(t.task, "run", "()V", []);
+  if (t.task !== null && t.task !== undefined) runInThread(() => vm.callVirtual(t.task, "run", "()V", []));
 }
 
 export function threadConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
@@ -104,14 +126,25 @@ export function threadConstruct(owner: string, desc: string, args: unknown[], vm
 
 export function threadInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   if (owner === "java/lang/ThreadLocal") return name === "withInitial" ? new JThreadLocal(args[0]) : NOT_THREAD;
+  if (owner === "java/util/concurrent/locks/LockSupport") {
+    if (name === "unpark" || name === "setCurrentBlocker") return undefined;
+    if (name === "getBlocker") return null;
+    if (/^park(Nanos|Until)?$/.test(name)) {
+      blockPoint(); // on the game thread a park returns at once (Java allows spurious returns)
+      return undefined;
+    }
+    return NOT_THREAD;
+  }
   if (owner !== "java/lang/Thread") return NOT_THREAD;
   switch (name) {
     case "currentThread":
       return GAME_THREAD;
     case "sleep":
+      blockPoint();
+      return undefined; // one thread: nothing to wait for (and the game must not stall)
     case "onSpinWait":
     case "yield":
-      return undefined; // one thread: nothing to wait for (and the game must not stall)
+      return undefined;
     case "interrupted":
       return 0;
     case "holdsLock":
@@ -361,7 +394,7 @@ export function threadSubclassMethod(self: JObject, name: string, args: unknown[
     case "start":
       if (self.fields.get("@started")) vm.throwJava("java/lang/IllegalThreadStateException", null);
       self.fields.set("@started", true);
-      vm.callVirtual(self, "run", "()V", []);
+      runInThread(() => vm.callVirtual(self, "run", "()V", []));
       return undefined;
     case "getName":
       return self.fields.get("@threadName") ?? "Thread-0";

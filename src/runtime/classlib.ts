@@ -918,7 +918,7 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = reflect.modifierStatic(name, args);
     if (r !== reflect.NOT_REFLECT) return r;
   }
-  if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal") {
+  if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal" || owner === "java/util/concurrent/locks/LockSupport") {
     const r = threads.threadInvokeStatic(owner, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
