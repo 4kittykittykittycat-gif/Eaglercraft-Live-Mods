@@ -755,6 +755,9 @@ export class Interp implements lib.VM {
     if (cls === "java/lang/Object") return true;
     if (v instanceof JObject) {
       if (this.classAssignable(v.cls, cls)) return true;
+      // A mod class extending a game class that a mixin gives an interface (an accessor): as on the JVM,
+      // where the mixed-in interface is on the game class (Entity Culling's screen as ScreenAccessor).
+      if (v.host && this.mixinInterfaceOf(v.host, cls)) return true;
       // A mod class extending a Java collection: what its class-library collection is (Map, List...).
       const d = lib.delegateOf(v);
       return d !== undefined && d !== v ? this.isInstance(d, cls) : false;
@@ -766,10 +769,7 @@ export class Interp implements lib.VM {
     if (v instanceof HostRef) {
       if (v.cls === cls) return true;
       if (this.gameEnums.has(v.cls) && Interp.ENUM_SUPERS.has(cls)) return true;
-      for (const mv of this.mixins.values()) {
-        if (!mv.targets.includes(v.cls)) continue;
-        if (mv.name === cls || mv.interfaces.includes(cls)) return true;
-      }
+      if (this.mixinInterfaceOf(v, cls)) return true;
       return this.bridge.isInstance?.(v, cls) ?? false;
     }
     if (v instanceof JLambda) {
@@ -788,6 +788,15 @@ export class Interp implements lib.VM {
       return false;
     }
     return lib.builtinInstanceOf(v, cls) ?? false;
+  }
+
+  /** Whether a mixin of this game object's class or one of its game superclasses makes it a `cls`. */
+  private mixinInterfaceOf(v: HostRef, cls: string): boolean {
+    for (const mv of this.mixins.values()) {
+      if (mv.name !== cls && !mv.interfaces.includes(cls)) continue;
+      for (const t of mv.targets) if (t === v.cls || this.bridge.isInstance?.(v, t)) return true;
+    }
+    return false;
   }
 
   /** Array types are covariant: Foo[] is an Object[], a mod enum's array an Enum[] (JVMS checkcast). */
@@ -1072,6 +1081,9 @@ export class Interp implements lib.VM {
       if (om !== NO) return om;
       return this.bridgeInvoke(owner, name, desc, self, args);
     }
+    // An accessor/duck interface a mixin puts on a game class, called on a mod subclass of it: the
+    // mod object's game part answers (its peer).
+    if (self instanceof JObject && self.host && this.mixins.has(owner)) return this.invokeVirtual(owner, name, desc, self.host, args);
     if (self instanceof JObject && !isJdk(owner)) {
       const p = this.peerCall(self, owner, name, desc, args, true);
       if (p !== PEER_NONE) return p;

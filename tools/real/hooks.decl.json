@@ -208,7 +208,11 @@
       "isPresent()Z",
       "isEmpty()Z",
       "get()Ljava/lang/Object;",
-      "orElse(Ljava/lang/Object;)Ljava/lang/Object;"
+      "orElse(Ljava/lang/Object;)Ljava/lang/Object;",
+      "ifPresent(Ljava/util/function/Consumer;)V",
+      "orElseThrow()Ljava/lang/Object;",
+      "map(Ljava/util/function/Function;)Ljava/util/Optional;",
+      "orElseGet(Ljava/util/function/Supplier;)Ljava/lang/Object;"
     ],
     "java/lang/Object": [
       "toString()Ljava/lang/String;",
