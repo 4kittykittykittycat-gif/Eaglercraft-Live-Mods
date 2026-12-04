@@ -22,6 +22,10 @@ on:
         description: "Diagnostic: try a singleplayer world before any mod is imported, then stop"
         type: boolean
         default: false
+      hook_off:
+        description: "Diagnostic: hook ids kept off for the run, comma-separated (bisecting a mod's hooks)"
+        type: string
+        default: ""
 
 concurrency:
   group: real-client-${{ github.ref }}
@@ -153,6 +157,7 @@ jobs:
         shell: bash
         env:
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
+          LM_HOOK_OFF: ${{ inputs.hook_off || '' }}
         run: |
           export REAL_MODS_DIR=work/realmods
           web=work/web-built

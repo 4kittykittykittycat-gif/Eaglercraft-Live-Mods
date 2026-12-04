@@ -127,6 +127,12 @@ try {
   }
   check("game registered with the page runtime (first hooked call ran)", ready, lines.filter((l) => /modlab|error|Error/.test(l)).slice(-15).join("\n"));
   if (!ready) throw new Error("game never became ready");
+  // Bisecting (workflow_dispatch input hook_off): hook ids kept off for this run (page.ts __lmHookOff).
+  if (process.env.LM_HOOK_OFF) {
+    const off = process.env.LM_HOOK_OFF.split(",").map(Number).filter((n) => Number.isInteger(n));
+    await page.evaluate((ids) => { window.__lmHookOff = ids; }, off);
+    console.log(`  hooks kept off: ${off.join(",")}`);
+  }
   // CSP canary: an image from another origin must show up as a report-only img-src violation, or the
   // report in csp.json (empty in run 47319732138) proves nothing.
   await page.evaluate(() => { const i = new Image(); i.src = "https://csp-canary.invalid/x.png"; }).catch(() => {});
@@ -181,7 +187,7 @@ try {
         trail.push(booted ? "worker-booted" : "worker-not-booted");
         await page.waitForTimeout(4000);
         await shot("world-choice.png");
-        await page.mouse.click(640, 253); // Create New World (top button of the choice screen)
+        await page.mouse.click(640, 280); // Create New World (top button: y 128-152 of 360 in world-choice.png of run 47325799350)
         st = await waitState(["selectWorld", "createWorld", "loading", "world"], 15000);
         trail.push(`choice:${st}`);
         await shot("world-choice-after.png");
@@ -481,14 +487,17 @@ try {
   writeFileSync(join(outDir, "worker.log"), workerLines.slice(-1500).join("\n") + "\n");
   // What the candidate CSP would have refused (report-only), by kind: evidence for docs/SANDBOX.md.
   const csp = {};
+  // Chromium logs report-only violations as "... violates the following Content Security Policy directive ...
+  // The policy is report-only, so the violation has been logged" (run 47325799350), not "[Report Only]".
+  const isReport = (l) => /Content Security Policy/.test(l) && /report-only|Report Only/i.test(l);
   for (const l of [...lines, ...workerLines]) {
-    if (!l.includes("[Report Only]")) continue;
-    const what = (/Refused to ([^']+?)(?: '| because|\.)/.exec(l)?.[1] ?? "other").trim();
-    const dir = /directive: "([a-z-]+)/.exec(l)?.[1] ?? "?";
+    if (!isReport(l)) continue;
+    const what = (/Refused to ([^']+?)(?: '| because|\.)/.exec(l)?.[1] ?? /(Evaluating a string as JavaScript|Loading [a-z ]+|Executing [a-z ]+)/i.exec(l)?.[1] ?? "other").trim();
+    const dir = /directive[^"]*"([a-z-]+)/.exec(l)?.[1] ?? "?";
     const k = `${dir}: ${what}`;
     (csp[k] ??= { count: 0, first: l.slice(0, 300) }).count++;
   }
-  const canarySeen = [...lines, ...workerLines].some((l) => l.includes("[Report Only]") && l.includes("csp-canary.invalid"));
+  const canarySeen = [...lines, ...workerLines].some((l) => isReport(l) && l.includes("csp-canary.invalid"));
   writeFileSync(join(outDir, "csp.json"), JSON.stringify({ policy: CSP, reportOnly: true, canarySeen, violations: csp }, null, 2));
   await browser.close();
   server.close();
