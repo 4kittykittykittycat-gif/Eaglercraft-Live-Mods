@@ -105,6 +105,42 @@ dropped and retried). **Census: 135 of 200 mods (66.3% of downloads)**, up from 
 all-features ceiling is 150 / 75.1%. Remaining v0.4 gaps: MixinExtras expressions (~9 mods incl. Mod Menu
 and Iris), `@Inject` at CONSTANT / CTOR_HEAD. Tests: 121.
 
+### 0.6 Session 3, part 2 (same day) — more mixin features, more Java library
+
+**Full build 47368329688 gave no in-game result:** the kit's in-process TeaVM link ran out of memory
+("GC overhead limit exceeded" at its 10 GiB heap, after 62 min) with ~5,700 bridge members; the fallback
+direct link worked (133 MB `classes.wasm`), then the kit's single-file packager refused it ("did not
+strip the debug name section"), so the step failed and the in-game test was skipped.
+**Fix (`1a38ff4`):** `LM_LINK_FIRST=1` in the workflow links the client directly first and accepts that
+refusal when the web folder is complete. **Rebuild: run 47391196470 (17:49 UTC) — read it first.**
+
+What changed (all unit-tested; 135 tests):
+- **MixinExtras `@Expression` subset** (`src/mixinexpr.ts`, from the public "Expression Language" wiki
+  page): the targeted node of a call, field read/write, `new`, literal, or a local (`@Definition(local =
+  @Local(...))`) becomes the plain INVOKE/FIELD/NEW/CONSTANT/LOAD/STORE point. `@ModifyExpressionValue` on
+  a call's argument becomes `@ModifyArg`; on `return @(?)`, `@ModifyReturnValue`. Context the subset
+  doesn't match makes the point **unique-only** (`!unique` in the hook list; hookgen keeps the hook only
+  where that site is the method's only one). Comparisons, casts, method refs, operators: not lowered
+  (census lists why).
+- **`@Inject` at CTOR_HEAD** (right after `super()`/`this()`, JVM-verified with `-Xverify:all`) and at
+  **CONSTANT** (runs before the constant; a cancel there is ignored and logged).
+- **Overloads:** a name-only selector binds to the overload its handler's parameters fit; hookgen hooks
+  every overload at HEAD/RETURN/TAIL (tr7zw's Transition library in 5 of our mods).
+- **`LocalRef` parameters:** reads work (generic type from the handler's signature); writes don't reach
+  the game's local (logged limit). Shatterbyte Lib was rejected for this.
+- **Java library:** field updaters (mod's own classes only; Kotlin coroutines), Gson peers (MidnightLib),
+  `jextra.ts` (BigDecimal, references, TimeUnit, Date/TimeZone/Calendar/SimpleDateFormat, MessageDigest
+  MD5/SHA-1/SHA-256, ByteBuffer, java.awt.Color values), File rename/mtime/filtered listings, queues,
+  `compareToIgnoreCase`, `Map.replace(k, old, new)`, `%x` of negative bytes fixed — **outputs compared with
+  the JVM** (`test/jdk-extra.test.ts`). `mod-refs.ts`' coverage check read only 3 of the library files:
+  151 calls were wrongly listed as missing.
+- **Fabric:** colour resolvers, server configuration tasks (Puzzles Lib), reload-listener keys, the
+  transfer API impl, resource-condition accessors: accepted, no effect. GLFW `glfwGetKeyName`.
+- **Census: 146 of 200 (70.6% of downloads)** at `c1f8da3`; all-features ceiling 151 / 75.9%.
+- **Not done (needs the user's call):** mods blocked only by `Runtime.exec`/`ProcessBuilder` references
+  (yacl, Xaero's maps, FancyMenu...; 18 mods, 4 only by that). They could load with exec failing at run
+  time (no process ever starts), but that changes a SAFETY rule's scan verdict — ask first.
+
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all
