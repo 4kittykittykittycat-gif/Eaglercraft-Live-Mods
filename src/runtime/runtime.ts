@@ -904,6 +904,13 @@ export class ModRuntime {
     this.valueVm = null;
     const list = this.bindingsFor(hookId);
     if (!list.length) return { value: original(receiver, args), cancel: false };
+    // The game's own call: its value is nobody's (nested hooks it fires may have run other mods).
+    const game = original;
+    original = (r, xs) => {
+      const v = game(r, xs);
+      this.valueVm = null;
+      return v;
+    };
     const hook = this.hooks.get(hookId)!;
     const target = callShape(hook);
     const tsig = parseMethodDesc(target.desc);

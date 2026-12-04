@@ -446,7 +446,23 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
   const orig = (id: number) => {
     const f = originals[id];
     if (!f) throw new HostError("INTERNAL", `game has no original for hook ${id}`);
-    return f;
+    const ret = shapes.get(id)!;
+    const r = ret.t ? ret.tsig!.ret : ret.ret;
+    // The game's own call threw inside the export without the exception reaching JS: it gives no value
+    // (runs 47331724726, 47335791413: Screen.mouseClicked's original gave null, then traps). Say what
+    // the game threw, and let it reach the handler / the hook as a Java exception.
+    return (handle: number, args: unknown[]) => {
+      const v = gameCall(refs, () => f(handle, args), `hook ${id}'s original call`);
+      if ((v === null || v === undefined) && r !== "V" && r !== STRING) {
+        const text = refs.lastError?.() ?? null;
+        if (text) {
+          console.error(`[modlab] the game threw inside hook ${id}'s original call: ${text.replace(/\n/, ": ")}`);
+          const nl = text.indexOf("\n");
+          throw new GameThrow((nl < 0 ? text : text.slice(0, nl)).replace(/\./g, "/"), nl < 0 ? null : text.slice(nl + 1), `hook ${id}'s original call`);
+        }
+      }
+      return v;
+    };
   };
   let cancelled = false;
   let cancelVal: unknown;
