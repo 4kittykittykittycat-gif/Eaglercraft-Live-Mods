@@ -220,3 +220,22 @@ test("split call sites: inject-only hooks let the game make the call itself (no 
   assert.equal(glue.takeCancel(), 0);
   assert.equal(calls.bump, 0, "the page never made a game call for the split hook");
 });
+
+test("deferred game calls: screen changes from mod code are queued for Java's next tick (never under a JS frame)", () => {
+  const g = fakeGame();
+  let direct = 0;
+  const bridge = handleBridge({ methods: { "net/minecraft/client/gui/Gui.setScreen(Lnet/minecraft/client/gui/screens/Screen;)V": () => void direct++ } }, g.refs);
+  const gui = g.refs.ref("net/minecraft/client/gui/Gui", g.of({ gui: true }))!;
+  const screen = g.refs.ref("net/minecraft/client/gui/screens/Screen", g.of({ screen: true }))!;
+  const desc = "(Lnet/minecraft/client/gui/screens/Screen;)V";
+  // A build without the Java side: the call goes to the game as before.
+  g.refs.defer = () => false;
+  bridge.invoke("net/minecraft/client/gui/Gui", "setScreen", desc, gui, [screen]);
+  assert.equal(direct, 1);
+  const q: [number, number][] = [];
+  g.refs.defer = (k, a) => (q.push([k, a]), true);
+  bridge.invoke("net/minecraft/client/gui/Gui", "setScreen", desc, gui, [screen]);
+  bridge.invoke("net/minecraft/client/gui/Gui", "setScreen", desc, gui, [null]);
+  assert.equal(direct, 1, "not called from the page");
+  assert.deepEqual(q, [[0, screen.handle], [0, 0]]);
+});

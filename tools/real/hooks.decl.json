@@ -134,6 +134,12 @@
       "at": "HEAD",
       "call": "livemods/ui/ClientCommands.onSendUnattendedCommand",
       "cancel": true
+    },
+    {
+      "owner": "net/minecraft/client/Minecraft",
+      "method": "tick",
+      "at": "HEAD",
+      "call": "livemods/ui/Deferred.run"
     }
   ],
   "widen": {

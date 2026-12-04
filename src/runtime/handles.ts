@@ -36,6 +36,11 @@ export class HandleRefs {
    * strings, boxed numbers and arrays where the game takes or returns Object or an array.
    */
   values: GameValues | null = null;
+  /**
+   * Set by the page when the build has the Java side (ui-src Deferred.java): queues a deferred game call
+   * (kind, argument handle) that Java runs at the next Minecraft.tick, outside any JS frame.
+   */
+  defer: ((kind: number, arg: number) => boolean) | null = null;
   /** Set by the page when the build has it: the last Java exception a bridge export saw ("class\nmessage"), then cleared. */
   lastError: (() => string | null) | null = null;
   /** Writers handed to the game during one bridge call: their text goes back into the mod's writer after it. */
@@ -299,6 +304,18 @@ export function gameCall<T>(refs: HandleRefs, f: () => T, where: string | null =
   }
 }
 
+/**
+ * Void game calls that may make the game wait (screen changes, disconnects): from mod code (always under
+ * a JS frame) they're queued and run by Java on the next tick (Deferred.java). Kind numbers match it.
+ * Mods that change screens mostly do so through mc.execute anyway; mc.screen updates a tick later.
+ */
+export const DEFERRED: Readonly<Record<string, number>> = {
+  "net/minecraft/client/gui/Gui.setScreen(Lnet/minecraft/client/gui/screens/Screen;)V": 0,
+  "net/minecraft/client/Minecraft.setScreenAndShow(Lnet/minecraft/client/gui/screens/Screen;)V": 1,
+  "net/minecraft/client/Minecraft.disconnectWithProgressScreen()V": 2,
+  "net/minecraft/client/Minecraft.disconnectWithSavingScreen()V": 3,
+};
+
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
   return {
     modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
@@ -313,6 +330,8 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       const fn = spec.methods[key];
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
       const sig = parseMethodDesc(desc);
+      const deferKind = refs.defer && Object.hasOwn(DEFERRED, key) ? DEFERRED[key] : undefined;
+      if (deferKind !== undefined && refs.defer!(deferKind, args.length ? Number(unwrapValue(refs, args[0], sig.params[0], vm)) || 0 : 0)) return undefined;
       const mark = refs.pendingWriters.length;
       try {
         const raw = args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm));

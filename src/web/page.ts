@@ -488,6 +488,23 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       });
       peers = new PeerHost(peerSpecs, refs);
       if (typeof game.lmLastError === "function") refs.lastError = () => (game.lmLastError() as string | null) ?? null;
+      // Deferred game calls (handles.ts DEFERRED), once the build's Java side (Deferred.java) has said it
+      // drains them; before that (or in older builds) the call goes to the game directly.
+      const deferQ: [number, number][] = [];
+      let deferCur = 0;
+      const ui = m.ui as unknown as Record<string, unknown>;
+      ui.deferNext = () => {
+        const e = deferQ.shift();
+        if (!e) return -1;
+        deferCur = e[1];
+        return e[0];
+      };
+      ui.deferArg = () => deferCur;
+      refs.defer = (kind, arg) => {
+        if (!ui.deferReady) return false;
+        deferQ.push([kind, arg]);
+        return true;
+      };
       // Strings, boxed numbers and arrays where the game takes or returns Object or an array (javagen helpers).
       if (typeof game.lmStr === "function" && typeof game.lmKind === "function" && typeof game.lmArrLen === "function") {
         const g = game as Record<string, (...a: unknown[]) => unknown>;
