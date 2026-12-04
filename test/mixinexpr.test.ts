@@ -228,3 +228,62 @@ public class CtorHarness implements JvmDispatch {
   // tail 1), then Foo()'s own head (2) after its this(...) call. v = 18.
   assert.match(out, /^LOG 0:4 1:4 0:9 1:9 2:- V 18$/m);
 });
+
+test("a hooked method and its hooked override each keep their own vanilla copy: super calls don't loop (JVM)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "override-"));
+  put(
+    join(dir, "game-src/g/Mob.java"),
+    `package g;
+public class Mob { public int n; public void tick() { n += 1; } }`,
+  );
+  put(
+    join(dir, "game-src/g/Hero.java"),
+    `package g;
+public class Hero extends Mob { @Override public void tick() { super.tick(); n += 10; } }`,
+  );
+  run("javac", ["--release", "21", "-g", "-d", join(dir, "vanilla"), join(dir, "game-src/g/Mob.java"), join(dir, "game-src/g/Hero.java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
+  const decl: HookTable = {
+    schema: 1,
+    kind: "hooktable",
+    baseBuildId: "t",
+    minecraftVersion: "26.2",
+    hooks: [
+      { id: 0, owner: "g/Mob", method: "tick()V", at: "TAIL" },
+      { id: 1, owner: "g/Hero", method: "tick()V", at: "HEAD", cancellable: true },
+    ],
+    classes: {},
+  };
+  const r = generateHooks(classes, decl, { backend: "jvm" });
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "src", p), t);
+  put(
+    join(dir, "test/OverrideHarness.java"),
+    `import modlab.gen.*;
+public class OverrideHarness implements JvmDispatch {
+  static StringBuilder log = new StringBuilder();
+  public int fireVoid(int id, int self, Object[] args) { log.append(id).append(' '); return 0; }
+  public Object fireValue(int id, int self, Object v, Object[] args) { return v; }
+  public Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing) { return null; }
+  public Object fireConst(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireArg(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireMethod(int id, int self, Object[] args) { return null; }
+  public int takeCancel() { return 0; }
+  public Object cancelValue() { return null; }
+  public static void main(String[] a) {
+    JvmDispatch.Holder.d = new OverrideHarness();
+    g.Hero off = new g.Hero(); off.tick();
+    for (int i = 0; i < 2; i++) Hooks.ON[i] = true;
+    g.Hero on = new g.Hero(); on.tick();
+    System.out.println("OFF " + off.n + " ON " + on.n + " LOG " + log.toString().trim());
+  }
+}
+`,
+  );
+  run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "gen"), ...files(join(dir, "src"), ".java")]);
+  run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "test-out"), join(dir, "test/OverrideHarness.java")]);
+  const out = run("java", ["-Xverify:all", "-Xss512k", "-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "test-out")].join(":"), "OverrideHarness"]);
+  // Hero's HEAD hook (1), then its body: super.tick() runs Mob's own body and Mob's TAIL hook (0).
+  assert.match(out, /^OFF 11 ON 11 LOG 1 0$/m);
+});

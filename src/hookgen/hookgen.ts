@@ -454,7 +454,11 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     const index = k++;
 
     // Rename the original and add the stub.
-    const vanilla = `${name}$vanilla`;
+    // Numbered per hooked method: a subclass whose override is hooked too gets its own copy instead of
+    // overriding this one. With one name for both, Player.tick$vanilla's super.tick() went to
+    // LivingEntity's hook, whose this.tick$vanilla() dispatched back to Player's: endless recursion,
+    // the stack overflow right after a player joined (runs 47407398521, 47429283748; no mods needed).
+    const vanilla = `${name}$vanilla${index}`;
     const stub: RawMember = {
       access: m.access,
       nameIdx: m.nameIdx,
