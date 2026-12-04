@@ -343,6 +343,12 @@ const NO_EFFECT_OWNERS = [
   // Server configuration tasks (Puzzles Lib): added from server-side configuration events, which run
   // with the integrated server in its worker, never here.
   "net/fabricmc/fabric/api/networking/v1/FabricServerConfigurationPacketListenerImpl",
+  // Reload-listener ordering keys (Traveler's Backpack), the transfer API's implementation (Tom's Simple
+  // Storage) and resource conditions' registry access (SuperMartijn642's Core Lib): content and datapack
+  // machinery that has no effect here.
+  "net/fabricmc/fabric/api/resource/ResourceReloadListenerKeys",
+  "net/fabricmc/fabric/impl/transfer/",
+  "net/fabricmc/fabric/mixin/resource/conditions/",
 ];
 /** Registration calls that are accepted and do nothing here (the thing they register can't run live). */
 const ACCEPTED_STATIC_OWNERS = [
