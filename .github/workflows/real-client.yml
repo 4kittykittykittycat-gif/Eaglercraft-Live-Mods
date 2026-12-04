@@ -26,6 +26,10 @@ on:
         description: "Diagnostic: hook ids kept off for the run, comma-separated (bisecting a mod's hooks)"
         type: string
         default: ""
+      js_stack:
+        description: "Diagnostic: V8 stack size in KB for the test browser (0 = default)"
+        type: string
+        default: "0"
 
 concurrency:
   group: real-client-${{ github.ref }}
@@ -161,6 +165,7 @@ jobs:
         env:
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
           LM_HOOK_OFF: ${{ inputs.hook_off || '' }}
+          LM_JS_STACK: ${{ inputs.js_stack || '0' }}
         run: |
           export REAL_MODS_DIR=work/realmods
           web=work/web-built

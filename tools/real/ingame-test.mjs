@@ -40,9 +40,13 @@ const check = (name, ok, detail = "") => {
   console.log(`  ${ok ? "ok  " : "FAIL"} [${secs()}s] ${name}${ok ? "" : ` -- ${String(detail).slice(0, 500)}`}`);
 };
 const lines = [];
+// Diagnostic only (LM_JS_STACK, KB): a bigger V8 stack. The integrated-server worker overflowed its
+// stack right after the player joined, with no mods too (run 47407398521): is it stack depth?
+const jsStack = Number(process.env.LM_JS_STACK || 0);
 const browser = await chromium.launch({
-  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"],
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", ...(jsStack > 0 ? [`--js-flags=--stack-size=${jsStack}`] : [])],
 });
+if (jsStack > 0) console.log(`  (diagnostic) V8 stack size ${jsStack} KB`);
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const page = await ctx.newPage();
 page.on("console", (m) => lines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
