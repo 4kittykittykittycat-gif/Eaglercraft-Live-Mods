@@ -106,6 +106,7 @@ const waitLog = async (re, ms) => {
   return false;
 };
 
+class WorldFirstDone extends Error {}
 let ok = false;
 try {
   await page.goto(url, { waitUntil: "load", timeout: 120000 });
@@ -123,6 +124,84 @@ try {
   check("game registered with the page runtime (first hooked call ran)", ready, lines.filter((l) => /modlab|error|Error/.test(l)).slice(-15).join("\n"));
   if (!ready) throw new Error("game never became ready");
   await page.waitForTimeout(3000);
+
+  // Into a singleplayer world, by clicking through the menus (1280x720, GUI scale 3): real mods'
+  // in-world features (HUD, tooltips) need one. The built-in UI reports where the game is.
+  // (A failing state() is reported, not fatal: run 47158665721 stopped on one after a mod screen.)
+  const state = () =>
+    page.evaluate(() => {
+      try {
+        return window.modlab.ui.state ? window.modlab.ui.state() : "?";
+      } catch (e) {
+        return `error: ${e && e.message}`;
+      }
+    });
+  const waitState = async (want, ms) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      const s = await state();
+      if (want.includes(s)) return s;
+      await page.waitForTimeout(500);
+    }
+    return state();
+  };
+  const shot = async (file) => {
+    const png = await page.screenshot();
+    const t = await ctx.newPage();
+    await t.setContent(`<img id=i style="width:640px;display:block" src="data:image/png;base64,${png.toString("base64")}">`);
+    await t.waitForFunction(() => document.getElementById("i").complete);
+    writeFileSync(join(outDir, file), await t.locator("#i").screenshot());
+    await t.close();
+  };
+  /**
+   * Into a singleplayer world by clicking through the menus. While it waits, a thumbnail every
+   * minute and the worker's log show where a stuck load stops (HANDOFF §8.2).
+   */
+  async function enterWorld(waitMs) {
+    const trail = [];
+    let st = await state();
+    trail.push(st);
+    if (st === "title") {
+      await page.mouse.click(640, 354); // Singleplayer
+      st = await waitState(["selectWorld", "createWorld", "screen"], 10000);
+      trail.push(st);
+      await shot("world-1.png");
+      if (st === "selectWorld") {
+        await page.mouse.click(876, 594); // Create New World
+        st = await waitState(["createWorld", "screen"], 10000);
+        trail.push(st);
+        await shot("world-2.png");
+      }
+      if (st === "createWorld") {
+        for (const [x, y] of [[402, 651], [402, 684], [402, 636], [480, 690]]) {
+          await page.mouse.click(x, y); // Create New World (footer)
+          st = await waitState(["loading", "world", "world+screen", "screen"], 8000);
+          trail.push(`${x},${y}:${st}`);
+          if (st !== "createWorld") break;
+        }
+        await shot("world-3.png");
+      }
+      const t0 = Date.now();
+      while (Date.now() - t0 < waitMs) {
+        st = await waitState(["world"], 60000);
+        if (st === "world") break;
+        await thumb(`world-wait-${Math.round((Date.now() - t0) / 1000)}s`);
+        workerLines.push(`[${secs()}s] (test) still not in a world: state=${st}; worker lines so far: ${workerLines.length}`);
+      }
+      trail.push(st);
+    }
+    return { st, trail };
+  }
+
+  // Diagnostic mode (workflow_dispatch input world_first): try a world before any mod is imported,
+  // then stop. Tells a stuck integrated server in CI apart from one our mods break (HANDOFF §8.2).
+  if (process.env.LM_WORLD_FIRST === "true") {
+    const { st, trail } = await enterWorld(300000);
+    check("vanilla (no mods imported): a singleplayer world loads", st === "world", trail.join(" > "));
+    if (st === "world") await shot("in-world-vanilla.png");
+    throw new WorldFirstDone();
+  }
+
   await thumb("ready");
   const before = await corner();
   writeFileSync(join(outDir, "corner-before.png"), before);
@@ -243,14 +322,6 @@ try {
 
   // Built-in Mods menu (compiled into the client): the title screen's Java hook registered it.
   check("built-in Mods menu is in the game (title screen hook ran)", await page.evaluate(() => typeof window.modlab.ui.openMods === "function"), lines.filter((l) => /livemods|built-in/.test(l)).slice(-5).join("\n"));
-  const shot = async (file) => {
-    const png = await page.screenshot();
-    const t = await ctx.newPage();
-    await t.setContent(`<img id=i style="width:640px;display:block" src="data:image/png;base64,${png.toString("base64")}">`);
-    await t.waitForFunction(() => document.getElementById("i").complete);
-    writeFileSync(join(outDir, file), await t.locator("#i").screenshot());
-    await t.close();
-  };
   if (await page.evaluate(() => typeof window.modlab.ui.openMods === "function")) {
     await page.evaluate(() => window.modlab.ui.openMods());
     await page.waitForTimeout(2500);
@@ -266,26 +337,6 @@ try {
     check("Mods screens open and close without errors", !lines.some((l) => /built-in hook .* failed|pageerror/.test(l)), lines.filter((l) => /failed|pageerror/.test(l)).slice(-5).join("\n"));
   }
 
-  // Into a singleplayer world, by clicking through the menus (1280x720, GUI scale 3): real mods'
-  // in-world features (HUD, tooltips) need one. The built-in UI reports where the game is.
-  // (A failing state() is reported, not fatal: run 47158665721 stopped on one after a mod screen.)
-  const state = () =>
-    page.evaluate(() => {
-      try {
-        return window.modlab.ui.state ? window.modlab.ui.state() : "?";
-      } catch (e) {
-        return `error: ${e && e.message}`;
-      }
-    });
-  const waitState = async (want, ms) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < ms) {
-      const s = await state();
-      if (want.includes(s)) return s;
-      await page.waitForTimeout(500);
-    }
-    return state();
-  };
   // Client commands (Fabric v2), before the mods' settings screens (a mod screen left broken by a
   // disabled mod can stop the game, run 47231431994). The mods register into a dispatcher of their own; a typed command
   // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
@@ -356,32 +407,7 @@ try {
     check(`feature test mod: ${want.length - missing.length}/${want.length} beta features work live (${want.join(", ")})`, feat.status === "active" && feat.strikes === 0 && missing.length === 0, JSON.stringify({ missing, errors: feat.errors, reason: feat.reason }));
   }
 
-  const trail = [];
-  let st = await state();
-  trail.push(st);
-  if (st === "title") {
-    await page.mouse.click(640, 354); // Singleplayer
-    st = await waitState(["selectWorld", "createWorld", "screen"], 10000);
-    trail.push(st);
-    await shot("world-1.png");
-    if (st === "selectWorld") {
-      await page.mouse.click(876, 594); // Create New World
-      st = await waitState(["createWorld", "screen"], 10000);
-      trail.push(st);
-      await shot("world-2.png");
-    }
-    if (st === "createWorld") {
-      for (const [x, y] of [[402, 651], [402, 684], [402, 636], [480, 690]]) {
-        await page.mouse.click(x, y); // Create New World (footer)
-        st = await waitState(["loading", "world", "world+screen", "screen"], 8000);
-        trail.push(`${x},${y}:${st}`);
-        if (st !== "createWorld") break;
-      }
-      await shot("world-3.png");
-    }
-    st = await waitState(["world"], 480000); // the integrated server boots in a worker; world generation is slow in CI
-    trail.push(st);
-  }
+  const { st, trail } = await enterWorld(480000); // the integrated server boots in a worker; world generation is slow in CI
   check("a singleplayer world loads (clicked through the menus)", st === "world", trail.join(" > "));
   if (st === "world") {
     const t0 = lines.filter((l) => l.includes("[hello] client ticks")).length;
@@ -406,13 +432,18 @@ try {
   check("no strikes on our test mods", strikes.filter((s) => s.startsWith("livemods_")).every((s) => s.split(":")[2] === "0"), strikes.join(" "));
   ok = checks.every((c) => c.ok);
 } catch (e) {
-  check("in-game test finished", false, e.stack ?? e);
-  await thumb("error");
+  if (e instanceof WorldFirstDone) ok = checks.every((c) => c.ok);
+  else {
+    check("in-game test finished", false, e.stack ?? e);
+    await thumb("error");
+  }
 } finally {
   writeFileSync(join(outDir, "ingame.json"), JSON.stringify({ ok, seconds: secs(), checks, thumbs }, null, 2));
   // Tick counters from our test mod would drown everything else: keep the rest in full (capped).
   const quiet = lines.filter((l) => !l.includes("client ticks:"));
-  writeFileSync(join(outDir, "console.log"), quiet.slice(-1500).join("\n") + "\n");
+  // The start (mods loading) and the end (where it stopped): a mod logging every frame fills the middle.
+  const kept = quiet.length > 2000 ? [...quiet.slice(0, 600), `... ${quiet.length - 2000} lines left out ...`, ...quiet.slice(-1400)] : quiet;
+  writeFileSync(join(outDir, "console.log"), kept.join("\n") + "\n");
   writeFileSync(join(outDir, "worker.log"), workerLines.slice(-1500).join("\n") + "\n");
   await browser.close();
   server.close();

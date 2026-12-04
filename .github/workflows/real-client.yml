@@ -17,6 +17,11 @@ on:
       - "tools/web-inject.mjs"
       - ".github/workflows/real-client.yml"
   workflow_dispatch:
+    inputs:
+      world_first:
+        description: "Diagnostic: try a singleplayer world before any mod is imported, then stop"
+        type: boolean
+        default: false
 
 concurrency:
   group: real-client-${{ github.ref }}
@@ -146,6 +151,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 30
         shell: bash
+        env:
+          LM_WORLD_FIRST: ${{ inputs.world_first || false }}
         run: |
           export REAL_MODS_DIR=work/realmods
           web=work/web-built

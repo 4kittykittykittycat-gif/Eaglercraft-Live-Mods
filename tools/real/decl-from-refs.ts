@@ -52,7 +52,10 @@ const extendable = new Set<string>(base.extendable ?? []);
 const peers = new Set<string>(base.peers ?? []);
 // Only client-side types (screens, widgets, HUD, renderers, input) and a few shared interfaces the
 // client uses: mod items, blocks, entities and network buffers need the server's registries anyway.
-const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable"]);
+// Shared (client and server) types a client mod may extend: only reached through peers made from
+// page exports, never from the integrated server. SimpleJsonResourceReloadListener: Paginated
+// Advancements' frame-type loader (its constructor ran into the missing peer: entrypoint strike).
+const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable", "net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener", "net/minecraft/server/packs/resources/PreparableReloadListener"]);
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
 // lambdas config screens hand to library code (Cloth Config's BooleanConsumer, codecs' Function4).
