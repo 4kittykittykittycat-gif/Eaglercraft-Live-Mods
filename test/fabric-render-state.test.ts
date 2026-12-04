@@ -80,3 +80,13 @@ test("Fabric census gaps: members the scanner accepts and what they give", () =>
   assert.equal(fabricGetStatic("net/fabricmc/fabric/impl/gametest/FabricGameTestRunner", "ENABLED", vm), 0);
   assert.equal(fabricGetStatic("net/fabricmc/loader/impl/FabricLoaderImpl", "INSTANCE", vm), fabricInvokeStatic("net/fabricmc/loader/api/FabricLoader", "getInstance", "()Lnet/fabricmc/loader/api/FabricLoader;", [], vm));
 });
+
+test("Fabric renderer API (meshes, quads) and datagen are accepted with a clear limit", () => {
+  for (const [o, n] of [["fabric/api/client/renderer/v1/mesh/QuadEmitter", "square"], ["fabric/api/client/renderer/v1/Renderer", "get"], ["fabric/api/client/renderer/v1/mesh/MutableMesh", "emitter"], ["fabric/api/client/datagen/v1/provider/FabricModelProvider", "<init>"], ["fabric/impl/resource/pack/ModResourcePackCreator", "<init>"]]) {
+    assert.ok(fabricMemberSupported(`net/fabricmc/${o}`, n), o);
+  }
+  assert.match(fabricMemberLimit("net/fabricmc/fabric/api/client/renderer/v1/mesh/QuadEmitter") ?? "", /render as vanilla/);
+  const vm = { newList: (x: unknown[]) => x } as never;
+  const r = fabricInvokeStatic("net/fabricmc/fabric/api/client/renderer/v1/Renderer", "get", "()Lnet/fabricmc/fabric/api/client/renderer/v1/Renderer;", [], vm);
+  assert.ok(r !== null && typeof r === "object", "a stand-in renderer whose calls do nothing");
+});

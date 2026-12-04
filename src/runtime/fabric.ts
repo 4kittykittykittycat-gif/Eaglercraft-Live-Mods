@@ -236,6 +236,8 @@ export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
     },
   },
 };
+const RENDERER_API = "net/fabricmc/fabric/api/client/renderer/v1/";
+
 /** Events that exist but never fire here (the integrated server runs in another worker). */
 const SILENT_EVENT_OWNERS = [
   // Attack/use key presses on the client: accepted, don't fire yet (no hook on the attack key).
@@ -325,6 +327,18 @@ const NO_EFFECT_OWNERS = [
   "net/fabricmc/fabric/api/item/v1/",
   // Mods reaching into Fabric's own networking registry (impl): accepted like the API.
   "net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl",
+  // Session 3 census gaps: Fabric's renderer API (meshes, quads, custom block/item models: they don't
+  // draw here, models render as vanilla), data generation (never runs in a client), Fabric's resource
+  // pack and model-loading internals, colour resolvers.
+  RENDERER_API,
+  "net/fabricmc/fabric/impl/client/indigo/",
+  "net/fabricmc/fabric/api/client/rendering/v1/BlockTintsFactory",
+  "net/fabricmc/fabric/api/client/datagen/v1/",
+  "net/fabricmc/fabric/impl/datagen/",
+  "net/fabricmc/fabric/impl/resource/pack/",
+  "net/fabricmc/fabric/impl/resource/ResourceLoaderImpl",
+  "net/fabricmc/fabric/impl/client/model/loading/",
+  "net/fabricmc/fabric/impl/client/rendering/ColorResolverRegistryImpl",
 ];
 /** Registration calls that are accepted and do nothing here (the thing they register can't run live). */
 const ACCEPTED_STATIC_OWNERS = [
@@ -378,6 +392,7 @@ const EXTRA_OWNERS = [
  */
 export function fabricMemberLimit(owner: string): string | null {
   if (owner === CLIENT_TAGS) return "reads client-side tags, which are empty here (no local tag files are loaded)";
+  if (owner.startsWith(RENDERER_API) || owner.startsWith("net/fabricmc/fabric/impl/client/indigo/")) return "draws custom block/item models through Fabric's renderer API, which has no effect here (those models render as vanilla)";
   if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p)) && !owner.startsWith("net/fabricmc/fabric/api/client/command/")) return "uses Fabric events that never fire here (the integrated server runs separately, or the event isn't wired yet)";
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return "registers game content or resources through Fabric API, which has no effect here (only code runs live)";
   return null;
