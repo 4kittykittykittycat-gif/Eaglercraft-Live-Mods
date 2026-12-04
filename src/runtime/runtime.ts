@@ -20,7 +20,7 @@ import { newStringSet } from "./jutil.ts";
 import { ACC } from "../classfile.ts";
 import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../jar.ts";
 import { readMixin, type AtSpec, type Injector } from "../mixin.ts";
-import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
+import { bundledFabricApi, scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JList, JOperation, CI, CIR } from "./classlib.ts";
 import { callListener, eventsForHook, isFabricApiModule, CLIENT_COMMANDS_CB, JClientCommandSource, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
 import { Vfs } from "./vfs.ts";
@@ -537,7 +537,7 @@ export class ModRuntime {
         for (const [key, list] of Object.entries(jar.mod.entrypoints)) (eps[key] ??= []).push(...list);
         this.entrypoints.set(mod, eps);
       }
-      for (const n of jar.nested) await visit(n);
+      for (const n of jar.nested) if (!bundledFabricApi(n, this.opts)) await visit(n);
     };
     await visit(root);
     return bindings;

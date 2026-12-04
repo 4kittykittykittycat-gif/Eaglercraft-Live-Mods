@@ -12,7 +12,7 @@ import { basename, join } from "node:path";
 import { openJar, type Jar } from "../src/jar.ts";
 import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
 import { inferAccessorName } from "../src/mixin.ts";
-import { CAPS_LIVE, extendableKey, scanBytes } from "../src/scan.ts";
+import { bundledFabricApi, CAPS_LIVE, extendableKey, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 import { ownerKind } from "../src/owners.ts";
 import { checkBlocked, hasStatic } from "../src/runtime/classlib.ts";
@@ -186,7 +186,7 @@ async function walk(jar: Jar, acc: Acc): Promise<void> {
       }
     }
   }
-  for (const n of jar.nested) await walk(n, acc);
+  for (const n of jar.nested) if (!bundledFabricApi(n, { providedMods: new Map([["fabric-api", "*"]]) })) await walk(n, acc);
 }
 
 // Installed: what the page provides (loader, Fabric API live edition) plus every mod in this set.
@@ -196,7 +196,7 @@ for (const f of files) {
   try {
     const j = await openJar(new Uint8Array(readFileSync(f)), basename(f));
     for (const x of [j, ...j.nested]) if (x.mod) provided.set(x.mod.id, x.mod.version);
-    for (const x of [j, ...j.nested]) for (const e of x.classEntries) setClasses.add(e.slice(0, -6));
+    for (const x of [j, ...j.nested.filter((n) => !bundledFabricApi(n, { providedMods: provided }))]) for (const e of x.classEntries) setClasses.add(e.slice(0, -6));
   } catch {
     // unreadable jar: reported below
   }

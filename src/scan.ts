@@ -328,7 +328,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
   const ownClasses = new Set<string>();
   const collect = (j: Jar) => {
     for (const e of j.classEntries) ownClasses.add(e.slice(0, -6));
-    j.nested.forEach(collect);
+    j.nested.filter((n) => !bundledFabricApi(n, env)).forEach(collect);
   };
   collect(jar);
   const hostMissing = new Map<string, number>();
@@ -407,7 +407,16 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     if (!jar.zip.has(e)) ctx.add({ rule: "MIXIN_CLASS_MISSING", severity: "limit", message: `mixin class ${e} listed but not in jar`, where: { jar: J, entry: e } });
   }
 
-  for (const n of jar.nested) await scanJar(n, env, ctx);
+  for (const n of jar.nested) if (!bundledFabricApi(n, env)) await scanJar(n, env, ctx);
+}
+
+/**
+ * A Fabric API module a mod bundles (jar-in-jar: Mod Menu ships fabric-api-base, fabric-screen-api-v1...):
+ * when the client provides Fabric API, that copy isn't used (Fabric Loader also keeps one copy of a
+ * module), so its classes and mixins aren't the mod's.
+ */
+export function bundledFabricApi(j: Jar, env: { providedMods: ReadonlyMap<string, string> }): boolean {
+  return !!j.mod && env.providedMods.has("fabric-api") && (j.mod.id === "fabric-api" || isFabricApiModule(j.mod.id));
 }
 
 // ---------------------------------------------------------------------------------------------
