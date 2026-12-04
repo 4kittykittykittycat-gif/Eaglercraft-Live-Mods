@@ -144,7 +144,7 @@ export interface InterpLimits {
 }
 
 export const DEFAULT_LIMITS: InterpLimits = {
-  maxInstructions: 250_000,
+  maxInstructions: 2_000_000, // an endless loop is stopped in tens of ms; slow-but-finishing code meets the frame budget
   maxDepth: 200,
   maxArrayLength: 1 << 24,
   maxAllocBytes: 32 * 1024 * 1024,

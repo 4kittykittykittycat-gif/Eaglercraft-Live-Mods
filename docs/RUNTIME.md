@@ -80,7 +80,7 @@ Hookgen limits (v1):
 
 | File | What it does |
 |---|---|
-| `src/runtime/interp.ts` | JVM bytecode interpreter (v0 back-end). Budgets per call: instructions (250k), call depth (200), allocation (32 MiB), array length. Engine errors (`HostError`) can't be caught by mod code. |
+| `src/runtime/interp.ts` | JVM bytecode interpreter (v0 back-end). Budgets per call: instructions (2M: a big config screen's init can take ~1M), call depth (200), allocation (32 MiB), array length. Engine errors (`HostError`) can't be caught by mod code. |
 | `src/runtime/classlib.ts` | The only Java library mod code can use: strings (with Java regex `replaceAll`/`split`/`matches`), boxing, Math, StringBuilder, ArrayList/HashMap, Optional, exceptions, enums, lambdas, `System.out`. Reflection, threads, processes, sockets and `System.exit` are blocked (`SECURITY`); files go to the mod storage. |
 | `src/runtime/jutil.ts` | More of java.util/java.lang, chosen from what real mods call: streams and collectors (eager), HashSet/LinkedHashSet/TreeSet, TreeMap order, deques, Collections/Arrays/Objects, Comparator factories (also default methods on mod lambdas, and mod classes implementing functional interfaces), Character and number helpers, `String.format`, regex `Pattern`/`Matcher`, UUID, charsets. `tools/mod-refs.ts` lists the java calls real mods make that the class library still lacks. |
 | `src/runtime/vfs.ts` | Mod storage: the files mods see (config folder), held by the page. |
