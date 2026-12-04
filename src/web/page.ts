@@ -148,7 +148,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let peers: PeerHost | null = null;
   // The last calls across the game/mod boundary: the first page error (a Wasm trap) prints them,
   // which names the call that broke the game (HANDOFF §8.1).
-  const trace = new CallTrace(40);
+  const trace = new CallTrace(120);
   if (typeof addEventListener === "function") {
     const dump = (what: string) => {
       const lines = trace.dumpOnce();
@@ -527,7 +527,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           for (const h of config.table.hooks) set(h.id, active.has(h.id) && !off.has(h.id) ? 1 : 0);
           log(`active hooks: ${[...active].join(",") || "none"}${off.size ? ` (kept off: ${[...off].join(",")})` : ""}`);
         },
-        onEvent: (e) => (e.type === "log" ? console.log(`[mod ${e.mod}] ${e.detail}`) : log(`${e.mod}: ${e.type} ${e.detail}`)),
+        onEvent: (e) => {
+          if (e.type === "log") return console.log(`[mod ${e.mod}] ${e.detail}`);
+          if (e.type === "strike" || e.type === "disabled") trace.leave(trace.enter(e.type, `${e.mod}: ${e.detail.slice(0, 120)}`), "");
+          log(`${e.mod}: ${e.type} ${e.detail}`);
+        },
       });
       glue = hookGlue(runtime, config.table, refs, originals);
       peers.guard = (vm, where, run, fallback) => runtime.runFor(vm, where, run, fallback);
