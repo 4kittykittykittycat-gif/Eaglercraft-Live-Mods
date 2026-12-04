@@ -23,6 +23,7 @@ const ENUMS: Record<string, string[]> = {
   "net/fabricmc/loader/api/metadata/ModEnvironment": ["CLIENT", "SERVER", "UNIVERSAL"],
   "net/fabricmc/loader/api/metadata/ModOrigin$Kind": ["PATH", "NESTED", "UNKNOWN"],
   "net/fabricmc/api/EnvType": ["CLIENT", "SERVER"],
+  "net/fabricmc/fabric/api/resource/ResourcePackActivationType": ["NORMAL", "DEFAULT_ENABLED", "ALWAYS_ENABLED"],
 };
 const enumCache = new Map<string, JFabricEnum>();
 export function fabricEnum(owner: string, name: string): JFabricEnum {

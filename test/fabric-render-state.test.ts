@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { ModRuntime } from "../src/runtime/runtime.ts";
 import { HandleRefs, handleBridge } from "../src/runtime/handles.ts";
-import { FABRIC_PROVIDED, fabricMemberLimit } from "../src/runtime/fabric.ts";
+import { FABRIC_PROVIDED, fabricGetStatic, fabricInvokeStatic, fabricMemberLimit, fabricMemberSupported } from "../src/runtime/fabric.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { javaAvailable } from "./helpers.ts";
 
@@ -57,4 +57,21 @@ public class Data {
   const vm = (rt as unknown as { mods: { vm: { call(c: string, n: string, d: string, s: unknown, a: unknown[]): unknown } }[] }).mods[0].vm;
   const out = vm.call("lm/rs/Data", "run", `(L${STATE};L${STATE};)Ljava/lang/String;`, undefined, [refs.ref(STATE, 7), refs.ref(STATE, 8)]);
   assert.equal(out, "on,null,dflt,null,0,false");
+});
+
+test("Fabric census gaps: members the scanner accepts and what they give", () => {
+  const ok = (o: string, n: string) => assert.ok(fabricMemberSupported(`net/fabricmc/${o}`, n), `${o}.${n}`);
+  ok("fabric/api/message/v1/ServerMessageDecoratorEvent", "EVENT"); // Architectury
+  ok("loader/api/FabricLoader", "getRawGameVersion"); // Vein Miner
+  ok("loader/api/entrypoint/EntrypointContainer", "getDefinition"); // Jade
+  ok("fabric/api/client/rendering/v1/BuiltInBlockModelsCallback", "EVENT"); // Puzzles Lib
+  ok("fabric/impl/gametest/FabricGameTestRunner", "ENABLED"); // Bookshelf
+  ok("loader/api/entrypoint/PreLaunchEntrypoint", "onPreLaunch");
+  ok("fabric/api/networking/v1/ClientboundPlayChannelEvents", "REGISTER"); // Shulker Box Tooltip
+  ok("fabric/api/resource/ResourcePackActivationType", "NORMAL");
+  ok("fabric/api/client/screen/v1/Screens", "getMinecraft");
+  ok("loader/impl/FabricLoaderImpl", "INSTANCE");
+  const vm = {} as never;
+  assert.equal(fabricGetStatic("net/fabricmc/fabric/impl/gametest/FabricGameTestRunner", "ENABLED", vm), 0);
+  assert.equal(fabricGetStatic("net/fabricmc/loader/impl/FabricLoaderImpl", "INSTANCE", vm), fabricInvokeStatic("net/fabricmc/loader/api/FabricLoader", "getInstance", "()Lnet/fabricmc/loader/api/FabricLoader;", [], vm));
 });

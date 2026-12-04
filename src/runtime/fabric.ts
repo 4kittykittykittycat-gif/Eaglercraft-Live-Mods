@@ -270,6 +270,14 @@ const SILENT_EVENT_OWNERS = [
   "net/fabricmc/fabric/api/client/message/v1/ClientReceiveMessageEvents",
   "net/fabricmc/fabric/api/client/message/v1/ClientSendMessageEvents",
   "net/fabricmc/fabric/api/client/rendering/v1/LivingEntityRenderLayerRegistrationCallback",
+  // Census (run for 920f835): accepted, don't fire here. Chat decoration runs on the server;
+  // channel registration is networking; model and item-decoration callbacks have no hook yet.
+  "net/fabricmc/fabric/api/message/v1/ServerMessageDecoratorEvent",
+  "net/fabricmc/fabric/api/networking/v1/ClientboundPlayChannelEvents",
+  "net/fabricmc/fabric/api/client/networking/v1/C2SPlayChannelEvents",
+  "net/fabricmc/fabric/api/client/rendering/v1/BuiltInBlockModelsCallback",
+  "net/fabricmc/fabric/api/client/rendering/v1/InvalidateRenderStateCallback",
+  "net/fabricmc/fabric/api/client/rendering/v1/ExtractItemDecorationsCallback",
 ];
 /** Client command builders and their source (see JClientCommandSource). */
 const COMMAND_OWNERS = [CLIENT_COMMANDS, COMMAND_SOURCE];
@@ -355,6 +363,7 @@ const EXTRA_OWNERS = [
   "net/fabricmc/loader/api/ObjectShare",
   "net/fabricmc/loader/api/SemanticVersion",
   "net/fabricmc/fabric/api/networking/v1/PacketSender",
+  "net/fabricmc/fabric/api/resource/ResourcePackActivationType",
 ];
 
 /**
@@ -376,7 +385,14 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/MappingResolver") return true;
   if (owner === "net/fabricmc/loader/api/metadata/ModMetadata") return META_METHODS.includes(name);
   if (owner === "net/fabricmc/loader/api/Version" || owner === "net/fabricmc/loader/api/metadata/Person") return true;
-  if (owner === "net/fabricmc/loader/api/entrypoint/EntrypointContainer") return ["getEntrypoint", "getProvider"].includes(name);
+  if (owner === "net/fabricmc/loader/api/entrypoint/EntrypointContainer") return ["getEntrypoint", "getProvider", "getDefinition"].includes(name);
+  // A mod's preLaunch entrypoint class (an interface it implements): accepted; preLaunch runs before
+  // the game starts, which a live mod never sees (it doesn't run here: limit).
+  if (owner === "net/fabricmc/loader/api/entrypoint/PreLaunchEntrypoint") return true;
+  // Fabric's game-test switch (Bookshelf reads it): no game tests here, false.
+  if (owner === "net/fabricmc/fabric/impl/gametest/FabricGameTestRunner") return name === "ENABLED";
+  // The loader's implementation singleton (Fabric's FabricLoaderImpl.INSTANCE): the same loader object.
+  if (owner === "net/fabricmc/loader/impl/FabricLoaderImpl") return name === "INSTANCE" || LOADER_METHODS.includes(name);
   if (owner === "net/fabricmc/api/EnvType") return true;
   if (owner === "net/fabricmc/api/ClientModInitializer" || owner === "net/fabricmc/api/ModInitializer") return true;
   if (owner === "net/fabricmc/fabric/api/event/EventFactory") return name === "createArrayBacked" || name === "createWithPhases";
@@ -388,7 +404,7 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === SCREEN_EVENTS) return true; // BEFORE/AFTER_INIT fire; per-screen events (remove, render, tick) are accepted and don't fire yet
   if (PER_SCREEN_EVENTS.includes(owner) || PER_SCREEN_EVENTS.some((o) => owner.startsWith(`${o}$`))) return true;
   if (owner.startsWith(`${SCREEN_EVENTS}$`)) return true; // listener interfaces
-  if (owner === SCREENS) return ["getWidgets", "getButtons", "getClient", "getTextRenderer", "getFont"].includes(name);
+  if (owner === SCREENS) return ["getWidgets", "getButtons", "getClient", "getMinecraft", "getTextRenderer", "getFont"].includes(name);
   if (owner === HUD_REGISTRY) return ["addFirst", "addLast", "attachElementBefore", "attachElementAfter", "replaceElement", "removeElement"].includes(name);
   if (owner.startsWith("net/fabricmc/fabric/api/client/rendering/v1/hud/") || owner.startsWith(`${HUD_CALLBACK}`)) return true;
   if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return true;
@@ -398,7 +414,7 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (ACCEPTED_STATIC_OWNERS.some((p) => owner.startsWith(p))) return true;
   if (owner === "net/fabricmc/loader/api/metadata/version/VersionPredicate") return name === "parse" || name === "test";
   // Resource reload listeners: accepted; they run on no reload here (limit).
-  if (owner === "net/fabricmc/fabric/api/resource/ResourceManagerHelper") return name === "get" || name === "registerReloadListener";
+  if (owner === "net/fabricmc/fabric/api/resource/ResourceManagerHelper") return name === "get" || name === "registerReloadListener" || name === "registerBuiltinResourcePack";
   // Render-state data (Fabric's extra data on the game's render states): keys, and the data methods
   // on render states (FabricRenderState is an interface Fabric adds to them; here a page-side table).
   if (owner === RENDER_STATE_KEY) return name === "create";
@@ -410,7 +426,7 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   return false;
 }
 
-const LOADER_METHODS = ["invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory", "getMappingResolver", "getObjectShare", "getLaunchArguments"];
+const LOADER_METHODS = ["getRawGameVersion", "invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory", "getMappingResolver", "getObjectShare", "getLaunchArguments"];
 const META_METHODS = ["getContact", "getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getCustomValues", "getProvides", "getLicense", "getIconPath", "getDependencies"];
 const LOADER = new JFabricLoader();
 
@@ -472,6 +488,8 @@ export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
     if (r !== extra.NOT_EXTRA) return r;
   }
   if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return new JFabricStub("Event.DEFAULT_PHASE");
+  if (owner === "net/fabricmc/fabric/impl/gametest/FabricGameTestRunner" && name === "ENABLED") return 0;
+  if (owner === "net/fabricmc/loader/impl/FabricLoaderImpl" && name === "INSTANCE") return LOADER;
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return new JFabricStub(`${owner}.${name}`);
   const key = `${owner}.${name}`;
   const builtin = BUILTIN_EVENTS[key];
@@ -494,6 +512,8 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     case "net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry":
       return new JFabricStub(`PayloadTypeRegistry.${name}`);
     case "net/fabricmc/fabric/api/resource/ResourceManagerHelper":
+      // A mod's built-in resource pack: not offered here (its assets load through the mod's own pack): false.
+      if (name === "registerBuiltinResourcePack") return 0;
       return new JFabricStub(`ResourceManagerHelper.${name}`);
     case "net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper":
     case "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper":
@@ -522,7 +542,7 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
       break;
     case SCREENS: {
       if (name === "getWidgets" || name === "getButtons") return new JScreenWidgets(args[0]);
-      if (name === "getClient") return services(vm).minecraft();
+      if (name === "getClient" || name === "getMinecraft") return services(vm).minecraft();
       if ((name === "getTextRenderer" || name === "getFont") && vm.invokeVirtual) return vm.invokeVirtual(SCREEN, "getFont", "()Lnet/minecraft/client/gui/Font;", args[0], []);
       break;
     }
@@ -687,6 +707,8 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
         return extra.objectShare();
       case "getLaunchArguments":
         return new JArray("[Ljava/lang/String;", []);
+      case "getRawGameVersion":
+        return "26.2";
       // Folders in the virtual mod storage (vfs.ts): nothing here reaches the device's disk.
       case "getConfigDir":
         return new JPath("/config");
