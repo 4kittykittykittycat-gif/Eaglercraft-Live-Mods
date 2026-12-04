@@ -602,9 +602,14 @@ const BLOCKED_MEMBERS = new Set([
   "java/lang/System.load",
   "java/lang/System.loadLibrary",
   "java/lang/System.getenv",
-  "java/lang/System.setProperty",
   "java/lang/System.setOut",
-  "java/lang/Runtime.getRuntime",
+  // Runtime.getRuntime() answers (jextra.ts JRuntime: processors, memory, shutdown hooks as no-ops);
+  // what it could reach stays blocked here by name.
+  "java/lang/Runtime.exec",
+  "java/lang/Runtime.exit",
+  "java/lang/Runtime.halt",
+  "java/lang/Runtime.load",
+  "java/lang/Runtime.loadLibrary",
   "java/lang/Class.forName",
   "java/lang/Class.getDeclaredField",
   "java/lang/Class.getDeclaredFields",
@@ -937,11 +942,11 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = jtext.textInvokeStatic(owner, name, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
   }
+  checkBlocked(owner, name);
   {
     const r = jextra.extraInvokeStatic(owner, name, desc, args, vm);
     if (r !== jextra.NOT_EXTRA) return r;
   }
-  checkBlocked(owner, name);
   if (!STATIC[`${owner}.${name}${desc}`]) {
     const u = jutil.utilInvokeStatic(owner, name, desc, args, vm);
     if (u !== jutil.NOT_UTIL) return u;
@@ -1380,7 +1385,9 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     if (r !== jutil.NOT_UTIL) return r;
   }
   if (self instanceof JMap) {
-    const r = jutil.utilMapMethod(self, name, desc, args, vm, (k) => mapKeyIn(self, k, vm));
+    // EnumMap's methods take Enum keys (put(Enum, Object)): the same map methods.
+    const d = owner === "java/util/EnumMap" ? desc.replace(/Ljava\/lang\/Enum;/g, "Ljava/lang/Object;") : desc;
+    const r = jutil.utilMapMethod(self, name, d, args, vm, (k) => mapKeyIn(self, k, vm));
     if (r !== jutil.NOT_UTIL) return r;
   }
   if (fabric.isFabricObject(self)) {
@@ -1464,7 +1471,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       const u = jutil.utilListMethod(self, name, desc, args, vm);
       if (u !== jutil.NOT_UTIL) r = u;
     }
-  } else if (self instanceof JMap) r = mapMethod(self, key, args, vm);
+  } else if (self instanceof JMap) r = mapMethod(self, owner === "java/util/EnumMap" ? key.replace(/Ljava\/lang\/Enum;/g, "Ljava/lang/Object;") : key, args, vm);
   else if (self instanceof JCallbackInfo) r = ciMethod(self, key, args, vm);
   else if (self instanceof JOperation && key === "call([Ljava/lang/Object;)Ljava/lang/Object;") {
     const given = args[0] === null ? [] : ((args[0] as JArray).data as unknown[]);
@@ -1659,11 +1666,11 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     const r = jtext.textConstruct(owner, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
   }
+  checkBlocked(owner, "<init>");
   {
     const r = jextra.extraConstruct(owner, desc, args, vm);
     if (r !== jextra.NOT_EXTRA) return r;
   }
-  checkBlocked(owner, "<init>");
   if (owner.startsWith("java/io/")) {
     const r = vfs.vfsConstruct(owner, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;

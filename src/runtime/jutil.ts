@@ -1038,9 +1038,25 @@ const PROPS: Record<string, string> = {
   "file.encoding": "UTF-8",
   "user.language": "en",
 };
-def(S("java/lang/System", "getProperty", "(Ljava/lang/String;)Ljava/lang/String;"), ([k], vm) => PROPS[vm.str(k)] ?? null);
-def(S("java/lang/System", "getProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"), ([k, d], vm) => PROPS[vm.str(k)] ?? d);
-def(S("java/lang/Boolean", "getBoolean", "(Ljava/lang/String;)Z"), () => 0);
+// Properties mods set (MidnightLib sets java.awt.headless): kept in the page, read back by mods; the
+// fixed ones above don't change.
+const SET_PROPS = new Map<string, string>();
+const prop = (k: string): string | null => (Object.hasOwn(PROPS, k) ? PROPS[k] : (SET_PROPS.get(k) ?? null));
+def(S("java/lang/System", "getProperty", "(Ljava/lang/String;)Ljava/lang/String;"), ([k], vm) => prop(vm.str(k)));
+def(S("java/lang/System", "getProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"), ([k, d], vm) => prop(vm.str(k)) ?? d);
+def(S("java/lang/System", "setProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"), ([k, v], vm) => {
+  const key = vm.str(k);
+  const old = prop(key);
+  if (!Object.hasOwn(PROPS, key)) SET_PROPS.set(key, vm.str(v));
+  return old;
+});
+def(S("java/lang/System", "clearProperty", "(Ljava/lang/String;)Ljava/lang/String;"), ([k], vm) => {
+  const key = vm.str(k);
+  const old = prop(key);
+  SET_PROPS.delete(key);
+  return old;
+});
+def(S("java/lang/Boolean", "getBoolean", "(Ljava/lang/String;)Z"), ([k], vm) => (prop(vm.str(k))?.toLowerCase() === "true" ? 1 : 0));
 def(S("java/lang/Integer", "getInteger", "(Ljava/lang/String;I)Ljava/lang/Integer;"), ([, d]) => box("I", d));
 // Charsets, Locale, UUID, Pattern
 def(S("java/nio/charset/Charset", "forName", "(Ljava/lang/String;)Ljava/nio/charset/Charset;"), ([n], vm) => charsetFor(vm.str(n), vm));

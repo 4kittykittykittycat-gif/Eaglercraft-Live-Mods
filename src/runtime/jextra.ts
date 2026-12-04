@@ -10,6 +10,10 @@
  *   java.security.MessageDigest          MD5, SHA-1, SHA-256 (synchronous, in TypeScript)
  *   java.nio.ByteBuffer / ByteOrder      heap buffers over a byte[]
  *   java.awt.Color                       the colour value class (no drawing)
+ *   java.util.BitSet                     bit sets (Entity Culling's occlusion culling)
+ *   java.util.Base64                     basic, URL and MIME encoders/decoders
+ *   Runtime.getRuntime()                 processors and memory figures; exec/exit/halt/load stay blocked
+ *                                        (classlib.ts BLOCKED_MEMBERS)
  *   CountDownLatch / Semaphore           one thread: a wait that could only end by another thread stops
  *                                        there (InterruptedException), as other waits here
  *
@@ -846,6 +850,188 @@ function colorMethod(c: JColor, name: string, a: unknown[]): unknown {
 }
 
 // ---------------------------------------------------------------------------------------------
+// BitSet
+
+export class JBitSet {
+  w: number[] = [];
+}
+const bitWord = (b: JBitSet, i: number) => b.w[i >>> 5] ?? 0;
+function bitSet(b: JBitSet, i: number, on: boolean): void {
+  const k = i >>> 5;
+  while (b.w.length <= k) b.w.push(0);
+  b.w[k] = on ? b.w[k] | (1 << (i & 31)) : b.w[k] & ~(1 << (i & 31));
+}
+const bitGet = (b: JBitSet, i: number) => (bitWord(b, i) >>> (i & 31)) & 1;
+function bitLength(b: JBitSet): number {
+  for (let k = b.w.length - 1; k >= 0; k--) if (b.w[k]) return k * 32 + (32 - Math.clz32(b.w[k]));
+  return 0;
+}
+const popcount = (x: number) => {
+  x -= (x >>> 1) & 0x55555555;
+  x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+  return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+};
+function bitSetMethod(b: JBitSet, key: string, a: unknown[], vm: VM): unknown {
+  const idx = (v: unknown) => {
+    const i = v as number;
+    if (i < 0) vm.throwJava("java/lang/IndexOutOfBoundsException", `bitIndex < 0: ${i}`);
+    return i;
+  };
+  const range = (from: number, to: number, f: (i: number) => void) => {
+    if (from < 0 || to < from) vm.throwJava("java/lang/IndexOutOfBoundsException", `fromIndex: ${from}, toIndex: ${to}`);
+    for (let i = from; i < to; i++) f(i);
+  };
+  const other = () => a[0] as JBitSet;
+  switch (key) {
+    case "set(I)V":
+      bitSet(b, idx(a[0]), true);
+      return undefined;
+    case "set(IZ)V":
+      bitSet(b, idx(a[0]), a[1] === 1 || a[1] === true);
+      return undefined;
+    case "set(II)V":
+      range(a[0] as number, a[1] as number, (i) => bitSet(b, i, true));
+      return undefined;
+    case "set(IIZ)V":
+      range(a[0] as number, a[1] as number, (i) => bitSet(b, i, a[2] === 1 || a[2] === true));
+      return undefined;
+    case "clear(I)V":
+      bitSet(b, idx(a[0]), false);
+      return undefined;
+    case "clear(II)V":
+      range(a[0] as number, a[1] as number, (i) => bitSet(b, i, false));
+      return undefined;
+    case "clear()V":
+      b.w = [];
+      return undefined;
+    case "get(I)Z":
+      return bitGet(b, idx(a[0]));
+    case "flip(I)V":
+      bitSet(b, idx(a[0]), !bitGet(b, a[0] as number));
+      return undefined;
+    case "flip(II)V":
+      range(a[0] as number, a[1] as number, (i) => bitSet(b, i, !bitGet(b, i)));
+      return undefined;
+    case "cardinality()I":
+      return b.w.reduce((n, x) => n + popcount(x), 0);
+    case "length()I":
+      return bitLength(b);
+    case "size()I":
+      return Math.max(64, Math.ceil(b.w.length / 2) * 64);
+    case "isEmpty()Z":
+      return b.w.every((x) => x === 0) ? 1 : 0;
+    case "nextSetBit(I)I": {
+      const n = b.w.length * 32;
+      for (let i = idx(a[0]); i < n; i++) if (bitGet(b, i)) return i;
+      return -1;
+    }
+    case "nextClearBit(I)I": {
+      let i = idx(a[0]);
+      while (bitGet(b, i)) i++;
+      return i;
+    }
+    case "previousSetBit(I)I":
+      for (let i = a[0] as number; i >= 0; i--) if (bitGet(b, i)) return i;
+      return -1;
+    case "and(Ljava/util/BitSet;)V":
+      b.w = b.w.map((x, k) => x & (other().w[k] ?? 0));
+      return undefined;
+    case "or(Ljava/util/BitSet;)V":
+    case "xor(Ljava/util/BitSet;)V": {
+      const o = other();
+      for (let k = 0; k < o.w.length; k++) {
+        while (b.w.length <= k) b.w.push(0);
+        b.w[k] = key.startsWith("or") ? b.w[k] | o.w[k] : b.w[k] ^ o.w[k];
+      }
+      return undefined;
+    }
+    case "andNot(Ljava/util/BitSet;)V":
+      b.w = b.w.map((x, k) => x & ~(other().w[k] ?? 0));
+      return undefined;
+    case "intersects(Ljava/util/BitSet;)Z":
+      return b.w.some((x, k) => (x & (other().w[k] ?? 0)) !== 0) ? 1 : 0;
+    case "toLongArray()[J": {
+      const n = Math.ceil(bitLength(b) / 64);
+      const out = new BigInt64Array(n);
+      for (let k = 0; k < n; k++) out[k] = BigInt.asIntN(64, (BigInt(b.w[2 * k + 1] ?? 0) << 32n) | BigInt((b.w[2 * k] ?? 0) >>> 0));
+      return new JArray("[J", out);
+    }
+    case "clone()Ljava/lang/Object;": {
+      const c = new JBitSet();
+      c.w = [...b.w];
+      return c;
+    }
+    case "equals(Ljava/lang/Object;)Z": {
+      if (!(a[0] instanceof JBitSet)) return 0;
+      const n = Math.max(b.w.length, a[0].w.length);
+      for (let k = 0; k < n; k++) if ((b.w[k] ?? 0) !== (a[0].w[k] ?? 0)) return 0;
+      return 1;
+    }
+    case "hashCode()I": {
+      // As BitSet.hashCode over its long words.
+      let h = 1234n;
+      const words = Math.ceil(bitLength(b) / 64);
+      for (let k = words - 1; k >= 0; k--) h ^= ((BigInt(b.w[2 * k + 1] ?? 0) << 32n) | BigInt((b.w[2 * k] ?? 0) >>> 0)) * BigInt(k + 1);
+      h = BigInt.asIntN(64, h);
+      return Number(BigInt.asIntN(32, (h >> 32n) ^ h));
+    }
+    case "toString()Ljava/lang/String;": {
+      const on: number[] = [];
+      for (let i = 0; i < b.w.length * 32; i++) if (bitGet(b, i)) on.push(i);
+      return `{${on.join(", ")}}`;
+    }
+  }
+  return NOT_EXTRA;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Base64
+
+export class JBase64 {
+  constructor(
+    readonly dir: "enc" | "dec",
+    readonly url: boolean,
+    readonly mime: boolean,
+    readonly pad = true,
+  ) {}
+}
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function b64encode(bytes: Uint8Array, url: boolean, pad: boolean, mime: boolean): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    const k = Math.min(3, bytes.length - i);
+    s += B64[(n >>> 18) & 63] + B64[(n >>> 12) & 63] + (k > 1 ? B64[(n >>> 6) & 63] : pad ? "=" : "") + (k > 2 ? B64[n & 63] : pad ? "=" : "");
+  }
+  if (url) s = s.replace(/\+/g, "-").replace(/\//g, "_");
+  return mime ? (s.match(/.{1,76}/g) ?? []).join("\r\n") : s;
+}
+function b64decode(text: string, url: boolean, mime: boolean, vm: VM): Uint8Array {
+  let s = mime ? text.replace(/[^A-Za-z0-9+/=]/g, "") : text;
+  if (url) s = s.replace(/-/g, "+").replace(/_/g, "/");
+  const bad = url ? /[^A-Za-z0-9+/=]/ : /[^A-Za-z0-9+/=]/;
+  if (bad.test(s) || /=[^=]/.test(s) || s.length % 4 === 1) vm.throwJava("java/lang/IllegalArgumentException", "Illegal base64 character");
+  s = s.replace(/=+$/, "");
+  const out: number[] = [];
+  let acc = 0, bits = 0;
+  for (const c of s) {
+    acc = (acc << 6) | B64.indexOf(c);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push((acc >>> bits) & 0xff);
+    }
+  }
+  return Uint8Array.from(out);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Runtime.getRuntime()
+
+export class JRuntime {}
+const RUNTIME = new JRuntime();
+
+// ---------------------------------------------------------------------------------------------
 // CountDownLatch, Semaphore (one thread)
 
 export class JLatch {
@@ -909,7 +1095,7 @@ function semaphoreMethod(s: JSemaphore, key: string, a: unknown[], vm: VM): unkn
 // ---------------------------------------------------------------------------------------------
 // Dispatch
 
-const EXTRA_CLASSES = [JBigDecimal, JRef, JTimeUnit, JDate, JTimeZone, JCalendar, JSimpleDateFormat, JDigest, JByteBuffer, JByteOrder, JColor, JLatch, JSemaphore];
+const EXTRA_CLASSES = [JBigDecimal, JRef, JTimeUnit, JDate, JTimeZone, JCalendar, JSimpleDateFormat, JDigest, JByteBuffer, JByteOrder, JColor, JLatch, JSemaphore, JBitSet, JBase64, JRuntime];
 export const isExtraObject = (v: unknown): boolean => EXTRA_CLASSES.some((c) => v instanceof c);
 
 export function extraClassName(v: unknown): string {
@@ -926,6 +1112,9 @@ export function extraClassName(v: unknown): string {
   if (v instanceof JColor) return "java/awt/Color";
   if (v instanceof JLatch) return "java/util/concurrent/CountDownLatch";
   if (v instanceof JSemaphore) return "java/util/concurrent/Semaphore";
+  if (v instanceof JBitSet) return "java/util/BitSet";
+  if (v instanceof JBase64) return v.dir === "enc" ? "java/util/Base64$Encoder" : "java/util/Base64$Decoder";
+  if (v instanceof JRuntime) return "java/lang/Runtime";
   return "java/lang/Object";
 }
 
@@ -941,6 +1130,7 @@ export function extraInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JSimpleDateFormat) return cls === "java/text/DateFormat" || cls === "java/text/Format";
   if (v instanceof JByteBuffer) return cls === "java/nio/ByteBuffer" || cls === "java/nio/Buffer" || cls === "java/lang/Comparable";
   if (v instanceof JColor) return cls === "java/awt/Paint" || cls === "java/io/Serializable";
+  if (v instanceof JBitSet) return cls === "java/lang/Cloneable" || cls === "java/io/Serializable";
   return false;
 }
 
@@ -981,6 +1171,10 @@ export function extraConstruct(owner: string, desc: string, args: unknown[], vm:
       return new JRef("Soft", args[0]);
     case "java/lang/ref/PhantomReference(Ljava/lang/Object;Ljava/lang/ref/ReferenceQueue;)V":
       return new JRef("Phantom", args[0]);
+    case "java/util/BitSet()V":
+    case "java/util/BitSet(I)V":
+      if ((args[0] as number) < 0) vm.throwJava("java/lang/NegativeArraySizeException", `nbits < 0: ${args[0]}`);
+      return new JBitSet();
     case "java/util/concurrent/CountDownLatch(I)V":
       if ((args[0] as number) < 0) vm.throwJava("java/lang/IllegalArgumentException", "count < 0");
       return new JLatch(args[0] as number);
@@ -1061,6 +1255,28 @@ export function extraInvokeStatic(owner: string, name: string, desc: string, arg
       b.limit = (args[1] as number) + (args[2] as number);
       return b;
     }
+    case "java/util/BitSet.valueOf([J)Ljava/util/BitSet;": {
+      const b = new JBitSet();
+      for (const [k, v] of Array.from((args[0] as JArray).data as BigInt64Array).entries()) {
+        b.w[2 * k] = Number(BigInt.asIntN(32, v));
+        b.w[2 * k + 1] = Number(BigInt.asIntN(32, v >> 32n));
+      }
+      return b;
+    }
+    case "java/util/Base64.getEncoder()Ljava/util/Base64$Encoder;":
+      return new JBase64("enc", false, false);
+    case "java/util/Base64.getUrlEncoder()Ljava/util/Base64$Encoder;":
+      return new JBase64("enc", true, false);
+    case "java/util/Base64.getMimeEncoder()Ljava/util/Base64$Encoder;":
+      return new JBase64("enc", false, true);
+    case "java/util/Base64.getDecoder()Ljava/util/Base64$Decoder;":
+      return new JBase64("dec", false, false);
+    case "java/util/Base64.getUrlDecoder()Ljava/util/Base64$Decoder;":
+      return new JBase64("dec", true, false);
+    case "java/util/Base64.getMimeDecoder()Ljava/util/Base64$Decoder;":
+      return new JBase64("dec", false, true);
+    case "java/lang/Runtime.getRuntime()Ljava/lang/Runtime;":
+      return RUNTIME;
     case "java/nio/ByteOrder.nativeOrder()Ljava/nio/ByteOrder;":
       return LITTLE;
     case "java/lang/Byte.parseByte(Ljava/lang/String;)B":
@@ -1200,6 +1416,45 @@ export function extraInvokeVirtual(self: unknown, name: string, desc: string, ar
   if (self instanceof JByteBuffer) return byteBufferMethod(self, name, desc, args, vm);
   if (self instanceof JByteOrder) return name === "toString" ? (self.little ? "LITTLE_ENDIAN" : "BIG_ENDIAN") : name === "hashCode" ? (self.little ? 1 : 2) : name === "equals" ? (args[0] === self ? 1 : 0) : NOT_EXTRA;
   if (self instanceof JColor) return colorMethod(self, name, args);
+  if (self instanceof JBitSet) return bitSetMethod(self, key, args, vm);
+  if (self instanceof JBase64) {
+    const bytesIn = (v: unknown) => Uint8Array.from((v as JArray).data as Int8Array, (x) => x & 0xff);
+    const toArr = (u: Uint8Array) => new JArray("[B", Int8Array.from(u, (x) => (x << 24) >> 24));
+    switch (key) {
+      case "encodeToString([B)Ljava/lang/String;":
+        return b64encode(bytesIn(args[0]), self.url, self.pad, self.mime);
+      case "encode([B)[B":
+        return toArr(new TextEncoder().encode(b64encode(bytesIn(args[0]), self.url, self.pad, self.mime)));
+      case "withoutPadding()Ljava/util/Base64$Encoder;":
+        return new JBase64("enc", self.url, self.mime, false);
+      case "decode(Ljava/lang/String;)[B":
+        return toArr(b64decode(vm.str(args[0]), self.url, self.mime, vm));
+      case "decode([B)[B":
+        return toArr(b64decode(new TextDecoder("latin1").decode(bytesIn(args[0])), self.url, self.mime, vm));
+    }
+    return NOT_EXTRA;
+  }
+  if (self instanceof JRuntime) {
+    // Plausible figures for a browser tab (the game's own memory isn't measured here).
+    switch (key) {
+      case "availableProcessors()I":
+        return 1;
+      case "maxMemory()J":
+        return 2048n * 1024n * 1024n;
+      case "totalMemory()J":
+        return 1024n * 1024n * 1024n;
+      case "freeMemory()J":
+        return 512n * 1024n * 1024n;
+      case "gc()V":
+      case "runFinalization()V":
+        return undefined;
+      case "addShutdownHook(Ljava/lang/Thread;)V":
+        return undefined;
+      case "removeShutdownHook(Ljava/lang/Thread;)Z":
+        return 1;
+    }
+    return NOT_EXTRA;
+  }
   if (self instanceof JLatch) return latchMethod(self, key, args, vm);
   if (self instanceof JSemaphore) return semaphoreMethod(self, key, args, vm);
   return NOT_EXTRA;

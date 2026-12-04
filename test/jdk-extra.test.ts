@@ -64,6 +64,14 @@ public class Jdk {
     boolean early = latch.await(1, TimeUnit.MILLISECONDS); latch.countDown(); latch.await();
     Semaphore sem = new Semaphore(1); boolean t1 = sem.tryAcquire(); boolean t2 = sem.tryAcquire(); sem.release();
     o.append(early).append(latch.getCount()).append(t1).append(t2).append(sem.availablePermits()).append('|');
+    BitSet bs = new BitSet(); bs.set(3); bs.set(40, 44); bs.flip(41); BitSet b2 = new BitSet(); b2.set(3); b2.set(100); BitSet b3 = (BitSet) bs.clone(); b3.and(b2);
+    o.append(bs).append(bs.cardinality()).append(' ').append(bs.length()).append(' ').append(bs.nextSetBit(4)).append(' ').append(bs.nextClearBit(40)).append(' ').append(b3).append(bs.intersects(b2)).append(' ').append(Arrays.toString(bs.toLongArray())).append(' ').append(bs.hashCode()).append(' ').append(BitSet.valueOf(new long[]{5L, 1L})).append('|');
+    byte[] raw = {(byte) 0xfb, (byte) 0xff, 0x00, 0x61, 0x62};
+    String e1 = Base64.getEncoder().encodeToString(raw), e2 = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+    o.append(e1).append(' ').append(e2).append(' ').append(Arrays.toString(Base64.getDecoder().decode(e1))).append(Arrays.toString(Base64.getUrlDecoder().decode(e2))).append(' ').append(new String(Base64.getDecoder().decode("aGVsbG8gd29ybGQ="), "UTF-8")).append(' ');
+    try { Base64.getDecoder().decode("a$b="); } catch (IllegalArgumentException ex) { o.append("bad"); }
+    EnumMap<TimeUnit, String> em = new EnumMap<>(TimeUnit.class); em.put(TimeUnit.SECONDS, "s");
+    o.append(' ').append(em.get(TimeUnit.SECONDS)).append(em.containsKey(TimeUnit.DAYS)).append(' ').append(System.setProperty("lm.test", "x")).append(System.getProperty("lm.test")).append(Boolean.getBoolean("lm.test")).append('|');
     o.append(col.getRGB()).append(' ').append(col.getGreen()).append(' ').append(java.awt.Color.RED.getRed()).append(' ').append(new java.awt.Color(0x11223344, true).getAlpha()).append(' ').append(java.awt.Color.HSBtoRGB(0.5f, 1f, 1f));
     return o.toString();
   }
@@ -112,4 +120,24 @@ public class Files2 {
   (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Files2", "run", "()Ljava/lang/String;", undefined, []), "true false hi true 5000 1:c.txt b.json 0");
+});
+
+test("Runtime.getRuntime() answers (processors, memory, shutdown hooks) but exec, exit, halt and load stay blocked", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkrt-"));
+  put(
+    join(dir, "src/mod/Rt.java"),
+    `package mod;
+public class Rt {
+  public static String ok() { Runtime r = Runtime.getRuntime(); r.addShutdownHook(new Thread(() -> {})); return r.availableProcessors() + " " + (r.maxMemory() > r.freeMemory()); }
+  public static void exec() throws Exception { Runtime.getRuntime().exec(new String[] {"sh"}); }
+  public static void exit() { Runtime.getRuntime().exit(0); }
+  public static void halt() { Runtime.getRuntime().halt(0); }
+  public static void load() { Runtime.getRuntime().loadLibrary("x"); }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Rt.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Rt", "ok", "()Ljava/lang/String;", undefined, []), "1 true");
+  for (const m of ["exec", "exit", "halt", "load"]) assert.throws(() => vm.call("mod/Rt", m, "()V", undefined, []), /SECURITY/, m);
 });
