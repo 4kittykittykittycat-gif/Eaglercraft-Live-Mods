@@ -35,10 +35,16 @@ export class JStringBuilder {
   s = "";
 }
 export class JList {
+  /** A map's values() / entrySet() / keySet(): removals reach the map (a snapshot of its elements otherwise). */
+  view?: MapView;
   constructor(
     public items: unknown[] = [],
     readonly immutable = false,
   ) {}
+}
+export interface MapView {
+  m: JMap;
+  kind: "keys" | "values" | "entries";
 }
 export class JMap {
   readonly m = new Map<unknown, [unknown, unknown]>();
@@ -46,6 +52,74 @@ export class JMap {
   tree: { cmp: unknown } | null = null;
   constructor(readonly immutable = false) {}
 }
+/** keySet() / values() / entrySet(): the elements now; removing through them removes from the map. */
+export function mapView(m: JMap, kind: MapView["kind"], vm: VM): JList {
+  const es = mapEntries(m, vm);
+  const l = new JList(kind === "keys" ? es.map((e) => e[0]) : kind === "values" ? es.map((e) => e[1]) : es.map((e) => new JEntry(e[0], e[1], { m, key: mapKey(e[0]) })), true);
+  l.view = { m, kind };
+  return l;
+}
+
+/** The map key an element of a view stands for (null if the element isn't in the map). */
+function viewKeyOf(v: MapView, x: unknown, vm: VM): { found: boolean; key: unknown } {
+  if (v.kind === "keys") return { found: v.m.m.has(mapKey(x)) || mapEntries(v.m, vm).some((e) => javaEquals(e[0], x, vm)), key: x };
+  if (v.kind === "entries") {
+    if (!(x instanceof JEntry)) return { found: false, key: null };
+    const e = mapEntries(v.m, vm).find((e) => javaEquals(e[0], x.k, vm));
+    return { found: !!e && javaEquals(e[1], x.v, vm), key: x.k };
+  }
+  const e = mapEntries(v.m, vm).find((e) => javaEquals(e[1], x, vm));
+  return { found: !!e, key: e?.[0] };
+}
+
+/**
+ * Removals through a map view (keySet().remove, entrySet().removeIf, values().removeAll, clear,
+ * iterator().remove): they remove the map's entries, as in Java. Adding to a view stays unsupported.
+ */
+function viewMethod(l: JList, v: MapView, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const drop = (x: unknown) => {
+    const k = viewKeyOf(v, x, vm);
+    if (k.found) vm.callVirtual(v.m, "remove", "(Ljava/lang/Object;)Ljava/lang/Object;", [k.key]);
+    return k.found;
+  };
+  const refresh = () => {
+    l.items = mapView(v.m, v.kind, vm).items;
+  };
+  switch (name + desc) {
+    case "iterator()Ljava/util/Iterator;": {
+      const it = new JIterator([...l.items]);
+      it.onRemove = (x) => {
+        drop(x);
+        refresh();
+      };
+      return it;
+    }
+    case "remove(Ljava/lang/Object;)Z": {
+      const r = drop(a[0]);
+      refresh();
+      return r ? 1 : 0;
+    }
+    case "removeIf(Ljava/util/function/Predicate;)Z":
+    case "removeAll(Ljava/util/Collection;)Z":
+    case "retainAll(Ljava/util/Collection;)Z": {
+      const other = name === "removeIf" ? null : asList(a[0], vm);
+      let changed = false;
+      for (const x of [...l.items]) {
+        const hit = name === "removeIf" ? vm.callLambda(a[0], [x]) === 1 : other!.some((y) => javaEquals(x, y, vm));
+        if (name === "retainAll" ? hit : !hit) continue;
+        changed = drop(x) || changed;
+      }
+      refresh();
+      return changed ? 1 : 0;
+    }
+    case "clear()V":
+      vm.callVirtual(v.m, "clear", "()V", []);
+      l.items = [];
+      return undefined;
+  }
+  return NO;
+}
+
 /** A map's [key, value] pairs in iteration order (insertion order; TreeMap: sorted by key). */
 export function mapEntries(m: JMap, vm: VM): [unknown, unknown][] {
   const es = [...m.m.values()];
@@ -54,6 +128,8 @@ export function mapEntries(m: JMap, vm: VM): [unknown, unknown][] {
   return es.sort((x, y) => (cmp === null ? jutil.naturalCompare(x[0], y[0], vm) : Number(jutil.call(vm, cmp, "Comparator", [x[0], y[0]]))));
 }
 export class JIterator {
+  /** Iterator.remove() on a view or a set: removes the element from what it iterates (see onRemove users). */
+  onRemove?: (x: unknown) => void;
   constructor(
     readonly items: unknown[],
     public i = 0,
@@ -271,7 +347,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (typeof v === "string") return KIND_TYPES.string.includes(cls);
   if (v instanceof JBox) return v.cls === cls || BOX_SUPERS[v.cls]?.includes(cls) === true;
   if (v instanceof JStringBuilder) return KIND_TYPES.sb.includes(cls);
-  if (v instanceof JList) return KIND_TYPES.list.includes(cls);
+  if (v instanceof JList) return KIND_TYPES.list.includes(cls) || (!!v.view && v.view.kind !== "values" && ["java/util/Set", "java/util/AbstractSet", "java/util/SequencedSet"].includes(cls));
   if (v instanceof JMap) return KIND_TYPES.map.includes(cls);
   if (v instanceof JIterator) return KIND_TYPES.iter.includes(cls);
   if (v instanceof JEntry) return KIND_TYPES.entry.includes(cls);
@@ -1311,11 +1387,11 @@ function mapMethod(m: JMap, key: string, a: unknown[], vm: VM): unknown {
       return v;
     }
     case "keySet()Ljava/util/Set;":
-      return new JList(mapEntries(m, vm).map((e) => e[0]), true);
+      return mapView(m, "keys", vm);
     case "values()Ljava/util/Collection;":
-      return new JList(mapEntries(m, vm).map((e) => e[1]), true);
+      return mapView(m, "values", vm);
     case "entrySet()Ljava/util/Set;":
-      return new JList(mapEntries(m, vm).map((e) => new JEntry(e[0], e[1], { m, key: mapKey(e[0]) })), true);
+      return mapView(m, "entries", vm);
     case "forEach(Ljava/util/function/BiConsumer;)V":
       for (const [k, v] of mapEntries(m, vm)) vm.callLambda(a[0], [k, v]);
       return undefined;
@@ -1368,6 +1444,10 @@ export const delegateOf = (v: unknown): unknown => (v instanceof JObject ? v.fie
 export function invokeVirtual(self: unknown, owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const del = delegateOf(self);
   if (del !== undefined && del !== self) return invokeVirtual(del, owner, name, desc, args, vm);
+  if (self instanceof JList && self.view) {
+    const r = viewMethod(self, self.view, name, desc, args, vm);
+    if (r !== NO) return r;
+  }
   if (vfs.isVfsObject(self)) {
     const r = vfs.vfsInvokeVirtual(self, name, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;

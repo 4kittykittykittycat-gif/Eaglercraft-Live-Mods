@@ -10,7 +10,7 @@
  * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
  */
 import { HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
-import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, stringHash, type VM } from "./classlib.ts";
+import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, mapView, stringHash, type VM } from "./classlib.ts";
 import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
 import { JThread, blockForever } from "./threads.ts";
 
@@ -1943,7 +1943,8 @@ export function utilListMethod(l: JList, name: string, desc: string, a: unknown[
 export function utilIteratorMethod(it: JIterator, key: string, vm: VM): unknown {
   if (key === "remove()V") {
     if (it.i === 0) vm.throwJava("java/lang/IllegalStateException", null);
-    it.items.splice(--it.i, 1);
+    const [x] = it.items.splice(--it.i, 1);
+    it.onRemove?.(x);
     return undefined;
   }
   if (key === "forEachRemaining(Ljava/util/function/Consumer;)V") return NOT_UTIL;
@@ -2026,7 +2027,7 @@ export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[],
   };
   switch (name + desc) {
     case "keySet()Ljava/util/Set;":
-      return newSet("linked", mapEntries(m, vm).map(([k]) => k), vm);
+      return mapView(m, "keys", vm);
     case "merge(Ljava/lang/Object;Ljava/lang/Object;Ljava/util/function/BiFunction;)Ljava/lang/Object;": {
       mut();
       const k = mapKey(a[0]);
@@ -2282,7 +2283,7 @@ function setMethod(s: JSet, key: string, a: unknown[], vm: VM): unknown {
       s.m.clear();
       return undefined;
     case "iterator()Ljava/util/Iterator;":
-      return new JIterator(setItems(s, vm));
+      return Object.assign(new JIterator(setItems(s, vm)), { onRemove: (x: unknown) => void setDelete(s, x, vm) });
     case "addAll(Ljava/util/Collection;)Z": {
       mutableSet(s, vm);
       let changed = false;

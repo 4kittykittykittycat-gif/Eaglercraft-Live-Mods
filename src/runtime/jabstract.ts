@@ -100,14 +100,57 @@ export function abstractMethod(o: JObject, base: string, name: string, desc: str
       for (const x of items) call(vm, o, "add", "(Ljava/lang/Object;)Z", [x]);
       return items.length ? 1 : 0;
     }
-    case "remove":
     case "set":
+      return uoe(vm);
+    case "remove":
     case "clear":
     case "removeAll":
     case "retainAll":
-    case "removeIf":
-      if (name === "clear" && base !== "java/util/AbstractList") return uoe(vm);
-      return uoe(vm);
+    case "removeIf": {
+      // As the JDK: built on the mod's own remove(int) (AbstractList) or its iterator's remove()
+      // (AbstractCollection/AbstractSet); either throws UnsupportedOperationException if the mod has none.
+      if (name === "remove" && base === "java/util/AbstractList" && desc === "(I)Ljava/lang/Object;") return uoe(vm);
+      const drop = (x: unknown): boolean => {
+        switch (name) {
+          case "remove":
+            return javaEquals(x, a[0], vm);
+          case "clear":
+            return true;
+          case "removeAll":
+            return itemsOf(a[0], vm).some((y) => javaEquals(x, y, vm));
+          case "retainAll":
+            return !itemsOf(a[0], vm).some((y) => javaEquals(x, y, vm));
+          default:
+            return vm.callLambda(a[0], [x]) === 1;
+        }
+      };
+      let changed = false;
+      if (base === "java/util/AbstractList") {
+        const l = xs();
+        if (name === "remove") {
+          // The first match.
+          const i = l.findIndex(drop);
+          if (i < 0) return 0;
+          call(vm, o, "remove", "(I)Ljava/lang/Object;", [i]);
+          return 1;
+        }
+        // Back to front, so the indexes still to visit don't move.
+        for (let i = l.length - 1; i >= 0; i--) {
+          if (!drop(l[i])) continue;
+          call(vm, o, "remove", "(I)Ljava/lang/Object;", [i]);
+          changed = true;
+        }
+      } else {
+        const it = call(vm, o, "iterator", "()Ljava/util/Iterator;");
+        while (call(vm, it, "hasNext", "()Z")) {
+          if (!drop(call(vm, it, "next", "()Ljava/lang/Object;"))) continue;
+          call(vm, it, "remove", "()V");
+          changed = true;
+          if (name === "remove") break;
+        }
+      }
+      return name === "clear" ? undefined : changed ? 1 : 0;
+    }
     case "subList":
       return new JList(xs().slice(a[0] as number, a[1] as number), true);
     case "getFirst":
@@ -171,10 +214,33 @@ function mapMethod(o: JObject, name: string, desc: string, a: unknown[], vm: VM)
       for (const [k, v] of entries()) vm.callLambda(a[0], [k, v]);
       return undefined;
     case "put":
-    case "remove":
-    case "clear":
-    case "putAll":
       return uoe(vm);
+    case "putAll": {
+      // The mod's own put (AbstractMap.putAll calls put).
+      const m = a[0];
+      const es = call(vm, m, "entrySet", "()Ljava/util/Set;");
+      const it = call(vm, es, "iterator", "()Ljava/util/Iterator;");
+      while (call(vm, it, "hasNext", "()Z")) {
+        const e = call(vm, it, "next", "()Ljava/lang/Object;");
+        call(vm, o, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [call(vm, e, "getKey", "()Ljava/lang/Object;"), call(vm, e, "getValue", "()Ljava/lang/Object;")]);
+      }
+      return undefined;
+    }
+    case "remove": {
+      // Through the mod's entrySet iterator, as AbstractMap.remove.
+      const it = call(vm, call(vm, o, "entrySet", "()Ljava/util/Set;"), "iterator", "()Ljava/util/Iterator;");
+      while (call(vm, it, "hasNext", "()Z")) {
+        const e = call(vm, it, "next", "()Ljava/lang/Object;");
+        if (!javaEquals(call(vm, e, "getKey", "()Ljava/lang/Object;"), a[0], vm)) continue;
+        const v = call(vm, e, "getValue", "()Ljava/lang/Object;");
+        call(vm, it, "remove", "()V");
+        return v;
+      }
+      return null;
+    }
+    case "clear":
+      call(vm, call(vm, o, "entrySet", "()Ljava/util/Set;"), "clear", "()V");
+      return undefined;
     case "hashCode":
       return entries().reduce<number>((h, [k, v]) => (h + (javaHash(k, vm) ^ javaHash(v, vm))) | 0, 0);
     case "toString":

@@ -141,3 +141,88 @@ public class Rt {
   assert.equal(vm.call("mod/Rt", "ok", "()Ljava/lang/String;", undefined, []), "1 true");
   for (const m of ["exec", "exit", "halt", "load"]) assert.throws(() => vm.call("mod/Rt", m, "()V", undefined, []), /SECURITY/, m);
 });
+
+test("mod classes on AbstractList/AbstractCollection/AbstractMap: removal and putAll go through the mod's own methods, as the JDK", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkabs-"));
+  put(
+    join(dir, "src/mod/Abs.java"),
+    `package mod;
+import java.util.*;
+public class Abs {
+  static class L extends AbstractList<String> {
+    final ArrayList<String> xs = new ArrayList<>(List.of("a", "b", "a", "c"));
+    public String get(int i) { return xs.get(i); }
+    public int size() { return xs.size(); }
+    public String remove(int i) { return xs.remove(i); }
+    public void add(int i, String s) { xs.add(i, s); }
+  }
+  static class RO extends AbstractList<String> { public String get(int i) { return "x"; } public int size() { return 1; } }
+  static class C extends AbstractCollection<Integer> {
+    final ArrayList<Integer> xs = new ArrayList<>(List.of(1, 2, 3, 4));
+    public Iterator<Integer> iterator() { return xs.iterator(); }
+    public int size() { return xs.size(); }
+  }
+  static class M extends AbstractMap<String, Integer> {
+    final HashMap<String, Integer> m = new HashMap<>();
+    public Set<Map.Entry<String, Integer>> entrySet() { return m.entrySet(); }
+    public Integer put(String k, Integer v) { return m.put(k, v); }
+  }
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    L l = new L(); l.remove("a"); o.append(l).append(' '); l.removeIf(s -> s.equals("c")); o.append(l).append(' '); l.add("z"); l.retainAll(List.of("z", "b")); o.append(l).append(' '); l.clear(); o.append(l.size()).append(' ');
+    try { new RO().remove("x"); } catch (UnsupportedOperationException e) { o.append("uoe "); }
+    C c = new C(); c.removeIf(x -> x % 2 == 0); o.append(c.xs).append(' '); c.remove(3); o.append(c.xs).append(' ');
+    M m = new M(); m.putAll(Map.of("k", 1)); o.append(m.get("k")).append(m.remove("k")).append(m.size());
+    return o.toString();
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Abs.java")], { stdio: "ignore" });
+  put(join(dir, "h/H.java"), `public class H { public static void main(String[] a) { System.out.print(mod.Abs.run()); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = execFileSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Abs", "run", "()Ljava/lang/String;", undefined, []), jvm);
+});
+
+test("map views and set iterators remove from what they show (entrySet().removeIf, keySet().remove, iterator().remove...), as the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkviews-"));
+  put(
+    join(dir, "src/mod/Views.java"),
+    `package mod;
+import java.util.*;
+public class Views {
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    Map<String, Integer> m = new LinkedHashMap<>();
+    for (String k : List.of("a", "b", "c", "d", "e")) m.put(k, k.charAt(0) - 'a');
+    m.entrySet().removeIf(e -> e.getValue() == 1);
+    m.keySet().remove("c");
+    m.values().removeIf(v -> v == 4);
+    o.append(m).append(' ').append(m.keySet() instanceof Set).append(' ');
+    Iterator<Map.Entry<String, Integer>> it = m.entrySet().iterator();
+    while (it.hasNext()) if (it.next().getKey().equals("a")) it.remove();
+    o.append(m).append(' ');
+    for (Iterator<String> ki = m.keySet().iterator(); ki.hasNext();) { ki.next(); ki.remove(); }
+    o.append(m.isEmpty()).append(' ');
+    TreeMap<Integer, String> t = new TreeMap<>(Map.of(3, "c", 1, "a", 2, "b"));
+    t.keySet().removeAll(List.of(2)); t.values().retainAll(List.of("c"));
+    o.append(t).append(' ');
+    Set<Integer> s = new HashSet<>(List.of(1, 2, 3, 4));
+    for (Iterator<Integer> si = s.iterator(); si.hasNext();) if (si.next() % 2 == 0) si.remove();
+    o.append(new TreeSet<>(s)).append(' ');
+    Map<String, Integer> h = new HashMap<>(Map.of("x", 1, "y", 2)); h.entrySet().clear(); o.append(h.size()).append(' ');
+    try { Map.of("k", 1).keySet().remove("k"); } catch (UnsupportedOperationException e) { o.append("uoe"); }
+    return o.toString();
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Views.java")], { stdio: "ignore" });
+  put(join(dir, "h/H.java"), `public class H { public static void main(String[] a) { System.out.print(mod.Views.run()); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = execFileSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Views", "run", "()Ljava/lang/String;", undefined, []), jvm);
+});
