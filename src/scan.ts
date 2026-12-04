@@ -531,6 +531,7 @@ interface ApiRule {
 // Fabric API / Loader references are judged by the FABRIC_API_MEMBER rule (runtime/fabric.ts), not the bridge.
 // Loggers (slf4j, log4j, Mojang LogUtils) are provided by the class library (runtime/jutil.ts).
 // LWJGL calls are judged by DIRECT_LWJGL (and the GLFW input shim in runtime/fabric.ts).
+const GLFW_ANSWERED = new Set(["glfwGetKey", "glfwGetMouseButton", "glfwGetTime", "glfwGetCurrentContext", "glfwGetKeyName"]);
 const NOT_HOST = ["java/", "javax/", "jdk/", "sun/", "com/sun/", "org/spongepowered/", "com/llamalad7/mixinextras/", "net/fabricmc/", "[", "org/slf4j/", "org/apache/logging/log4j/", "com/mojang/logging/LogUtils", "org/lwjgl/"];
 
 /** Every game/library member a class references must exist in the base build's bridge (C2). */
@@ -574,7 +575,9 @@ export const API_RULES: ApiRule[] = [
     alternative: "Live Mods provides Fabric events, client tick/lifecycle events and loader basics so far.",
   },
   { rule: "FABRIC_LIMITED", severity: "limit", member: (o) => o.startsWith("net/fabricmc/") && fabricMemberLimit(o) !== null, message: "uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries)" },
-  { rule: "DIRECT_LWJGL", severity: "limit", cls: (c) => c.startsWith("org/lwjgl/") && !c.startsWith("org/lwjgl/vulkan/"), message: "calls LWJGL directly; needs the GL/input shim" },
+  // The GLFW input queries the page answers (runtime/fabric.ts glfwInvokeStatic) are no limit.
+  { rule: "DIRECT_LWJGL", severity: "info", member: (o, n) => o === "org/lwjgl/glfw/GLFW" && GLFW_ANSWERED.has(n), message: "reads keys or the mouse through GLFW (answered from the page's input state)" },
+  { rule: "DIRECT_LWJGL", severity: "limit", member: (o, n) => o.startsWith("org/lwjgl/") && !o.startsWith("org/lwjgl/vulkan/") && !(o === "org/lwjgl/glfw/GLFW" && GLFW_ANSWERED.has(n)), message: "calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers" },
   { rule: "REFLECTION", severity: "limit", member: (o, n) => (o === "java/lang/Class" && (n === "forName" || n.startsWith("getDeclared") || n === "getMethod" || n === "getField")) || (o === "java/lang/reflect/Method" && n === "invoke") || (o === "java/lang/reflect/Field" && (n.startsWith("get") || n.startsWith("set"))) || (o === "java/lang/invoke/MethodHandles$Lookup" && n.startsWith("find")), message: "uses reflection; works on the mod's own classes (fields, annotations, methods), game classes stay unreachable" },
   { rule: "SERVICE_LOADER", severity: "info", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader (providers come from the loaded mods' META-INF/services files)" },
   { rule: "THREADS", severity: "limit", member: (o, n) => o === "java/lang/Thread" && (n === "start" || n === "startVirtualThread" || n === "ofPlatform" || n === "ofVirtual"), message: "starts threads (here a thread's task runs at once on the game thread, like executors and async tasks)" },
