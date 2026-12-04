@@ -60,6 +60,8 @@ const table: HookTable = {
     { id: 3, owner: GAME, method: "twice()I", at: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0 },
     { id: 5, owner: GAME, method: "seven()I", at: "CONSTANT", constant: { int: 7 } },
     { id: 6, owner: GAME, method: "<init>()V", at: "CTOR_HEAD" },
+    { id: 7, owner: GAME, method: "addOne(I)I", at: "LOAD", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
+    { id: 8, owner: GAME, method: "addOne(I)I", at: "STORE", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 4, owner: GAME, method: "addOne(I)I", at: "VAR", varAt: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0, local: { slot: 2, desc: "I", name: "a" } },
   ],
   classes: { [GAME]: [] },
@@ -147,6 +149,15 @@ public class TipsMixin {
   private void lm$atSeven(CallbackInfoReturnable<Integer> cir) { atSeven++; cir.setReturnValue(99); }
   @Inject(method = "<init>", at = @At("CTOR_HEAD"))
   private void lm$ctorHead(CallbackInfo ci) { ctorHeads++; }
+  public static int stores = 0;
+  @com.llamalad7.mixinextras.expression.Definition(id = "a", local = @com.llamalad7.mixinextras.sugar.Local(type = int.class, name = "a"))
+  @com.llamalad7.mixinextras.expression.Expression("a")
+  @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "addOne", at = @At("MIXINEXTRAS:EXPRESSION"))
+  private int lm$readA(int a) { return a + 100; }
+  @com.llamalad7.mixinextras.expression.Definition(id = "a", local = @com.llamalad7.mixinextras.sugar.Local(type = int.class, name = "a"))
+  @com.llamalad7.mixinextras.expression.Expression("a = ?")
+  @Inject(method = "addOne", at = @At("MIXINEXTRAS:EXPRESSION"))
+  private void lm$storeA(int x, CallbackInfoReturnable<Integer> cir) { stores += x; }
   @Inject(method = "any", at = @At("RETURN"), cancellable = true)
   private void lm$any(Object o, CallbackInfoReturnable<Object> cir) { cir.setReturnValue(new Thing()); }
 }
@@ -272,6 +283,16 @@ test("@Inject at a constant runs before it (a cancel is ignored and logged); @In
   assert.equal(m.status, "active");
   const m2 = rt.list().find((x) => x.id === "tips")!;
   assert.ok(m2.log.some((l) => /cancelled at a constant; ignored/.test(l)), JSON.stringify(m2.log));
+});
+
+test("MixinExtras expressions on a local: @ModifyExpressionValue on its read (LOAD), @Inject at its store (STORE)", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  const m = rt.list().find((x) => x.id === "tips")!;
+  assert.ok(m.hooks.includes(7) && m.hooks.includes(8), `bound: ${m.hooks}`);
+  assert.equal(glue.fireConst(7, of({ tips: true }), 5, [3]), 105);
+  assert.equal(glue.fireConst(8, of({ tips: true }), 5, [3]), 5, "an @Inject leaves the stored value alone");
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/TipsMixin", "stores"), 3);
 });
 
 test("@ModifyExpressionValue at a constant binds to the CONSTANT hook", { skip: !java && "no java on PATH" }, async () => {

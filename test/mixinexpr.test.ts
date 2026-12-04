@@ -24,6 +24,7 @@ const defs: ExprDefinition[] = [
   { id: "width", methods: [], fields: ["Lg/Screen;width:I"], types: [] },
   { id: "Btn", methods: [], fields: [], types: ["Lg/Button;"] },
   { id: "both", methods: ["Lg/A;x()V", "Lg/B;x()V"], fields: [], types: [] },
+  { id: "n", methods: [], fields: [], types: [], local: { type: "I", ordinal: 1 } },
 ];
 const lower = (e: string | string[]) => lowerExpression(AT, Array.isArray(e) ? e : [e], defs, parseSelector);
 
@@ -49,6 +50,23 @@ test("lowering: a context-free call, field, new or constant is the plain point",
   assert.deepEqual(lower("@(16777215)").at?.args, ["intValue=16777215"]);
   assert.deepEqual(lower("@(-1.5)").at?.args, ["doubleValue=-1.5"]);
   assert.deepEqual(lower("'hello'").at?.args, ["stringValue=hello"]);
+});
+
+test("lowering: locals (a @Definition's @Local) become LOAD/STORE points", () => {
+  assert.deepEqual(lower("n"), { at: { value: "LOAD", args: [], local: { type: "I", ordinal: 1 } }, unique: false });
+  assert.deepEqual(lower("n = ?"), { at: { value: "STORE", args: [], local: { type: "I", ordinal: 1 } }, unique: false });
+  assert.equal(lower("n = 4").unique, true);
+});
+
+test("lowering: @ModifyExpressionValue on a call's argument is @ModifyArg; on a returned value, @ModifyReturnValue", () => {
+  const mev = (e: string) => lowerExpression(AT, [e], defs, parseSelector, "modifyExpressionValue");
+  assert.deepEqual(mev("?.draw(?, @(?), ?)").convert, { kind: "modifyArg", index: 1 });
+  assert.equal(mev("?.draw(?, @(?), ?)").unique, false);
+  assert.equal(mev("this.draw('x', @(?), ?)").unique, true);
+  assert.equal(mev("?.draw(?, @(?), ?)").at?.value, "INVOKE");
+  assert.deepEqual(mev("return @(?)"), { at: { value: "RETURN", args: [] }, unique: false, convert: { kind: "modifyReturnValue" } });
+  assert.match(lower("?.draw(?, @(?), ?)").reason!, /wildcard/, "not for @Inject");
+  assert.equal(lower("@(n) > 2").unique, true);
 });
 
 test("lowering: context around or inside the target makes it unique-only; unsupported shapes say why", () => {
@@ -93,11 +111,17 @@ public class ExprMixin {
   @Expression(id = "a", value = "@(?.draw('x', ?, ?)) > 0")
   @ModifyExpressionValue(method = "render", at = @At(value = "MIXINEXTRAS:EXPRESSION", id = "a"))
   private int ctx(int v) { return v; }
+
+  @Definition(id = "count", local = @com.llamalad7.mixinextras.sugar.Local(type = int.class, name = "count"))
+  @Expression("count = ?")
+  @Inject(method = "init", at = @At("MIXINEXTRAS:EXPRESSION"))
+  private void store(CallbackInfo ci) {}
 }`,
   );
   run("javac", ["--release", "21", "-nowarn", "-proc:none", "-sourcepath", join(root, "test/fixtures/java/stubs"), "-d", join(dir, "out"), join(dir, "src/m/ExprMixin.java")]);
   const mx = readMixin(parseClass(new Uint8Array(readFileSync(join(dir, "out/m/ExprMixin.class")))))!;
-  const [free, wild, ctx] = mx.injectors;
+  const [free, wild, ctx, store] = mx.injectors;
+  assert.deepEqual(store.at[0].local, { type: "I", ordinal: undefined, index: undefined, name: "count", argsOnly: false });
   assert.equal(free.at[0].value, "INVOKE");
   assert.equal(free.at[0].target?.raw, "Lg/Gfx;draw(Ljava/lang/String;II)I");
   assert.equal(free.at[0].unique, undefined);
@@ -106,7 +130,7 @@ public class ExprMixin {
   assert.equal(ctx.at[0].unique, true);
   assert.match(ctx.notes.join(), /used only where that is the method's one such site/);
   const pos = censusRecords("m", mx).map((r) => r.position);
-  assert.deepEqual(pos, ["INVOKE Lg/Gfx;draw(Ljava/lang/String;II)I", "MIXINEXTRAS:EXPRESSION", "INVOKE Lg/Gfx;draw(Ljava/lang/String;II)I !unique"]);
+  assert.deepEqual(pos, ["INVOKE Lg/Gfx;draw(Ljava/lang/String;II)I", "MIXINEXTRAS:EXPRESSION", "INVOKE Lg/Gfx;draw(Ljava/lang/String;II)I !unique", "STORE type=I name=count"]);
 });
 
 test("hookgen keeps a unique-only hook where its site is the only one, drops it where there are several", { skip: !java && "no java on PATH" }, () => {

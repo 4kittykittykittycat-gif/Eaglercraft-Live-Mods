@@ -91,14 +91,15 @@ export const CAPS_LIVE: EngineCaps = {
     "wrapMethod",
     "overwrite",
   ]),
-  injectPoints: new Set(["HEAD", "CTOR_HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_STRING", "INVOKE_ASSIGN", "FIELD", "NEW", "CONSTANT"]),
+  // LOAD/STORE: a local read or written in a MixinExtras expression (mixinexpr.ts; Mixin itself only uses them for @ModifyVariable).
+  injectPoints: new Set(["HEAD", "CTOR_HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_STRING", "INVOKE_ASSIGN", "FIELD", "NEW", "CONSTANT", "LOAD", "STORE"]),
   kindPoints: {
     modifyReturnValue: new Set(["RETURN", "TAIL"]),
     redirect: SITES,
     wrapOperation: SITES,
     modifyArg: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),
     modifyArgs: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),
-    modifyExpressionValue: new Set([...SITES, "CONSTANT"]),
+    modifyExpressionValue: new Set([...SITES, "CONSTANT", "LOAD"]),
     wrapWithCondition: SITES,
     modifyReceiver: new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD"]),
     modifyVariable: new Set(["HEAD", "STORE", "LOAD", "INVOKE", "INVOKE_ASSIGN", "FIELD", "RETURN", "TAIL"]),

@@ -13,8 +13,10 @@
  *   assignment `x.id = v` / `id = v`   -> FIELD <the definition's field>, a write
  *   `new id(...)`                      -> NEW <the definition's type>
  *   int/long/float/double/string literal -> CONSTANT
- * Anything else (comparisons, casts, locals, `return`, array access, method references, several
- * targets) is not lowered and stays unsupported.
+ *   local `id` (a @Local definition)     -> LOAD of that local
+ *   local assignment `id = v`          -> STORE to that local
+ * Anything else (comparisons, casts, `return`, array access, method references, several targets) is
+ * not lowered and stays unsupported.
  *
  * The rest of the expression (its context, e.g. the receiver or the call around the target) is not
  * matched against the bytecode. When there is context, the point is marked "unique": hookgen then
@@ -28,6 +30,16 @@ export interface ExprDefinition {
   methods: string[];
   fields: string[];
   types: string[]; // class descriptors "Lpkg/X;"
+  /** @Definition(local = @Local(type = ..., ordinal/index/name)): a local variable. */
+  local?: ExprLocal;
+}
+
+export interface ExprLocal {
+  type: string;
+  ordinal?: number;
+  index?: number;
+  name?: string;
+  argsOnly?: boolean;
 }
 
 type Node =
@@ -337,6 +349,11 @@ export interface Lowered {
   unique?: boolean;
   /** Why it was not lowered. */
   reason?: string;
+  /**
+   * @ModifyExpressionValue on a wildcard that is a call's argument is @ModifyArg on that argument;
+   * on a returned wildcard (`return @(?)`) it is @ModifyReturnValue.
+   */
+  convert?: { kind: "modifyArg"; index: number } | { kind: "modifyReturnValue" };
 }
 
 const sel = (raw: string, parse: (r: string) => Selector): Selector => parse(raw);
@@ -345,22 +362,31 @@ const sel = (raw: string, parse: (r: string) => Selector): Selector => parse(raw
  * Lowers one expression (several strings are alternatives: all must lower to the same point) for an
  * @At(MIXINEXTRAS:EXPRESSION). `parse` is mixin.ts parseSelector (passed in to avoid an import cycle).
  */
-export function lowerExpression(at: AtSpec, exprs: string[], defs: ExprDefinition[], parse: (r: string) => Selector): Lowered {
+export function lowerExpression(at: AtSpec, exprs: string[], defs: ExprDefinition[], parse: (r: string) => Selector, kind = ""): Lowered {
   if (!exprs.length) return { reason: "no @Expression for this point" };
-  const results = exprs.map((e) => lowerOne(at, e, defs, parse));
+  const results = exprs.map((e) => lowerOne(at, e, defs, parse, kind));
   const bad = results.find((r) => !r.at);
   if (bad) return bad;
   const key = (r: Lowered) => `${r.at!.value} ${r.at!.target?.raw ?? ""} ${r.at!.opcode ?? ""} ${r.at!.args.join(",")}`;
-  if (new Set(results.map(key)).size > 1) return { reason: "several @Expression alternatives with different points" };
-  return { at: results[0].at, unique: results.some((r) => r.unique) };
+  if (new Set(results.map((r) => `${key(r)} ${JSON.stringify(r.convert ?? null)}`)).size > 1) return { reason: "several @Expression alternatives with different points" };
+  return { at: results[0].at, unique: results.some((r) => r.unique), ...(results[0].convert ? { convert: results[0].convert } : {}) };
 }
 
-function lowerOne(at: AtSpec, src: string, defs: ExprDefinition[], parse: (r: string) => Selector): Lowered {
+function parentOf(root: Node, child: Node): Node | null {
+  for (const c of children(root)) {
+    if (c === child) return root;
+    const p = parentOf(c, child);
+    if (p) return p;
+  }
+  return null;
+}
+
+function lowerOne(at: AtSpec, src: string, defs: ExprDefinition[], parse: (r: string) => Selector, kind: string): Lowered {
   let root: Node;
   try {
     root = parseExpression(src);
   } catch (e) {
-    return { reason: `expression not parsed (${(e as Error).message})` };
+    return { reason: `expression not parsed: ${(e as Error).message.replace(/[()]/g, "")}` };
   }
   const ts = targets(root);
   if (ts.length > 1) return { reason: "several @(...) targets in one expression" };
@@ -379,9 +405,10 @@ function lowerOne(at: AtSpec, src: string, defs: ExprDefinition[], parse: (r: st
       if (d.methods.length > 1) return { reason: `${target.name} names several methods` };
       return { at: { ...base, value: "INVOKE", target: sel(d.methods[0], parse) }, unique };
     }
-    case "member":
-    case "id": {
+    case "id":
+    case "member": {
       const d = def(target.name);
+      if (target.k === "id" && d?.local) return { at: { ...base, value: "LOAD", local: d.local }, unique };
       if (!d?.fields.length) return { reason: `${target.name} is not a defined field` };
       if (d.fields.length > 1) return { reason: `${target.name} names several fields` };
       return { at: { ...base, value: "FIELD", target: sel(d.fields[0], parse), opcode: target.k === "member" ? 180 : 178 }, unique };
@@ -390,6 +417,7 @@ function lowerOne(at: AtSpec, src: string, defs: ExprDefinition[], parse: (r: st
       const to = target.to;
       if (to.k !== "member" && to.k !== "id") return { reason: "assignment to something other than a field" };
       const d = def(to.name);
+      if (to.k === "id" && d?.local) return { at: { ...base, value: "STORE", local: d.local }, unique: !(whole && target.value.k === "any") };
       if (!d?.fields.length || d.fields.length > 1) return { reason: `${to.name} is not one defined field` };
       // The assigned value and receiver are context unless they are `?`.
       const free = whole && target.value.k === "any" && (to.k === "id" || to.recv.k === "any");
@@ -407,7 +435,26 @@ function lowerOne(at: AtSpec, src: string, defs: ExprDefinition[], parse: (r: st
       if (!arg) return { reason: `${target.type} literal` };
       return { at: { ...base, value: "CONSTANT", args: [arg] }, unique };
     }
+    case "any": {
+      // The wildcard's parent (past the @(...) marker): a call's argument or a returned value.
+      let p = parentOf(root, target);
+      let me: Node = target;
+      if (p?.k === "target") {
+        me = p;
+        p = parentOf(root, p);
+      }
+      if (kind === "modifyExpressionValue" && p?.k === "call") {
+        const d = def(p.name);
+        if (d?.methods.length === 1) {
+          const index = p.args.indexOf(me);
+          const free = root === p && children(p).every((c) => c === me || c.k === "any");
+          return { at: { ...base, value: "INVOKE", target: sel(d.methods[0], parse) }, unique: !free, convert: { kind: "modifyArg", index } };
+        }
+      }
+      if (kind === "modifyExpressionValue" && p?.k === "stmt" && p.op === "return" && root === p) return { at: { ...base, value: "RETURN" }, unique: false, convert: { kind: "modifyReturnValue" } };
+      return { reason: "targets a wildcard" };
+    }
     default:
-      return { reason: `targets a ${target.k === "bin" ? `"${target.op}" operation` : target.k === "any" ? "wildcard" : target.k}` };
+      return { reason: `targets a ${target.k === "bin" ? `"${target.op}" operation` : target.k}` };
   }
 }

@@ -164,6 +164,8 @@ export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt |
   const v = at?.value;
   const site = v === "INVOKE" || v === "INVOKE_STRING" || v === "INVOKE_ASSIGN" ? "INVOKE" : v === "FIELD" ? "FIELD" : v === "NEW" ? "NEW" : null;
   if (kind === "modifyExpressionValue" && v === "CONSTANT") return "CONSTANT";
+  // A local read/write from a MixinExtras expression (mixinexpr.ts): the LOAD/STORE hook.
+  if (at?.local && ((kind === "inject" && (v === "LOAD" || v === "STORE")) || (kind === "modifyExpressionValue" && v === "LOAD"))) return v;
   // CTOR_HEAD: a constructor right after its super()/this() call. CONSTANT: before the constant is loaded (the CONSTANT hook).
   if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" || v === "CTOR_HEAD" || v === "CONSTANT" ? v : site;
   // TAIL (the last return) binds to the RETURN hook, which changes the value after the method returns
@@ -202,14 +204,19 @@ function sameNew(hookTarget: string | undefined, sel: Selector | undefined): boo
 }
 
 /** STORE/LOAD: the @ModifyVariable selects this hook's local (index, name, or the only one of its type). */
-function localMatches(inj: Injector, h: HookDecl): boolean {
-  const type = parseMethodDesc(inj.handler.desc).params[0];
+function localMatches(inj: Injector, h: HookDecl, at?: AtSpec | null): boolean {
+  // An expression's local (@Definition's @Local) or @ModifyVariable's (its handler's type, index/name/ordinal).
+  const l = at?.local;
+  const type = l ? l.type : parseMethodDesc(inj.handler.desc).params[0];
+  const index = l ? l.index : typeof inj.extra.index === "number" && inj.extra.index >= 0 ? inj.extra.index : undefined;
+  const name = l ? l.name : typeof inj.extra.name === "string" && inj.extra.name ? inj.extra.name : undefined;
+  const ordinal = l ? l.ordinal : typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0 ? inj.extra.ordinal : undefined;
   if (h.local!.desc !== type) return false;
   // Mods count in the official method; this client's may have other slots (see officialLocals).
   const official = h.officialLocals?.length === 1 && h.officialLocals[0].name === h.local!.name ? h.officialLocals[0] : null;
-  if (typeof inj.extra.index === "number" && inj.extra.index >= 0) return inj.extra.index === (official ? official.slot : h.local!.slot);
-  if (typeof inj.extra.name === "string" && inj.extra.name) return inj.extra.name === h.local!.name;
-  if (typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0) return (official?.ordinal ?? h.localOrdinal) === inj.extra.ordinal;
+  if (index !== undefined) return index === (official ? official.slot : h.local!.slot);
+  if (name) return name === h.local!.name;
+  if (ordinal !== undefined) return (official?.ordinal ?? h.localOrdinal) === ordinal;
   return official ? official.ordinal === 0 : h.localOrdinal === undefined;
 }
 
@@ -278,14 +285,14 @@ export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Sele
     found = found.filter((h) => sameField(h.target, at?.target) && (!want || h.fieldOp === want) && (op === undefined || (op === 0xb2 || op === 0xb3) === (h.targetStatic === true)) && ordinalOk(h));
   }
   if (pos === "NEW") found = found.filter((h) => sameNew(h.target, at?.target) && ordinalOk(h));
-  if (pos === "STORE" || pos === "LOAD") found = found.filter((h) => !!h.local && localMatches(inj, h) && ordinalOk(h));
+  if (pos === "STORE" || pos === "LOAD") found = found.filter((h) => !!h.local && localMatches(inj, h, at) && ordinalOk(h));
   if (pos === "VAR") {
     const v = at?.value;
     found = found.filter(
       (h) =>
         h.varAt === v &&
         !!h.local &&
-        localMatches(inj, h) &&
+        localMatches(inj, h, at) &&
         (v === "INVOKE" || v === "INVOKE_ASSIGN" ? sameTarget(h.target, at?.target) && ordinalOk(h) : v === "FIELD" ? sameField(h.target, at?.target) && ordinalOk(h) : v === "RETURN" ? ordinalOk(h) : true),
     );
   }

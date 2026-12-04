@@ -7,7 +7,7 @@
  * exact sub-packages are UNVERIFIED here; see specs/scan-rules.md.
  */
 import { ACC, constOf, descToInternal, findAnnotation, strings, type Annotation, type ClassFile, type ElementValue } from "./classfile.ts";
-import { type ExprDefinition, lowerExpression } from "./mixinexpr.ts";
+import { type ExprDefinition, type ExprLocal, lowerExpression } from "./mixinexpr.ts";
 
 const M = "Lorg/spongepowered/asm/mixin/";
 export const T = {
@@ -88,6 +88,8 @@ export interface AtSpec {
   expression?: string;
   /** Lowered with context we don't match: only valid where the target method has exactly one such site. */
   unique?: boolean;
+  /** LOAD/STORE lowered from an expression: the local (from its @Definition's @Local). */
+  local?: ExprLocal;
 }
 
 export interface Injector {
@@ -322,7 +324,12 @@ function exprAnnotations(anns: Annotation[]): { defs: ExprDefinition[]; exprs: {
     const list = simple === "Definitions" || simple === "Expressions" ? annotationList(a.values.value) : simple === "Definition" || simple === "Expression" ? [a] : [];
     for (const x of list) {
       const id = constOf(x.values.id);
-      if (simpleName(x.type) === "Definition") defs.push({ id: typeof id === "string" ? id : "", methods: strings(x.values.method), fields: strings(x.values.field), types: classes(x.values.type) });
+      if (simpleName(x.type) === "Definition") {
+        const l = annotationList(x.values.local)[0];
+        const num = (k: string) => (l && typeof constOf(l.values[k]) === "number" && (constOf(l.values[k]) as number) >= 0 ? (constOf(l.values[k]) as number) : undefined);
+        const local: ExprLocal | undefined = l ? { type: classes(l.values.type)[0] ?? "", ordinal: num("ordinal"), index: num("index"), name: strings(l.values.name)[0], argsOnly: constOf(l.values.argsOnly) === true } : undefined;
+        defs.push({ id: typeof id === "string" ? id : "", methods: strings(x.values.method), fields: strings(x.values.field), types: classes(x.values.type), ...(local ? { local } : {}) });
+      }
       else if (simpleName(x.type) === "Expression") exprs.push({ id: typeof id === "string" ? id : "", value: strings(x.values.value) });
     }
   }
@@ -336,10 +343,18 @@ function lowerExpressions(inj: Injector, anns: Annotation[]): void {
   inj.at = inj.at.map((a) => {
     if (a.value !== "MIXINEXTRAS:EXPRESSION") return a;
     const texts = exprs.filter((e) => e.id === (a.id ?? "")).flatMap((e) => e.value);
-    const l = lowerExpression(a, texts, defs, parseSelector);
+    const l = lowerExpression(a, texts, defs, parseSelector, inj.kind);
     if (!l.at) {
       inj.notes.push(`expression not lowered: ${l.reason} (${texts.join(" | ").slice(0, 160)})`);
       return a;
+    }
+    if (l.convert) {
+      if (inj.at.length > 1) {
+        inj.notes.push(`expression not lowered: an argument or return value, with several points (${texts.join(" | ").slice(0, 160)})`);
+        return a;
+      }
+      inj.kind = l.convert.kind;
+      if (l.convert.kind === "modifyArg") inj.extra.index = l.convert.index;
     }
     if (l.unique) inj.notes.push(`expression lowered to ${l.at.value} ${l.at.target?.raw ?? l.at.args.join(" ")}: the rest of the expression is not matched, so it is used only where that is the method's one such site (${texts.join(" | ").slice(0, 160)})`);
     return { ...l.at, expression: texts.join(" | "), ...(l.unique ? { unique: true } : {}) };
@@ -459,6 +474,15 @@ export function constantOfAt(at: AtSpec): Record<string, unknown> | undefined {
 }
 
 /** STORE/LOAD @ModifyVariable: which local ("type=I index=3 name=x" parts given). */
+/** A local an expression names (its @Definition's @Local) as census words. */
+function exprLocalSpec(l: ExprLocal): string {
+  const parts = [`type=${l.type}`];
+  if (l.index !== undefined) parts.push(`index=${l.index}`);
+  if (l.name) parts.push(`name=${l.name}`);
+  if (l.ordinal !== undefined) parts.push(`lord=${l.ordinal}`);
+  return parts.join(" ");
+}
+
 function localSpec(inj: Injector): string {
   const p = parseDescParams(inj.handler.desc)[0] ?? "";
   const parts = [`type=${p}`];
@@ -481,7 +505,7 @@ export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
               a.ordinal !== undefined ? `#${a.ordinal}` : "",
               ...(a.value === "INVOKE_STRING" ? a.args.filter((x) => x.startsWith("ldc=")) : []),
               a.value === "FIELD" && a.opcode !== undefined ? `op=${a.opcode}` : "",
-              (a.value === "STORE" || a.value === "LOAD" || VAR_AT.has(a.value)) && inj.kind === "modifyVariable" ? localSpec(inj) : "",
+              a.local ? exprLocalSpec(a.local) : (a.value === "STORE" || a.value === "LOAD" || VAR_AT.has(a.value)) && inj.kind === "modifyVariable" ? localSpec(inj) : "",
               a.value === "CONSTANT" ? (constantSpec(constantOfAt(a)) ?? "") : "",
               inj.localParams?.length || inj.localsCapture ? "+locals" : "",
               a.unique ? "!unique" : "",

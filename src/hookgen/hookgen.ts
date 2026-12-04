@@ -1089,6 +1089,7 @@ function findLocalSite(code: CodeAttr, h: HookDecl, lvt: LocalVar[], store: bool
   const kindOf = (d: string) => (d === "J" || d === "F" || d === "D" ? d : d.length === 1 ? "I" : "A");
   const pcs = instructions(code.code);
   let seen = 0;
+  let found: { pc: number; local: HookLocal } | null = null;
   for (const pc of pcs) {
     const a = localAccess(code.code, pc);
     if (!a || a.store !== store || a.kind !== kindOf(spec.desc)) continue;
@@ -1105,7 +1106,13 @@ function findLocalSite(code: CodeAttr, h: HookDecl, lvt: LocalVar[], store: bool
         if (lord !== undefined ? ofType[lord]?.slot !== a.slot : ofType.length !== 1) continue;
       }
     }
-    if (seen++ === (h.ordinal ?? 0)) return { pc, local: { slot: a.slot, desc: spec.desc, ...(v?.name ? { name: v.name } : {}) } };
+    if (seen === (h.ordinal ?? 0)) found = { pc, local: { slot: a.slot, desc: spec.desc, ...(v?.name ? { name: v.name } : {}) } };
+    seen++;
+    if (found && !h.unique) return found;
+  }
+  if (found) {
+    onlySite(h, seen);
+    return found;
   }
   throw new FormatError("HOOKGEN", `hook ${h.id}: ${store ? "store to" : "load of"} local ${spec.name ?? (spec.slot >= 0 ? `#${spec.slot}` : spec.desc)} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}${lvt.length ? "" : " (no local variable table)"}`);
 }

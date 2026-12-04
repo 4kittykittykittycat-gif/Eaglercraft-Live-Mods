@@ -1397,6 +1397,10 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
     }
     case "modifyConstant":
     case "modifyExpressionValue": {
+      if (inj.kind === "modifyExpressionValue" && (hook.at === "LOAD" || hook.at === "STORE")) {
+        const p = hook.local?.desc ?? fail("no local variable");
+        return withExtras([p], p);
+      }
       if (inj.kind === "modifyExpressionValue" && hook.at !== "CONSTANT") return withExtras([t!.ret], t!.ret);
       const c = hook.constant ?? {};
       const type = c.int !== undefined ? "I" : c.float !== undefined ? "F" : c.double !== undefined ? "D" : c.long !== undefined ? "J" : "Ljava/lang/String;";
