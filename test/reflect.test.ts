@@ -229,6 +229,7 @@ const JDK_SRC: Record<string, string> = {
   "x/Holder.java": `package x; public class Holder {}`,
   "x/Kind.java": `package x; public enum Kind { A, B }`,
   "x/Counted.java": `package x; public class Counted extends java.util.ArrayList<String> { int adds; @Override public boolean add(String s) { adds++; return super.add(s.toUpperCase()); } @Override public String toString() { return adds + super.toString(); } }`,
+  "x/Ring.java": `package x; public class Ring extends java.util.AbstractList<Integer> { private final java.util.ArrayList<Integer> xs = new java.util.ArrayList<>(); public boolean add(Integer v) { modCount++; return xs.add(v); } public Integer get(int i) { return xs.get(i); } public int size() { return xs.size(); } public int mods() { return modCount; } }`,
   "x/Sup.java": `package x; public interface Sup extends java.util.function.Supplier<String> {}`,
   "x/Src.java": `package x; public interface Src { String get(); default Src or(Src o) { return () -> get() != null ? get() : o.get(); } static Src of(String s) { return () -> s; } }`,
   "x/Main.java": `package x;
@@ -283,6 +284,10 @@ public class Main {
     idm.put("k", "v");
     for (java.util.Map.Entry<Object, String> e : idm.entrySet()) sb.append(e.getKey()).append('=').append(e.getValue());
     sb.append(',');
+    Ring ring = new Ring();
+    ring.add(4);
+    ring.add(5);
+    sb.append(ring.mods()).append(ring).append(',');
     Runnable[] handlers = (Runnable[]) java.lang.reflect.Array.newInstance(Runnable.class, 2);
     int[][] grid = (int[][]) java.lang.reflect.Array.newInstance(int.class, 2, 3);
     java.lang.reflect.Array.set(grid[1], 2, 7);

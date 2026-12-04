@@ -136,6 +136,25 @@ export interface PeerBridge {
   supertypes(cls: string): readonly string[] | null;
 }
 
+/** Protected fields of Java base classes mod classes extend (java.util.AbstractList.modCount). */
+const JDK_PROTECTED_FIELDS = new Set(["modCount:I"]);
+
+/** Which Java interface declares a method the class library calls on any object (bridged under that owner). */
+const JDK_IFACE_OF: Record<string, string> = {
+  "iterator()Ljava/util/Iterator;": "java/lang/Iterable",
+  "hasNext()Z": "java/util/Iterator",
+  "next()Ljava/lang/Object;": "java/util/Iterator",
+  "size()I": "java/util/Collection",
+  "isEmpty()Z": "java/util/Collection",
+  "contains(Ljava/lang/Object;)Z": "java/util/Collection",
+  "get(I)Ljava/lang/Object;": "java/util/List",
+  "getKey()Ljava/lang/Object;": "java/util/Map$Entry",
+  "getValue()Ljava/lang/Object;": "java/util/Map$Entry",
+  "entrySet()Ljava/util/Set;": "java/util/Map",
+  "keySet()Ljava/util/Set;": "java/util/Map",
+  "values()Ljava/util/Collection;": "java/util/Map",
+};
+
 /** Java collection types whose unbridged default methods are emulated over iterator() on game objects. */
 const COLLECTION_OWNERS = new Set(["java/util/List", "java/util/Collection", "java/util/Set", "java/lang/Iterable", "java/util/ArrayList", "java/util/Queue", "java/util/Deque", "java/util/SequencedCollection", "java/util/SortedSet", "java/util/NavigableSet", "java/util/SequencedSet", "java/util/HashSet", "java/util/LinkedHashSet", "java/util/TreeSet", "java/util/LinkedList", "java/util/ArrayDeque"]);
 /** Collection methods the build bridges on java/util/Collection (and iterator() on Iterable), for any collection type. */
@@ -543,6 +562,12 @@ export class Interp implements lib.VM {
     return lib.builtinToString(v, this);
   }
   callVirtual(self: unknown, name: string, desc: string, args: unknown[]): unknown {
+    // The class library calling a game object (new ArrayList<>(gameList), addAll, String.join...):
+    // under the interface the build bridges that method on, not java/lang/Object.
+    if (self instanceof HostRef) {
+      const via = JDK_IFACE_OF[name + desc];
+      if (via) return this.invokeVirtual(via, name, desc, self, args);
+    }
     return this.invokeVirtual("java/lang/Object", name, desc, self, args);
   }
   throwJava(cls: string, message: string | null): never {
@@ -1762,6 +1787,13 @@ export class Interp implements lib.VM {
           }
         }
         const host = self instanceof HostRef ? self : null;
+        // A protected field of a Java class a mod class extends (AbstractList.modCount, from Kotlin's
+        // ArrayDeque): plain state of the mod object.
+        if (!isStatic && !host && self instanceof JObject && JDK_PROTECTED_FIELDS.has(`${ref.name}:${ref.desc}`)) {
+          if (isGet) out = self.fields.has(`@jdk:${ref.name}`) ? self.fields.get(`@jdk:${ref.name}`) : defaultValue(ref.desc);
+          else self.fields.set(`@jdk:${ref.name}`, value);
+          break;
+        }
         if (!isStatic && !host) throw new HostError("UNSUPPORTED", `game field ${ref.name} on a non-game object`);
         if (isGet) out = this.fromHost(ref.desc, this.bridge.getField(fOwner, ref.name, ref.desc, host));
         else this.bridge.setField(fOwner, ref.name, ref.desc, host, value, this);

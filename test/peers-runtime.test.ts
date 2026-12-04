@@ -176,7 +176,10 @@ public class Walk {
     java.util.NavigableSet<Object> s = game.Names.all();
     int n = 0;
     for (Object o : s) n++;
-    return n + ":" + s.size() + ":" + (s.first() != s.last()) + ":" + s.stream().count() + ":" + s.contains(s.first());
+    java.util.List<Object> copy = new java.util.ArrayList<>(s);
+    java.util.List<Object> more = new java.util.ArrayList<>();
+    more.addAll(s);
+    return n + ":" + s.size() + ":" + (s.first() != s.last()) + ":" + s.stream().count() + ":" + s.contains(s.first()) + ":" + copy.size() + more.size() + (copy.get(0) == s.first());
   }
 }`);
   execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
@@ -204,5 +207,5 @@ public class Walk {
   );
   const vm = new Interp(bridge);
   for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
-  assert.equal(vm.call("mod/Walk", "go", "()Ljava/lang/String;", undefined, []), "3:3:true:3:true");
+  assert.equal(vm.call("mod/Walk", "go", "()Ljava/lang/String;", undefined, []), "3:3:true:3:true:33true");
 });
