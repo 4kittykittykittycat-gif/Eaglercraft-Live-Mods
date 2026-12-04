@@ -137,7 +137,9 @@ export interface PeerBridge {
 }
 
 /** Java collection types whose unbridged default methods are emulated over iterator() on game objects. */
-const COLLECTION_OWNERS = new Set(["java/util/List", "java/util/Collection", "java/util/Set", "java/lang/Iterable", "java/util/ArrayList", "java/util/Queue", "java/util/Deque", "java/util/SequencedCollection"]);
+const COLLECTION_OWNERS = new Set(["java/util/List", "java/util/Collection", "java/util/Set", "java/lang/Iterable", "java/util/ArrayList", "java/util/Queue", "java/util/Deque", "java/util/SequencedCollection", "java/util/SortedSet", "java/util/NavigableSet", "java/util/SequencedSet", "java/util/HashSet", "java/util/LinkedHashSet", "java/util/TreeSet", "java/util/LinkedList", "java/util/ArrayDeque"]);
+/** Collection methods the build bridges on java/util/Collection (and iterator() on Iterable), for any collection type. */
+const VIA_COLLECTION = new Set(["size()I", "isEmpty()Z", "contains(Ljava/lang/Object;)Z", "add(Ljava/lang/Object;)Z", "remove(Ljava/lang/Object;)Z", "clear()V"]);
 
 export interface InterpLimits {
   maxInstructions: number; // per top-level call
@@ -824,10 +826,19 @@ export class Interp implements lib.VM {
       while (this.bridgeInvoke("java/util/Iterator", "hasNext", "()Z", i as HostRef, []) !== 0) out.push(this.bridgeInvoke("java/util/Iterator", "next", `()${O}`, i as HostRef, []));
       return out;
     };
+    // The same method under a supertype the build does bridge (a NavigableSet's iterator()).
+    if (name + desc === "iterator()Ljava/util/Iterator;" && owner !== "java/lang/Iterable") return it();
+    if (VIA_COLLECTION.has(name + desc) && owner !== "java/util/Collection") return this.bridgeInvoke("java/util/Collection", name, desc, self, args);
     switch (name + desc) {
       case "stream()Ljava/util/stream/Stream;":
       case "parallelStream()Ljava/util/stream/Stream;":
         return new JStream(all());
+      case `first()${O}`:
+      case `last()${O}`: {
+        const xs = all();
+        if (!xs.length) this.throwJava("java/util/NoSuchElementException", null);
+        return name === "first" ? xs[0] : xs[xs.length - 1];
+      }
       case "forEach(Ljava/util/function/Consumer;)V":
         for (const x of all()) this.callLambda(args[0], [x]);
         return undefined;
@@ -1086,6 +1097,10 @@ export class Interp implements lib.VM {
     if (!host) return PEER_NONE;
     const r = peer.invokeSuper(this, self, name, desc, args);
     if (r !== PEER_NONE) return r;
+    // A mod object behind a plain peer (a mod enum the game held as an Object) has no game superclass:
+    // its Enum/Object methods are the class library's, not the game's.
+    const game = this.gameOwner(self.cls.name);
+    if (!game && (isJdk(owner) || this.classes.get(owner)?.cf)) return PEER_NONE;
     if (!virtual) throw new HostError("UNSUPPORTED", `super.${name}${desc} (${dotted(owner)}) is not available in this build`, `${owner}.${name}${desc}`);
     return this.bridgeInvoke(this.gameOwner(owner) ?? owner, name, desc, host, args);
   }

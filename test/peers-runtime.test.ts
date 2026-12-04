@@ -132,3 +132,77 @@ test("peers at runtime: a mod screen subclass, lambdas as game callbacks, super 
   peers.call(objs[pressHandler].o as number, 0, [0]);
   assert.equal(vm.call(M, "pressed", "()I", undefined, []), 2, "the button callback lambda ran twice");
 });
+
+test("a mod enum the game held as a plain Object keeps its own Enum methods (Mouse Tweaks' switch maps)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-plain-"));
+  put(join(dir, "src/game/Holder.java"), `package game; public class Holder { public static void hold(Object o) {} public static Object held() { return null; } }`);
+  put(join(dir, "src/mod/Mode.java"), `package mod; public enum Mode { A, B }`);
+  put(join(dir, "src/mod/Use.java"), `package mod;
+public class Use {
+  public static String go() {
+    game.Holder.hold(Mode.B);
+    Object o = game.Holder.held();
+    String s = switch ((Mode) o) { case A -> "a"; case B -> "b"; };
+    return s + ((Mode) o).ordinal() + Mode.B.name() + Mode.B.ordinal() + (o == Mode.B) + Mode.B.compareTo(Mode.A) + Mode.B.getDeclaringClass().getSimpleName() + Mode.B;
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const objs: Record<string, unknown>[] = [{}];
+  const refs = new HandleRefs();
+  let heldHandle = 0;
+  const specs: PeerSpec[] = [{ key: "java/lang/Object", super: "java/lang/Object", interfaces: [], ancestors: ["java/lang/Object"], ctors: { "()V": (o) => objs.push({ o }) - 1 }, methods: [], fields: {} }];
+  const peers = new PeerHost(specs, refs);
+  const bridge = handleBridge(
+    {
+      methods: {
+        "game/Holder.hold(Ljava/lang/Object;)V": (_s, a) => void (heldHandle = a[0] as number),
+        "game/Holder.held()Ljava/lang/Object;": () => heldHandle,
+      },
+    },
+    refs,
+  );
+  void peers;
+  const vm = new Interp(bridge);
+  for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Use", "go", "()Ljava/lang/String;", undefined, []), "b1B1true1ModeB");
+});
+
+test("collection methods on game sets the build bridges only under Iterable/Collection (a NavigableSet's iterator, size, stream)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-nav-"));
+  put(join(dir, "src/game/Names.java"), `package game; public class Names { public static java.util.NavigableSet<Object> all() { return null; } }`);
+  put(join(dir, "src/mod/Walk.java"), `package mod;
+public class Walk {
+  public static String go() {
+    java.util.NavigableSet<Object> s = game.Names.all();
+    int n = 0;
+    for (Object o : s) n++;
+    return n + ":" + s.size() + ":" + (s.first() != s.last()) + ":" + s.stream().count() + ":" + s.contains(s.first());
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const refs = new HandleRefs();
+  // Game objects by handle (the set's elements): only Iterable.iterator and Collection.size/contains are bridged.
+  const data = [11, 12, 13];
+  const iters = new Map<number, number>();
+  let nextIt = 100;
+  const bridge = handleBridge(
+    {
+      methods: {
+        "game/Names.all()Ljava/util/NavigableSet;": () => 1,
+        "java/lang/Iterable.iterator()Ljava/util/Iterator;": () => (iters.set(++nextIt, 0), nextIt),
+        "java/util/Iterator.hasNext()Z": (s) => (iters.get(s as number)! < data.length ? 1 : 0),
+        "java/util/Iterator.next()Ljava/lang/Object;": (s) => {
+          const i = iters.get(s as number)!;
+          iters.set(s as number, i + 1);
+          return data[i];
+        },
+        "java/util/Collection.size()I": () => data.length,
+        "java/util/Collection.contains(Ljava/lang/Object;)Z": (_s, a) => (data.includes(a[0] as number) ? 1 : 0),
+      },
+    },
+    refs,
+  );
+  const vm = new Interp(bridge);
+  for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Walk", "go", "()Ljava/lang/String;", undefined, []), "3:3:true:3:true");
+});

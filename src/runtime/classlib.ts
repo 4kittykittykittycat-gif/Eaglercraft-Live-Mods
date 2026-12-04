@@ -1813,6 +1813,10 @@ function optionalMethod(o: JOptional, key: string, a: unknown[], vm: VM): unknow
       return has && vm.callLambda(a[0], [o.v]) ? o : EMPTY_OPT;
     case "or(Ljava/util/function/Supplier;)Ljava/util/Optional;":
       return has ? o : vm.callLambda(a[0], []);
+    case "stream()Ljava/util/stream/Stream;":
+      return new jutil.JStream(has ? [o.v] : []);
+    case "toString()Ljava/lang/String;":
+      return has ? `Optional[${vm.str(o.v)}]` : "Optional.empty";
     case "equals(Ljava/lang/Object;)Z":
       return javaEquals(o, a[0], vm) ? 1 : 0;
     case "hashCode()I":
