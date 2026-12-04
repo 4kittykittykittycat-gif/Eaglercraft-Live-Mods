@@ -88,8 +88,22 @@ export function glfwInvokeStatic(name: string, args: unknown[], vm: VM): unknown
       return performance.now() / 1000;
     case "glfwGetCurrentContext":
       return 0n;
+    case "glfwGetKeyName":
+      return glfwKeyName(Number(args[0]));
   }
   return NOT_FABRIC;
+}
+
+/**
+ * glfwGetKeyName(key, scancode) for a US layout: the printable keys' character (letters lowercase,
+ * keypad digits and operators); null for the others (as GLFW, which names only printable keys).
+ */
+export function glfwKeyName(key: number): string | null {
+  if (key >= 65 && key <= 90) return String.fromCharCode(key + 32);
+  if (key >= 48 && key <= 57) return String.fromCharCode(key);
+  if (key >= 320 && key <= 329) return String(key - 320);
+  const named: Record<number, string> = { 39: "'", 44: ",", 45: "-", 46: ".", 47: "/", 59: ";", 61: "=", 91: "[", 92: "\\", 93: "]", 96: "`", 330: ".", 331: "/", 332: "*", 333: "-", 334: "+", 336: "=" };
+  return named[key] ?? null;
 }
 
 /** KeyboardEvent.code -> GLFW key code (the keys mods ask about). */
