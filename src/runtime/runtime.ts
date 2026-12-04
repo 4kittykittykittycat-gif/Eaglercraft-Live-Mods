@@ -857,6 +857,7 @@ export class ModRuntime {
   // HEAD / RETURN / TAIL
 
   fire(hookId: number, self: HostRef | null, args: unknown[], ret?: unknown): FireResult {
+    this.valueVm = null; // values handed back belong to this hook's handlers only (not an earlier hook's mod)
     const hook = this.hooks.get(hookId)!;
     const events = this.eventHooks.has(hookId);
     if (events && hook.at === "HEAD") this.fireEvents(hookId, "HEAD", self, args);
@@ -900,6 +901,7 @@ export class ModRuntime {
    * Within each step, priority then load order.
    */
   fireCall(hookId: number, self: HostRef | null, receiver: unknown, args: unknown[], enclosing: unknown[], original: (receiver: unknown, args: unknown[]) => unknown, locals: unknown[] = []): CallResult {
+    this.valueVm = null;
     const list = this.bindingsFor(hookId);
     if (!list.length) return { value: original(receiver, args), cancel: false };
     const hook = this.hooks.get(hookId)!;
@@ -984,6 +986,7 @@ export class ModRuntime {
   // CONSTANT / ARG / METHOD
 
   fireConst(hookId: number, self: HostRef | null, value: unknown, enclosing: unknown[], locals: unknown[] = []): unknown {
+    this.valueVm = null;
     let v = value;
     for (const b of this.bindingsFor(hookId)) {
       const old = v;
@@ -998,6 +1001,7 @@ export class ModRuntime {
 
   /** @Overwrite replaces the body (highest priority wins); @WrapMethod chains around it (first applied = innermost). */
   fireMethod(hookId: number, self: HostRef | null, args: unknown[], original: (args: unknown[]) => unknown): unknown {
+    this.valueVm = null;
     const list = this.bindingsFor(hookId);
     if (!list.length) return original(args);
     const hook = this.hooks.get(hookId)!;
