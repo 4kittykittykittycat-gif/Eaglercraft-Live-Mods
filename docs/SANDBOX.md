@@ -65,7 +65,13 @@ Each real-client run writes `ingame/csp.json`: every directive the client would 
 count and the first message. **First evidence (run 47325799350):** Chromium reported "Evaluating a string
 as JavaScript violates … `script-src 'self' 'wasm-unsafe-eval'`" (report-only): the client evaluates
 strings (TeaVM's runtime), so `'unsafe-eval'` is needed today. That run's `csp.json` missed it (the
-parser looked for "[Report Only]"; fixed in the next commit, with a canary image to prove capture). Expected (UNVERIFIED until the first report): TeaVM's runtime defines
+parser looked for "[Report Only]"; fixed, with a canary image to prove capture).
+**Run 47328598759 (`csp.json`, canary seen):** `script-src` "Evaluating a string as JavaScript" 3,745 times
+(TeaVM's runtime evaluates strings all the time: `'unsafe-eval'` is required unless TeaVM can avoid it),
+"Executing inline script" 2 (the page's inline scripts: allow them by hash, the report prints it), and the
+canary's `img-src`. Nothing else: no `connect-src`, `worker-src`, `style-src`, `font-src` violation in a full
+title-screen + mods + settings-screens run. Phase 2 policy therefore starts as the candidate plus
+`'unsafe-eval'` and the inline-script hashes; `connect-src` must still be checked with multiplayer. Expected (UNVERIFIED until the first report): TeaVM's runtime defines
 `@JSBody` methods with `eval`/`new Function` (seen in stack traces: `eval at defineMethod`), so
 `'unsafe-eval'` may be needed for now; the web-inject `--inline` mode needs a script hash; multiplayer
 needs `connect-src` for the servers the player chooses (`wss:` at most, never `*`). Then:

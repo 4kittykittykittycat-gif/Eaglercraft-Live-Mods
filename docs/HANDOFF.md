@@ -53,7 +53,7 @@ They're on a phone: short replies, big work.
 | Real Modrinth mods running (of 43 jars) | 21 | 25 (game crashed) | **25, game keeps ticking** (same runs) | **≥ 28** (every in-build, client-side mod) |
 | Mods' settings screens open, 0 strikes | many struck | 7/8 shown | **8/8 shown, 7 with 0 strikes** (47274072284; gammautils' one strike is its MobEffect entrypoint) | 8/8, 0 strikes |
 | Wasm traps in the in-game run (`pageerror`) | many | 30 | **0** in all three runs above | 0 — keep it there |
-| Singleplayer world loads in CI | never | never | **never** — stops at "Starting Integrated Server…" (§8.2) | **yes**, with HUD/tooltip mods verified in-world |
+| Singleplayer world loads in CI | never | never | **not yet** — the test now gets to Create New World; the click traps after libipn's hook 70 fails (§8.2) | **yes**, with HUD/tooltip mods verified in-world |
 | Census: top-200 mods live-capable | 97 / 44.4% | 110 / 53.2% | **118 / 57.7%** (census for `7a692f9`; later Fabric additions not yet re-counted) | ≥ 120 / 60% |
 | Unit + JVM-diff tests | 94 | 100 | **112** | grows with every fix |
 | Sandbox / origin split / CSP | not started | not started | **designed** (`docs/SANDBOX.md`), phase 0 (report-only CSP in the test) running | phases 1–4 before any public build |
@@ -108,10 +108,11 @@ They're on a phone: short replies, big work.
 - **Last cached run: 47319732138** (commit `fec5ca6`): same 11/11, 25/43, 8/8, 0 `pageerror`; the
   candidate CSP (report-only) logged **no** violation — unverified whether report-only lines reach the
   test's console capture: `3af95d1` adds a canary (`csp.json` → `canarySeen`).
-- **World-first diagnostic, run 47323582485** (dispatch input `world_first`, commit `fec5ca6`): **with no
-  mod imported the world hangs the same way** — `FAIL [409s] vanilla (no mods imported): a singleplayer
-  world loads -- title > screen > screen` (from the run's log: its report never published because a
-  thumbnail name held a `?`; fixed in the next commit). So the hang is not caused by the mods we load.
+- **The world "hang" was the test** (§8.2): Eaglercraft shows a "What would you like to do?" screen after
+  its server worker boots, which the test never clicked (the world-first run 47323582485, no mods, "hung"
+  the same way). Run 47328598759 clicks Create New World — and the game traps right after a strike on
+  hook 70 (libipn's `MouseHandler.onButton` → `mouseClicked` hook). **Run 47331724726 (`hook_off=70`) was
+  running at handoff: read it first.**
 - Census (`7a692f9`): WORKS 5, WORKS_WITH_LIMITS 113, NEEDS_CATALOG_BUILD 50, NOT_SUPPORTED 32 →
   **118 mods / 57.7% of downloads** at v0.4; all mixin kinds: 142 / 71.9%. Later commits add more Fabric
   members (language adapter, hotbar scroll events): re-run the census (`gh workflow run census --ref ui-dev`).
@@ -161,8 +162,8 @@ Standing rules from the work so far:
 
 1. Clone, `git checkout modlab-v0.1`, `git merge --ff-only origin/ui-dev`, typecheck and run the tests
    (§14.1). Push to `modlab-v0.1` (cached real run, ~20 min).
-2. Read the world-first run (47323582485, or a newer one) with §14.2: `ingame.log`, `ingame/worker.log`,
-   `ingame/thumb-world-wait-*.png`. Then §8.2.
+2. Read run 47331724726 (`hook_off=70`) with §14.2 (`gh run view <id> --log | grep "In-game test"` if the
+   report didn't publish). Then §8.2 step 4.
 3. Read `ingame/csp.json` of the next normal run: `canarySeen` must be true for an empty report to mean
    anything; then tighten the policy as `docs/SANDBOX.md` §3 says.
 4. Re-run the census and pick the next mixin feature from its "What keeps mods from v0.4" table (§13).
@@ -389,30 +390,37 @@ the checked hook values (§8.0), checked peer returns (`221ccf7`) and game-side 
 error (`[modlab] last 40 game/mod calls before the first page error:` in `ingame/console.log`; also
 `window.modlab.callTrace()`), and `window.__lmHookOff = [ids]` keeps chosen hooks off for bisecting.
 
-### 8.2 Singleplayer world never loads in CI — **the #1 open problem**
+### 8.2 Singleplayer world — **not a hang: the test never clicked Eaglercraft's choice screen; now a trap after the click**
 
-Evidence (47270902382, 47274072284, 47319732138): clicking Singleplayer goes straight to "Starting
-Integrated Server…" (`world-1.png`), the server worker boots (`ingame/worker.log`: `role:server accepted`,
-assets loaded, `Bootstrap.bootStrap() complete`, `Eagler integrated server worker (26.2) has started`) and
-then **nothing** for 8 minutes (a worker note per minute since `3ef6c83`). Two workers start from the same
-bootstrap URL, one entering `main([])`, one `main(["_worker_process_"])` (unverified what the first is).
-The game keeps ticking; no page error.
+What we learned (session 2):
+1. Runs 47270902382 … 47319732138 "hung" at "Starting Integrated Server…": that screen only shows while
+   Eaglercraft prewarms its server worker (`SingleplayerServerController26: prewarming…`, `Worker thread
+   reported boot OK`). With no saved world it then shows **"What would you like to do?"** (Create New World /
+   Import EPK World / Import Vanilla World / Join LAN World / Cancel — `thumb-12-world-wait-532s.png` of run
+   47319732138), and the test waited there for 8 minutes. The world-first run (47323582485, no mods) hung the
+   same way for the same reason — it never said anything about the mods.
+2. `2b96508`+`86245b0`: the test waits for the worker, then clicks Create New World at (640, 280) (the
+   first try, y 253, missed by 27 px: `world-choice.png` of 47325799350).
+3. **Run 47328598759: the click lands, and right after it the game traps** (`illegal cast` ×N, then
+   `unreachable` / stack overflow; trail `title > screen > worker-booted > choice:error: unreachable`).
+   Just before the first trap: `strike UNSUPPORTED in handing a value to the game (hook 70 in
+   MouseHandler): a null can't be handed to the game as Z`. Hook 70 = `MouseHandler.onButton` INVOKE
+   `Screen.mouseClicked(MouseButtonEvent, Z)Z`; **libipn** binds it (and `mouseReleased`, `onButton` TAIL),
+   not GammaUtils: the strike named the wrong mod (a stale value owner, fixed in `fe933b4`). The same strike
+   preceded the first trap of 47325799350. So: libipn's handler gives `null` for a `boolean`, our checked
+   glue strikes and hands `false` to the game, and the game traps right after — the trap may come from
+   libipn's handler having already run the original click once (a failing wrapper's fallback runs it
+   again: double "Create New World"), or from something else in that click.
+4. **Running now: run 47331724726 with `hook_off=70`** (dispatch input; hook 70 kept off). If the world
+   loads, the cause is in hook 70's path; then (a) find why libipn's handler returns `null` (log the
+   handler's raw result and its binding role: redirect / wrapOperation / inject) and (b) make a failing
+   wrapper never re-run an original call it already made (track "original called" in `JOperation` and
+   fall back to its result instead of calling again).
+5. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
+   the world:` line), and tooltips by hovering an item in the inventory.
 
-**World-first run 47323582485: with no mod imported it hangs the same way** (see §1). So it's the client
-build in CI (the kit, our compiled-in hooks/UI, or the headless environment), not the mods we load.
-
-Next steps, in order:
-1. An **unhooked** client: build the kit's client without `hook-game.sh` (no hooks, no built-in UI) and try
-   a world in the same headless Chromium. Needs a workflow input that skips the hook step **and** uses a
-   separate cache key (never overwrite the hooked client's cache). If the unhooked client loads a world,
-   bisect our compiled-in Java hooks (`javaHooks` in the hook list: title/pause screen UI, resources) first.
-2. If unhooked hangs too: compare with a run of the kit without our hooks (does `build-standalone`'s output load a
-   world in this headless Chromium?); check COOP/COEP/`SharedArrayBuffer` (the test server sends COOP/COEP),
-   the worker's `postMessage` traffic (log message counts on the page side), IndexedDB in headless Chromium
-   (the world filesystem is `indexeddb:…`), and whether the client waits for a message the second worker
-   swallowed. Never read the other client's code; the kit's own logs and behaviour are fine.
-3. Then verify in-world: AppleSkin HUD hooks firing (`in-world.json` calls), tooltip mods by hovering an
-   item; add those as checks.
+The call trace now keeps 120 calls and records strikes (`203ab55`), so the next trap's dump
+should show hook 70's call and what followed.
 
 ### 8.3 Enchantment Descriptions' `unsortedEnchantment`
 `sortedEnchantment` binds since `bedac8a`; `unsortedEnchantment` wants after `CallbackInfo`:
@@ -467,8 +475,8 @@ thread (background tasks run at once; a second wait stops them), disabled mods' 
 ## 9. Roadmap (prioritized)
 
 **Now (your session):**
-1. **§8.2 world**: world-first result → root cause → a world in CI → in-world checks (AppleSkin HUD,
-   tooltips: Iceberg, Durability Tooltip, Enchantment Descriptions).
+1. **§8.2 world**: the trap after the Create New World click (hook 70 / libipn) → a world in CI → in-world
+   checks (AppleSkin HUD, tooltips: Iceberg, Durability Tooltip, Enchantment Descriptions).
 2. Push the 4 commits not yet on `modlab-v0.1` (§1) and confirm Cicada/Durability Tooltip/language-adapter
    fixes in the real game; read `csp.json` (`canarySeen`).
 3. Census ≥ 120: re-run, then the next mixin feature from the gap table (§13). Cheapest by the table:
