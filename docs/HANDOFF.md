@@ -88,11 +88,12 @@ They're on a phone: short replies, big work.
 
 ## 1. Snapshot (verified facts)
 
-- Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `3af95d1` (+ this
-  docs commit); `modlab-v0.1` = `fec5ca6` + docs. **Not yet on `modlab-v0.1`: `ed72c08`, `8c2c3a4`,
-  `fa04e22`, `3af95d1`** (Fabric language adapter, census table, Guava ThreadFactoryBuilder +
-  WatchService.take, CSP canary) — push them first thing (cached run, no hook-list change).
-- **Last full build: run 47274072284** (commit `3ef6c83`, 1 h 09 min): built `lmIsA`/`lmClassOf` (game-side
+- Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all
+  session-2 work pushed). **Last full build: run 47344125739** (`b132981`, split call sites + `lmIsA`):
+  11/11, 25/43, 8/8 settings screens, **the player joined a world**, then a caught `ClassCastException`
+  in the first in-world frame. Later runs (47358423732, 47361058374: bisecting with `hook_off`) trapped
+  earlier, at a settings screen's close: game calls from mod code that suspend (§8.2 step 5–6).
+- **Previous full build: run 47274072284** (commit `3ef6c83`, 1 h 09 min): built `lmIsA`/`lmClassOf` (game-side
   instanceof and runtime class names) and the `SimpleJsonResourceReloadListener` peer. Results:
   ```
   ok   real mods imported live (25/43 running); the game keeps ticking
