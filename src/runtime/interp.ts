@@ -1004,7 +1004,10 @@ export class Interp implements lib.VM {
     }
     // Java library methods on game-owned objects (a game List, Map, Iterator...) go through the
     // bridge when the build exposes them (hook list "jdk" section); static JDK calls never do.
-    if (isJdk(owner) && !self) throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+    if (isJdk(owner) && !self) {
+      this.headless(owner);
+      throw new HostError("UNSUPPORTED", `Java library method ${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+    }
     return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args, this));
   }
 
@@ -1071,6 +1074,7 @@ export class Interp implements lib.VM {
       const p = this.peerCall(self, owner, name, desc, args, true);
       if (p !== PEER_NONE) return p;
     }
+    this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
 
@@ -1200,6 +1204,7 @@ export class Interp implements lib.VM {
     }
     const r = lib.invokeVirtual(self, owner, name, desc, args, this);
     if (r !== NO) return r;
+    this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
 
@@ -1860,12 +1865,23 @@ export class Interp implements lib.VM {
     }
   }
 
+  /**
+   * Desktop UI (AWT/Swing) the class library doesn't provide: as a headless JVM, a HeadlessException
+   * the mod can catch (MidnightLib's look-and-feel setup), not a strike.
+   */
+  private headless(owner: string): void {
+    if (/^(java\/awt\/|javax\/swing\/)/.test(owner)) this.throwJava("java/awt/HeadlessException", null);
+  }
+
   private construct(owner: string, desc: string, self: unknown, args: unknown[], st: unknown[], locals: unknown[]): void {
     if (self instanceof PendingNew) {
       let obj: unknown;
       if (isJdk(owner)) {
         obj = lib.construct(owner, desc, args, this);
-        if (obj === NO) throw new HostError("UNSUPPORTED", `new ${dotted(owner)}${desc} is not available`, `${owner}.<init>${desc}`);
+        if (obj === NO) {
+          this.headless(owner);
+          throw new HostError("UNSUPPORTED", `new ${dotted(owner)}${desc} is not available`, `${owner}.<init>${desc}`);
+        }
       } else {
         // Library classes the class library emulates (commons-lang MutableObject...), else the game.
         const emulated = lib.construct(owner, desc, args, this);

@@ -70,6 +70,13 @@ public class Jdk {
     String e1 = Base64.getEncoder().encodeToString(raw), e2 = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     o.append(e1).append(' ').append(e2).append(' ').append(Arrays.toString(Base64.getDecoder().decode(e1))).append(Arrays.toString(Base64.getUrlDecoder().decode(e2))).append(' ').append(new String(Base64.getDecoder().decode("aGVsbG8gd29ybGQ="), "UTF-8")).append(' ');
     try { Base64.getDecoder().decode("a$b="); } catch (IllegalArgumentException ex) { o.append("bad"); }
+    java.util.concurrent.atomic.AtomicReferenceArray<String> ara = new java.util.concurrent.atomic.AtomicReferenceArray<>(3);
+    boolean cas = ara.compareAndSet(1, null, "q"); java.util.concurrent.atomic.AtomicLongArray ala = new java.util.concurrent.atomic.AtomicLongArray(new long[] {5L});
+    o.append(cas).append(ara).append(ara.length()).append(ala.incrementAndGet(0)).append(ala.getAndAdd(0, 4L)).append(ala.get(0)).append(' ');
+    ClassValue<String> cv = new ClassValue<>() { int n; protected String computeValue(Class<?> c) { return c.getSimpleName() + (n++); } };
+    o.append(cv.get(String.class)).append(cv.get(Integer.class)).append(cv.get(String.class)).append(' ');
+    try { javax.swing.UIManager.getSystemLookAndFeelClassName(); o.append("ui"); } catch (Exception ex) { o.append(ex instanceof UnsupportedOperationException); }
+    o.append(java.awt.GraphicsEnvironment.isHeadless()).append(' ');
     EnumMap<TimeUnit, String> em = new EnumMap<>(TimeUnit.class); em.put(TimeUnit.SECONDS, "s");
     o.append(' ').append(em.get(TimeUnit.SECONDS)).append(em.containsKey(TimeUnit.DAYS)).append(' ').append(System.setProperty("lm.test", "x")).append(System.getProperty("lm.test")).append(Boolean.getBoolean("lm.test")).append('|');
     o.append(col.getRGB()).append(' ').append(col.getGreen()).append(' ').append(java.awt.Color.RED.getRed()).append(' ').append(new java.awt.Color(0x11223344, true).getAlpha()).append(' ').append(java.awt.Color.HSBtoRGB(0.5f, 1f, 1f));
@@ -84,7 +91,7 @@ test("more of the Java class library (BigDecimal, references, TimeUnit, dates, d
   const harness = `public class H { public static void main(String[] a) throws Exception { System.out.print(mod.Jdk.run()); } }`;
   put(join(dir, "h/H.java"), harness);
   execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
-  const jvm = execFileSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8" });
+  const jvm = execFileSync("java", ["-Djava.awt.headless=true", "-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8" });
   const vm = new Interp({ invoke: no, getField: no, setField: no });
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   const got = vm.call("mod/Jdk", "run", "()Ljava/lang/String;", undefined, []);

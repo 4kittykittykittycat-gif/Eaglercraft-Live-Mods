@@ -1026,6 +1026,73 @@ function b64decode(text: string, url: boolean, mime: boolean, vm: VM): Uint8Arra
 }
 
 // ---------------------------------------------------------------------------------------------
+// Atomic{Reference,Integer,Long}Array (one thread: plain arrays; Kotlin coroutines' queues)
+
+export class JAtomicArray {
+  constructor(
+    readonly kind: "L" | "I" | "J",
+    readonly a: unknown[],
+  ) {}
+}
+function atomicArrayMethod(x: JAtomicArray, name: string, a: unknown[], vm: VM): unknown {
+  const i = a[0] as number;
+  if (typeof i === "number" && (i < 0 || i >= x.a.length) && name !== "length" && name !== "toString") vm.throwJava("java/lang/IndexOutOfBoundsException", `index ${i}`);
+  const add = (v: unknown, d: unknown) => (x.kind === "J" ? BigInt.asIntN(64, (v as bigint) + (d as bigint)) : ((v as number) + (d as number)) | 0);
+  const one = x.kind === "J" ? 1n : 1;
+  const old = x.a[i];
+  switch (name) {
+    case "length":
+      return x.a.length;
+    case "get":
+    case "getPlain":
+    case "getAcquire":
+    case "getOpaque":
+      return old;
+    case "set":
+    case "lazySet":
+    case "setPlain":
+    case "setRelease":
+    case "setOpaque":
+      x.a[i] = a[1];
+      return undefined;
+    case "getAndSet":
+      x.a[i] = a[1];
+      return old;
+    case "compareAndSet":
+    case "weakCompareAndSet":
+    case "weakCompareAndSetPlain":
+    case "weakCompareAndSetVolatile":
+    case "compareAndExchange": {
+      const same = old === a[1];
+      if (same) x.a[i] = a[2];
+      return name === "compareAndExchange" ? old : same ? 1 : 0;
+    }
+    case "incrementAndGet":
+      return (x.a[i] = add(old, one));
+    case "decrementAndGet":
+      return (x.a[i] = add(old, x.kind === "J" ? -1n : -1));
+    case "getAndIncrement":
+      x.a[i] = add(old, one);
+      return old;
+    case "getAndDecrement":
+      x.a[i] = add(old, x.kind === "J" ? -1n : -1);
+      return old;
+    case "addAndGet":
+      return (x.a[i] = add(old, a[1]));
+    case "getAndAdd":
+      x.a[i] = add(old, a[1]);
+      return old;
+    case "updateAndGet":
+    case "getAndUpdate":
+      x.a[i] = vm.callLambda(a[1], [old]);
+      return name === "updateAndGet" ? x.a[i] : old;
+    case "toString":
+      return `[${x.a.map((v) => vm.str(v)).join(", ")}]`;
+  }
+  return NOT_EXTRA;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Runtime.getRuntime()
 
 export class JRuntime {}
@@ -1095,7 +1162,7 @@ function semaphoreMethod(s: JSemaphore, key: string, a: unknown[], vm: VM): unkn
 // ---------------------------------------------------------------------------------------------
 // Dispatch
 
-const EXTRA_CLASSES = [JBigDecimal, JRef, JTimeUnit, JDate, JTimeZone, JCalendar, JSimpleDateFormat, JDigest, JByteBuffer, JByteOrder, JColor, JLatch, JSemaphore, JBitSet, JBase64, JRuntime];
+const EXTRA_CLASSES = [JAtomicArray, JBigDecimal, JRef, JTimeUnit, JDate, JTimeZone, JCalendar, JSimpleDateFormat, JDigest, JByteBuffer, JByteOrder, JColor, JLatch, JSemaphore, JBitSet, JBase64, JRuntime];
 export const isExtraObject = (v: unknown): boolean => EXTRA_CLASSES.some((c) => v instanceof c);
 
 export function extraClassName(v: unknown): string {
@@ -1113,6 +1180,7 @@ export function extraClassName(v: unknown): string {
   if (v instanceof JLatch) return "java/util/concurrent/CountDownLatch";
   if (v instanceof JSemaphore) return "java/util/concurrent/Semaphore";
   if (v instanceof JBitSet) return "java/util/BitSet";
+  if (v instanceof JAtomicArray) return `java/util/concurrent/atomic/Atomic${{ L: "Reference", I: "Integer", J: "Long" }[v.kind]}Array`;
   if (v instanceof JBase64) return v.dir === "enc" ? "java/util/Base64$Encoder" : "java/util/Base64$Decoder";
   if (v instanceof JRuntime) return "java/lang/Runtime";
   return "java/lang/Object";
@@ -1171,6 +1239,21 @@ export function extraConstruct(owner: string, desc: string, args: unknown[], vm:
       return new JRef("Soft", args[0]);
     case "java/lang/ref/PhantomReference(Ljava/lang/Object;Ljava/lang/ref/ReferenceQueue;)V":
       return new JRef("Phantom", args[0]);
+    case "java/util/concurrent/atomic/AtomicReferenceArray(I)V":
+    case "java/util/concurrent/atomic/AtomicIntegerArray(I)V":
+    case "java/util/concurrent/atomic/AtomicLongArray(I)V": {
+      const n = args[0] as number;
+      if (n < 0) vm.throwJava("java/lang/NegativeArraySizeException", String(n));
+      vm.alloc(n * 8);
+      const kind = owner.includes("Reference") ? "L" : owner.includes("Integer") ? "I" : "J";
+      return new JAtomicArray(kind, new Array(n).fill(kind === "L" ? null : kind === "I" ? 0 : 0n));
+    }
+    case "java/util/concurrent/atomic/AtomicReferenceArray([Ljava/lang/Object;)V":
+    case "java/util/concurrent/atomic/AtomicIntegerArray([I)V":
+    case "java/util/concurrent/atomic/AtomicLongArray([J)V": {
+      const kind = owner.includes("Reference") ? "L" : owner.includes("Integer") ? "I" : "J";
+      return new JAtomicArray(kind, Array.from((args[0] as JArray).data as ArrayLike<unknown>));
+    }
     case "java/util/BitSet()V":
     case "java/util/BitSet(I)V":
       if ((args[0] as number) < 0) vm.throwJava("java/lang/NegativeArraySizeException", `nbits < 0: ${args[0]}`);
@@ -1275,6 +1358,14 @@ export function extraInvokeStatic(owner: string, name: string, desc: string, arg
       return new JBase64("dec", true, false);
     case "java/util/Base64.getMimeDecoder()Ljava/util/Base64$Decoder;":
       return new JBase64("dec", false, true);
+    case "java/awt/GraphicsEnvironment.isHeadless()Z":
+      return 1;
+    // A headless JVM's answers (no window is ever shown here; setting a look and feel changes nothing).
+    case "javax/swing/UIManager.getSystemLookAndFeelClassName()Ljava/lang/String;":
+    case "javax/swing/UIManager.getCrossPlatformLookAndFeelClassName()Ljava/lang/String;":
+      return "javax.swing.plaf.metal.MetalLookAndFeel";
+    case "javax/swing/UIManager.setLookAndFeel(Ljava/lang/String;)V":
+      return undefined;
     case "java/lang/Runtime.getRuntime()Ljava/lang/Runtime;":
       return RUNTIME;
     case "java/nio/ByteOrder.nativeOrder()Ljava/nio/ByteOrder;":
@@ -1417,6 +1508,7 @@ export function extraInvokeVirtual(self: unknown, name: string, desc: string, ar
   if (self instanceof JByteOrder) return name === "toString" ? (self.little ? "LITTLE_ENDIAN" : "BIG_ENDIAN") : name === "hashCode" ? (self.little ? 1 : 2) : name === "equals" ? (args[0] === self ? 1 : 0) : NOT_EXTRA;
   if (self instanceof JColor) return colorMethod(self, name, args);
   if (self instanceof JBitSet) return bitSetMethod(self, key, args, vm);
+  if (self instanceof JAtomicArray) return atomicArrayMethod(self, name, args, vm);
   if (self instanceof JBase64) {
     const bytesIn = (v: unknown) => Uint8Array.from((v as JArray).data as Int8Array, (x) => x & 0xff);
     const toArr = (u: Uint8Array) => new JArray("[B", Int8Array.from(u, (x) => (x << 24) >> 24));

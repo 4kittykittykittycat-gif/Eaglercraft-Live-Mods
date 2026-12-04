@@ -234,6 +234,11 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/NumberFormatException": "java/lang/IllegalArgumentException",
   "java/lang/IllegalStateException": RE,
   "java/lang/UnsupportedOperationException": RE,
+  "java/awt/HeadlessException": "java/lang/UnsupportedOperationException",
+  "java/nio/BufferUnderflowException": RE,
+  "java/nio/BufferOverflowException": RE,
+  "java/security/GeneralSecurityException": "java/lang/Exception",
+  "java/security/NoSuchAlgorithmException": "java/security/GeneralSecurityException",
   "java/lang/IndexOutOfBoundsException": RE,
   "java/lang/ArrayIndexOutOfBoundsException": "java/lang/IndexOutOfBoundsException",
   "java/lang/StringIndexOutOfBoundsException": "java/lang/IndexOutOfBoundsException",
@@ -1448,6 +1453,17 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = viewMethod(self, self.view, name, desc, args, vm);
     if (r !== NO) return r;
   }
+  if (self instanceof JObject && owner === "java/lang/ClassValue" && (name === "get" || name === "remove") && args[0] instanceof JClassRef) {
+    let cache = self.fields.get("@classValues") as Map<string, unknown> | undefined;
+    if (!cache) self.fields.set("@classValues", (cache = new Map()));
+    const c = args[0].name;
+    if (name === "remove") {
+      cache.delete(c);
+      return undefined;
+    }
+    if (!cache.has(c)) cache.set(c, vm.callVirtual(self, "computeValue", "(Ljava/lang/Class;)Ljava/lang/Object;", [args[0]]));
+    return cache.get(c);
+  }
   if (vfs.isVfsObject(self)) {
     const r = vfs.vfsInvokeVirtual(self, name, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;
@@ -1841,6 +1857,8 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
     return true;
   }
   if (owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal") return desc === "()V";
+  // ClassValue: get(Class) computes once per class with the mod's computeValue (Entity Culling).
+  if (owner === "java/lang/ClassValue") return desc === "()V";
   if (owner === "java/lang/Thread") {
     // A mod class extending Thread: its start() runs run() at once (see threads.ts).
     self.fields.set("@threadName", typeof args[args.length - 1] === "string" ? args[args.length - 1] : "Thread-0");

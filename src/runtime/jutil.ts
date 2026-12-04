@@ -1037,6 +1037,8 @@ const PROPS: Record<string, string> = {
   "java.io.tmpdir": "/tmp",
   "file.encoding": "UTF-8",
   "user.language": "en",
+  // No desktop UI here: AWT/Swing calls throw HeadlessException (interp.ts headless()).
+  "java.awt.headless": "true",
 };
 // Properties mods set (MidnightLib sets java.awt.headless): kept in the page, read back by mods; the
 // fixed ones above don't change.
