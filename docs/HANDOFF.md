@@ -125,6 +125,17 @@ GammaUtils cancels `OptionInstance.get` (hook 186; the trace's last call is `can
   passes because it looks at the moment the world loads; the overflow comes 0–5 s later). Not mod code
   (mods never run in the worker). Next: `js_stack` input (V8 stack size) to see whether it is stack depth;
   if it is, it's a kit/worker issue to report, not something to paper over in the test.
+- **Both causes found and fixed (later the same day):**
+  1. **GammaUtils' crash** — `unbox()` unboxed a cancel value even for a reference return type, so the
+     Double gamma reached `OptionInstance.get()`'s caller as a raw number read as a handle (trace in run
+     47409665832: `cancelValue hook 186 Ljava/lang/Object; <- number`). Fixed (`52d…`); run 47425987329
+     confirms no `ClassCastException`.
+  2. **The stack overflow** — hookgen named every vanilla copy `M$vanilla`. With `LivingEntity.tick` and
+     `Player.tick` both hooked, `Player.tick$vanilla`'s `super.tick()` went to LivingEntity's hook, whose
+     `this.tick$vanilla()` dispatched back to Player's: endless recursion once a player ticks, in the
+     server worker and the page, mods or not. A bigger V8 stack (`js_stack=8000`, run 47429283748) didn't
+     help, but showed the world loading with mods and AppleSkin's HUD hooks running in it. Now
+     `M$vanilla<k>` (JVM test reproduces the `StackOverflowError` without it). Full rebuild **47432182427**.
 - Rebuild **47409665832** (19:34 UTC) carries everything below plus the cancel-value trace (`cancelInfo`:
   hook id, return type, the mod's value class) to pin GammaUtils' crash.
 
