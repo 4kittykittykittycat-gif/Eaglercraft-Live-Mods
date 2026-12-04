@@ -117,7 +117,7 @@ export function parseExpression(src: string): Node {
   let p = 0;
   const peek = (o = 0) => t[p + o];
   const eat = (x: string) => {
-    if (t[p] !== x) throw new ParseError(`expected "${x}" at "${t[p] ?? "end"}"`);
+    if (t[p] !== x) throw new ParseError(`expected ${JSON.stringify(x)} at ${JSON.stringify(t[p] ?? "end")}`);
     p++;
   };
   const isId = (x: string | undefined) => !!x && /^[A-Za-z_$][\w$]*$/.test(x);
@@ -193,7 +193,7 @@ export function parseExpression(src: string): Node {
     if (x === "new") {
       p++;
       const type = peek();
-      if (!isId(type)) throw new ParseError("new without a type");
+      if (!isId(type) && type !== "?") throw new ParseError(`new without a type at ${JSON.stringify(type ?? "end")}`);
       p++;
       if (peek() === "[") {
         p++;
@@ -244,7 +244,8 @@ export function parseExpression(src: string): Node {
       if (peek() === ".") {
         p++;
         const name = peek();
-        if (!isId(name)) throw new ParseError("expected a name after '.'");
+        // `x.?` / `x.?(...)`: any field or method (context only: it can't be a lowered target).
+        if (!isId(name) && name !== "?") throw new ParseError(`expected a name after '.' at ${JSON.stringify(name ?? "end")}`);
         p++;
         n = peek() === "(" ? { k: "call", recv: n, name: name!, args: args() } : { k: "member", recv: n, name: name! };
       } else if (peek() === "[") {
@@ -386,7 +387,7 @@ function lowerOne(at: AtSpec, src: string, defs: ExprDefinition[], parse: (r: st
   try {
     root = parseExpression(src);
   } catch (e) {
-    return { reason: `expression not parsed: ${(e as Error).message.replace(/[()]/g, "")}` };
+    return { reason: `expression not parsed: ${(e as Error).message.replace(/\(/g, "[").replace(/\)/g, "]")}` };
   }
   const ts = targets(root);
   if (ts.length > 1) return { reason: "several @(...) targets in one expression" };

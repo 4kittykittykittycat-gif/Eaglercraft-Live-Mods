@@ -36,6 +36,8 @@ test("expression parser: calls, members, new, literals, casts, operators, target
   assert.equal(parseExpression("(Btn) ? instanceof Btn").k, "bin");
   assert.equal(parseExpression("return @(?)").k, "stmt");
   assert.equal(parseExpression("-5").k, "lit");
+  assert.equal(parseExpression("?.?(@(?.width))").k, "call");
+  assert.equal(parseExpression("?.?").k, "member");
   assert.throws(() => parseExpression("?.draw(?"));
 });
 
@@ -81,6 +83,8 @@ test("lowering: context around or inside the target makes it unique-only; unsupp
   assert.match(lower("@(?.width) + @(?.width)").reason!, /several @/);
   assert.match(lower(["?.width", "?.draw(?, ?, ?)"]).reason!, /alternatives/);
   assert.match(lower("?.draw(").reason!, /not parsed/);
+  assert.equal(lower("?.?(@(?.width))").at?.value, "FIELD");
+  assert.match(lower("?.?(?)").reason!, /not a defined method/);
 });
 
 test("a compiled mixin's @Expression points are lowered, census marks unique ones", { skip: !java && "no java on PATH" }, () => {
