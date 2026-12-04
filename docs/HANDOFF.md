@@ -421,7 +421,16 @@ What we learned (session 2):
    the export) → Iceberg NPE (strike) → `illegal cast` traps. A static getter can't return null in Java:
    the export probably threw without the exception reaching JS. Since `8364f80` the bridge reports the game's
    kept exception in that case (`GameThrow` with the Java class and message) — read it in the next run.
-   **Running at handoff: run 47335791413 with `hook_off=36`.**
+   **Run 47335791413 (`hook_off=36`)** trapped back at the choice click, and its trace (strikes recorded)
+   shows what really happens: the `null` comes from **the game's own call** — hook 70's original
+   (`Screen.mouseClicked`, the export `o70`) gave the page `null` instead of a number, exactly like
+   `getInstance()` in 47331724726. So the game's click handling **threw inside the export** and the
+   exception never reached JS (TeaVM's Wasm-GC `@JSFunctor` glue gave `null`); the traps follow from that
+   half-done click. (The strike blamed GammaUtils because a nested hook inside the click ran it last; fixed
+   in `e220640`: the game's own value belongs to no mod.) Since that commit the page prints
+   `[modlab] the game threw inside hook <id>'s original call: <class>: <message>` (from `lmLastError`) and
+   hands it on as a Java exception. **Run 47338922095 was running at handoff: read that line first** — it
+   names the Java exception behind the world trap.
 5. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
    the world:` line), and tooltips by hovering an item in the inventory.
 
