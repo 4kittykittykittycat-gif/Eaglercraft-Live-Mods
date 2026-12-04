@@ -460,8 +460,19 @@ What we learned (session 2):
    **jamlib's `@WrapOperation`**, so not split) → the screen closes → `Gui.setScreen` → hook 84 →
    `illegal cast`. Same class of bug: a wrapper makes the game's call from the page, and closing a screen
    can suspend (options/config saved to storage). It didn't happen in 47344125739, so it's timing-dependent.
-   Run 47361058374 (hooks 55 and 23–35 off) was running at handoff.
-6. **The remaining design work: wrappers around calls that may suspend.** Split call sites cover
+   **Run 47361058374 (hooks 55 and 23–35 off): the same trap without any wrapper** — the mod's settings
+   screen handles Escape in mod code (peer call 7), which calls `Gui.setScreen(parent)` **through the
+   bridge** → Java → hook 84 → `removed()` → suspends → trap. So the class is wider than wrappers: **any
+   game call made from mod code (bridge, peer super calls, originals) runs under a JS frame and must not
+   suspend.** Which game paths suspend (options/config save to IndexedDB on screen close, world start,
+   disconnect) is the key fact to establish next (TeaVM marks them `@Async`; log in the kit's console).
+6. **The remaining design work: game calls from the page that may suspend.** Two complementary fixes:
+   (a) **deferred game calls** for void calls that start suspending work (`Gui.setScreen`,
+   `Minecraft.disconnect`, …): the page queues them and generated Java drains the queue at the start of
+   `Minecraft.tick` (a Java switch over the deferrable bridge ids — no JS frame), which matches what mods
+   expect from `setScreen` anyway (the screen changes on the next tick); (b) **resumable wrappers** (below)
+   for `@WrapOperation`/`@WrapMethod` originals.
+   Resumable wrappers: Split call sites cover
    injects and value changes; `@WrapOperation`/`@Redirect`/`@WrapMethod` still call the original from the
    page. Plan: make the wrapper's own frame resumable. `Interp.execute(rc, m, locals)` is recursive per
    frame (`interp.ts` ~1327); add a resumable entry for the handler's top frame (`{pc, stack, locals}`):
