@@ -50,6 +50,11 @@ export interface HookDecl {
   static?: boolean;
   /** INVOKE: the called method, "Lowner;name(desc)ret". */
   target?: string;
+  /**
+   * Lowered from a MixinExtras expression whose context isn't matched: the build keeps the hook only
+   * when its site (call, field access, new, constant) is the only one of its kind in the method.
+   */
+  unique?: boolean;
   /** INVOKE / CONSTANT: which occurrence in the method (0-based). */
   ordinal?: number;
   /** INVOKE: only call sites right after `ldc "<this string>"` (Mixin's INVOKE_STRING). */

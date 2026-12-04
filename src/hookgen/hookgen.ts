@@ -923,6 +923,17 @@ function stubCode(c: RawClass, owner: string, isStatic: boolean, desc: string, h
   return out.bytes();
 }
 
+function countSites(code: Uint8Array, match: (pc: number) => boolean): number {
+  let n = 0;
+  for (const pc of instructions(code)) if (match(pc)) n++;
+  return n;
+}
+
+/** A hook lowered from a MixinExtras expression with unmatched context: only where its site is the method's only one. */
+function onlySite(h: HookDecl, n: number): void {
+  if (n > 1) throw new FormatError("HOOKGEN", `hook ${h.id}: from a MixinExtras expression: ${n} such sites in ${h.owner}.${h.method}, and the expression's context (which picks one) isn't matched`);
+}
+
 function findCallSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number; opcode: number } {
   const t = parseTarget(h.target!);
   let seen = 0;
@@ -941,6 +952,12 @@ function findCallSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number;
     }
     if (seen++ !== (h.ordinal ?? 0)) continue;
     if (op === 0xb7) throw new FormatError("HOOKGEN", `hook ${h.id}: call site is invokespecial (super/private call); can't be redirected`);
+    if (h.unique) onlySite(h, countSites(code, (q) => {
+      const o = code[q];
+      if (o < 0xb6 || o > 0xb9) return false;
+      const r = c.cp.memberRef((code[q + 1] << 8) | code[q + 2]);
+      return r.owner === t.owner && r.name === t.name && r.desc === t.desc;
+    }));
     return { pc, opcode: op };
   }
   throw new FormatError("HOOKGEN", `hook ${h.id}: call to ${h.target}${h.ldc !== undefined ? ` after "${h.ldc}"` : ""} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
@@ -959,7 +976,15 @@ function findFieldSite(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number
     if (h.fieldOp === "put" && op !== 0xb3 && op !== 0xb5) continue;
     const ref = c.cp.memberRef((code[pc + 1] << 8) | code[pc + 2]);
     if (ref.owner !== owner || ref.name !== name || (desc && ref.desc !== desc)) continue;
-    if (seen++ === (h.ordinal ?? 0)) return { pc, opcode: op };
+    if (seen++ === (h.ordinal ?? 0)) {
+      if (h.unique) onlySite(h, countSites(code, (q) => {
+        const o = code[q];
+        if (o !== op) return false;
+        const r = c.cp.memberRef((code[q + 1] << 8) | code[q + 2]);
+        return r.owner === owner && r.name === name && (!desc || r.desc === desc);
+      }));
+      return { pc, opcode: op };
+    }
   }
   throw new FormatError("HOOKGEN", `hook ${h.id}: field access ${t} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
 }
@@ -999,6 +1024,7 @@ function findNewSite(c: RawClass, code: CodeAttr, h: HookDecl): { newPc: number;
     }
     if (initPc < 0 || (want && want !== desc)) continue;
     if (seen++ !== (h.ordinal ?? 0)) continue;
+    if (h.unique) onlySite(h, pcs.filter((q) => code.code[q] === 0xbb && c.cp.className((code.code[q + 1] << 8) | code.code[q + 2]) === owner).length);
     const dupPc = pcs[k + 1];
     if (code.code[dupPc] !== 0x59) throw new FormatError("HOOKGEN", `hook ${h.id}: new ${owner} isn't followed by dup`);
     if (frames.some((f) => f > pc && f <= initPc)) throw new FormatError("HOOKGEN", `hook ${h.id}: new ${owner} has branches inside its constructor arguments`);
@@ -1084,7 +1110,17 @@ function findConstant(c: RawClass, code: Uint8Array, h: HookDecl): { pc: number;
     const match =
       type === "I" ? v.value === want.int : type === "F" ? v.value === Math.fround(want.float!) : type === "D" ? v.value === want.double : type === "J" ? String(v.value) === want.long : v.value === want.string;
     if (!match) continue;
-    if (seen++ === (h.ordinal ?? 0)) return { pc, type };
+    if (seen++ === (h.ordinal ?? 0)) {
+      if (h.unique) {
+        let n = 0;
+        for (const q of instructions(code)) {
+          const w = constantAt(c, code, q);
+          if (w && w.type === type && w.value === v.value) n++;
+        }
+        onlySite(h, n);
+      }
+      return { pc, type };
+    }
   }
   throw new FormatError("HOOKGEN", `hook ${h.id}: constant ${JSON.stringify(want)} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}`);
 }

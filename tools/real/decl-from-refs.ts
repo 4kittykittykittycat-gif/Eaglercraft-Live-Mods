@@ -70,7 +70,8 @@ for (const m of mods) {
     // "owner method[desc] @POSITION [target]"
     const match = /^(\S+) (\S+) @(\S+)(?: (.*))?$/.exec(h);
     if (!match) continue;
-    const [, owner, method, posRaw, rest = ""] = match;
+    const [, owner, method, posRaw, rest0 = ""] = match;
+    let rest = rest0;
     // "@VAR:INVOKE Lt;m()V #0 type=I name=x": @ModifyVariable at a call/field/return (hooktable.ts VAR).
     const varAt = posRaw.startsWith("VAR:") ? (posRaw.slice(4) as NonNullable<HookDecl["varAt"]>) : undefined;
     const pos = varAt ? (varAt === "INVOKE_ASSIGN" ? "INVOKE" : varAt === "RETURN" || varAt === "TAIL" ? "VAR_RET" : varAt) : posRaw;
@@ -86,6 +87,9 @@ for (const m of mods) {
     const words = rest.split(" ").filter(Boolean);
     const kv = (k: string) => words.find((w) => w.startsWith(`${k}=`))?.slice(k.length + 1);
     const wantsLocals = words.includes("+locals");
+    // "!unique": lowered from a MixinExtras expression with context we don't match (src/mixinexpr.ts).
+    const unique = words.includes("!unique");
+    rest = rest.replace(/ ?!unique\b/, "");
     if (!isClientGame(owner)) {
       skipped.push(`${m.modId}: ${h} (not client-side Minecraft)`);
       continue;
@@ -100,7 +104,7 @@ for (const m of mods) {
     let fieldOp: "get" | "put" | undefined;
     let local: HookDecl["local"], localOrdinal: number | undefined;
     if (at === "FIELD" || at === "NEW") {
-      const t = words.find((w) => !w.startsWith("#") && !w.includes("=") && !w.startsWith("+"));
+      const t = words.find((w) => !w.startsWith("#") && !w.includes("=") && !w.startsWith("+") && !w.startsWith("!"));
       const ord = words.find((w) => w.startsWith("#"));
       if (!t) {
         skipped.push(`${m.modId}: ${h} (${at} without a target)`);
@@ -170,6 +174,7 @@ for (const m of mods) {
       }
     }
     const prior = have.get(key);
+    if (prior && unique) prior.unique = true;
     if (prior) {
       // Same site: one hook; it passes locals if any mod needs them.
       if (wantsLocals && (at === "INVOKE" || at === "FIELD" || at === "NEW")) {
@@ -183,6 +188,7 @@ for (const m of mods) {
     }
     const d: HookDecl = { id: next++, owner, method: name, at: (varAt ? "VAR" : at) as HookDecl["at"] };
     if (varAt) d.varAt = varAt;
+    if (unique) d.unique = true;
     have.set(key, d);
     if (target) {
       d.target = target;

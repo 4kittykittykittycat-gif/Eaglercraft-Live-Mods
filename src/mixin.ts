@@ -7,6 +7,7 @@
  * exact sub-packages are UNVERIFIED here; see specs/scan-rules.md.
  */
 import { ACC, constOf, descToInternal, findAnnotation, strings, type Annotation, type ClassFile, type ElementValue } from "./classfile.ts";
+import { type ExprDefinition, lowerExpression } from "./mixinexpr.ts";
 
 const M = "Lorg/spongepowered/asm/mixin/";
 export const T = {
@@ -61,7 +62,8 @@ const EXTRAS_KINDS: Record<string, InjectorKind> = {
   WrapMethod: "wrapMethod",
 };
 /** MixinExtras "sugar" annotations that sit on handler parameters/methods but are not injectors. */
-const EXTRAS_NON_INJECTORS = new Set(["Local", "Share", "Cancellable", "Expression", "Definition", "Definitions"]);
+const EXTRAS_NON_INJECTORS = new Set(["Local", "Share", "Cancellable", "Expression", "Expressions", "Definition", "Definitions"]);
+const EXPR_PREFIX = "Lcom/llamalad7/mixinextras/expression/";
 
 /** A parsed member selector such as "render", "render(F)V" or "Lnet/minecraft/Foo;bar(I)V". */
 export interface Selector {
@@ -80,6 +82,12 @@ export interface AtSpec {
   by?: number;
   opcode?: number;
   args: string[];
+  /** @At(id = ...): which @Expression a MIXINEXTRAS:EXPRESSION point uses. */
+  id?: string;
+  /** Lowered from a MixinExtras expression (mixinexpr.ts): the expression text. */
+  expression?: string;
+  /** Lowered with context we don't match: only valid where the target method has exactly one such site. */
+  unique?: boolean;
 }
 
 export interface Injector {
@@ -206,6 +214,7 @@ export function readMixin(cf: ClassFile): MixinClass | null {
         (r.localParams ??= []).push({ param: i, type: ref ? refType(params[i]) : params[i], ordinal: num("ordinal"), index: num("index"), name: names[0], argsOnly: constOf(a.values.argsOnly) === true, ref });
       });
       if (r.localParams?.length) r.notes = r.notes.filter((n) => !n.includes("@Local"));
+      lowerExpressions(r, anns);
       out.injectors.push(r);
       continue;
     }
@@ -289,7 +298,9 @@ function readAt(a: Annotation): AtSpec {
   const by = constOf(a.values.by);
   const opcode = constOf(a.values.opcode);
   const shift = a.values.shift && a.values.shift.kind === "enum" ? a.values.shift.name : undefined;
+  const id = constOf(a.values.id);
   return {
+    ...(typeof id === "string" && id ? { id } : {}),
     value,
     target: typeof target === "string" && target ? parseSelector(target) : undefined,
     ordinal: typeof ordinal === "number" ? ordinal : undefined,
@@ -298,6 +309,41 @@ function readAt(a: Annotation): AtSpec {
     opcode: typeof opcode === "number" ? opcode : undefined,
     args: strings(a.values.args),
   };
+}
+
+/** The handler's @Definition / @Expression annotations (direct or in their containers). */
+function exprAnnotations(anns: Annotation[]): { defs: ExprDefinition[]; exprs: { id: string; value: string[] }[] } {
+  const defs: ExprDefinition[] = [];
+  const exprs: { id: string; value: string[] }[] = [];
+  const classes = (v: ElementValue | undefined): string[] => (!v ? [] : v.kind === "class" ? [v.desc] : v.kind === "array" ? v.values.flatMap((x) => (x.kind === "class" ? [x.desc] : [])) : []);
+  for (const a of anns) {
+    if (!a.type.startsWith(EXPR_PREFIX)) continue;
+    const simple = simpleName(a.type);
+    const list = simple === "Definitions" || simple === "Expressions" ? annotationList(a.values.value) : simple === "Definition" || simple === "Expression" ? [a] : [];
+    for (const x of list) {
+      const id = constOf(x.values.id);
+      if (simpleName(x.type) === "Definition") defs.push({ id: typeof id === "string" ? id : "", methods: strings(x.values.method), fields: strings(x.values.field), types: classes(x.values.type) });
+      else if (simpleName(x.type) === "Expression") exprs.push({ id: typeof id === "string" ? id : "", value: strings(x.values.value) });
+    }
+  }
+  return { defs, exprs };
+}
+
+/** @At(MIXINEXTRAS:EXPRESSION) points that mixinexpr.ts can lower become plain points; the rest stay and get a note. */
+function lowerExpressions(inj: Injector, anns: Annotation[]): void {
+  if (!inj.at.some((a) => a.value === "MIXINEXTRAS:EXPRESSION")) return;
+  const { defs, exprs } = exprAnnotations(anns);
+  inj.at = inj.at.map((a) => {
+    if (a.value !== "MIXINEXTRAS:EXPRESSION") return a;
+    const texts = exprs.filter((e) => e.id === (a.id ?? "")).flatMap((e) => e.value);
+    const l = lowerExpression(a, texts, defs, parseSelector);
+    if (!l.at) {
+      inj.notes.push(`expression not lowered: ${l.reason} (${texts.join(" | ").slice(0, 160)})`);
+      return a;
+    }
+    if (l.unique) inj.notes.push(`expression lowered to ${l.at.value} ${l.at.target?.raw ?? l.at.args.join(" ")}: the rest of the expression is not matched, so it is used only where that is the method's one such site (${texts.join(" | ").slice(0, 160)})`);
+    return { ...l.at, expression: texts.join(" | "), ...(l.unique ? { unique: true } : {}) };
+  });
 }
 
 function annotationList(v: ElementValue | undefined): Annotation[] {
@@ -438,6 +484,7 @@ export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
               (a.value === "STORE" || a.value === "LOAD" || VAR_AT.has(a.value)) && inj.kind === "modifyVariable" ? localSpec(inj) : "",
               a.value === "CONSTANT" ? (constantSpec(constantOfAt(a)) ?? "") : "",
               inj.localParams?.length || inj.localsCapture ? "+locals" : "",
+              a.unique ? "!unique" : "",
             ]
               .filter(Boolean)
               .join(" "),
