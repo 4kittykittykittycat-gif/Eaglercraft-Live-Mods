@@ -28,15 +28,28 @@ echo "== build-standalone ($(date -u +%T)); $(nproc) cpus, $(free -g | awk '/Mem
 log=$(mktemp)
 # Our test runs the game's web folder, built before the single-file HTML. The kit refuses an HTML over
 # its 76 MB "lean" target (run 47061922410: 77.7 MB with many mods' hooks): that alone isn't a failure.
-oversize() { grep -q "lean standalone exceeded the" "$log" && [ -e "$proj/target_teavm_wasm_gc/build/web/classes.wasm" ] && ls "$proj/target_teavm_wasm_gc/build/web"/*.html >/dev/null 2>&1; }
-if standalone 2>&1 | tee "$log"; then :
+# A client linked outside the kit's capped run keeps the Wasm name section, and the packager then refuses
+# the HTML ("did not strip the debug name section", run 47368329688: 133 MB): the web folder is complete.
+oversize() { grep -qE "lean standalone exceeded the|did not strip the debug name section" "$log" && [ -e "$proj/target_teavm_wasm_gc/build/web/classes.wasm" ] && ls "$proj/target_teavm_wasm_gc/build/web"/*.html >/dev/null 2>&1; }
+link_client() {
+  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
+}
+# Big hook lists (thousands of bridge members) run the kit's in-process link out of memory after about an
+# hour (run 47368329688: TeaVM "GC overhead limit exceeded" at its 10 GiB heap). LM_LINK_FIRST=1 links
+# the client directly first (the same script, without the kit's cap), then packages with --reuse-client.
+if [ "${LM_LINK_FIRST:-0}" = 1 ]; then
+  echo "== linking the client directly first (LM_LINK_FIRST)"
+  link_client
+  rm -f "$html"
+  standalone --reuse-client 2>&1 | tee "$log" || oversize || exit 1
+elif standalone 2>&1 | tee "$log"; then :
 elif oversize; then
   echo "== the single-file HTML is over the kit's size target; the web folder is complete, continuing without the HTML"
 else
   # The CLI caps a build at 2 h. Link the client with the project's own script (no cap), then let
   # the CLI package it, reusing that fresh client Wasm.
   echo "== build-standalone failed ($(date -u +%T)); linking the client directly, then packaging with --reuse-client"
-  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
+  link_client
   rm -f "$html"
   standalone --reuse-client 2>&1 | tee "$log" || oversize || exit 1
 fi

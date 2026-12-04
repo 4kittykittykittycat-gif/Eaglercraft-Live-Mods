@@ -127,6 +127,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 300
         shell: bash
+        env:
+          # ~5,700 bridge members: the kit's in-process link runs out of memory (run 47368329688).
+          LM_LINK_FIRST: "1"
         run: |
           set -o pipefail
           bash tools/real/build-client.sh work/kit work/project work/hooked work/out/livemods-test.html 2>&1 | tee client.log
