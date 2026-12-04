@@ -582,7 +582,8 @@ export const API_RULES: ApiRule[] = [
   { rule: "SERVICE_LOADER", severity: "info", cls: (c) => c === "java/util/ServiceLoader", message: "uses ServiceLoader (providers come from the loaded mods' META-INF/services files)" },
   { rule: "THREADS", severity: "limit", member: (o, n) => o === "java/lang/Thread" && (n === "start" || n === "startVirtualThread" || n === "ofPlatform" || n === "ofVirtual"), message: "starts threads (here a thread's task runs at once on the game thread, like executors and async tasks)" },
   { rule: "NETWORK", severity: "limit", cls: startsWithAny("java/net/Socket", "java/net/ServerSocket", "java/net/DatagramSocket", "java/net/http/", "java/nio/channels/SocketChannel", "java/net/HttpURLConnection"), member: (o, n) => o === "java/net/URL" && (n === "openConnection" || n === "openStream"), message: "makes its own network connections; these are blocked" },
-  { rule: "DESKTOP_UI", severity: "limit", cls: startsWithAny("java/awt/", "javax/swing/", "javafx/"), message: "uses desktop UI classes (AWT/Swing/JavaFX)" },
+  // java.awt.Color is a value class the runtime provides (jextra.ts): no limit by itself.
+  { rule: "DESKTOP_UI", severity: "limit", cls: (c) => startsWithAny("java/awt/", "javax/swing/", "javafx/")(c) && c !== "java/awt/Color", message: "uses desktop UI classes (AWT/Swing/JavaFX)" },
   { rule: "SYSTEM_EXIT", severity: "limit", member: (o, n) => (o === "java/lang/System" || o === "java/lang/Runtime") && (n === "exit" || n === "halt"), message: "can call System.exit (will be blocked)" },
   { rule: "FILE_IO", severity: "info", cls: startsWithAny("java/io/File", "java/nio/file/"), message: "reads or writes files (served from the virtual mod storage)" },
 ];
