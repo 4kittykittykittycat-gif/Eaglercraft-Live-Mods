@@ -1900,6 +1900,8 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
     }
     case "getPackageName()Ljava/lang/String;":
       return dotted(c.name.slice(0, Math.max(0, c.name.lastIndexOf("/"))));
+    case "getPackage()Ljava/lang/Package;":
+      return PRIMS.has(c.name) || c.name.startsWith("[") ? null : new jutil.JPackage(dotted(c.name.slice(0, Math.max(0, c.name.lastIndexOf("/")))));
     case "hashCode()I":
       return stringHash(c.name);
     case "equals(Ljava/lang/Object;)Z":

@@ -266,6 +266,9 @@ public class Main {
     sb.append(none.or(Src.of("fallback")).get()).append(Src.of("first").or(none).get()).append(',');
     Object lam = (Sup) () -> "s";
     sb.append(lam instanceof java.util.function.Supplier).append(lam instanceof Sup).append(lam instanceof Runnable).append(((java.util.function.Supplier<?>) lam).get()).append(',');
+    java.util.logging.Logger jul = java.util.logging.Logger.getLogger(Main.class.getPackage().getName());
+    jul.fine("dropped");
+    sb.append(jul.getName()).append(jul.isLoggable(java.util.logging.Level.INFO)).append(jul.isLoggable(java.util.logging.Level.FINE)).append(java.util.logging.Level.WARNING.intValue()).append(java.util.logging.Logger.getLogger("x") == jul).append(String.class.getPackage().getName()).append(Main.class.getPackage()).append(',');
     Thread t2 = java.util.concurrent.Executors.defaultThreadFactory().newThread(() -> ran += 10);
     t2.setDaemon(true);
     t2.start();

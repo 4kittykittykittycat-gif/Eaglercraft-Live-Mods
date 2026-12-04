@@ -10,7 +10,7 @@
  * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
  */
 import { HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
-import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, type VM } from "./classlib.ts";
+import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, stringHash, type VM } from "./classlib.ts";
 import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
 import { JThread } from "./threads.ts";
 
@@ -263,7 +263,26 @@ export class JLogger {
   ) {}
 }
 
-const UTIL_CLASSES = [JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic];
+/** java.util.logging.Logger (SnakeYAML and other bundled libraries): lines go to the mod's log. */
+export class JJulLogger {
+  level: JJulLevel | null = null;
+  constructor(readonly name: string) {}
+}
+export class JJulLevel {
+  constructor(
+    readonly name: string,
+    readonly value: number,
+  ) {}
+}
+const JUL_LEVELS: Record<string, JJulLevel> = Object.fromEntries(
+  ([["OFF", 2147483647], ["SEVERE", 1000], ["WARNING", 900], ["INFO", 800], ["CONFIG", 700], ["FINE", 500], ["FINER", 400], ["FINEST", 300], ["ALL", -2147483648]] as const).map(([n, v]) => [n, new JJulLevel(n, v)]),
+);
+/** Class.getPackage(): a name only (no manifest versions). */
+export class JPackage {
+  constructor(readonly name: string) {}
+}
+
+const UTIL_CLASSES = [JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -282,6 +301,9 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JCharset) return cls === "java/nio/charset/Charset";
   if (v instanceof JLocale) return cls === "java/util/Locale";
   if (v instanceof JLogger) return cls === (v.api === "slf4j" ? "org/slf4j/Logger" : "org/apache/logging/log4j/Logger");
+  if (v instanceof JJulLogger) return cls === "java/util/logging/Logger";
+  if (v instanceof JJulLevel) return cls === "java/util/logging/Level" || cls === "java/io/Serializable";
+  if (v instanceof JPackage) return cls === "java/lang/Package" || cls === "java/lang/reflect/AnnotatedElement";
   if (v instanceof JBigInt) return ["java/math/BigInteger", "java/lang/Number", "java/lang/Comparable"].includes(cls);
   if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
   if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
@@ -302,6 +324,8 @@ export function utilToString(v: unknown, vm: VM): string | null {
   if (v instanceof JBigInt) return v.v.toString();
   if (v instanceof JPair) return `(${vm.str(v.l)},${vm.str(v.r)})`;
   if (v instanceof JMutable) return vm.str(v.v);
+  if (v instanceof JPackage) return `package ${v.name}`;
+  if (v instanceof JJulLevel) return v.name;
   return null;
 }
 
@@ -764,6 +788,14 @@ for (const d of [
 ])
   def(S("org/apache/logging/log4j/LogManager", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "log4j"));
 def(S("org/apache/logging/log4j/LogManager", "getFormatterLogger", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;"), ([n], vm) => new JLogger(vm.str(n), "log4j"));
+const JUL = "java/util/logging/Logger";
+const julLoggers = new Map<string, JJulLogger>();
+const julLogger = (n: string) => julLoggers.get(n) ?? (julLoggers.set(n, new JJulLogger(n)), julLoggers.get(n)!);
+def(S(JUL, "getLogger", "(Ljava/lang/String;)Ljava/util/logging/Logger;"), ([n], vm) => julLogger(vm.str(n)));
+def(S(JUL, "getLogger", "(Ljava/lang/String;Ljava/lang/String;)Ljava/util/logging/Logger;"), ([n], vm) => julLogger(vm.str(n)));
+def(S(JUL, "getGlobal", "()Ljava/util/logging/Logger;"), () => julLogger("global"));
+def(S(JUL, "getAnonymousLogger", "()Ljava/util/logging/Logger;"), () => new JJulLogger(""));
+def(S("java/util/logging/Level", "parse", "(Ljava/lang/String;)Ljava/util/logging/Level;"), ([n], vm) => JUL_LEVELS[vm.str(n).toUpperCase()] ?? vm.throwJava("java/lang/IllegalArgumentException", `Bad level "${vm.str(n)}"`));
 // ---- commons-lang / commons-io: the parts mods use (the libraries themselves aren't bridged).
 const SU = "org/apache/commons/lang3/StringUtils";
 const CS = "Ljava/lang/CharSequence;", STR = "Ljava/lang/String;";
@@ -1024,6 +1056,8 @@ export function primTypeRef(boxOwner: string): JClassRef | null {
 }
 
 export function utilGetStatic(owner: string, name: string): unknown {
+  if (owner === "java/util/logging/Level") return Object.hasOwn(JUL_LEVELS, name) ? JUL_LEVELS[name] : NOT_UTIL;
+  if (owner === JUL && name === "GLOBAL_LOGGER_NAME") return "global";
   if (name === "TYPE" && Object.hasOwn(PRIM_TYPE, owner)) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
   if (owner === "java/nio/charset/StandardCharsets") return new JCharset(name.replace(/_/g, "-"));
   if (owner === "java/util/Locale") {
@@ -1184,6 +1218,25 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JCharset) return key === "name()Ljava/lang/String;" || key === "displayName()Ljava/lang/String;" || key === "toString()Ljava/lang/String;" ? self.name : NOT_UTIL;
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
+  if (self instanceof JJulLogger) return julMethod(self, name, desc, args, vm);
+  if (self instanceof JJulLevel) {
+    if (name === "intValue") return self.value;
+    if (name === "getName" || name === "toString" || name === "getLocalizedName") return self.name;
+    if (name === "hashCode") return self.value;
+    if (name === "equals") return args[0] === self ? 1 : 0;
+    return NOT_UTIL;
+  }
+  if (self instanceof JPackage) {
+    if (name === "getName") return self.name;
+    if (name === "toString") return `package ${self.name}`;
+    if (name === "hashCode") return stringHash(self.name);
+    if (name === "equals") return args[0] instanceof JPackage && args[0].name === self.name ? 1 : 0;
+    if (/^get(Implementation|Specification)(Title|Version|Vendor)$/.test(name)) return null;
+    if (name === "isSealed") return 0;
+    if (name === "getAnnotation" || name === "getDeclaredAnnotation") return null;
+    if (name === "isAnnotationPresent") return 0;
+    return NOT_UTIL;
+  }
   if (self instanceof JBigInt) return bigIntMethod(self, name, desc, args, vm);
   if (self instanceof JExecutor) return executorMethod(self, name, desc, args, vm);
   if (self instanceof JFuture) return futureMethod(self, name, args, vm);
@@ -1473,6 +1526,49 @@ function loggerMethod(l: JLogger, name: string, desc: string, a: unknown[], vm: 
   vm.log(`${level.toUpperCase()} ${msg}`);
   rest = [];
   return undefined;
+}
+/** java.util.logging: INFO and above go to the mod's log, FINE and below are dropped (the default level). */
+function julMethod(l: JJulLogger, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const threshold = (l.level ?? JUL_LEVELS.INFO).value;
+  const text = (v: unknown) => (v === null || v === undefined ? "null" : typeof v === "string" ? v : vm.str(v));
+  const emit = (lv: JJulLevel, msg: unknown, params: unknown[] = [], thrown: unknown = null) => {
+    if (lv.value < threshold || lv.value === JUL_LEVELS.OFF.value) return undefined;
+    let m = msg instanceof JNativeFn || (msg !== null && typeof msg === "object" && !(msg instanceof JObject) && !(typeof msg === "string")) ? text(call(vm, msg, "Supplier", [])) : text(msg);
+    m = m.replace(/\{(\d+)\}/g, (all, k) => (Number(k) < params.length ? text(params[Number(k)]) : all));
+    if (thrown !== null) m += ` (${vm.str(thrown)})`;
+    vm.log(`${lv.name === "SEVERE" ? "ERROR" : lv.name === "WARNING" ? "WARN" : lv.name} ${m}`);
+    return undefined;
+  };
+  switch (name) {
+    case "severe": case "warning": case "info": case "config": case "fine": case "finer": case "finest":
+      return emit(JUL_LEVELS[name.toUpperCase()], a[0]);
+    case "log": {
+      const lv = a[0] instanceof JJulLevel ? a[0] : JUL_LEVELS.INFO;
+      if (desc === "(Ljava/util/logging/Level;Ljava/lang/String;Ljava/lang/Throwable;)V") return emit(lv, a[1], [], a[2]);
+      if (desc === "(Ljava/util/logging/Level;Ljava/lang/String;Ljava/lang/Object;)V") return emit(lv, a[1], [a[2]]);
+      if (desc === "(Ljava/util/logging/Level;Ljava/lang/String;[Ljava/lang/Object;)V") return emit(lv, a[1], a[2] instanceof JArray ? Array.from(a[2].data as ArrayLike<unknown>) : []);
+      if (desc === "(Ljava/util/logging/Level;Ljava/lang/Throwable;Ljava/util/function/Supplier;)V") return emit(lv, call(vm, a[2], "Supplier", []), [], a[1]);
+      return emit(lv, a[1]);
+    }
+    case "isLoggable":
+      return a[0] instanceof JJulLevel && a[0].value >= threshold && a[0].value !== JUL_LEVELS.OFF.value ? 1 : 0;
+    case "setLevel":
+      l.level = a[0] instanceof JJulLevel ? a[0] : null;
+      return undefined;
+    case "getLevel":
+      return l.level;
+    case "getName":
+      return l.name;
+    case "getParent":
+      return null;
+    case "getHandlers":
+      return new JArray("[Ljava/util/logging/Handler;", []);
+    case "addHandler": case "removeHandler": case "setUseParentHandlers": case "setParent": case "entering": case "exiting": case "throwing":
+      return undefined;
+    case "getUseParentHandlers":
+      return 1;
+  }
+  return NOT_UTIL;
 }
 const isThrowable = (v: unknown, vm: VM) => v instanceof JObject && (vm as { isInstance?(v: unknown, c: string): boolean }).isInstance?.(v, "java/lang/Throwable") === true;
 
