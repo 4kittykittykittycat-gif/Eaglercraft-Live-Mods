@@ -10,6 +10,7 @@
  *  - Engine errors (HostError) cannot be caught by mod code.
  */
 import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
+import { JParamType } from "./reflect.ts";
 import { isRenderStateData } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
@@ -982,6 +983,13 @@ export class Interp implements lib.VM {
       const r = gsonInvoke(name, desc, args, this);
       if (r !== NOT_GSON) return r;
     }
+    if (owner === "com/google/gson/GsonBuilder" && self && name.startsWith("registerType") && args.some((a) => this.isModType(a) || a instanceof JLambda)) {
+      // A type adapter for a mod class (MidnightLib, Prickle): the game's GsonBuilder can't take mod
+      // classes or page-side types (it threw ClassCastException, run 47391196470). Not registered: mod
+      // objects go through gsonshim's default field rules instead (a limit, logged).
+      this.log(`limit: ${name} for ${args.map((a) => (a instanceof JClassRef ? dotted(a.name) : this.isModType(a) ? "a mod type" : "a lambda")).join(", ")} not registered; mod objects use Gson's default field rules here`);
+      return self;
+    }
     if (self && isJdk(owner) && /Map$/.test(owner) && !["get", "put", "containsKey", "remove"].includes(name)) {
       try {
         return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args, this));
@@ -1863,6 +1871,12 @@ export class Interp implements lib.VM {
       st.push(out);
       if (wide) st.push(TOP);
     }
+  }
+
+  /** A mod class literal or a page-side generic type (TypeToken.getType of a mod type): no game object stands for it. */
+  private isModType(a: unknown): boolean {
+    if (a instanceof JClassRef) return this.classes.has(a.name.replace(/^\[+L|;$/g, ""));
+    return a instanceof JParamType;
   }
 
   /**
