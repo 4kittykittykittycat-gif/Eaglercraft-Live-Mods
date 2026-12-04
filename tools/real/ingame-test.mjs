@@ -173,6 +173,19 @@ try {
       st = await waitState(["selectWorld", "createWorld", "screen"], 10000);
       trail.push(st);
       await shot("world-1.png");
+      // Eaglercraft first shows "Starting Integrated Server…" while its server worker boots, then, with
+      // no saved world, a "What would you like to do?" screen (Create New World / import / LAN / Cancel).
+      // Runs before 47325615244 waited there for 8 minutes: it was never a hang (thumb-12 of 47319732138).
+      if (st === "screen") {
+        const booted = await waitLog(/Worker thread reported boot OK|server-worker:booted/, 180000);
+        trail.push(booted ? "worker-booted" : "worker-not-booted");
+        await page.waitForTimeout(4000);
+        await shot("world-choice.png");
+        await page.mouse.click(640, 253); // Create New World (top button of the choice screen)
+        st = await waitState(["selectWorld", "createWorld", "loading", "world"], 15000);
+        trail.push(`choice:${st}`);
+        await shot("world-choice-after.png");
+      }
       if (st === "selectWorld") {
         await page.mouse.click(876, 594); // Create New World
         st = await waitState(["createWorld", "screen"], 10000);
