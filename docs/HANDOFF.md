@@ -411,11 +411,17 @@ What we learned (session 2):
    glue strikes and hands `false` to the game, and the game traps right after — the trap may come from
    libipn's handler having already run the original click once (a failing wrapper's fallback runs it
    again: double "Create New World"), or from something else in that click.
-4. **Running now: run 47331724726 with `hook_off=70`** (dispatch input; hook 70 kept off). If the world
-   loads, the cause is in hook 70's path; then (a) find why libipn's handler returns `null` (log the
-   handler's raw result and its binding role: redirect / wrapOperation / inject) and (b) make a failing
-   wrapper never re-run an original call it already made (track "original called" in `JOperation` and
-   fall back to its result instead of calling again).
+4. **Run 47331724726 (`hook_off=70`): the choice click goes through** (trail `choice:createWorld`), so
+   hook 70 caused that trap. Fixed since (not yet verified in the game): a failing wrapper never re-runs
+   an original it already ran (`605f6eb`, "never runs twice", test in `hook-values.test.ts`), and strikes name
+   the right mod. Still to find: why libipn's handler gives `null` for a `boolean`.
+   **Next trap, same run:** clicking Create New World in the vanilla create-world screen → the game calls
+   `Minecraft.disconnect` → hook 36 (Iceberg's `levelUnloadOnDisconnect`, inject before
+   `setScreenAndShow`) → inside it the bridge call `Minecraft.getInstance()` returned **null** (raw, from
+   the export) → Iceberg NPE (strike) → `illegal cast` traps. A static getter can't return null in Java:
+   the export probably threw without the exception reaching JS. Since `8364f80` the bridge reports the game's
+   kept exception in that case (`GameThrow` with the Java class and message) — read it in the next run.
+   **Running at handoff: run 47335791413 with `hook_off=36`.**
 5. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
    the world:` line), and tooltips by hovering an item in the inventory.
 
