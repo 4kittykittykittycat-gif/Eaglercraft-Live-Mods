@@ -199,6 +199,14 @@ try {
   // Diagnostic mode (workflow_dispatch input world_first): try a world before any mod is imported,
   // then stop. Tells a stuck integrated server in CI apart from one our mods break (HANDOFF §8.2).
   if (process.env.LM_WORLD_FIRST === "true") {
+    // First launch shows Eaglercraft's profile screens before the title: the same clicks as below.
+    let t = await waitState(["title"], 20000);
+    for (const step of [() => page.keyboard.press("Escape"), () => page.mouse.click(640, 613), () => page.mouse.click(640, 570), () => page.keyboard.press("Escape")]) {
+      if (t === "title") break;
+      await thumb(`wf-not-title-${t}`);
+      await step().catch(() => {});
+      t = await waitState(["title"], 15000);
+    }
     const { st, trail } = await enterWorld(300000);
     check("vanilla (no mods imported): a singleplayer world loads", st === "world", trail.join(" > "));
     if (st === "world") await shot("in-world-vanilla.png");
