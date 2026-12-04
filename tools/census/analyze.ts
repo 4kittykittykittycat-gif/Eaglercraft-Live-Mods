@@ -319,6 +319,21 @@ md.push("", "## Roadmap: mods that become live-capable at each engine level", ""
 for (const l of levels) md.push(`| ${l.level} | ${l.mods} | ${l.downloadsPct}% | ${l.hooksForAll} |`);
 md.push("", "## What keeps mods from v0.4 that every mixin feature would unblock", "", "| Blocking finding (generic) | Mods | Only blocker | % downloads | e.g. |", "|---|---|---|---|---|");
 for (const [k, v] of [...liveGap.entries()].sort((a, b) => b[1].mods.size - a[1].mods.size).slice(0, 30)) md.push(`| ${k.replace(/\|/g, "\\|")} | ${v.mods.size} | ${v.sole} | ${pct(v.downloads, totalDownloads)}% | ${v.example} |`);
+// MixinExtras expressions (src/mixinexpr.ts): why the ones not lowered weren't (reason only, not the mod's text).
+const exprWhy = new Map<string, { mods: Set<string>; points: number }>();
+for (const r of rows) {
+  for (const f of r.live.findings) {
+    const m = /expression (?:(not lowered: [^(]+?) \(|(lowered to [A-Z]+) )/.exec(f.message);
+    if (!m) continue;
+    const key = `${f.message.split(" ")[0]} ${m[1] ?? `${m[2]} (unique-only)`}`;
+    const e = exprWhy.get(key) ?? { mods: new Set<string>(), points: 0 };
+    e.mods.add(r.m.slug);
+    e.points++;
+    exprWhy.set(key, e);
+  }
+}
+md.push("", "## MixinExtras expressions (lowered subset)", "", "| Handler / outcome | Points | Mods |", "|---|---|---|");
+for (const [k, v] of [...exprWhy.entries()].sort((a, b) => b[1].points - a[1].points).slice(0, 30)) md.push(`| ${k.replace(/\|/g, "\\|")} | ${v.points} | ${[...v.mods].slice(0, 4).join(", ")} |`);
 md.push("", "## What still blocks mods at the last level", "", "| Rule | Mods blocked | Only blocker | % downloads |", "|---|---|---|---|");
 for (const [k, v] of Object.entries(summary.remainingBlockers)) md.push(`| ${k} | ${v.mods} | ${v.sole} | ${v.downloadsPct}% |`);
 md.push("", "## Fabric API / Loader parts the live runtime lacks (by class; first finding per mod)", "", "| Class | Mods | Mods where Fabric API is the only blocker | % downloads |", "|---|---|---|---|");
