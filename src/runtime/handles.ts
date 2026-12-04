@@ -364,6 +364,36 @@ export interface HookGlue {
  */
 export type Originals = Record<number, (handle: number, args: unknown[]) => unknown>;
 
+/** Object and array types: the generated code takes a handle (javagen fromRaw); String crosses as itself. */
+const isGameObjectDesc = (d: string) => (d.startsWith("L") || d.startsWith("[")) && d !== STRING;
+
+/** The raw value the generated code reads for desc when there is nothing better (null, 0, false). */
+export function defaultRaw(desc: string): unknown {
+  if (desc === "V") return undefined;
+  if (desc === STRING) return null;
+  if (desc === "J") return 0n;
+  return 0;
+}
+
+const pretty = (d: string) => (d.startsWith("L") ? d.slice(1, -1).replace(/\//g, ".") : d);
+const kindOf = (v: unknown) => (v instanceof JObject ? v.cls.name.replace(/\//g, ".") : v instanceof HostRef ? `game ${v.cls.replace(/\//g, ".")}` : v === null ? "null" : typeof v === "object" ? ((v as object).constructor?.name ?? "object") : typeof v);
+
+/**
+ * Checks a raw value before it goes to the game: a handle (non-negative integer) for objects and
+ * arrays, a string or null for String, numbers for primitives (a BigInt for long). Anything else
+ * would read as a null or trap in the Wasm build; throws UNSUPPORTED instead.
+ */
+export function checkedRaw(desc: string, raw: unknown, from: unknown = raw): unknown {
+  let ok: boolean;
+  if (desc === "V") ok = true;
+  else if (desc === STRING) ok = raw === null || raw === undefined || typeof raw === "string";
+  else if (isGameObjectDesc(desc)) ok = typeof raw === "number" && Number.isInteger(raw) && raw >= 0;
+  else if (desc === "J") ok = typeof raw === "bigint" || (typeof raw === "number" && Number.isInteger(raw));
+  else ok = typeof raw === "number" || typeof raw === "boolean";
+  if (!ok) throw new HostError("UNSUPPORTED", `a ${kindOf(from)} can't be handed to the game as ${pretty(desc)}`);
+  return desc === STRING && raw === undefined ? null : raw;
+}
+
 export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs, originals: Originals = {}): HookGlue {
   const shapes = new Map(
     table.hooks.map((h) => {
@@ -376,7 +406,16 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
     }),
   );
   const wrapAll = (descs: string[], raw: unknown[]) => descs.slice(0, raw.length).map((p, i) => wrap(refs, p, raw[i]));
-  const out = (desc: string, v: unknown) => (desc.startsWith("L") && desc !== STRING ? unwrapValue(refs, v, desc) : v);
+  const where = (id: number) => `handing a value to the game (hook ${id} in ${shapes.get(id)!.owner.replace(/\//g, ".")})`;
+  /**
+   * A handler's value as the raw value the generated code takes for desc, converted with the
+   * interpreter that made it. One the game can't take strikes that mod and gives `fallback`
+   * (the game's own value where there is one): never an interpreter object or a bad handle.
+   */
+  const out = (id: number, desc: string, v: unknown, fallback: () => unknown) =>
+    runtime.toGame(where(id), (vm) => checkedRaw(desc, isGameObjectDesc(desc) ? unwrapValue(refs, v, desc, vm) : v, v), fallback);
+  /** Arguments to the game's own call (from a redirect, wrapper or @ModifyArg): a bad one falls back to the game's argument. */
+  const argsOut = (id: number, descs: string[], xs: unknown[], raw: unknown[]) => xs.map((x, i) => out(id, descs[i], x, () => raw[i]));
   const orig = (id: number) => {
     const f = originals[id];
     if (!f) throw new HostError("INTERNAL", `game has no original for hook ${id}`);
@@ -384,51 +423,58 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
   };
   let cancelled = false;
   let cancelVal: unknown;
+  /** A cancel with a return value: 1 if the value could be handed over (then cancelValue() has it), else 0 (no cancel). */
+  const cancelWith = (id: number, ret: string, v: unknown): number => {
+    if (ret === "V") return 1;
+    let ok = true;
+    cancelVal = out(id, ret, v, () => ((ok = false), defaultRaw(ret)));
+    return ok ? 1 : 0;
+  };
   return {
     fireVoid(id, self, ...raw) {
       const s = shapes.get(id)!;
       const r = runtime.fire(id, refs.ref(s.owner, self), wrapAll(s.params, raw));
-      if (r.cancel) cancelVal = out(s.ret, r.value); // HEAD cancel on a non-void method: the site reads cancelValue()
-      return r.cancel ? 1 : 0;
+      return r.cancel ? cancelWith(id, s.ret, r.value) : 0; // HEAD cancel on a non-void method: the site reads cancelValue()
     },
     fireValue(id, self, value, ...raw) {
       const s = shapes.get(id)!;
       const r = runtime.fire(id, refs.ref(s.owner, self), wrapAll(s.params, raw), wrap(refs, s.ret, value));
-      return out(s.ret, r.value);
+      return out(id, s.ret, r.value, () => value);
     },
     fireCall(id, self, receiver, rawArgs, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
       const t = s.t!, tsig = s.tsig!;
       const original = orig(id);
+      const recvDesc = `L${t.owner};`;
       const r = runtime.fireCall(
         id,
         refs.ref(s.owner, self),
         receiver ? refs.ref(t.owner, receiver) : null,
         wrapAll(tsig.params, rawArgs),
         wrapAll(s.params, rawEnclosing),
-        (recv, xs) => wrap(refs, tsig.ret, original(t.static ? 0 : Number(unwrapValue(refs, recv, `L${t.owner};`)), xs.map((x, i) => unwrapValue(refs, x, tsig.params[i])))),
+        (recv, xs) => wrap(refs, tsig.ret, original(t.static ? 0 : Number(out(id, recvDesc, recv, () => receiver)), argsOut(id, tsig.params, xs, rawArgs))),
         wrapAll(s.locals, rawLocals),
       );
-      cancelled = r.cancel;
-      cancelVal = r.cancelValue;
-      return r.cancel ? undefined : out(tsig.ret, r.value);
+      cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
+      if (r.cancel) return cancelled ? undefined : defaultRaw(tsig.ret);
+      return out(id, tsig.ret, r.value, () => defaultRaw(tsig.ret));
     },
     fireConst(id, self, value, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
       const d = s.valueDesc;
-      return out(d, runtime.fireConst(id, refs.ref(s.owner, self), d.startsWith("L") && d !== STRING ? wrap(refs, d, value) : value, wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals)));
+      return out(id, d, runtime.fireConst(id, refs.ref(s.owner, self), d.startsWith("L") && d !== STRING ? wrap(refs, d, value) : value, wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals)), () => value);
     },
     fireArg(id, self, value, rawEnclosing) {
       const s = shapes.get(id)!;
       const h = table.hooks.find((x) => x.id === id)!;
       const p = s.params[h.param ?? 0];
-      return out(p, runtime.fireArg(id, refs.ref(s.owner, self), wrap(refs, p, value), wrapAll(s.params, rawEnclosing)));
+      return out(id, p, runtime.fireArg(id, refs.ref(s.owner, self), wrap(refs, p, value), wrapAll(s.params, rawEnclosing)), () => value);
     },
     fireMethod(id, self, rawArgs) {
       const s = shapes.get(id)!;
       const original = orig(id);
-      const r = runtime.fireMethod(id, refs.ref(s.owner, self), wrapAll(s.params, rawArgs), (xs) => wrap(refs, s.ret, original(self, xs.map((x, i) => unwrapValue(refs, x, s.params[i])))));
-      return out(s.ret, r);
+      const r = runtime.fireMethod(id, refs.ref(s.owner, self), wrapAll(s.params, rawArgs), (xs) => wrap(refs, s.ret, original(self, argsOut(id, s.params, xs, rawArgs))));
+      return out(id, s.ret, r, () => defaultRaw(s.ret));
     },
     takeCancel() {
       const c = cancelled;

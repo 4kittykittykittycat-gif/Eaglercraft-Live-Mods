@@ -1,0 +1,177 @@
+/**
+ * Values that hook handlers hand back to the game must arrive as game values (handles), never as
+ * interpreter objects. Run 47264063504: Iceberg's @ModifyVariable on GuiGraphicsExtractor.tooltip's
+ * List (`return new ArrayList<>(list)`) went back to the game as a raw JList because the hook glue
+ * converted it without an interpreter: the game read handle 0, a null list, and screen rendering
+ * threw a NullPointerException (§8.0). Also: a cancelled call-site hook's return value was handed
+ * over unconverted (cancelValue), and a value that can't be converted must strike the mod and give
+ * the game its own value back instead of garbage.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ModRuntime } from "../src/runtime/runtime.ts";
+import { HandleRefs, handleBridge, hookGlue } from "../src/runtime/handles.ts";
+import type { HookTable } from "../src/runtime/hooktable.ts";
+import { ENV, javaAvailable } from "./helpers.ts";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const java = javaAvailable();
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+const GAME = "net/minecraft/client/gui/Tips";
+
+function buildJar(dir: string, mixinSrc: string): Uint8Array {
+  put(join(dir, "src/net/minecraft/client/gui/Tips.java"), `package net.minecraft.client.gui;
+public class Tips {
+  public void tooltip(String title, java.util.List<Object> lines) {}
+  public Tips inner() { return this; }
+  public Tips pick() { return inner(); }
+  public Object any(Object o) { return o; }
+}`);
+  put(join(dir, "src/lm/TipsMixin.java"), mixinSrc);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "tips", version: "1.0.0", environment: "client", mixins: ["tips.mixins.json"] }));
+  put(join(jarDir, "tips.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["TipsMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "tips.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+  return new Uint8Array(readFileSync(join(dir, "tips.jar")));
+}
+
+const table: HookTable = {
+  schema: 1,
+  kind: "hooktable",
+  baseBuildId: "hook-values-test",
+  minecraftVersion: "26.2",
+  hooks: [
+    { id: 0, owner: GAME, method: "tooltip(Ljava/lang/String;Ljava/util/List;)V", at: "ARG", argType: "Ljava/util/List;", param: 1 },
+    { id: 1, owner: GAME, method: "pick()Lnet/minecraft/client/gui/Tips;", at: "INVOKE", target: `L${GAME};inner()L${GAME};`, ordinal: 0, cancellable: true },
+    { id: 2, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "RETURN", cancellable: true },
+  ],
+  classes: { [GAME]: [] },
+};
+
+/** A pretend game: Java objects live in a handle table, as the generated helpers keep them. */
+function fakeGame() {
+  const heap: unknown[] = [null];
+  const of = (v: unknown) => (heap.push(v), heap.length - 1);
+  const refs = new HandleRefs();
+  refs.values = {
+    str: (x) => of({ str: x }),
+    box: (k, v) => of({ box: k, v }),
+    boxLong: (v) => of({ box: 3, v }),
+    kind: (h) => {
+      const v = heap[h] as { str?: string; box?: number };
+      return v?.str !== undefined ? 1 : (v?.box ?? 0);
+    },
+    strOf: (h) => (heap[h] as { str: string }).str,
+    numOf: (h) => Number((heap[h] as { v: number }).v),
+    longOf: (h) => BigInt((heap[h] as { v: bigint }).v),
+    newArray: (desc, n) => of({ arr: desc, items: new Array(n).fill(0) }),
+    arrLen: (h) => (heap[h] as { items: unknown[] }).items.length,
+    arrGet: (h, i) => (heap[h] as { items: number[] }).items[i],
+    arrSet: (h, i, v) => void ((heap[h] as { items: number[] }).items[i] = v),
+    arrGetN: (h, i) => (heap[h] as { items: number[] }).items[i],
+    arrSetN: (h, i, v) => void ((heap[h] as { items: number[] }).items[i] = v),
+    arrGetJ: (h, i) => BigInt((heap[h] as { items: number[] }).items[i]),
+    arrSetJ: (h, i, v) => void ((heap[h] as { items: unknown[] }).items[i] = v),
+    newColl: (k) => of({ coll: k, items: [] as number[] }),
+    collAdd: (c, v) => void (heap[c] as { items: number[] }).items.push(v),
+    mapPut: (m, k, v) => void (heap[m] as { items: number[] }).items.push(k, v),
+    iterOf: (c) => of({ iter: (heap[c] as { items: number[] }).items, i: 0 }),
+  };
+  const spec = {
+    methods: {
+      "java/lang/Iterable.iterator()Ljava/util/Iterator;": (self: number) => of({ iter: (heap[self] as { items: number[] }).items, i: 0 }),
+      "java/util/Iterator.hasNext()Z": (self: number) => {
+        const it = heap[self] as { iter: number[]; i: number };
+        return it.i < it.iter.length ? 1 : 0;
+      },
+      "java/util/Iterator.next()Ljava/lang/Object;": (self: number) => {
+        const it = heap[self] as { iter: number[]; i: number };
+        return it.iter[it.i++];
+      },
+      "java/util/Collection.size()I": (self: number) => (heap[self] as { items: number[] }).items.length,
+    },
+  };
+  return { heap, of, refs, spec };
+}
+
+async function setup(mixinSrc: string) {
+  const dir = mkdtempSync(join(tmpdir(), "hook-values-"));
+  const jar = buildJar(dir, mixinSrc);
+  const g = fakeGame();
+  const rt = new ModRuntime({ table, bridge: handleBridge(g.spec, g.refs), minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  const glue = hookGlue(rt, table, g.refs, { 1: (recv) => recv });
+  const info = await rt.addJar(jar, "tips.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  return { ...g, rt, glue };
+}
+
+const MIXIN = `package lm;
+import java.util.*;
+import net.minecraft.client.gui.Tips;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.*;
+@Mixin(Tips.class)
+public class TipsMixin {
+  public static String seen = "";
+  @ModifyVariable(method = "tooltip", at = @At("HEAD"), argsOnly = true)
+  private List<Object> lm$mutable(List<Object> lines) { Object o = lines; seen = o.getClass().getName() + ";" + (o.equals(o)) + ";" + (o.hashCode() != 0); List<Object> copy = new ArrayList<>(lines); copy.add("extra"); return copy; }
+  @Inject(method = "pick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Tips;inner()Lnet/minecraft/client/gui/Tips;"), cancellable = true)
+  private void lm$pick(CallbackInfoReturnable<Tips> cir) { cir.setReturnValue((Tips) (Object) this); }
+  @Inject(method = "any", at = @At("RETURN"), cancellable = true)
+  private void lm$any(Object o, CallbackInfoReturnable<Object> cir) { cir.setReturnValue(new Thing()); }
+}
+class Thing {}`;
+
+test("hook values: a mod List from an ARG hook reaches the game as a game list (Iceberg's tooltip copy)", { skip: !java && "no java on PATH" }, async () => {
+  const { heap, of, glue } = await setup(MIXIN);
+  const a = of({ line: "a" });
+  const b = of({ line: "b" });
+  const list = of({ coll: 1, items: [a, b] });
+  const self = of({ tips: true });
+  const out = glue.fireArg(0, self, list, [of({ str: "title" }), list]);
+  assert.equal(typeof out, "number", `the game got ${typeof out} (${String(out)}), not a handle`);
+  const got = heap[out as number] as { coll: number; items: number[] };
+  assert.equal(got.coll, 1, "a game ArrayList");
+  assert.deepEqual(got.items.slice(0, 2), [a, b], "the game's own elements, in order");
+  assert.equal((heap[got.items[2]] as { str: string }).str, "extra");
+});
+
+test("hook values: getClass/equals/hashCode on a game object answer without the bridge (Controlling's screen.getClass())", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  const list = of({ coll: 1, items: [] });
+  glue.fireArg(0, of({ tips: true }), list, [of({ str: "t" }), list]);
+  const m = rt.list().find((x) => x.id === "tips")!;
+  assert.deepEqual(m.errors, []);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/TipsMixin", "seen"), "java.util.List;true;true");
+});
+
+test("hook values: a cancelled call-site hook's return value reaches the game as a handle", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue } = await setup(MIXIN);
+  const self = of({ tips: true });
+  glue.fireCall(1, self, self, [], []);
+  assert.equal(glue.takeCancel(), 1);
+  assert.equal(glue.cancelValue(), self, "the game object's handle, not an interpreter HostRef");
+});
+
+test("hook values: a value the game can't take strikes the mod and the game keeps its own value", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  const self = of({ tips: true });
+  const mine = of({ str: "game value" });
+  // A plain mod object can't become a game object in this build (no peers here).
+  const v = glue.fireValue(2, self, mine, mine);
+  assert.equal(v, mine, "the game's own value back");
+  const m = rt.list().find((x) => x.id === "tips")!;
+  assert.ok(m.errors.length >= 1, "the mod got a strike");
+  assert.match(m.errors.map((e) => e.message).join("\n"), /lm\.Thing can't be (passed|handed) to the game/);
+});

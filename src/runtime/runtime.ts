@@ -770,17 +770,44 @@ export class ModRuntime {
     return ok ? (out as T) : fallback();
   }
 
+  /**
+   * The interpreter of the handler that ran last (started or finished): values the hook glue hands
+   * the game after a fire* call (or to an original call from inside a wrapper) came from it, and
+   * converting a mod collection or object needs it (handles.ts unwrapValue).
+   */
+  private valueVm: Interp | null = null;
+
+  /**
+   * Turns a handler's value into a game value (convert gets the interpreter that made it). A value
+   * the game can't take strikes that mod and gives the fallback (usually the game's own value), so
+   * the game never receives an interpreter object, a wrong handle or a half-converted value: in the
+   * Wasm build that would be a null the game didn't expect (§8.0) or a trap.
+   */
+  toGame<T>(where: string, convert: (vm: Interp | undefined) => T, fallback: () => T): T {
+    const vm = this.valueVm ?? undefined;
+    try {
+      return convert(vm);
+    } catch (err) {
+      const mod = vm && this.mods.find((m) => m.vm === vm);
+      if (mod) this.strike(mod, err, where);
+      else console.warn(`[modlab] ${where}: ${err instanceof Error ? err.message : String(err)}`);
+      return fallback();
+    }
+  }
+
   /** Run one handler; on any engine error strike the mod and return the fail-open fallback. */
   private guard<T>(b: Binding, run: () => T, fallback: () => T): T {
     const t0 = this.now();
     let ok = false;
     let out: T | undefined;
+    this.valueVm = b.mod.vm;
     try {
       out = run();
       ok = true;
     } catch (err) {
       this.strike(b.mod, err, `${b.mixin}.${b.handler.name}`);
     } finally {
+      this.valueVm = b.mod.vm; // a nested handler (a wrapped operation) may have run in another mod
       const dt = this.now() - t0;
       b.mod.calls++;
       b.mod.totalMs += dt;

@@ -9,6 +9,7 @@
  * Jars stay in the page: nothing is uploaded anywhere.
  */
 import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
+import { CallTrace } from "./trace.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
 import type { HookTable } from "../runtime/hooktable.ts";
 import { ModLibrary, type SavedMod } from "./library.ts";
@@ -123,6 +124,8 @@ export interface Modlab {
   // Called by peers (javagen.ts PN.java): a mod object's overrides, and which methods it overrides.
   peerCall(o: number, k: number, args: unknown[]): unknown;
   peerMask(o: number): string;
+  /** The last calls between the game and the mods, oldest first (also printed on the first page error). */
+  callTrace(): string[];
 }
 
 const DEFAULT_PROVIDED: Record<string, string> = { fabricloader: "0.19.3", java: "25", minecraft: "26.2", ...FABRIC_PROVIDED };
@@ -137,6 +140,17 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   };
   let glue: HookGlue | null = null;
   let peers: PeerHost | null = null;
+  // The last calls across the game/mod boundary: the first page error (a Wasm trap) prints them,
+  // which names the call that broke the game (HANDOFF §8.1).
+  const trace = new CallTrace(40);
+  if (typeof addEventListener === "function") {
+    const dump = (what: string) => {
+      const lines = trace.dumpOnce();
+      if (lines) console.error(`[modlab] last ${lines.length} game/mod calls before the first ${what}:\n  ${lines.join("\n  ")}`);
+    };
+    addEventListener("error", () => dump("page error"));
+    addEventListener("unhandledrejection", () => dump("unhandled rejection"));
+  }
   // Key state for mods that read input through GLFW (fabric.ts glfwInvokeStatic).
   const held = new Set<number>();
   if (typeof addEventListener === "function") {
@@ -155,6 +169,17 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const need = () => {
     if (!glue) throw new Error("modlab: a hook fired before the game registered itself");
     return glue;
+  };
+  const traced = <R>(what: string, id: unknown, run: () => R): R => {
+    const slot = trace.enter(what, id);
+    try {
+      const r = run();
+      trace.leave(slot, r === null ? "null" : typeof r);
+      return r;
+    } catch (e) {
+      trace.leave(slot, "threw");
+      throw e;
+    }
   };
 
   const library = config.library ?? new ModLibrary();
@@ -414,7 +439,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         return f;
       };
       const methods: BridgeSpec["methods"] = {};
-      for (const [key, name] of Object.entries(config.bridge.methods)) methods[key] = (self, args) => fn(name)(self, ...args);
+      for (const [key, name] of Object.entries(config.bridge.methods)) methods[key] = trace.wrap("bridge", key, (self: number, args: unknown[]) => fn(name)(self, ...args));
       const fields: NonNullable<BridgeSpec["fields"]> = {};
       for (const [key, f] of Object.entries(config.bridge.fields)) fields[key] = { get: (self) => fn(f.get)(self), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
@@ -484,8 +509,10 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         },
         onHooksChanged: (active) => {
           const set = fn("setHook");
-          for (const h of config.table.hooks) set(h.id, active.has(h.id) ? 1 : 0);
-          log(`active hooks: ${[...active].join(",") || "none"}`);
+          // Debug switch: hook ids listed in globalThis.__lmHookOff stay off (bisecting a mod's hooks).
+          const off = new Set(Array.isArray(g.__lmHookOff) ? (g.__lmHookOff as unknown[]).map(Number) : []);
+          for (const h of config.table.hooks) set(h.id, active.has(h.id) && !off.has(h.id) ? 1 : 0);
+          log(`active hooks: ${[...active].join(",") || "none"}${off.size ? ` (kept off: ${[...off].join(",")})` : ""}`);
         },
         onEvent: (e) => (e.type === "log" ? console.log(`[mod ${e.mod}] ${e.detail}`) : log(`${e.mod}: ${e.type} ${e.detail}`)),
       });
@@ -529,16 +556,17 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       ui?.refresh();
       return r;
     },
-    fireVoid: (id, self, ...a) => need().fireVoid(id, self, ...a),
-    fireValue: (id, self, v, ...a) => need().fireValue(id, self, v, ...a),
-    fireCall: (id, self, recv, a, e, l) => need().fireCall(id, self, recv, a, e, l),
-    fireConst: (id, self, v, e, l) => need().fireConst(id, self, v, e, l),
-    fireArg: (id, self, v, e) => need().fireArg(id, self, v, e),
-    fireMethod: (id, self, a) => need().fireMethod(id, self, a),
+    fireVoid: (id, self, ...a) => traced("fireVoid", id, () => need().fireVoid(id, self, ...a)),
+    fireValue: (id, self, v, ...a) => traced("fireValue", id, () => need().fireValue(id, self, v, ...a)),
+    fireCall: (id, self, recv, a, e, l) => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l)),
+    fireConst: (id, self, v, e, l) => traced("fireConst", id, () => need().fireConst(id, self, v, e, l)),
+    fireArg: (id, self, v, e) => traced("fireArg", id, () => need().fireArg(id, self, v, e)),
+    fireMethod: (id, self, a) => traced("fireMethod", id, () => need().fireMethod(id, self, a)),
     takeCancel: () => need().takeCancel(),
-    cancelValue: () => need().cancelValue(),
-    peerCall: (o, k, args) => (peers ? peers.call(o, k, args) : 0),
+    cancelValue: () => traced("cancelValue", "", () => need().cancelValue()),
+    peerCall: (o, k, args) => traced("peerCall", k, () => (peers ? peers.call(o, k, args) : 0)),
     peerMask: (o) => peers?.mask(o) ?? "",
+    callTrace: () => trace.lines(),
   };
   // The game registers its reload function once its menu is up. The first resource load happens
   // before the game's first client hook, so if saved mods have assets it hasn't seen, reload once.
