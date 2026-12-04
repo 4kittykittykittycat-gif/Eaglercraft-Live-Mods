@@ -736,7 +736,21 @@ export class Interp implements lib.VM {
       }
       return this.bridge.isInstance?.(v, cls) ?? false;
     }
-    if (v instanceof JLambda) return v.iface === cls;
+    if (v instanceof JLambda) {
+      if (v.iface === cls || cls === "java/lang/Object") return true;
+      // A mod interface's superinterfaces (interface Src extends Supplier<String>).
+      const seen = new Set<string>();
+      const queue = [v.iface];
+      while (queue.length) {
+        const n = queue.shift()!;
+        if (seen.has(n)) continue;
+        seen.add(n);
+        if (n === cls) return true;
+        const rc = isJdk(n) ? undefined : this.classes.get(n);
+        if (rc?.cf) queue.push(...rc.interfaces);
+      }
+      return false;
+    }
     return lib.builtinInstanceOf(v, cls) ?? false;
   }
 

@@ -228,6 +228,7 @@ const JDK_SRC: Record<string, string> = {
   "x/Key.java": `package x; public record Key(String ns, int id) {}`,
   "x/Holder.java": `package x; public class Holder {}`,
   "x/Kind.java": `package x; public enum Kind { A, B }`,
+  "x/Sup.java": `package x; public interface Sup extends java.util.function.Supplier<String> {}`,
   "x/Src.java": `package x; public interface Src { String get(); default Src or(Src o) { return () -> get() != null ? get() : o.get(); } static Src of(String s) { return () -> s; } }`,
   "x/Main.java": `package x;
 import java.util.*;
@@ -263,6 +264,8 @@ public class Main {
     sb.append(ran).append(t.getName()).append(Thread.currentThread() != null).append(',');
     Src none = () -> null;
     sb.append(none.or(Src.of("fallback")).get()).append(Src.of("first").or(none).get()).append(',');
+    Object lam = (Sup) () -> "s";
+    sb.append(lam instanceof java.util.function.Supplier).append(lam instanceof Sup).append(lam instanceof Runnable).append(((java.util.function.Supplier<?>) lam).get()).append(',');
     Thread t2 = java.util.concurrent.Executors.defaultThreadFactory().newThread(() -> ran += 10);
     t2.setDaemon(true);
     t2.start();
