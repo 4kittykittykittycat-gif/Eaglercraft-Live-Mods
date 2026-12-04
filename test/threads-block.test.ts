@@ -44,3 +44,43 @@ public class Main {
   // watcher: 2 passes (its second park stops it); later: its work runs after one sleep; Sleeper: 2 passes.
   assert.equal(vm.call("t/Main", "run", "()Ljava/lang/String;", undefined, []), "22,1,1");
 });
+
+test("WatchService.take: a watcher thread ends there; on the game thread it's an InterruptedException (Durability Tooltip)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "threads-watch-"));
+  put(join(dir, "src/t/Watch.java"), `package t;
+import java.nio.file.*;
+public class Watch {
+  static int before, after, interrupted;
+  public static String run() throws Exception {
+    WatchService ws = Paths.get("config").getFileSystem().newWatchService();
+    new Thread(() -> { before++; try { WatchKey k = ws.take(); k.pollEvents(); after++; } catch (InterruptedException e) { interrupted += 10; } }).start();
+    try { ws.take(); } catch (InterruptedException e) { interrupted++; }
+    return before + "," + after + "," + interrupted + "," + (ws.poll() == null);
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("t/Watch", "run", "()Ljava/lang/String;", undefined, []), "1,0,1,true");
+});
+
+test("Guava ThreadFactoryBuilder: name format, daemon, build() (Cicada's conversation manager)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "threads-tfb-"));
+  put(join(dir, "src/com/google/common/util/concurrent/ThreadFactoryBuilder.java"), `package com.google.common.util.concurrent;
+public final class ThreadFactoryBuilder { public ThreadFactoryBuilder setNameFormat(String f) { return this; } public ThreadFactoryBuilder setDaemon(boolean d) { return this; } public java.util.concurrent.ThreadFactory build() { return null; } }`);
+  put(join(dir, "src/t/Pool.java"), `package t;
+public class Pool {
+  static int ran;
+  public static String run() {
+    java.util.concurrent.ThreadFactory f = new com.google.common.util.concurrent.ThreadFactoryBuilder().setNameFormat("cicada-%d").setDaemon(true).build();
+    Thread a = f.newThread(() -> ran++);
+    Thread b = f.newThread(() -> ran++);
+    a.start();
+    return a.getName() + "," + b.getName() + "," + ran;
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out/t"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("t/Pool", "run", "()Ljava/lang/String;", undefined, []), "cicada-0,cicada-1,1");
+});

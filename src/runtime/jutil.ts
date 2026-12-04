@@ -12,7 +12,7 @@
 import { HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
 import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, stringHash, type VM } from "./classlib.ts";
 import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
-import { JThread } from "./threads.ts";
+import { JThread, blockForever } from "./threads.ts";
 
 export const NOT_UTIL = Symbol("not util");
 
@@ -251,6 +251,14 @@ export class JPair {
     readonly r: unknown,
   ) {}
 }
+/** Guava's ThreadFactoryBuilder (Cicada): settings, then build() makes a ThreadFactory. */
+export class JThreadFactoryBuilder {
+  nameFormat: string | null = null;
+  daemon = false;
+  base: unknown = null;
+}
+const TFB = "com/google/common/util/concurrent/ThreadFactoryBuilder";
+
 /** commons-lang MutableObject. */
 export class JMutable {
   constructor(public v: unknown) {}
@@ -297,7 +305,7 @@ export class JPackage {
   constructor(readonly name: string) {}
 }
 
-const UTIL_CLASSES = [JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
+const UTIL_CLASSES = [JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -324,6 +332,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JBigInt) return ["java/math/BigInteger", "java/lang/Number", "java/lang/Comparable"].includes(cls);
   if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
   if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
+  if (v instanceof JThreadFactoryBuilder) return cls === TFB;
   if (v instanceof JExecutor) return ["java/util/concurrent/Executor", "java/util/concurrent/ExecutorService", "java/util/concurrent/ScheduledExecutorService", "java/lang/AutoCloseable"].includes(cls);
   if (v instanceof JFuture) return ["java/util/concurrent/Future", "java/util/concurrent/CompletableFuture", "java/util/concurrent/CompletionStage", "java/util/concurrent/ScheduledFuture"].includes(cls);
   if (v instanceof JAtomic) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", Z: "Boolean", L: "Reference" }[v.kind]}` || (v.kind !== "Z" && v.kind !== "L" && cls === "java/lang/Number");
@@ -929,8 +938,9 @@ const EMULATED_VIRTUAL: Record<string, string[]> = {
 };
 EMULATED_VIRTUAL["java/util/Random"] = ["nextInt", "nextLong", "nextBoolean", "nextFloat", "nextDouble", "nextGaussian", "setSeed", "nextBytes"];
 EMULATED_VIRTUAL["java/util/concurrent/ThreadLocalRandom"] = EMULATED_VIRTUAL["java/util/Random"];
+EMULATED_VIRTUAL[TFB] = ["setNameFormat", "setDaemon", "setPriority", "setUncaughtExceptionHandler", "setThreadFactory", "build"];
 EMULATED_VIRTUAL["java/util/Properties"] = ["getProperty", "setProperty", "stringPropertyNames", "load", "store", "get", "put", "containsKey", "remove", "keySet", "entrySet", "isEmpty", "size"];
-const EMULATED_CTORS = new Set(["java/util/Properties()V", "java/util/Properties(Ljava/util/Properties;)V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
+const EMULATED_CTORS = new Set([`${TFB}()V`, "java/util/Properties()V", "java/util/Properties(Ljava/util/Properties;)V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
 export function utilProvides(owner: string, name: string, desc: string): boolean {
   if (`${owner}.${name}${desc}` in STATIC) return true;
   if (name === "<init>") return EMULATED_CTORS.has(`${owner}${desc}`);
@@ -1099,6 +1109,9 @@ export function utilGetStatic(owner: string, name: string): unknown {
 
 export function utilConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
   switch (`${owner}${desc}`) {
+    case `${TFB}()V`:
+      vm.alloc(32);
+      return new JThreadFactoryBuilder();
     case "java/util/Random()V":
       return new JRandom(randomSeed());
     case "java/util/Random(J)V":
@@ -1288,6 +1301,32 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
     if (name === "toString") return utilToString(self, vm);
     if (name === "equals") return utilEquals(self, args[0], vm) ? 1 : 0;
     if (name === "hashCode") return ((self.l === null ? 0 : javaHash(self.l, vm)) ^ (self.r === null ? 0 : javaHash(self.r, vm))) | 0;
+  }
+  if (self instanceof JThreadFactoryBuilder) {
+    switch (name) {
+      case "setNameFormat":
+        self.nameFormat = vm.str(args[0]);
+        return self;
+      case "setDaemon":
+        self.daemon = !!args[0];
+        return self;
+      case "setThreadFactory":
+        self.base = args[0];
+        return self;
+      case "setPriority":
+      case "setUncaughtExceptionHandler":
+        return self;
+      case "build": {
+        const fmt = self.nameFormat;
+        const base = self.base;
+        let n = 0;
+        return new JNativeFn("java/util/concurrent/ThreadFactory", ([r]) => {
+          if (base !== null) return vm.callVirtual(base, "newThread", "(Ljava/lang/Runnable;)Ljava/lang/Thread;", [r]);
+          const name = fmt === null ? `pool-1-thread-${++n}` : fmt.replace(/%d/, String(n++));
+          return new JThread(name, r);
+        });
+      }
+    }
   }
   if (self instanceof JMutable) {
     if (name === "get" || name === "getValue") return self.v;
@@ -1527,8 +1566,9 @@ function watchMethod(w: JWatch, name: string, vm: VM): unknown {
     case "newWatchService":
       return new JWatch("service");
     case "poll":
-    case "take":
       return null; // nothing ever changes
+    case "take":
+      return blockForever(vm); // Java blocks until a change: a watcher thread ends here (Durability Tooltip's config watcher)
     case "pollEvents":
       return new JList([]);
     case "reset":
@@ -1538,7 +1578,6 @@ function watchMethod(w: JWatch, name: string, vm: VM): unknown {
     case "cancel":
       return undefined;
   }
-  void vm;
   return NOT_UTIL;
 }
 

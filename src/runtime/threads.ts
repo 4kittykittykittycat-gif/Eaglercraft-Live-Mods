@@ -82,6 +82,14 @@ function blockPoint(): void {
   const t = running[running.length - 1];
   if (t && ++t.blocks > 1) throw new ThreadParked("background thread stopped where it would wait");
 }
+/**
+ * A call that would block until something happens that never will here (WatchService.take): a
+ * background thread ends there; on the game thread it's an InterruptedException (never a hang).
+ */
+export function blockForever(vm: VM): never {
+  if (running.length) throw new ThreadParked("background thread stopped where it would wait forever");
+  vm.throwJava("java/lang/InterruptedException", "would wait forever (nothing changes mod files here)");
+}
 function runInThread(run: () => void): void {
   running.push({ blocks: 0 });
   try {
