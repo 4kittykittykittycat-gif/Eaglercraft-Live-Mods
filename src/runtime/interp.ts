@@ -10,6 +10,7 @@
  *  - Engine errors (HostError) cannot be caught by mod code.
  */
 import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
+import { isRenderStateData } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
@@ -1055,6 +1056,7 @@ export class Interp implements lib.VM {
       if (added) return this.execute(added.rc, added.m, this.makeLocals(added.m, self, args));
       const e = this.gameEnumMethod(owner, name, desc, self, args);
       if (e !== NO) return e;
+      if (isRenderStateData(name, desc)) return this.renderStateData(self, name, args);
       const om = this.gameObjectMethod(owner, name, desc, self, args);
       if (om !== NO) return om;
       return this.bridgeInvoke(owner, name, desc, self, args);
@@ -1070,6 +1072,30 @@ export class Interp implements lib.VM {
       if (p !== PEER_NONE) return p;
     }
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+  }
+
+  /**
+   * Fabric's render-state data on a game render state (FabricRenderState.setData/getData...): kept
+   * in this mod's side table for that object (freed with forget(handle), like mixin fields).
+   */
+  private renderStateData(self: HostRef, name: string, args: unknown[]): unknown {
+    let fields = this.side.get(self.key);
+    if (!fields) this.side.set(self.key, (fields = new Map()));
+    let data = fields.get("@fabricRenderData") as Map<unknown, unknown> | undefined;
+    if (!data) fields.set("@fabricRenderData", (data = new Map()));
+    switch (name) {
+      case "setData":
+        if (args[1] === null || args[1] === undefined) data.delete(args[0]);
+        else data.set(args[0], args[1]);
+        return undefined;
+      case "getData":
+        return data.get(args[0]) ?? null;
+      case "getDataOrDefault":
+        return data.has(args[0]) ? data.get(args[0]) : args[1];
+      default:
+        data.clear();
+        return undefined;
+    }
   }
 
   /**

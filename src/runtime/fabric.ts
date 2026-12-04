@@ -20,6 +20,7 @@ import * as extra from "./fabric-extra.ts";
 import { HostError, HostRef, JArray, JClassRef, JLambda, JOptional, parseMethodDesc } from "./values.ts";
 import { JMap, type VM } from "./classlib.ts";
 import { JFile, JPath } from "./vfs.ts";
+import { newStringSet } from "./jutil.ts";
 import { satisfies } from "../version.ts";
 
 export const FABRIC_API_VERSION = "0.0.0+livemods.1";
@@ -327,6 +328,23 @@ const ACCEPTED_STATIC_OWNERS = [
   "net/fabricmc/fabric/api/networking/v1/LoginPacketSender",
 ];
 
+export const RENDER_STATE_KEY = "net/fabricmc/fabric/api/client/rendering/v1/RenderStateDataKey";
+export const FABRIC_RENDER_STATE = "net/fabricmc/fabric/api/client/rendering/v1/FabricRenderState";
+const CLIENT_TAGS = "net/fabricmc/fabric/api/tag/client/v1/ClientTags";
+
+/**
+ * Fabric's render-state data methods, which Fabric adds to the game's render states (interface
+ * injection: mods call them on EntityRenderState...): answered on the page, not by the game.
+ */
+export function isRenderStateData(name: string, desc: string): boolean {
+  return desc.includes(`L${RENDER_STATE_KEY};`) ? ["setData", "getData", "getDataOrDefault"].includes(name) : name === "clearExtraData" && desc === "()V";
+}
+
+/** RenderStateDataKey.create(...): a key; render-state data lives per game object (Interp side table). */
+export class JRenderStateKey {
+  constructor(readonly name: string) {}
+}
+
 /** Census-driven additions (fabric-extra.ts). */
 const EXTRA_OWNERS = [
   "net/fabricmc/fabric/api/util/TriState",
@@ -344,6 +362,7 @@ const EXTRA_OWNERS = [
  * registrations that have no effect (client content: renderers, colors, models...). null otherwise.
  */
 export function fabricMemberLimit(owner: string): string | null {
+  if (owner === CLIENT_TAGS) return "reads client-side tags, which are empty here (no local tag files are loaded)";
   if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p)) && !owner.startsWith("net/fabricmc/fabric/api/client/command/")) return "uses Fabric events that never fire here (the integrated server runs separately, or the event isn't wired yet)";
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return "registers game content or resources through Fabric API, which has no effect here (only code runs live)";
   return null;
@@ -380,6 +399,12 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/metadata/version/VersionPredicate") return name === "parse" || name === "test";
   // Resource reload listeners: accepted; they run on no reload here (limit).
   if (owner === "net/fabricmc/fabric/api/resource/ResourceManagerHelper") return name === "get" || name === "registerReloadListener";
+  // Render-state data (Fabric's extra data on the game's render states): keys, and the data methods
+  // on render states (FabricRenderState is an interface Fabric adds to them; here a page-side table).
+  if (owner === RENDER_STATE_KEY) return name === "create";
+  if (owner === FABRIC_RENDER_STATE) return ["setData", "getData", "getDataOrDefault", "clearExtraData"].includes(name);
+  // Client tags: read from the game's tags here, which hold no local (client-only) tag files: empty (limit).
+  if (owner === CLIENT_TAGS) return ["getOrCreateLocalTag", "isInLocal", "isInWithLocalFallback"].includes(name);
   // Key mappings: KeyMapping's constructor already makes the key work; it isn't added to the Controls screen.
   if (owner === "net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper" || owner === "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper") return ["registerKeyMapping", "registerKeyBinding", "getBoundKeyOf"].includes(name);
   return false;
@@ -396,7 +421,7 @@ export class JScreenWidgets {
 
 export const isFabricObject = (v: unknown): boolean =>
   v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
-  v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver || extra.isExtraObject(v);
+  v instanceof JRenderStateKey || v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver || extra.isExtraObject(v);
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   const L = "net/fabricmc/loader/api/";
@@ -524,6 +549,11 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
   }
   if (ACCEPTED_STATIC_OWNERS.some((p) => owner.startsWith(p))) {
     return desc.endsWith(")Z") ? 0 : desc.endsWith(")V") ? undefined : null; // nothing is sent or received
+  }
+  if (owner === RENDER_STATE_KEY && name === "create") return new JRenderStateKey(typeof args[0] === "string" ? args[0] : "data");
+  if (owner === CLIENT_TAGS) {
+    if (name === "getOrCreateLocalTag") return newStringSet([]);
+    if (desc.endsWith(")Z")) return 0;
   }
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return stubResult(name, desc, vm);
   return NOT_FABRIC;
