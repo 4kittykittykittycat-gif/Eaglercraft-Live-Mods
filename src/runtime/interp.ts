@@ -118,6 +118,8 @@ export interface Bridge {
   peer?: PeerBridge;
   /** Optional: the mod object a game reference stands for (a peer the game handed back), if any. */
   modObjectOf?(ref: HostRef): unknown;
+  /** Optional: a game object's runtime class name, dotted (Object.getClass()); null if the build can't tell. */
+  classNameOf?(ref: HostRef): string | null;
 }
 
 /** Game objects behind mod objects: subclasses compiled into the client (hookgen/peers.ts). */
@@ -1072,14 +1074,17 @@ export class Interp implements lib.VM {
 
   /**
    * java.lang.Object's own methods on a game object, whatever class the call names (Controlling's and
-   * Paginated Advancements' screen.getClass(), run 47264063504): getClass() answers here (the
-   * reference's declared type: the page can't see the runtime class, so a comparison with a subclass
-   * literal is false), equals/hashCode/toString go to the game when the build bridges them and are
+   * Paginated Advancements' screen.getClass(), run 47264063504): getClass() answers here (the runtime
+   * class when the build can tell, lmClassOf; else the reference's declared type, so a comparison
+   * with a subclass literal is false), equals/hashCode/toString go to the game when the build bridges them and are
    * identity-based otherwise. NO for everything else.
    */
   private gameObjectMethod(owner: string, name: string, desc: string, self: HostRef, args: unknown[]): unknown {
     const key = name + desc;
-    if (key === "getClass()Ljava/lang/Class;") return new JClassRef(self.cls);
+    if (key === "getClass()Ljava/lang/Class;") {
+      const real = this.bridge.classNameOf?.(self);
+      return new JClassRef(real ? real.replace(/\./g, "/") : self.cls);
+    }
     if (key !== "hashCode()I" && key !== "equals(Ljava/lang/Object;)Z" && key !== "toString()Ljava/lang/String;") return NO;
     try {
       return this.bridgeInvoke(owner, name, desc, self, args);

@@ -52,7 +52,7 @@ for m in re.finditer(r"modlab/gen/(Exports|P\d+)\.java:(\d+): error", (out / "ja
         if pm:
             bad.add("peer:" + pm.group(1))
             break
-        bm = re.search(r"public static \S+ ([bgsn]\d+)\(", lines[i]) if f == "Exports" else None
+        bm = re.search(r"public static \S+ ([bgsn]\d+)(?:\$isA\d+)?\(", lines[i]) if f == "Exports" else None
         if bm:
             if bm.group(1) in members: bad.add(members[bm.group(1)])
             break

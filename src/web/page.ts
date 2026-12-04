@@ -490,6 +490,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           ...(typeof g.lmNewColl === "function"
             ? { newColl: (k: number) => Number(g.lmNewColl(k)), collAdd: (c: number, v: number) => void g.lmCollAdd(c, v), mapPut: (m: number, k: number, v: number) => void g.lmMapPut(m, k, v), ...(typeof g.lmIterOf === "function" ? { iterOf: (c: number) => Number(g.lmIterOf(c)) } : {}) }
             : {}),
+          ...(typeof g.lmIsA === "function" ? { isA: (h: number, c: string) => Number(g.lmIsA(h, c)) } : {}),
+          ...(typeof g.lmClassOf === "function" ? { classOf: (h: number) => (g.lmClassOf(h) as string | null) ?? null } : {}),
         };
       }
       if (typeof game.lmReader === "function" && typeof game.lmWriter === "function" && typeof game.lmWriterText === "function") {

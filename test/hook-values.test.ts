@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ModRuntime } from "../src/runtime/runtime.ts";
-import { HandleRefs, handleBridge, hookGlue } from "../src/runtime/handles.ts";
+import { HandleRefs, handleBridge, hookGlue, unwrapValue } from "../src/runtime/handles.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { ENV, javaAvailable } from "./helpers.ts";
 
@@ -174,4 +174,19 @@ test("hook values: a value the game can't take strikes the mod and the game keep
   const m = rt.list().find((x) => x.id === "tips")!;
   assert.ok(m.errors.length >= 1, "the mod got a strike");
   assert.match(m.errors.map((e) => e.message).join("\n"), /lm\.Thing can't be (passed|handed) to the game/);
+});
+
+test("hook values: a game object of the wrong type is refused before the game casts it (lmIsA), and getClass uses the runtime class", () => {
+  const refs = new HandleRefs();
+  const g = fakeGame();
+  refs.values = { ...g.refs.values!, isA: (h, c) => (c === "net/minecraft/A" ? (h === 5 ? 1 : 0) : -1), classOf: (h) => (h === 5 ? "net.minecraft.A$Sub" : "net.minecraft.B") };
+  const five = refs.ref("java/lang/Object", 5)!;
+  const six = refs.ref("java/lang/Object", 6)!;
+  assert.equal(unwrapValue(refs, five, "Lnet/minecraft/A;"), 5);
+  assert.throws(() => unwrapValue(refs, six, "Lnet/minecraft/A;"), /a game net\.minecraft\.B can't be handed to the game as net\.minecraft\.A/);
+  assert.equal(unwrapValue(refs, six, "Lnet/minecraft/Unknown;"), 6, "-1: the build can't tell, so it goes through");
+  const bridge = handleBridge({ methods: {} }, refs);
+  assert.equal(bridge.isInstance!(five, "net/minecraft/A"), true);
+  assert.equal(bridge.isInstance!(six, "net/minecraft/A"), false);
+  assert.equal(bridge.classNameOf!(five), "net.minecraft.A$Sub");
 });

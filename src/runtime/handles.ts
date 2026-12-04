@@ -78,6 +78,10 @@ export interface GameValues {
   collAdd?(c: number, v: number): void;
   mapPut?(m: number, k: number, v: number): void;
   iterOf?(c: number): number;
+  /** Game-side instanceof (javagen lmIsA): 1 yes, 0 no, -1 this build can't tell; absent in older builds. */
+  isA?(h: number, cls: string): number;
+  /** A game object's runtime class, dotted (javagen lmClassOf); absent in older builds. */
+  classOf?(h: number): string | null;
 }
 
 /**
@@ -207,7 +211,16 @@ function fromGameObject(refs: HandleRefs, desc: string, h: number): unknown {
 
 /** Interpreter value -> raw game value for a parameter of type `desc` (mod objects and lambdas become their peers). */
 export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefined, vm?: Interp): unknown {
-  if (v instanceof HostRef) return v.handle;
+  if (v instanceof HostRef) {
+    // The game casts what it gets: a game object of another type would be a Wasm trap there (no
+    // ClassCastException in this build). Checked when the build can tell (lmIsA).
+    const isA = refs.values?.isA;
+    if (isA && desc && desc.startsWith("L") && desc !== STRING && desc !== "Ljava/lang/Object;" && desc !== `L${v.cls};` && isA(v.handle as number, desc.slice(1, -1)) === 0) {
+      const real = refs.values?.classOf?.(v.handle as number) ?? v.cls.replace(/\//g, ".");
+      throw new HostError("UNSUPPORTED", `a game ${real} can't be handed to the game as ${desc.slice(1, -1).replace(/\//g, ".")}`);
+    }
+    return v.handle;
+  }
   // A mod file's reader/writer (vfs.ts) where the game wants java.io.Reader/Writer: a game-side copy.
   if (v instanceof JReader && refs.io && (desc === "Ljava/io/Reader;" || desc === "Ljava/lang/Object;" || desc === "Ljava/lang/Readable;")) {
     const text = v.text.slice(v.pos);
@@ -289,6 +302,8 @@ export function gameCall<T>(refs: HandleRefs, f: () => T, where: string | null =
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
   return {
     modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
+    isInstance: (r: HostRef, cls: string) => refs.values?.isA?.(r.handle as number, cls) === 1,
+    classNameOf: (r: HostRef) => refs.values?.classOf?.(r.handle as number) ?? null,
     
     get peer() {
       return refs.peers ?? undefined;

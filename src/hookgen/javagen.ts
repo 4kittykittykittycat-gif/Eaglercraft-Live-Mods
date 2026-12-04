@@ -364,6 +364,36 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     }
   }
 
+  // Game-side instanceof for the page (handles.ts: instanceof on game objects, and checking a game
+  // object's type before it goes back to the game: a wrong one is a Wasm trap, not a
+  // ClassCastException). One tiny method per type, named after a bridge member whose export already
+  // casts to that type (so it's accessible): if javac rejects one, hook-classes.sh excludes that
+  // member and the next attempt picks another or drops the type.
+  const isATypes = new Map<string, string>();
+  const isAMethods: string[] = [];
+  for (const b of bridge) {
+    const exp = b.kind === "ctor" ? `n${b.id}` : b.kind === "method" ? `b${b.id}` : `g${b.id}`;
+    const types: string[] = [];
+    if (!b.isStatic && b.kind !== "ctor") types.push(b.kind === "method" && b.decl ? b.decl : b.owner);
+    if (b.kind === "field") types.push(...(isObj(b.desc) && !b.desc.startsWith("[") ? [b.desc.slice(1, -1)] : []));
+    else {
+      const sig = parseMethodDesc(b.desc);
+      for (const d of [...sig.params, sig.ret]) if (isObj(d) && !d.startsWith("[") && !(b.tv ?? []).some(Boolean)) types.push(d.slice(1, -1));
+      if (b.kind === "ctor") types.push(b.owner);
+    }
+    for (const t of types) {
+      if (isATypes.has(t) || t === "java/lang/Object") continue;
+      const name = `${exp}$isA${isATypes.size}`;
+      isATypes.set(t, name);
+      isAMethods.push(`  public static int ${name}(Object o) {`, `    return o instanceof ${jtype(`L${t};`).replace(/<.*>$/, "")} ? 1 : 0;`, `  }`, ``);
+    }
+  }
+  exports.push(...isAMethods);
+  exports.push(`  /** 1 if o is an instance of the game type (internal name), 0 if not, -1 if this build can't tell. */`, `  public static int isA(Object o, String c) {`, `    if (o == null) return 0;`, `    switch (c) {`, ...[...isATypes].map(([t, n]) => `      case "${t}": return ${n}(o);`), `      default: return -1;`, `    }`, `  }`, ``);
+  exports.push(...exportFn(backend, "lmIsA", "I", ["int h", "String c"], "isA(H.get(h), c)"));
+  // The runtime class of a game object (dotted, as Class.getName gives it): Object.getClass() for mods.
+  exports.push(...exportFn(backend, "lmClassOf", "Ljava/lang/String;", ["int h"], "H.get(h) == null ? null : H.get(h).getClass().getName()"));
+
   // Peers: subclasses standing in for mod classes (peers.ts). Their exports are bridge-like.
   const peerSources = new Map<string, string>();
   const peerNatives: { name: string; k: number; ret: string; params: string[] }[] = [];

@@ -34,6 +34,17 @@ test("hookgen: vanilla toy game -> hooked classes + generated Java -> runs on th
   run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "test"), join(root, "spikes/wasm-hooks/jvm-test/HookgenJvmTest.java")]);
   const out = run("java", ["-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "test")].join(":"), "HookgenJvmTest", join(dir, "bridge.json")]);
   assert.match(out, /^OK 26 checks/m);
+  // Game-side instanceof and runtime class names for the page (handles.ts isInstance / getClass).
+  put(
+    join(dir, "isa/IsATest.java"),
+    `public class IsATest { public static void main(String[] a) {
+  Object mc = net.minecraft.client.Minecraft.getInstance();
+  System.out.println(modlab.gen.Exports.isA(mc, "net/minecraft/client/Minecraft") + "," + modlab.gen.Exports.isA(new Object(), "net/minecraft/client/Minecraft") + "," + modlab.gen.Exports.isA(mc, "no/such/Type") + "," + modlab.gen.Exports.isA(null, "net/minecraft/client/Minecraft"));
+} }`,
+  );
+  run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "isa-out"), join(dir, "isa/IsATest.java")]);
+  assert.equal(run("java", ["-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "isa-out")].join(":"), "IsATest"]).trim(), "1,0,-1,0");
+  assert.match(r.sources.get("modlab/gen/Exports.java")!, /public static String lmClassOf\(int h\)/);
   // Resolved table: call sites know whether they're static; every hook kept its id.
   assert.deepEqual(r.table.hooks.map((h) => h.id), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
   assert.equal(r.table.hooks.find((h) => h.id === 6)?.targetStatic, false);
