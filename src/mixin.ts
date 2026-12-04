@@ -207,15 +207,20 @@ export function readMixin(cf: ClassFile): MixinClass | null {
       const r = readInjector(inj.kind, inj.ann, handler);
       // MixinExtras @Local on handler parameters (sugar).
       const params = parseDescParams(m.desc);
+      const generic = m.signature ? genericParamArgs(m.signature) : null;
       (m.paramAnnotations ?? []).forEach((list, i) => {
         const a = list.find((x) => x.type === "Lcom/llamalad7/mixinextras/sugar/Local;");
         if (!a) return;
         const ref = /^Lcom\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref;$/.test(params[i] ?? "");
         const num = (k: string) => (typeof constOf(a.values[k]) === "number" ? (constOf(a.values[k]) as number) : undefined);
         const names = strings(a.values.name);
-        (r.localParams ??= []).push({ param: i, type: ref ? refType(params[i]) : params[i], ordinal: num("ordinal"), index: num("index"), name: names[0], argsOnly: constOf(a.values.argsOnly) === true, ref });
+        // LocalRef<T>: T from the handler's generic signature (erased), when the compiler kept it.
+        const refT = ref ? refType(params[i]) : "";
+        const type = ref ? (refT === "Ljava/lang/Object;" && generic?.[i] ? generic[i] : refT) : params[i];
+        (r.localParams ??= []).push({ param: i, type, ordinal: num("ordinal"), index: num("index"), name: names[0], argsOnly: constOf(a.values.argsOnly) === true, ref });
       });
       if (r.localParams?.length) r.notes = r.notes.filter((n) => !n.includes("@Local"));
+      if (r.localParams?.some((l) => l.ref)) r.notes.push("takes a LocalRef: reads work, writes don't reach the game's local here");
       lowerExpressions(r, anns);
       out.injectors.push(r);
       continue;
@@ -257,6 +262,55 @@ function parseDescParams(desc: string): string[] {
     while (desc[i] === "[") i++;
     i = desc[i] === "L" ? desc.indexOf(";", i) + 1 : i + 1;
     out.push(desc.slice(s, i));
+  }
+  return out;
+}
+
+/**
+ * A generic method signature's parameters: for each, its first type argument, erased
+ * ("Lfoo/LocalRef<Ljava/util/List<Ljava/lang/String;>;>;" -> "Ljava/util/List;"), or null.
+ */
+export function genericParamArgs(sig: string): (string | null)[] {
+  let i = sig.indexOf("(");
+  if (i < 0) return [];
+  i++;
+  const out: (string | null)[] = [];
+  // One type at i; returns its end. Erases type arguments into `erased`.
+  const skipType = (j: number): number => {
+    while (sig[j] === "[") j++;
+    if (sig[j] === "L") {
+      let depth = 0;
+      for (; j < sig.length; j++) {
+        if (sig[j] === "<") depth++;
+        else if (sig[j] === ">") depth--;
+        else if (sig[j] === ";" && depth === 0) return j + 1;
+      }
+      return j;
+    }
+    if (sig[j] === "T") return sig.indexOf(";", j) + 1;
+    return j + 1;
+  };
+  const erase = (t: string): string => {
+    let s = "", depth = 0;
+    for (const c of t) {
+      if (c === "<") depth++;
+      else if (c === ">") depth--;
+      else if (depth === 0) s += c;
+    }
+    return s.startsWith("T") ? "Ljava/lang/Object;" : s;
+  };
+  while (i < sig.length && sig[i] !== ")") {
+    const end = skipType(i);
+    const t = sig.slice(i, end);
+    const lt = t.indexOf("<");
+    let arg: string | null = null;
+    if (lt >= 0) {
+      let k = lt + 1;
+      if (sig[i + k] === "+" || sig[i + k] === "-") k++;
+      if (t[k] !== "*") arg = erase(t.slice(k, skipType(i + k) - i));
+    }
+    out.push(arg);
+    i = end;
   }
   return out;
 }

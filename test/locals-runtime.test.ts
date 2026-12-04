@@ -51,6 +51,8 @@ public class LocalsMixin {
   private Box lm$box(int s, Operation<Box> op) { log += "new(" + s + ");"; return op.call(s + 1); }
   @ModifyVariable(method = "run(I)Ljava/lang/String;", at = @At("STORE"), name = "stored")
   private int lm$stored(int v) { return v * 2; }
+  @Inject(method = "run(I)Ljava/lang/String;", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Box;grow(I)I"))
+  private void lm$ref(int k, CallbackInfoReturnable<String> cir, @Local(ordinal = 1) com.llamalad7.mixinextras.sugar.ref.LocalIntRef ref, @Local com.llamalad7.mixinextras.sugar.ref.LocalRef<String> name) { log += "ref:" + ref.get() + "," + name.get() + ";"; ref.set(99); log += "now:" + ref.get() + ";"; }
 }`,
 };
 
@@ -108,7 +110,9 @@ test("runtime binds @Inject locals capture, @Local, INVOKE_ASSIGN, FIELD/NEW red
   // stored = v + 1: doubled.
   assert.equal(rt.fireConst(3, self, 27, [5]), 54);
   const vm = rt.list().length ? (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm : null;
-  assert.equal(vm?.getStaticField("lm/LocalsMixin", "log"), "new(10);capture:5,10,n5,true;after;level=26;");
+  // LocalRef: reads the local; a write is seen by the handler but doesn't reach the game (logged as a limit).
+  assert.equal(vm?.getStaticField("lm/LocalsMixin", "log"), "new(10);capture:5,10,n5,true;ref:10,n5;now:99;after;level=26;");
+  assert.ok(rt.list()[0].log.some((l) => /wrote a local through a LocalRef/.test(l)));
 });
 
 // Eaglercraft's patched classes can have extra locals and other slots than the official bytecode the

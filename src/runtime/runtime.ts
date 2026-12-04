@@ -16,7 +16,7 @@
  * unmodified value). At `strikeLimit` the mod is disabled and its hooks switched off. A mod that is
  * over its per-frame time budget for too many frames in a row is also struck.
  */
-import { newStringSet } from "./jutil.ts";
+import { JLocalRef, newStringSet } from "./jutil.ts";
 import { ACC } from "../classfile.ts";
 import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../jar.ts";
 import { readMixin, type AtSpec, type Injector } from "../mixin.ts";
@@ -856,7 +856,11 @@ export class ModRuntime {
   /** A binding's extra handler arguments: enclosing arguments (a prefix, or picked) and locals. */
   private extra(b: Binding, enclosing: unknown[], locals: unknown[]): unknown[] {
     if (!b.extras) return b.enclosing ? enclosing.slice(0, b.enclosing) : [];
-    return b.extras.map((x) => (x.from === "enc" ? enclosing[x.i] : locals[x.i]));
+    return b.extras.map((x) => {
+      const v = x.from === "enc" ? enclosing[x.i] : locals[x.i];
+      // MixinExtras LocalRef: reads work; a write can't reach the game's local here (a limit, logged).
+      return x.ref ? new JLocalRef(v, () => this.log(b.mod, `limit: ${b.handler.name} wrote a local through a LocalRef; the game's local keeps its value`)) : v;
+    });
   }
 
   private invoke(b: Binding, self: HostRef | null, args: unknown[]): unknown {
@@ -1248,7 +1252,7 @@ const INT_LIKE = new Set(["I", "Z", "B", "C", "S"]);
 const localFits = (have: string, want: string) => have === want || (INT_LIKE.has(have) && INT_LIKE.has(want)) || (want === "Ljava/lang/Object;" && (have.startsWith("L") || have.startsWith("[")));
 
 /** One extra handler argument: an enclosing-method argument, or a local variable the site passes. */
-type Extra = { from: "enc" | "local"; i: number };
+type Extra = { from: "enc" | "local"; i: number; ref?: boolean };
 
 /** The locals a handler can pick from at this hook: the site's captured locals, else the method's arguments. */
 function localsOf(hook: HookDecl): { slot: number; desc: string; name?: string; from: "enc" | "local"; i: number; arg: boolean }[] {
@@ -1304,7 +1308,6 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
       const type = rest[k];
       const lp = localParams.get(start + k);
       if (lp) {
-        if (lp.ref) fail("@Local with a LocalRef (writing a local) isn't supported live");
         const pool = locals.filter((l) => (lp.argsOnly ? l.arg : true));
         let pick: (typeof locals)[number] | undefined;
         if (lp.index !== undefined && lp.index >= 0) {
@@ -1321,7 +1324,7 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         }
         if (!pick) fail(capturedLocals ? `@Local ${lp.type} not found at this point` : `@Local ${lp.type}: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
         if (!localFits(pick!.desc, lp.type)) fail(`@Local is ${pick!.desc}, handler wants ${lp.type}`);
-        out.push({ from: pick!.from, i: pick!.i });
+        out.push({ from: pick!.from, i: pick!.i, ...(lp.ref ? { ref: true } : {}) });
         continue;
       }
       if (capture) {

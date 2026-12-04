@@ -255,6 +255,13 @@ export class JFieldUpdater {
     readonly key: string,
   ) {}
 }
+/** MixinExtras' LocalRef / Local<Type>Ref handed to a handler: get() reads the local; set() is recorded only. */
+export class JLocalRef {
+  constructor(
+    public v: unknown,
+    readonly onSet: () => void,
+  ) {}
+}
 /** commons-lang Pair / ImmutablePair. */
 export class JPair {
   constructor(
@@ -316,7 +323,7 @@ export class JPackage {
   constructor(readonly name: string) {}
 }
 
-const UTIL_CLASSES = [JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
+const UTIL_CLASSES = [JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -324,6 +331,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface;
+  if (v instanceof JLocalRef) return /^com\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref$/.test(cls);
   if (v instanceof JFieldUpdater) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", L: "Reference" }[v.kind]}FieldUpdater`;
   if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
   if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
@@ -1326,6 +1334,15 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JFuture) return futureMethod(self, name, args, vm);
   if (self instanceof JAtomic) return atomicMethod(self, name, args, vm);
   if (self instanceof JFieldUpdater) return fieldUpdaterMethod(self, name, args, vm);
+  if (self instanceof JLocalRef) {
+    if (name === "get") return self.v;
+    if (name === "set") {
+      self.v = args[0];
+      self.onSet();
+      return undefined;
+    }
+    return NOT_UTIL;
+  }
   if (self instanceof JPair) {
     if (name === "getLeft" || name === "getKey") return self.l;
     if (name === "getRight" || name === "getValue") return self.r;
