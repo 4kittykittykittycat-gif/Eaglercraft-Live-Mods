@@ -976,6 +976,15 @@ export class Interp implements lib.VM {
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
     }
     if (self instanceof JLambda && name === self.sam) return this.callLambda(self, args);
+    if (self instanceof JLambda && !isJdk(self.iface)) {
+      // A default method of the mod's own functional interface (JsonSource.or), run on the lambda,
+      // in the mod that made it.
+      const home = self.vm instanceof Interp ? self.vm : this;
+      if (home !== this) return home.nested(() => home.invokeVirtual(owner, name, desc, self, args));
+      const irc = this.classes.get(self.iface);
+      const t = irc?.cf ? this.findMethod(irc, name + desc, true) : null;
+      if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+    }
     if (self instanceof HostRef) {
       // A mod class's method on a game reference (not a mixin, accessor or duck interface): it
       // should be a mod object the game handed back.
