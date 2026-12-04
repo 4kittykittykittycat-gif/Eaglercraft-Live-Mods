@@ -160,7 +160,9 @@ export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt |
   const site = v === "INVOKE" || v === "INVOKE_STRING" || v === "INVOKE_ASSIGN" ? "INVOKE" : v === "FIELD" ? "FIELD" : v === "NEW" ? "NEW" : null;
   if (kind === "modifyExpressionValue" && v === "CONSTANT") return "CONSTANT";
   if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : site;
-  if (kind === "modifyReturnValue") return v === "RETURN" ? "RETURN" : null;
+  // TAIL (the last return) binds to the RETURN hook, which changes the value after the method returns
+  // from any of its returns: the same for single-return methods; for others a limit (every return).
+  if (kind === "modifyReturnValue") return v === "RETURN" || v === "TAIL" ? "RETURN" : null;
   if (kind === "modifyArg" || kind === "modifyArgs") return site === "INVOKE" || site === "NEW" ? site : null;
   if (kind === "modifyReceiver") return site === "INVOKE" || site === "FIELD" ? site : null;
   if (CALL_SITE_KINDS.has(kind)) return site;

@@ -93,7 +93,7 @@ export const CAPS_LIVE: EngineCaps = {
   ]),
   injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_STRING", "INVOKE_ASSIGN", "FIELD", "NEW"]),
   kindPoints: {
-    modifyReturnValue: new Set(["RETURN"]),
+    modifyReturnValue: new Set(["RETURN", "TAIL"]),
     redirect: SITES,
     wrapOperation: SITES,
     modifyArg: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),

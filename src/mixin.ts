@@ -430,7 +430,7 @@ export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
         ? inj.at.map((a) =>
             [
               // @ModifyVariable at a call, field access or return: a VAR hook (hooktable.ts), with its local.
-              inj.kind === "modifyVariable" && VAR_AT.has(a.value) ? `VAR:${a.value}` : a.value,
+              inj.kind === "modifyVariable" && VAR_AT.has(a.value) ? `VAR:${a.value}` : inj.kind === "modifyReturnValue" && a.value === "TAIL" ? "RETURN" : a.value,
               a.target?.raw,
               a.ordinal !== undefined ? `#${a.ordinal}` : "",
               ...(a.value === "INVOKE_STRING" ? a.args.filter((x) => x.startsWith("ldc=")) : []),
