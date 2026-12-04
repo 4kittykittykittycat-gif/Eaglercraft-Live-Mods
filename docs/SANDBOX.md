@@ -62,7 +62,10 @@ form-action 'none'; frame-ancestors 'self'
 ```
 
 Each real-client run writes `ingame/csp.json`: every directive the client would have broken, with a
-count and the first message. Expected (UNVERIFIED until the first report): TeaVM's runtime defines
+count and the first message. **First evidence (run 47325799350):** Chromium reported "Evaluating a string
+as JavaScript violates … `script-src 'self' 'wasm-unsafe-eval'`" (report-only): the client evaluates
+strings (TeaVM's runtime), so `'unsafe-eval'` is needed today. That run's `csp.json` missed it (the
+parser looked for "[Report Only]"; fixed in the next commit, with a canary image to prove capture). Expected (UNVERIFIED until the first report): TeaVM's runtime defines
 `@JSBody` methods with `eval`/`new Function` (seen in stack traces: `eval at defineMethod`), so
 `'unsafe-eval'` may be needed for now; the web-inject `--inline` mode needs a script hash; multiplayer
 needs `connect-src` for the servers the player chooses (`wss:` at most, never `*`). Then:
