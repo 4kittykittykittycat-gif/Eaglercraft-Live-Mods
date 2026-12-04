@@ -173,6 +173,25 @@ function bdMethod(x: JBigDecimal, key: string, a: unknown[], vm: VM): unknown {
       }
       return vm.throwJava("java/lang/ArithmeticException", "Non-terminating decimal expansion; no exact representable decimal result.");
     }
+    case "movePointRight(I)Ljava/math/BigDecimal;":
+    case "movePointLeft(I)Ljava/math/BigDecimal;":
+    case "scaleByPowerOfTen(I)Ljava/math/BigDecimal;": {
+      const n = (a[0] as number) * (key.startsWith("movePointLeft") ? -1 : 1);
+      const s = x.s - n;
+      // movePoint* keeps a scale of at least 0; scaleByPowerOfTen keeps the exact scale.
+      return key.startsWith("movePoint") && s < 0 ? new JBigDecimal(x.u * pow10(-s), 0) : new JBigDecimal(x.u, s);
+    }
+    case "remainder(Ljava/math/BigDecimal;)Ljava/math/BigDecimal;": {
+      const y = bdArg(a[0], vm);
+      if (y.u === 0n) vm.throwJava("java/lang/ArithmeticException", "Division by zero");
+      const s = Math.max(x.s, y.s);
+      return new JBigDecimal(bdRescale(x, s) % bdRescale(y, s), s);
+    }
+    case "pow(I)Ljava/math/BigDecimal;": {
+      const n = a[0] as number;
+      if (n < 0 || n > 999999999) vm.throwJava("java/lang/ArithmeticException", "Invalid operation");
+      return new JBigDecimal(x.u ** BigInt(n), x.s * n);
+    }
     case "negate()Ljava/math/BigDecimal;":
       return new JBigDecimal(-x.u, x.s);
     case "abs()Ljava/math/BigDecimal;":

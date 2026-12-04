@@ -1013,6 +1013,16 @@ function stringMethod(s: string, key: string, a: unknown[], vm: VM): unknown {
       return s === a[0] ? 1 : 0;
     case "equalsIgnoreCase(Ljava/lang/String;)Z":
       return typeof a[0] === "string" && s.toLowerCase() === a[0].toLowerCase() ? 1 : 0;
+    case "compareToIgnoreCase(Ljava/lang/String;)I": {
+      // Character by character on Character.toLowerCase(Character.toUpperCase(c)), as String.CASE_INSENSITIVE_ORDER.
+      const t = String(a[0]);
+      const fold = (c: string) => c.toUpperCase().toLowerCase().charCodeAt(0);
+      for (let i = 0; i < Math.min(s.length, t.length); i++) {
+        const d = fold(s[i]) - fold(t[i]);
+        if (d !== 0) return d;
+      }
+      return s.length - t.length;
+    }
     case "hashCode()I":
       return stringHash(s);
     case "toString()Ljava/lang/String;":
@@ -1101,6 +1111,10 @@ function stringMethod(s: string, key: string, a: unknown[], vm: VM): unknown {
 
 function boxMethod(b: JBox, key: string, a: unknown[], vm: VM): unknown {
   switch (key) {
+    case "isNaN()Z":
+      return Number.isNaN(b.v) ? 1 : 0;
+    case "isInfinite()Z":
+      return b.v === Infinity || b.v === -Infinity ? 1 : 0;
     case "intValue()I":
     case "shortValue()S":
     case "byteValue()B":

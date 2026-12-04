@@ -22,6 +22,8 @@ export const VFS_LIMITS = { fileBytes: 1 << 20, totalBytes: 8 << 20, files: 512 
 export class Vfs {
   readonly files = new Map<string, Uint8Array>();
   readonly dirs = new Set<string>(["/", "/config"]);
+  /** Last-modified times (ms) of files written this session; files loaded from storage have none (0, as a missing file). */
+  readonly mtimes = new Map<string, number>();
   /** Called after a file is written or deleted (the page saves it). */
   onChange: ((path: string, data: Uint8Array | null) => void) | null = null;
 
@@ -44,11 +46,13 @@ export class Vfs {
     if (!old && this.files.size >= VFS_LIMITS.files) return "mod storage is full (too many files)";
     if (this.total() - (old?.length ?? 0) + data.length > VFS_LIMITS.totalBytes) return "mod storage is full";
     this.files.set(p, data);
+    this.mtimes.set(p, Date.now());
     for (let d = parent(p); d && !this.dirs.has(d); d = parent(d)) this.dirs.add(d);
     this.onChange?.(p, data);
     return null;
   }
   delete(p: string): boolean {
+    this.mtimes.delete(p);
     if (this.files.delete(p)) {
       this.onChange?.(p, null);
       return true;
@@ -646,6 +650,30 @@ function fileMethod(self: JFile, key: string, args: unknown[], vm: VM): unknown 
       return v.isDir(self.p) ? new JArray("[Ljava/lang/String;", v.list(self.p).map(baseName)) : null;
     case "listFiles()[Ljava/io/File;":
       return v.isDir(self.p) ? new JArray("[Ljava/io/File;", v.list(self.p).map((p) => new JFile(p, self.rel))) : null;
+    case "listFiles(Ljava/io/FilenameFilter;)[Ljava/io/File;":
+    case "listFiles(Ljava/io/FileFilter;)[Ljava/io/File;":
+    case "list(Ljava/io/FilenameFilter;)[Ljava/lang/String;": {
+      if (!v.isDir(self.p)) return null;
+      const byName = !key.includes("FileFilter;)");
+      const keep = v.list(self.p).filter((p) =>
+        args[0] === null ? true : byName ? vm.callLambda(args[0], [self, baseName(p)]) === 1 : vm.callLambda(args[0], [new JFile(p, self.rel)]) === 1,
+      );
+      return key.startsWith("list(") ? new JArray("[Ljava/lang/String;", keep.map(baseName)) : new JArray("[Ljava/io/File;", keep.map((p) => new JFile(p, self.rel)));
+    }
+    case "renameTo(Ljava/io/File;)Z": {
+      // Files only (a directory rename would move a subtree): the bytes move, the old name goes.
+      const to = args[0] as JFile;
+      if (!(to instanceof JFile) || !v.files.has(self.p) || v.files.has(to.p) || v.isDir(to.p)) return 0;
+      if (v.write(to.p, v.files.get(self.p)!) !== null) return 0;
+      v.delete(self.p);
+      return 1;
+    }
+    case "lastModified()J":
+      return BigInt(v.mtimes.get(self.p) ?? (v.files.has(self.p) || v.isDir(self.p) ? 1 : 0));
+    case "setLastModified(J)Z":
+      if (!v.files.has(self.p)) return 0;
+      v.mtimes.set(self.p, Number(args[0] as bigint));
+      return 1;
     case "equals(Ljava/lang/Object;)Z":
       return args[0] instanceof JFile && args[0].p === self.p ? 1 : 0;
     case "hashCode()I":

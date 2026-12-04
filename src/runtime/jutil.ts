@@ -333,7 +333,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JNativeFn) return cls === v.iface;
   if (v instanceof JLocalRef) return /^com\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref$/.test(cls);
   if (v instanceof JFieldUpdater) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", L: "Reference" }[v.kind]}FieldUpdater`;
-  if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
+  if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "linked" ? ["java/util/concurrent/CopyOnWriteArraySet"] : v.kind === "tree" ? ["java/util/concurrent/ConcurrentSkipListSet"] : []), ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
   if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
   if (v instanceof JCollector) return cls === "java/util/stream/Collector";
   if (v instanceof JOptionalPrim) return cls === `java/util/Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}`;
@@ -412,6 +412,8 @@ const SAM: Record<string, Sam> = {
   IntUnaryOperator: { name: "applyAsInt", desc: "(I)I" },
   IntBinaryOperator: { name: "applyAsInt", desc: "(II)I" },
   LongBinaryOperator: { name: "applyAsLong", desc: "(JJ)J" },
+  FilenameFilter: { name: "accept", desc: "(Ljava/io/File;Ljava/lang/String;)Z" },
+  FileFilter: { name: "accept", desc: "(Ljava/io/File;)Z" },
   IntConsumer: { name: "accept", desc: "(I)V" },
   BinaryOperator: { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" },
   UnaryOperator: { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;" },
@@ -422,7 +424,7 @@ const SAM: Record<string, Sam> = {
 /** The single abstract method of a well-known functional interface. */
 export function samFor(iface: string): Sam | null {
   const short = iface.slice(iface.lastIndexOf("/") + 1);
-  if (!(iface.startsWith("java/util/function/") || iface === "java/lang/Runnable" || iface === "java/util/Comparator" || iface === "java/util/concurrent/Callable")) return null;
+  if (!(iface.startsWith("java/util/function/") || iface === "java/lang/Runnable" || iface === "java/util/Comparator" || iface === "java/util/concurrent/Callable" || iface === "java/io/FilenameFilter" || iface === "java/io/FileFilter")) return null;
   return SAM[short] ?? null;
 }
 
@@ -1176,8 +1178,12 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
       return new JSet("hash");
     case "java/util/LinkedHashSet()V":
     case "java/util/LinkedHashSet(I)V":
+    case "java/util/concurrent/CopyOnWriteArraySet()V":
+    case "java/util/concurrent/ConcurrentSkipListSet()V":
       vm.alloc(32);
-      return new JSet("linked");
+      return new JSet(owner === "java/util/concurrent/ConcurrentSkipListSet" ? "tree" : "linked");
+    case "java/util/concurrent/CopyOnWriteArraySet(Ljava/util/Collection;)V":
+      return newSet("linked", items(args[0], vm), vm);
     case "java/util/TreeSet()V":
       return new JSet("tree");
     case "java/util/TreeSet(Ljava/util/Comparator;)V":
@@ -2051,6 +2057,14 @@ export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[],
       const old = m.m.get(k);
       if (old && javaEquals(old[1], a[1], vm)) return m.m.delete(k) ? 1 : 0;
       return 0;
+    }
+    case "replace(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z": {
+      const k = mapKey(a[0]);
+      const old = m.m.get(k);
+      if (!old || !eqN(old[1], a[1], vm)) return 0;
+      mut();
+      m.m.set(k, [old[0], a[2]]);
+      return 1;
     }
     case "replace(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": {
       mut();

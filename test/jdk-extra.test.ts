@@ -55,6 +55,11 @@ public class Jdk {
     q.offer("x"); q.offer("y");
     o.append(it.hasNext()).append(' ').append(q.poll()).append(q.size()).append(q instanceof Queue).append('|');
     java.awt.Color col = new java.awt.Color(10, 20, 30);
+    o.append(new BigDecimal("1.25").movePointRight(1)).append(' ').append(new BigDecimal("7.5").remainder(new BigDecimal("2"))).append(' ').append(new BigDecimal("1.1").pow(2)).append(' ').append("Apple".compareToIgnoreCase("apricot")).append(' ').append(Double.valueOf(Double.NaN).isNaN()).append(' ');
+    Map<String, Integer> mp = new HashMap<>(); mp.put("k", 1);
+    o.append(mp.replace("k", 2, 3)).append(mp.replace("k", 1, 5)).append(mp.get("k")).append(' ');
+    Set<String> cs = new java.util.concurrent.CopyOnWriteArraySet<>(List.of("b", "a", "b"));
+    o.append(cs).append('|');
     o.append(col.getRGB()).append(' ').append(col.getGreen()).append(' ').append(java.awt.Color.RED.getRed()).append(' ').append(new java.awt.Color(0x11223344, true).getAlpha()).append(' ').append(java.awt.Color.HSBtoRGB(0.5f, 1f, 1f));
     return o.toString();
   }
@@ -73,4 +78,34 @@ test("more of the Java class library (BigDecimal, references, TimeUnit, dates, d
   const got = vm.call("mod/Jdk", "run", "()Ljava/lang/String;", undefined, []);
   const parts = (s: string) => s.split("|");
   assert.deepEqual(parts(String(got)), parts(jvm));
+});
+
+test("java.io.File in mod storage: renameTo, lastModified/setLastModified, listFiles with filters", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "jdkfile-"));
+  put(
+    join(dir, "src/mod/Files2.java"),
+    `package mod;
+import java.io.*;
+import java.nio.file.*;
+public class Files2 {
+  public static String run() throws Exception {
+    Files.writeString(Path.of("config/a.txt"), "hi");
+    Files.writeString(Path.of("config/b.json"), "{}");
+    File a = new File("config/a.txt");
+    boolean moved = a.renameTo(new File("config/c.txt"));
+    File c = new File("config/c.txt");
+    long t = c.lastModified();
+    c.setLastModified(5000L);
+    File[] txt = new File("config").listFiles((d, n) -> n.endsWith(".txt"));
+    File[] files = new File("config").listFiles(f -> f.getName().startsWith("b"));
+    return moved + " " + a.exists() + " " + Files.readString(c.toPath()) + " " + (t > 0) + " " + c.lastModified() + " " + txt.length + ":" + txt[0].getName() + " " + files[0].getName() + " " + new File("config/none").lastModified();
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Files2.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Files2", "run", "()Ljava/lang/String;", undefined, []), "true false hi true 5000 1:c.txt b.json 0");
 });
