@@ -414,7 +414,14 @@ export function threadSubclassMethod(self: JObject, name: string, args: unknown[
     case "interrupt":
     case "join":
     case "setUncaughtExceptionHandler":
+    // Kotlin coroutines' scheduler workers (Veinminer): one loader here, setting it changes nothing.
+    case "setContextClassLoader":
       return undefined;
+    case "getId":
+    case "threadId":
+      return 1n;
+    case "getPriority":
+      return 5;
     case "isAlive":
     case "isDaemon":
     case "isInterrupted":
