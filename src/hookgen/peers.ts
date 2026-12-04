@@ -79,6 +79,18 @@ export interface PeerMethod {
   noJs: boolean;
   /** The declared (erased) descriptor when type arguments changed it: mod bytecode may use either. */
   orig?: string;
+  /** Checked exceptions the method declares (an override calling super must declare them too). */
+  throws?: string[];
+}
+
+/** A method's Exceptions attribute (internal class names). */
+function throwsOf(c: RawClass, m: { attrs: { name: string; data: Uint8Array }[] }): string[] | undefined {
+  const a = m.attrs.find((x) => x.name === "Exceptions");
+  if (!a || a.data.length < 2) return undefined;
+  const n = (a.data[0] << 8) | a.data[1];
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) out.push(c.cp.className((a.data[2 + 2 * i] << 8) | a.data[3 + 2 * i]));
+  return out.length ? out : undefined;
 }
 
 export interface PeerField {
@@ -487,7 +499,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
         skippedKeys.add(mk);
         continue;
       }
-      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(c, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
+      add({ name, desc, abstract, final: (m.access & ACC_FINAL) !== 0, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(c, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via: null, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}), ...(throwsOf(c, m) ? { throws: throwsOf(c, m) } : {}) });
     }
   }
 
@@ -549,7 +561,7 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
       }
       if (!lib) ctx.widenTypesIn(desc);
       const sig = signatureOf(ic, m);
-      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(ic, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}) });
+      add({ name, desc, abstract, final: false, generic: !!sig?.startsWith("<"), tv: sig?.startsWith("<") && !hasSameArityOverload(ic, name, declared) ? (typeVarParams(sig) ?? undefined) : undefined, via, noJs: hasLong(desc), ...(desc !== declared ? { orig: declared } : {}), ...(throwsOf(ic, m) ? { throws: throwsOf(ic, m) } : {}) });
     }
   }
   if (superName !== "java/lang/Object") ancestors.add("java/lang/Object");

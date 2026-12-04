@@ -52,6 +52,10 @@ public interface Listener { default int key(int k) { return 0; } void done(); }
   "game/Container.java": `package game;
 public interface Container extends Listener { @Override default int key(int k) { return 1; } }
 `,
+  // Checked exceptions: an override calling super declares them (brigadier's ArgumentType.parse).
+  "game/Parser.java": `package game;
+public interface Parser { default int parse(String s) throws java.io.IOException { if (s == null) throw new java.io.IOException("null"); return s.length(); } int kind(); }
+`,
   "game/Game.java": `package game;
 public class Game {
   public static String show(Widget w) { return w.describe(); }
@@ -67,7 +71,7 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   run("javac", ["--release", "21", "-d", join(dir, "vanilla"), ...files(join(dir, "game-src"), ".java")]);
   const classes = new Map<string, Uint8Array>();
   for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
-  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [{ id: 0, owner: "game/Flag", method: "<init>()V", at: "TAIL" }], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base", "game/Flag", "java/lang/Object&game/OnFlag", "java/lang/Object&game/Listener&game/Container"] };
+  const decl: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "t", minecraftVersion: "26.2", hooks: [{ id: 0, owner: "game/Flag", method: "<init>()V", at: "TAIL" }], classes: {}, peers: ["game/Widget", "java/lang/Object&game/Clicky", "game/Concrete", "game/Base", "game/Flag", "java/lang/Object&game/OnFlag", "java/lang/Object&game/Listener&game/Container", "java/lang/Object&game/Parser"] };
   const r = generateHooks(classes, decl, { backend: "jvm" });
   const peers = r.bridge.peers!;
   const w = peers["game/Widget"];
@@ -90,6 +94,7 @@ test("peers: generated subclasses route overridden methods to the page, everythi
   assert.ok(peers["game/Flag"]?.methods.some((m) => m.name === "accept" && m.desc === "(Ljava/lang/Boolean;)V"), JSON.stringify(peers["game/Flag"]?.methods));
   assert.ok(peers["java/lang/Object&game/OnFlag"]?.methods.some((m) => m.name === "accept" && m.desc === "(Ljava/lang/Boolean;)V"));
   assert.equal(peers["java/lang/Object&game/Listener&game/Container"]?.methods.filter((m) => m.name === "key").length, 1, r.report.join("\n"));
+  assert.ok(peers["java/lang/Object&game/Parser"]?.methods.some((m) => m.name === "parse"), r.report.join("\n"));
   const c = peers["java/lang/Object&game/Clicky"];
   const run1 = peers["java/lang/Object&java/lang/Runnable"];
   assert.ok(c && run1);

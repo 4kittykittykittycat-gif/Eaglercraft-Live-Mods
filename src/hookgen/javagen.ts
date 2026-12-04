@@ -768,16 +768,17 @@ export function peerClassSource(p: GenPeer): string {
     const args = sig.params.map((x, i) => (m.tv?.[i] && isObj(x) ? `H.u(a${i})` : isObj(x) ? `(${jtype(x)}) a${i}` : `a${i}`)).join(", ");
     const superCall = m.abstract ? null : `${m.via ? `${jtype(`L${m.via};`)}.super` : "super"}.${m.name}(${args})`;
     const ret = sig.ret === "V";
+    const th = m.throws?.length ? ` throws ${m.throws.map((t) => jtype(`L${t};`)).join(", ")}` : "";
     L.push(`  /*@peer ${p.key}#${m.name}${m.desc}*/`);
     if (!m.final && !(m.noJs && !m.abstract)) {
-      L.push(`  public ${R} ${m.name}(${ps}) {`);
+      L.push(`  public ${R} ${m.name}(${ps})${th} {`);
       if (!m.noJs) {
         const call = `PN.k${m.gid}(${["lm$o", ...sig.params.map((x, i) => toRaw(x, `a${i}`))].join(", ")})`;
         L.push(`    if (lm$h(${m.k})) {`, ret ? `      ${call};\n      return;` : `      return ${fromRaw(sig.ret, call)};`, `    }`);
       }
       L.push(superCall ? (ret ? `    ${superCall};` : `    return ${superCall};`) : `    ${defaultReturn(sig.ret)}`, `  }`);
     }
-    if (superCall && !m.noJs) L.push(`  public ${R} s$${m.gid}(${ps}) {`, ret ? `    ${superCall};` : `    return ${superCall};`, `  }`);
+    if (superCall && !m.noJs) L.push(`  public ${R} s$${m.gid}(${ps})${th} {`, ret ? `    ${superCall};` : `    return ${superCall};`, `  }`);
     L.push(``);
   }
   for (const f of p.fields) {
