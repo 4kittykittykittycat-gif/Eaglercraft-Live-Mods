@@ -26,6 +26,8 @@ test("Fabric render-state data keys and data on game render states; client tags 
   put(join(src, "net/fabricmc/fabric/api/client/rendering/v1/RenderStateDataKey.java"), "package net.fabricmc.fabric.api.client.rendering.v1; public final class RenderStateDataKey<T> { public static <T> RenderStateDataKey<T> create(java.util.function.Supplier<String> name) { return null; } }");
   put(join(src, "net/fabricmc/fabric/api/client/rendering/v1/FabricRenderState.java"), "package net.fabricmc.fabric.api.client.rendering.v1; public interface FabricRenderState { default <T> T getData(RenderStateDataKey<T> k) { return null; } default <T> T getDataOrDefault(RenderStateDataKey<T> k, T d) { return d; } default <T> void setData(RenderStateDataKey<T> k, T v) {} default void clearExtraData() {} }");
   put(join(src, "net/fabricmc/fabric/api/tag/client/v1/ClientTags.java"), "package net.fabricmc.fabric.api.tag.client.v1; public final class ClientTags { public static java.util.Set<Object> getOrCreateLocalTag(Object tag) { return null; } public static boolean isInLocal(Object tag, Object key) { return false; } }");
+  put(join(src, "net/fabricmc/loader/impl/util/DefaultLanguageAdapter.java"), "package net.fabricmc.loader.impl.util; public final class DefaultLanguageAdapter { public static final DefaultLanguageAdapter INSTANCE = new DefaultLanguageAdapter(); public <T> T create(Object mod, String value, Class<T> type) { return null; } }");
+  put(join(src, "lm/rs/Module.java"), "package lm.rs; public class Module { public String hi() { return \"module\"; } }");
   // The game's render state, as mods see it compiled with Fabric's injected interface.
   put(join(src, "net/minecraft/client/renderer/entity/state/EntityRenderState.java"), "package net.minecraft.client.renderer.entity.state; public class EntityRenderState implements net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState {}");
   put(join(src, "lm/rs/Data.java"), `package lm.rs;
@@ -38,7 +40,8 @@ public class Data {
     a.setData(GLOW, "on");
     String r = a.getData(GLOW) + "," + b.getData(GLOW) + "," + b.getDataOrDefault(GLOW, "dflt");
     a.clearExtraData();
-    return r + "," + a.getData(GLOW) + "," + ClientTags.getOrCreateLocalTag(null).size() + "," + ClientTags.isInLocal(null, null);
+    Module m = net.fabricmc.loader.impl.util.DefaultLanguageAdapter.INSTANCE.create(null, "lm.rs.Module", Module.class);
+    return r + "," + a.getData(GLOW) + "," + ClientTags.getOrCreateLocalTag(null).size() + "," + ClientTags.isInLocal(null, null) + "," + m.hi();
   }
 }`);
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), ...files(src, ".java")], { stdio: "ignore" });
@@ -56,7 +59,7 @@ public class Data {
   assert.match(fabricMemberLimit("net/fabricmc/fabric/api/tag/client/v1/ClientTags") ?? "", /client-side tags, which are empty here/);
   const vm = (rt as unknown as { mods: { vm: { call(c: string, n: string, d: string, s: unknown, a: unknown[]): unknown } }[] }).mods[0].vm;
   const out = vm.call("lm/rs/Data", "run", `(L${STATE};L${STATE};)Ljava/lang/String;`, undefined, [refs.ref(STATE, 7), refs.ref(STATE, 8)]);
-  assert.equal(out, "on,null,dflt,null,0,false");
+  assert.equal(out, "on,null,dflt,null,0,false,module");
 });
 
 test("Fabric census gaps: members the scanner accepts and what they give", () => {
@@ -71,6 +74,8 @@ test("Fabric census gaps: members the scanner accepts and what they give", () =>
   ok("fabric/api/resource/ResourcePackActivationType", "NORMAL");
   ok("fabric/api/client/screen/v1/Screens", "getMinecraft");
   ok("loader/impl/FabricLoaderImpl", "INSTANCE");
+  ok("loader/impl/util/DefaultLanguageAdapter", "create"); // SuperMartijn642's Core Lib
+  ok("fabric/api/event/client/player/ClientHotbarScrollEvents", "ALLOW"); // Puzzles Lib
   const vm = {} as never;
   assert.equal(fabricGetStatic("net/fabricmc/fabric/impl/gametest/FabricGameTestRunner", "ENABLED", vm), 0);
   assert.equal(fabricGetStatic("net/fabricmc/loader/impl/FabricLoaderImpl", "INSTANCE", vm), fabricInvokeStatic("net/fabricmc/loader/api/FabricLoader", "getInstance", "()Lnet/fabricmc/loader/api/FabricLoader;", [], vm));

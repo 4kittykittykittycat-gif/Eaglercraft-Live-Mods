@@ -278,6 +278,7 @@ const SILENT_EVENT_OWNERS = [
   "net/fabricmc/fabric/api/client/rendering/v1/BuiltInBlockModelsCallback",
   "net/fabricmc/fabric/api/client/rendering/v1/InvalidateRenderStateCallback",
   "net/fabricmc/fabric/api/client/rendering/v1/ExtractItemDecorationsCallback",
+  "net/fabricmc/fabric/api/event/client/player/ClientHotbarScrollEvents",
 ];
 /** Client command builders and their source (see JClientCommandSource). */
 const COMMAND_OWNERS = [CLIENT_COMMANDS, COMMAND_SOURCE];
@@ -348,6 +349,11 @@ export function isRenderStateData(name: string, desc: string): boolean {
   return desc.includes(`L${RENDER_STATE_KEY};`) ? ["setData", "getData", "getDataOrDefault"].includes(name) : name === "clearExtraData" && desc === "()V";
 }
 
+/** Fabric Loader's default language adapter (DefaultLanguageAdapter.INSTANCE.create): makes a mod object by class name. */
+export class JLanguageAdapter {}
+const ADAPTER = new JLanguageAdapter();
+const LANG_ADAPTER = "net/fabricmc/loader/impl/util/DefaultLanguageAdapter";
+
 /** RenderStateDataKey.create(...): a key; render-state data lives per game object (Interp side table). */
 export class JRenderStateKey {
   constructor(readonly name: string) {}
@@ -393,6 +399,9 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/fabric/impl/gametest/FabricGameTestRunner") return name === "ENABLED";
   // The loader's implementation singleton (Fabric's FabricLoaderImpl.INSTANCE): the same loader object.
   if (owner === "net/fabricmc/loader/impl/FabricLoaderImpl") return name === "INSTANCE" || LOADER_METHODS.includes(name);
+  // The default language adapter (SuperMartijn642's Core Lib makes its modules' objects with it).
+  if (owner === LANG_ADAPTER) return name === "INSTANCE" || name === "create";
+  if (owner === "net/fabricmc/loader/api/LanguageAdapter") return name === "create";
   if (owner === "net/fabricmc/api/EnvType") return true;
   if (owner === "net/fabricmc/api/ClientModInitializer" || owner === "net/fabricmc/api/ModInitializer") return true;
   if (owner === "net/fabricmc/fabric/api/event/EventFactory") return name === "createArrayBacked" || name === "createWithPhases";
@@ -437,7 +446,7 @@ export class JScreenWidgets {
 
 export const isFabricObject = (v: unknown): boolean =>
   v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
-  v instanceof JRenderStateKey || v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver || extra.isExtraObject(v);
+  v instanceof JRenderStateKey || v instanceof JLanguageAdapter || v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver || extra.isExtraObject(v);
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   const L = "net/fabricmc/loader/api/";
@@ -490,6 +499,7 @@ export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
   if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return new JFabricStub("Event.DEFAULT_PHASE");
   if (owner === "net/fabricmc/fabric/impl/gametest/FabricGameTestRunner" && name === "ENABLED") return 0;
   if (owner === "net/fabricmc/loader/impl/FabricLoaderImpl" && name === "INSTANCE") return LOADER;
+  if (owner === LANG_ADAPTER && name === "INSTANCE") return ADAPTER;
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return new JFabricStub(`${owner}.${name}`);
   const key = `${owner}.${name}`;
   const builtin = BUILTIN_EVENTS[key];
@@ -806,6 +816,13 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
       return satisfies(v, [self.src]) === true ? 1 : 0;
     }
     if (name === "toString") return self.src;
+  }
+  if (self instanceof JLanguageAdapter && name === "create") {
+    // create(ModContainer mod, String value, Class<T> type): "pkg.Cls" -> new Cls(); "pkg.Cls::field" isn't supported here.
+    const value = vm.str(args[1]);
+    if (value.includes("::")) throw new HostError("UNSUPPORTED", `language adapter value ${value} (a static member) is not supported live`);
+    if (!vm.newObject) throw new HostError("UNSUPPORTED", "the language adapter needs a mod runtime");
+    return vm.newObject(value.replace(/\./g, "/"), "()V", []);
   }
   if (self instanceof JEntrypointContainer) {
     if (name === "getEntrypoint") return self.value;
