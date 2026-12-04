@@ -117,6 +117,8 @@ export interface VM {
   identityHash(o: object): number;
   /** A java.util.List of these values (for library code returning lists). */
   newList(items: unknown[]): unknown;
+  /** A new array of type desc ("[I", "[Lfoo/Bar;"), zeroed, within the allocation limits. */
+  newArray?(type: string, n: number): JArray;
   /** instanceof (mod classes, built-ins, game objects). */
   isInstance?(v: unknown, cls: string): boolean;
   /** A mod class's shape, or null for classes that aren't the mod's own. */
@@ -853,7 +855,65 @@ function asList(v: unknown, vm: VM): unknown[] {
 /** Whether a static method key ("owner.name(desc)") is provided by the class library. */
 export const hasStatic = (key: string): boolean => Object.hasOwn(STATIC, key) || jutil.utilHasStatic(key);
 
+const PRIM_CLASS_DESC: Record<string, string> = { int: "I", long: "J", double: "D", float: "F", boolean: "Z", byte: "B", char: "C", short: "S" };
+/** java.lang.reflect.Array: making and reading arrays only (no access to anything else). */
+function reflectArray(name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const arr = (v: unknown): JArray => (v instanceof JArray ? v : v === null || v === undefined ? vm.throwJava("java/lang/NullPointerException", null) : vm.throwJava("java/lang/IllegalArgumentException", "Argument is not an array"));
+  const idx = (x: JArray, i: unknown): number => {
+    const k = i as number;
+    if (k < 0 || k >= x.length) vm.throwJava("java/lang/ArrayIndexOutOfBoundsException", `Index ${k} out of bounds for length ${x.length}`);
+    return k;
+  };
+  const elemDesc = (c: unknown): string => {
+    if (!(c instanceof JClassRef)) return vm.throwJava("java/lang/NullPointerException", null);
+    if (c.name === "void") vm.throwJava("java/lang/IllegalArgumentException", null);
+    return PRIM_CLASS_DESC[c.name] ?? (c.name.startsWith("[") ? c.name : `L${c.name};`);
+  };
+  switch (name + desc) {
+    case "newInstance(Ljava/lang/Class;I)Ljava/lang/Object;":
+      return vm.newArray ? vm.newArray(`[${elemDesc(a[0])}`, a[1] as number) : NO;
+    case "newInstance(Ljava/lang/Class;[I)Ljava/lang/Object;": {
+      const dims = Array.from(arr(a[1]).data as Int32Array);
+      if (!vm.newArray || !dims.length) return NO;
+      const make = (k: number, type: string): JArray => {
+        const out = vm.newArray!(type, dims[k]);
+        if (k + 1 < dims.length) for (let i = 0; i < dims[k]; i++) (out.data as unknown[])[i] = make(k + 1, type.slice(1));
+        return out;
+      };
+      return make(0, "[".repeat(dims.length) + elemDesc(a[0]));
+    }
+    case "getLength(Ljava/lang/Object;)I":
+      return arr(a[0]).length;
+    case "get(Ljava/lang/Object;I)Ljava/lang/Object;": {
+      const x = arr(a[0]);
+      const v = (x.data as ArrayLike<unknown>)[idx(x, a[1])];
+      return x.type.length === 2 && x.type !== "[L" ? box(x.type[1], x.type === "[Z" ? (v ? 1 : 0) : v) : v;
+    }
+    case "set(Ljava/lang/Object;ILjava/lang/Object;)V": {
+      const x = arr(a[0]);
+      const k = idx(x, a[1]);
+      if (x.type.length === 2) (x.data as unknown as unknown[])[k] = unbox(x.type[1], a[2], vm);
+      else (x.data as unknown[])[k] = a[2];
+      return undefined;
+    }
+  }
+  if (/^get(Int|Long|Double|Float|Boolean|Byte|Char|Short)\(Ljava\/lang\/Object;I\)/.test(name + desc)) {
+    const x = arr(a[0]);
+    return (x.data as ArrayLike<unknown>)[idx(x, a[1])];
+  }
+  if (/^set(Int|Long|Double|Float|Boolean|Byte|Char|Short)\(Ljava\/lang\/Object;I/.test(name + desc)) {
+    const x = arr(a[0]);
+    (x.data as unknown as unknown[])[idx(x, a[1])] = a[2];
+    return undefined;
+  }
+  return NO;
+}
+
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/lang/reflect/Array") {
+    const r = reflectArray(name, desc, args, vm);
+    if (r !== NO) return r;
+  }
   if (owner === "java/lang/reflect/Modifier") {
     const r = reflect.modifierStatic(name, args);
     if (r !== reflect.NOT_REFLECT) return r;
@@ -1422,7 +1482,14 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     }
   } else if (self instanceof JClassRef) {
     if (key === "getName()Ljava/lang/String;") r = dotted(self.name);
-    else if (key === "getSimpleName()Ljava/lang/String;") r = self.name.slice(self.name.lastIndexOf("/") + 1).replace(/^.*\$/, "");
+    else if (key === "getSimpleName()Ljava/lang/String;") {
+      // Arrays: the component's simple name and "[]" per dimension ("[Ljava/lang/Runnable;" -> "Runnable[]").
+      const dims = /^\[+/.exec(self.name)?.[0].length ?? 0;
+      const comp = dims ? self.name.slice(dims) : self.name;
+      const prim: Record<string, string> = { I: "int", J: "long", D: "double", F: "float", Z: "boolean", B: "byte", C: "char", S: "short" };
+      const base = dims ? (prim[comp] ?? comp.replace(/^L(.*);$/, "$1")) : comp;
+      r = base.slice(base.lastIndexOf("/") + 1).replace(/^.*\$/, "") + "[]".repeat(dims);
+    }
     else if (key === "desiredAssertionStatus()Z") r = 0;
     else r = classRefMethod(self, key, args, vm);
   } else if (self instanceof JArray && key === "clone()Ljava/lang/Object;") {

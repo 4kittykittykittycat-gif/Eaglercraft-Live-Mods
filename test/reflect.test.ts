@@ -283,6 +283,10 @@ public class Main {
     idm.put("k", "v");
     for (java.util.Map.Entry<Object, String> e : idm.entrySet()) sb.append(e.getKey()).append('=').append(e.getValue());
     sb.append(',');
+    Runnable[] handlers = (Runnable[]) java.lang.reflect.Array.newInstance(Runnable.class, 2);
+    int[][] grid = (int[][]) java.lang.reflect.Array.newInstance(int.class, 2, 3);
+    java.lang.reflect.Array.set(grid[1], 2, 7);
+    sb.append(handlers.length).append(handlers.getClass().getSimpleName()).append(grid[1][2]).append(java.lang.reflect.Array.getLength(grid[0])).append(java.lang.reflect.Array.get(grid[1], 2)).append(',');
     Thread t2 = java.util.concurrent.Executors.defaultThreadFactory().newThread(() -> ran += 10);
     t2.setDaemon(true);
     t2.start();

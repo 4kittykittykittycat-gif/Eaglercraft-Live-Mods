@@ -1797,7 +1797,7 @@ export class Interp implements lib.VM {
     }
   }
 
-  private newArray(type: string, n: number): JArray {
+  newArray(type: string, n: number): JArray {
     if (n < 0) this.throwJava("java/lang/NegativeArraySizeException", String(n));
     if (n > this.limits.maxArrayLength) throw new HostError("ALLOC", `array of ${n} elements (limit ${this.limits.maxArrayLength})`);
     let data: ArrayData;
