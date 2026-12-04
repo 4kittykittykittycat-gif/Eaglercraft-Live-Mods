@@ -53,9 +53,9 @@ They're on a phone: short replies, big work.
 | Real Modrinth mods running (of 43 jars) | 21 | 25 (game crashed) | **25, game keeps ticking** (same runs) | **≥ 28** (every in-build, client-side mod) |
 | Mods' settings screens open, 0 strikes | many struck | 7/8 shown | **8/8 shown, 7 with 0 strikes** (47274072284; gammautils' one strike is its MobEffect entrypoint) | 8/8, 0 strikes |
 | Wasm traps in the in-game run (`pageerror`) | many | 30 | **0** in all three runs above | 0 — keep it there |
-| Singleplayer world loads in CI | never | never | **not yet** — the test now gets to Create New World; the click traps after libipn's hook 70 fails (§8.2) | **yes**, with HUD/tooltip mods verified in-world |
+| Singleplayer world loads in CI | never | never | **not yet** — root cause found (suspending game calls made from the page), fix in full build 47344125739 (§8.2) | **yes**, with HUD/tooltip mods verified in-world |
 | Census: top-200 mods live-capable | 97 / 44.4% | 110 / 53.2% | **118 / 57.7%** (census for `7a692f9`; later Fabric additions not yet re-counted) | ≥ 120 / 60% |
-| Unit + JVM-diff tests | 94 | 100 | **112** | grows with every fix |
+| Unit + JVM-diff tests | 94 | 100 | **116** | grows with every fix |
 | Sandbox / origin split / CSP | not started | not started | **designed** (`docs/SANDBOX.md`), phase 0 (report-only CSP in the test) running | phases 1–4 before any public build |
 
 ### 0.3 How the last session got results (do this)
@@ -110,9 +110,9 @@ They're on a phone: short replies, big work.
   test's console capture: `3af95d1` adds a canary (`csp.json` → `canarySeen`).
 - **The world "hang" was the test** (§8.2): Eaglercraft shows a "What would you like to do?" screen after
   its server worker boots, which the test never clicked (the world-first run 47323582485, no mods, "hung"
-  the same way). Run 47328598759 clicks Create New World — and the game traps right after a strike on
-  hook 70 (libipn's `MouseHandler.onButton` → `mouseClicked` hook). **Run 47331724726 (`hook_off=70`) was
-  running at handoff: read it first.**
+  the same way). Then the game trapped on the way into a world: libipn's and Iceberg's inject-only
+  call-site hooks ran the game's own (suspending) call from the page. **Fix: split call sites (`b132981`),
+  full build run 47344125739 started 13:28 UTC — read it first** (§8.2 step 5).
 - Census (`7a692f9`): WORKS 5, WORKS_WITH_LIMITS 113, NEEDS_CATALOG_BUILD 50, NOT_SUPPORTED 32 →
   **118 mods / 57.7% of downloads** at v0.4; all mixin kinds: 142 / 71.9%. Later commits add more Fabric
   members (language adapter, hotbar scroll events): re-run the census (`gh workflow run census --ref ui-dev`).
@@ -162,8 +162,9 @@ Standing rules from the work so far:
 
 1. Clone, `git checkout modlab-v0.1`, `git merge --ff-only origin/ui-dev`, typecheck and run the tests
    (§14.1). Push to `modlab-v0.1` (cached real run, ~20 min).
-2. Read run 47331724726 (`hook_off=70`) with §14.2 (`gh run view <id> --log | grep "In-game test"` if the
-   report didn't publish). Then §8.2 step 4.
+2. Read full build 47344125739 (split call sites) with §14.2 (`gh run view <id> --log | grep "In-game test"`
+   if the report didn't publish). World loads → in-world checks (§8.2 step 6). Still traps → the call trace
+   (now 120 calls with strikes) and §8.2 step 5 "still open".
 3. Read `ingame/csp.json` of the next normal run: `canarySeen` must be true for an empty report to mean
    anything; then tighten the policy as `docs/SANDBOX.md` §3 says.
 4. Re-run the census and pick the next mixin feature from its "What keeps mods from v0.4" table (§13).
@@ -429,9 +430,24 @@ What we learned (session 2):
    half-done click. (The strike blamed GammaUtils because a nested hook inside the click ran it last; fixed
    in `e220640`: the game's own value belongs to no mod.) Since that commit the page prints
    `[modlab] the game threw inside hook <id>'s original call: <class>: <message>` (from `lmLastError`) and
-   hands it on as a Java exception. **Run 47338922095 was running at handoff: read that line first** — it
-   names the Java exception behind the world trap.
-5. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
+   hands it on as a Java exception. Run 47338922095 printed no such line (no exception was kept): see 5.
+5. **Root cause (session 2, end): suspending calls under a JS frame.** Both traps (hook 70: libipn's
+   `@Inject` before `Screen.mouseClicked`; hook 36: Iceberg's `@Inject` before `setScreenAndShow` in
+   `Minecraft.disconnect`) are call-site hooks whose **original call ran from the page** (`o<id>` export
+   called by `hookGlue.fireCall`). Starting a world makes the game wait (server worker messages,
+   IndexedDB): TeaVM suspends the Java stack, which it can't do through our JS frames — the export
+   returned nothing (`null`), the click/disconnect was left half-done, the game loop went on (a whole
+   render frame ran *inside* the click in 47338922095's trace) and then trapped. Fix (`b132981`, full build
+   47344125739 running at handoff): **split call sites** — when every live handler of a call-site hook is
+   an inject before/after or a `@ModifyExpressionValue`, the page sets `Hooks.SPLIT[id]` and the game makes
+   the call itself in Java, between `N.p<id>` (injects before) and `N.q<id>` (value + injects after)
+   (`javagen.ts` call sites, `runtime.fireCallPre/Post`, `hookGlue`, page `setSplit`; test in
+   `hook-values.test.ts`). **Still open:** `@WrapOperation`/`@Redirect`/`@ModifyArg`/conditions around a
+   call that suspends can't run split (the handler itself makes or changes the call). If one shows up:
+   (a) a Java-side split for `@ModifyArg`/`@ModifyReceiver`/`@WrapWithCondition` (page returns the new
+   args/decision, Java calls), (b) for wrappers, TeaVM's JSPI/async options (UNVERIFIED), or refuse such
+   bindings on known-suspending targets with a clear reason.
+6. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
    the world:` line), and tooltips by hovering an item in the inventory.
 
 The call trace now keeps 120 calls and records strikes (`203ab55`), so the next trap's dump
