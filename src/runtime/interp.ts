@@ -13,7 +13,7 @@ import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
-import { JNativeFn, samFor } from "./jutil.ts";
+import { JNativeFn, JStream, items as jItems, samFor } from "./jutil.ts";
 import { insnLength } from "../hookgen/code.ts";
 import {
   GameThrow,
@@ -135,6 +135,9 @@ export interface PeerBridge {
   /** Supertypes of a game class or interface that peers know (instanceof on mod objects), or null. */
   supertypes(cls: string): readonly string[] | null;
 }
+
+/** Java collection types whose unbridged default methods are emulated over iterator() on game objects. */
+const COLLECTION_OWNERS = new Set(["java/util/List", "java/util/Collection", "java/util/Set", "java/lang/Iterable", "java/util/ArrayList", "java/util/Queue", "java/util/Deque", "java/util/SequencedCollection"]);
 
 export interface InterpLimits {
   maxInstructions: number; // per top-level call
@@ -790,6 +793,72 @@ export class Interp implements lib.VM {
   }
 
   /**
+   * Collection methods on a game-owned list or set the build doesn't bridge (stream, forEach,
+   * toArray, removeIf...): the JDK's own definitions, over the bridged iterator() (and size/get).
+   */
+  private collectionDefault(owner: string, name: string, desc: string, self: HostRef, args: unknown[]): unknown {
+    const O = "Ljava/lang/Object;";
+    const it = () => this.bridgeInvoke("java/lang/Iterable", "iterator", "()Ljava/util/Iterator;", self, []);
+    const all = (): unknown[] => {
+      const i = it();
+      const out: unknown[] = [];
+      while (this.bridgeInvoke("java/util/Iterator", "hasNext", "()Z", i as HostRef, []) !== 0) out.push(this.bridgeInvoke("java/util/Iterator", "next", `()${O}`, i as HostRef, []));
+      return out;
+    };
+    switch (name + desc) {
+      case "stream()Ljava/util/stream/Stream;":
+      case "parallelStream()Ljava/util/stream/Stream;":
+        return new JStream(all());
+      case "forEach(Ljava/util/function/Consumer;)V":
+        for (const x of all()) this.callLambda(args[0], [x]);
+        return undefined;
+      case `toArray()[${O}`:
+        return new JArray(`[${O}`, all());
+      case `toArray([${O})[${O}`: {
+        const xs = all();
+        const a = args[0] as JArray | null;
+        if (a && (a.data as unknown[]).length >= xs.length) {
+          xs.forEach((x, k) => ((a.data as unknown[])[k] = x));
+          if ((a.data as unknown[]).length > xs.length) (a.data as unknown[])[xs.length] = null;
+          return a;
+        }
+        return new JArray(a?.type ?? `[${O}`, xs);
+      }
+      case "removeIf(Ljava/util/function/Predicate;)Z": {
+        const i = it() as HostRef;
+        let any = false;
+        while (this.bridgeInvoke("java/util/Iterator", "hasNext", "()Z", i, []) !== 0) {
+          const x = this.bridgeInvoke("java/util/Iterator", "next", `()${O}`, i, []);
+          const t = this.callLambda(args[0], [x]);
+          if (t === 1 || t === true) {
+            this.bridgeInvoke("java/util/Iterator", "remove", "()V", i, []);
+            any = true;
+          }
+        }
+        return any ? 1 : 0;
+      }
+      case "containsAll(Ljava/util/Collection;)Z": {
+        const xs = all();
+        const want = jItems(args[0], this);
+        return want.every((w) => xs.some((x) => lib.javaEquals(x, w, this))) ? 1 : 0;
+      }
+      case `getFirst()${O}`:
+      case `getLast()${O}`: {
+        const xs = all();
+        if (!xs.length) this.throwJava("java/util/NoSuchElementException", null);
+        return name === "getFirst" ? xs[0] : xs[xs.length - 1];
+      }
+      case `lastIndexOf(${O})I`: {
+        const xs = all();
+        for (let k = xs.length - 1; k >= 0; k--) if (lib.javaEquals(xs[k], args[0], this)) return k;
+        return -1;
+      }
+    }
+    if (owner === "java/util/List" && name === "isEmpty" && desc === "()Z") return all().length === 0 ? 1 : 0;
+    return NO;
+  }
+
+  /**
    * Map default methods on a game-owned map the build doesn't bridge (computeIfAbsent...): the JDK's
    * own definitions, over the bridged get/put/containsKey/remove.
    */
@@ -861,6 +930,16 @@ export class Interp implements lib.VM {
       } catch (e) {
         if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
         const r = this.mapDefault(name, desc, self, args);
+        if (r !== NO) return r;
+        throw e;
+      }
+    }
+    if (self && isJdk(owner) && COLLECTION_OWNERS.has(owner)) {
+      try {
+        return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invoke(owner, name, desc, self, args, this));
+      } catch (e) {
+        if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
+        const r = this.collectionDefault(owner, name, desc, self, args);
         if (r !== NO) return r;
         throw e;
       }

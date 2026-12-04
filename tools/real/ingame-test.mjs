@@ -286,6 +286,31 @@ try {
     }
     return state();
   };
+  // Client commands (Fabric v2), before the mods' settings screens (a mod screen left broken by a
+  // disabled mod can stop the game, run 47231431994). The mods register into a dispatcher of their own; a typed command
+  // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
+  const cmd = await page.evaluate(() => {
+    const ui = window.modlab.ui;
+    let names = "";
+    try {
+      names = ui.commandNames ? ui.commandNames() : "";
+    } catch (e) {
+      return { has: true, names: "", error: `commandNames threw ${e && e.message}`, mods: window.modlab.runtime.list().filter((m) => m.errors.length).map((m) => `${m.id}: ${m.errors.slice(-2).map((x) => x.message).join(" | ")}`).slice(0, 6) };
+    }
+    const list = names.split(",").filter(Boolean);
+    const first = list.includes("livemods") ? "livemods" : list[0];
+    let handled = null;
+    try {
+      handled = first && ui.runCommand ? ui.runCommand(first) : null;
+    } catch (e) {
+      handled = `threw ${e.message}`;
+    }
+    return { has: !!(ui.hasClientCommands && ui.hasClientCommands()), names, first, handled, unknown: ui.runCommand ? ui.runCommand("livemods_no_such_command") : null };
+  });
+  writeFileSync(join(outDir, "client-commands.json"), JSON.stringify(cmd, null, 2));
+  console.log(`  client commands: ${JSON.stringify(cmd)}`);
+  if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
+
   // Mods' own settings screens (their Mod Menu integration): mod classes extending Screen, made live
   // through the client's peers. Each one is opened from the title screen, shown, and closed.
   const configurable = await page.evaluate((keys) => keys.filter((k) => window.modlab.ui.hasConfig?.(k)), realResults.filter((r) => r.status === "active" && r.key).map((r) => r.key));
@@ -314,30 +339,6 @@ try {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(900);
   }
-
-  // Client commands (Fabric v2): the mods register into a dispatcher of their own; a typed command
-  // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
-  const cmd = await page.evaluate(() => {
-    const ui = window.modlab.ui;
-    let names = "";
-    try {
-      names = ui.commandNames ? ui.commandNames() : "";
-    } catch (e) {
-      return { has: true, names: "", error: `commandNames threw ${e && e.message}`, mods: window.modlab.runtime.list().filter((m) => m.errors.length).map((m) => `${m.id}: ${m.errors.slice(-2).map((x) => x.message).join(" | ")}`).slice(0, 6) };
-    }
-    const list = names.split(",").filter(Boolean);
-    const first = list.includes("livemods") ? "livemods" : list[0];
-    let handled = null;
-    try {
-      handled = first && ui.runCommand ? ui.runCommand(first) : null;
-    } catch (e) {
-      handled = `threw ${e.message}`;
-    }
-    return { has: !!(ui.hasClientCommands && ui.hasClientCommands()), names, first, handled, unknown: ui.runCommand ? ui.runCommand("livemods_no_such_command") : null };
-  });
-  writeFileSync(join(outDir, "client-commands.json"), JSON.stringify(cmd, null, 2));
-  console.log(`  client commands: ${JSON.stringify(cmd)}`);
-  if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
 
   // The feature test mod (tools/real/features-mod.ts): each beta feature logs "[features] ok <name>".
   const feat = await page.evaluate(() => {

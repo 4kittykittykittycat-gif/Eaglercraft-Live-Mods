@@ -33,7 +33,8 @@ const leftOutMods = allMods.filter((m) => !mods.includes(m)).map((m) => `${m.mod
 
 // Client-side game classes and the game's libraries (hookgen resolves those from the library jars,
 // read only). Integrated-server classes stay out: that code runs in a worker built separately.
-const isClientGame = (owner: string) => ownerKind(owner) === "game" || ownerKind(owner) === "library";
+// (Resource packs, net/minecraft/server/packs, are shared: the client loads its own resources with them.)
+const isClientGame = (owner: string) => ownerKind(owner) === "game" || ownerKind(owner) === "library" || owner.startsWith("net/minecraft/server/packs/");
 let next = Math.max(-1, ...base.hooks.map((h) => h.id)) + 1;
 const hooks: HookDecl[] = base.hooks.map((h) => ({ ...h }));
 const have = new Map<string, HookDecl>(hooks.map((h) => [`${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""} ${h.fieldOp ?? ""}` : ""}`, h] as const));
