@@ -65,7 +65,8 @@ async function thumb(label) {
     await t.waitForFunction(() => document.getElementById("i").complete);
     const small = await t.locator("#i").screenshot();
     await t.close();
-    const name = `thumb-${String(thumbs.length).padStart(2, "0")}-${label}.png`;
+    // Artifact paths can't hold ?, :, * ... (run 47323582485 lost its report to a "?" state in a label).
+    const name = `thumb-${String(thumbs.length).padStart(2, "0")}-${String(label).replace(/[^\w.-]/g, "_")}.png`;
     writeFileSync(join(outDir, name), small);
     thumbs.push(name);
   } catch (e) {
