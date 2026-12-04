@@ -435,6 +435,7 @@ try {
     check(`feature test mod: ${want.length - missing.length}/${want.length} beta features work live (${want.join(", ")})`, feat.status === "active" && feat.strikes === 0 && missing.length === 0, JSON.stringify({ missing, errors: feat.errors, reason: feat.reason }));
   }
 
+  const callsBefore = await page.evaluate(() => Object.fromEntries(window.modlab.runtime.list().map((m) => [m.id, m.calls]))).catch(() => ({}));
   const { st, trail } = await enterWorld(480000); // the integrated server boots in a worker; world generation is slow in CI
   check("a singleplayer world loads (clicked through the menus)", st === "world", trail.join(" > "));
   if (st === "world") {
@@ -447,6 +448,11 @@ try {
     );
     writeFileSync(join(outDir, "in-world.json"), JSON.stringify(mods, null, 2));
     for (const m of mods) console.log(`  in world: ${m.id} ${m.status} strikes=${m.strikes} calls=${m.calls}${m.errors.length ? ` errors: ${m.errors.join(" | ")}` : ""}`);
+    // In-world features: mods whose hooks only run in a world (AppleSkin's HUD) must have been called.
+    const apple = mods.find((m) => m.id === "appleskin");
+    if (apple && apple.status === "active") check("AppleSkin's hooks run in the world (HUD)", apple.calls > (callsBefore.appleskin ?? 0), `calls before the world ${callsBefore.appleskin ?? 0}, in the world ${apple.calls}`);
+    const moved = mods.filter((m) => m.status === "active" && m.calls > (callsBefore[m.id] ?? 0)).map((m) => `${m.id} +${m.calls - (callsBefore[m.id] ?? 0)}`);
+    console.log(`  mods called in the world: ${moved.join(", ") || "none"}`);
     check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l) => l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
   }
 
