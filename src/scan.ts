@@ -301,10 +301,10 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
   const iconish = (r: string) => /(^|\/)(icon|logo)[^/]*\.png$/i.test(r) || r === "pack.png";
   const assets = jar.resources.filter((r) => r.startsWith("assets/") && !iconish(r));
   const data = jar.resources.filter((r) => r.startsWith("data/"));
-  if (assets.length || data.length) {
-    const what = [assets.length ? `${assets.length} asset file(s) (textures, models, sounds, translations)` : "", data.length ? `${data.length} data file(s) (recipes, tags, worldgen, loot)` : ""].filter(Boolean).join(" and ");
-    ctx.add({ rule: "RESOURCES", severity: "limit", message: `${what} won't load yet; only code runs live`, where: { jar: J } });
-  }
+  // Assets load through the mods' resource pack (ModResources.java; textures, models, sounds,
+  // translations); data packs don't (the integrated server runs in its worker).
+  if (assets.length) ctx.add({ rule: "RESOURCES", severity: "info", message: `${assets.length} asset file(s) (textures, models, sounds, translations) load through the mods' resource pack`, where: { jar: J } });
+  if (data.length) ctx.add({ rule: "RESOURCES", severity: "limit", message: `${data.length} data file(s) (recipes, tags, worldgen, loot) won't load: data packs run with the integrated server`, where: { jar: J } });
   for (const r of jar.resources) {
     if (/\.(dll|so|dylib|jnilib)$/i.test(r)) {
       ctx.add({ rule: "NATIVE_RESOURCE", severity: "limit", message: `bundles a native library (${r})`, where: { jar: J, entry: r } });
