@@ -992,11 +992,13 @@ export class Interp implements lib.VM {
       const r = gsonInvoke(name, desc, args, this);
       if (r !== NOT_GSON) return r;
     }
-    if (owner === "com/google/gson/GsonBuilder" && self && name.startsWith("registerType") && args.some((a) => this.isModType(a) || a instanceof JLambda)) {
+    if (owner === "com/google/gson/GsonBuilder" && self && name.startsWith("registerType") && args.some((a) => this.isModType(a) || a instanceof JLambda || a instanceof JObject || a instanceof JClassRef)) {
       // A type adapter for a mod class (MidnightLib, Prickle): the game's GsonBuilder can't take mod
       // classes or page-side types (it threw ClassCastException, run 47391196470). Not registered: mod
       // objects go through gsonshim's default field rules instead (a limit, logged).
-      this.log(`limit: ${name} for ${args.map((a) => (a instanceof JClassRef ? dotted(a.name) : this.isModType(a) ? "a mod type" : "a lambda")).join(", ")} not registered; mod objects use Gson's default field rules here`);
+      // Class literals and mod adapter objects can't cross to the game's builder either (still a
+      // ClassCastException in run 47429283748 with a game class and a mod TypeAdapter).
+      this.log(`limit: ${name} for ${args.map((a) => (a instanceof JClassRef ? dotted(a.name) : this.isModType(a) ? "a mod type" : a instanceof JLambda ? "a lambda" : "an adapter")).join(", ")} not registered; mod objects use Gson's default field rules here`);
       return self;
     }
     if (self && isJdk(owner) && /Map$/.test(owner) && !["get", "put", "containsKey", "remove"].includes(name)) {
