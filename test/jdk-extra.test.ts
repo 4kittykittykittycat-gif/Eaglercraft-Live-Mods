@@ -1,0 +1,76 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { parseClass } from "../src/classfile.ts";
+import { Interp } from "../src/runtime/interp.ts";
+import { HostError } from "../src/runtime/values.ts";
+import { javaAvailable } from "./helpers.ts";
+
+const java = javaAvailable();
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+const no = () => {
+  throw new HostError("UNSUPPORTED", "no game");
+};
+
+// What mods call (api-check's missing list): run here and on the JVM, the outputs must match.
+const SRC = `package mod;
+import java.math.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.text.SimpleDateFormat;
+import java.security.MessageDigest;
+import java.nio.*;
+public class Jdk {
+  static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
+  public static String run() throws Exception {
+    StringBuilder o = new StringBuilder();
+    BigDecimal a = new BigDecimal("12.345");
+    o.append(a.setScale(2, RoundingMode.HALF_UP)).append(' ').append(a.setScale(1, RoundingMode.DOWN)).append(' ');
+    o.append(BigDecimal.valueOf(0.1).add(BigDecimal.valueOf(0.2))).append(' ').append(BigDecimal.valueOf(2.5).setScale(0, RoundingMode.HALF_EVEN)).append(' ');
+    o.append(new BigDecimal("1").divide(new BigDecimal("3"), 4, RoundingMode.HALF_UP)).append(' ').append(new BigDecimal("1.50").stripTrailingZeros().toPlainString()).append(' ');
+    o.append(new BigDecimal("0.0000001")).append(' ').append(BigDecimal.valueOf(100.0)).append(' ').append(new BigDecimal(0.5)).append(' ').append(BigDecimal.TEN.multiply(a).doubleValue()).append('|');
+    java.lang.ref.WeakReference<String> w = new java.lang.ref.WeakReference<>("kept");
+    o.append(w.get()).append(' ').append(TimeUnit.SECONDS.toMillis(3)).append(' ').append(TimeUnit.MILLISECONDS.convert(2, TimeUnit.MINUTES)).append(' ').append(TimeUnit.valueOf("HOURS").ordinal()).append('|');
+    SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS EEE MMM a h Z");
+    f.setTimeZone(TimeZone.getTimeZone("UTC"));
+    o.append(f.format(new Date(1700000000123L))).append(' ');
+    Calendar c = Calendar.getInstance(TimeZone.getTimeZone("GMT+2"));
+    c.setTime(new Date(1700000000123L));
+    o.append(c.get(Calendar.YEAR)).append('/').append(c.get(Calendar.MONTH)).append('/').append(c.get(Calendar.DAY_OF_MONTH)).append(' ').append(c.get(Calendar.HOUR_OF_DAY)).append(' ').append(c.get(Calendar.DAY_OF_WEEK)).append(' ');
+    c.add(Calendar.DAY_OF_MONTH, 20);
+    o.append(c.get(Calendar.MONTH)).append('/').append(c.get(Calendar.DAY_OF_MONTH)).append(' ').append(TimeZone.getTimeZone("GMT+2").getOffset(0L)).append('|');
+    byte[] abc = "abc".getBytes("UTF-8");
+    o.append(hex(MessageDigest.getInstance("MD5").digest(abc))).append(' ').append(hex(MessageDigest.getInstance("SHA-1").digest(abc))).append(' ').append(hex(MessageDigest.getInstance("SHA-256").digest(abc))).append('|');
+    ByteBuffer bb = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN);
+    bb.putInt(0x01020304).putFloat(1.5f).putLong(7L);
+    bb.flip();
+    o.append(bb.remaining()).append(' ').append(bb.get()).append(' ').append(bb.getInt(4)).append(' ').append(bb.array().length).append('|');
+    o.append(Byte.parseByte("-12")).append(' ').append(Short.parseShort("7f", 16)).append(' ').append(Arrays.toString(java.util.regex.Pattern.compile(",").split("a,b,,c,,", 3))).append(' ').append(Arrays.toString(java.util.regex.Pattern.compile(",").split("a,b,,", -1))).append(' ');
+    Iterator<String> it = Collections.emptyIterator();
+    Queue<String> q = new ConcurrentLinkedQueue<>();
+    q.offer("x"); q.offer("y");
+    o.append(it.hasNext()).append(' ').append(q.poll()).append(q.size()).append(q instanceof Queue).append('|');
+    java.awt.Color col = new java.awt.Color(10, 20, 30);
+    o.append(col.getRGB()).append(' ').append(col.getGreen()).append(' ').append(java.awt.Color.RED.getRed()).append(' ').append(new java.awt.Color(0x11223344, true).getAlpha()).append(' ').append(java.awt.Color.HSBtoRGB(0.5f, 1f, 1f));
+    return o.toString();
+  }
+}`;
+
+test("more of the Java class library (BigDecimal, references, TimeUnit, dates, digests, ByteBuffer, Color...): same output as the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkextra-"));
+  put(join(dir, "src/mod/Jdk.java"), SRC);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Jdk.java")], { stdio: "ignore" });
+  const harness = `public class H { public static void main(String[] a) throws Exception { System.out.print(mod.Jdk.run()); } }`;
+  put(join(dir, "h/H.java"), harness);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = execFileSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const got = vm.call("mod/Jdk", "run", "()Ljava/lang/String;", undefined, []);
+  const parts = (s: string) => s.split("|");
+  assert.deepEqual(parts(String(got)), parts(jvm));
+});

@@ -551,6 +551,8 @@ const def = (key: string, f: Fn) => (STATIC[key] = f);
 // Collections
 const C = "java/util/Collections";
 def(S(C, "emptyList", "()Ljava/util/List;"), () => list([], true));
+def(S(C, "emptyIterator", "()Ljava/util/Iterator;"), () => new JIterator([]));
+def(S(C, "emptyListIterator", "()Ljava/util/ListIterator;"), () => new JIterator([]));
 def(S(C, "emptySet", "()Ljava/util/Set;"), (_a, vm) => newSet("hash", [], vm, true));
 def(S(C, "emptyMap", "()Ljava/util/Map;"), () => new JMap(true));
 def(S(C, "singletonList", "(Ljava/lang/Object;)Ljava/util/List;"), ([x]) => list([x], true));
@@ -1190,10 +1192,19 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/ArrayDeque()V":
     case "java/util/ArrayDeque(I)V":
     case "java/util/concurrent/CopyOnWriteArrayList()V":
+    // Concurrent and blocking queues (one thread here): the same array-backed list kind as ArrayDeque.
+    case "java/util/concurrent/ConcurrentLinkedQueue()V":
+    case "java/util/concurrent/ConcurrentLinkedDeque()V":
+    case "java/util/concurrent/LinkedBlockingQueue()V":
+    case "java/util/concurrent/LinkedBlockingQueue(I)V":
+    case "java/util/concurrent/LinkedBlockingDeque()V":
+    case "java/util/concurrent/ArrayBlockingQueue(I)V":
       vm.alloc(32);
       return new JList();
     case "java/util/LinkedList(Ljava/util/Collection;)V":
     case "java/util/ArrayDeque(Ljava/util/Collection;)V":
+    case "java/util/concurrent/ConcurrentLinkedQueue(Ljava/util/Collection;)V":
+    case "java/util/concurrent/ConcurrentLinkedDeque(Ljava/util/Collection;)V":
     case "java/util/concurrent/CopyOnWriteArrayList(Ljava/util/Collection;)V":
       return new JList([...items(args[0], vm)]);
     case "java/util/TreeMap()V":
@@ -2693,6 +2704,23 @@ function patternMethod(p: JPattern, key: string, a: unknown[], vm: VM): unknown 
       if (parts.length > 1 && parts[0] === "" && s.length && new RegExp(`^(?:${p.re.source})`, p.re.flags.replace("g", "")).exec(s)?.[0] === "") parts.shift();
       return new JArray("[Ljava/lang/String;", parts);
     }
+    case "split(Ljava/lang/CharSequence;I)[Ljava/lang/String;": {
+      // limit > 0: at most limit parts, the last keeps the rest; 0: trailing empties dropped; < 0: all kept.
+      const s = vm.str(a[0]);
+      const limit = a[1] as number;
+      if (limit === 0) return patternMethod(p, "split(Ljava/lang/CharSequence;)[Ljava/lang/String;", [s], vm);
+      const re = new RegExp(p.re.source, p.re.flags.includes("g") ? p.re.flags : p.re.flags + "g");
+      const parts: string[] = [];
+      let last = 0;
+      for (const m of s.matchAll(re)) {
+        if (limit > 0 && parts.length === limit - 1) break;
+        if (m[0] === "" && (m.index === 0 || m.index === last)) continue;
+        parts.push(s.slice(last, m.index));
+        last = m.index! + m[0].length;
+      }
+      parts.push(s.slice(last));
+      return new JArray("[Ljava/lang/String;", parts);
+    }
     case "asPredicate()Ljava/util/function/Predicate;":
       return new JNativeFn("java/util/function/Predicate", ([x]) => (new RegExp(p.re.source, p.re.flags.replace("g", "")).test(vm.str(x)) ? 1 : 0));
     case "flags()I":
@@ -2799,6 +2827,8 @@ export function javaFormat(fmt: string, args: unknown[], vm: VM): string {
     const argI = flags.includes("<") ? next - 1 : idx ? Number(idx.slice(0, -1)) - 1 : next++;
     if (argI >= args.length) vm.throwJava("java/util/MissingFormatArgumentException", `Format specifier '${all}'`);
     let v = args[argI];
+    // %x / %o of a negative Byte or Short: unsigned within its own width (2^8, 2^16), as Formatter.
+    const narrow = v instanceof JBox && (v.cls === "java/lang/Byte" || v.cls === "java/lang/Short") ? (v.cls === "java/lang/Byte" ? 0xff : 0xffff) : 0;
     if (v instanceof JBox) v = v.cls === "java/lang/Character" ? String.fromCharCode(v.v as number) : v.cls === "java/lang/Boolean" ? v.v === 1 : v.v;
     const p = prec ? Number(prec.slice(1)) : undefined;
     let out: string;
@@ -2825,7 +2855,7 @@ export function javaFormat(fmt: string, args: unknown[], vm: VM): string {
       case "x":
       case "o": {
         const radix = conv.toLowerCase() === "x" ? 16 : 8;
-        out = typeof v === "bigint" ? BigInt.asUintN(64, v).toString(radix) : ((v as number) >>> 0).toString(radix);
+        out = typeof v === "bigint" ? BigInt.asUintN(64, v).toString(radix) : ((narrow ? (v as number) & narrow : (v as number)) >>> 0).toString(radix);
         if (flags.includes("#")) out = (radix === 16 ? "0x" : "0") + out;
         if (flags.includes("0") && width && out.length < Number(width)) out = "0".repeat(Number(width) - out.length) + out;
         break;

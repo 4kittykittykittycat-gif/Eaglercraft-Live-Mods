@@ -61,7 +61,7 @@ interface ModRefs {
  * runtime's class library sources (virtual methods are dispatched by receiver kind, so the owner
  * isn't part of the key), or its "owner.name(desc)" does (statics).
  */
-const LIB_SRC = ["../src/runtime/classlib.ts", "../src/runtime/vfs.ts", "../src/runtime/jutil.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+const LIB_SRC = ["classlib", "vfs", "jutil", "jtext", "jextra", "threads", "reflect", "jabstract", "gsonshim", "interp"].map((n) => `../src/runtime/${n}.ts`).map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 function jdkCovered(key: string): boolean {
   const dot = key.indexOf(".");
   const owner = key.slice(0, dot);

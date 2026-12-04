@@ -25,6 +25,7 @@ import * as jutil from "./jutil.ts";
 import * as reflect from "./reflect.ts";
 import * as threads from "./threads.ts";
 import * as jtext from "./jtext.ts";
+import * as jextra from "./jextra.ts";
 import * as jabstract from "./jabstract.ts";
 
 // ---------------------------------------------------------------------------------------------
@@ -254,7 +255,7 @@ const KIND_TYPES = {
   string: ["java/lang/String", "java/lang/CharSequence", CMP, SERIAL],
   sb: ["java/lang/StringBuilder", "java/lang/AbstractStringBuilder", "java/lang/CharSequence", "java/lang/Appendable"],
   // (LinkedList and ArrayDeque are lists here too: one array-backed kind)
-  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", "java/util/LinkedList", "java/util/Deque", "java/util/Queue", "java/util/ArrayDeque", "java/util/SequencedCollection", "java/util/Vector", "java/util/Stack", ...COLL],
+  list: ["java/util/ArrayList", "java/util/List", "java/util/AbstractList", "java/util/RandomAccess", "java/util/LinkedList", "java/util/Deque", "java/util/Queue", "java/util/ArrayDeque", "java/util/SequencedCollection", "java/util/Vector", "java/util/Stack", "java/util/concurrent/ConcurrentLinkedQueue", "java/util/concurrent/ConcurrentLinkedDeque", "java/util/concurrent/BlockingQueue", "java/util/concurrent/BlockingDeque", "java/util/concurrent/LinkedBlockingQueue", "java/util/concurrent/LinkedBlockingDeque", "java/util/concurrent/ArrayBlockingQueue", "java/util/concurrent/CopyOnWriteArrayList", ...COLL],
   map: ["java/util/HashMap", "java/util/Map", "java/util/AbstractMap", "java/util/LinkedHashMap", "java/util/TreeMap", "java/util/SortedMap", "java/util/concurrent/ConcurrentHashMap", "java/util/concurrent/ConcurrentMap"],
   iter: ["java/util/Enumeration", "java/util/Iterator"],
   entry: ["java/util/Map$Entry", "java/util/AbstractMap$SimpleEntry", "java/util/AbstractMap$SimpleImmutableEntry"],
@@ -279,6 +280,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
   if (threads.isThreadObject(v)) return threads.threadInstanceOf(v, cls);
   if (jtext.isTextObject(v)) return jtext.textInstanceOf(v, cls);
+  if (jextra.isExtraObject(v)) return jextra.extraInstanceOf(v, cls) ?? false;
   if (v instanceof JCallbackInfo) return (v.returnable ? KIND_TYPES.cir : KIND_TYPES.ci).includes(cls);
   if (v instanceof JOperation) return isOperationClass(cls);
   if (v instanceof JArgs) return cls === ARGS;
@@ -473,6 +475,10 @@ export function builtinToString(v: unknown, vm: VM): string {
     const r = reflect.reflectInvoke(v, "toString", "()Ljava/lang/String;", [], vm as reflect.ReflectVM);
     if (typeof r === "string") return r;
   }
+  if (jextra.isExtraObject(v)) {
+    const r = jextra.extraInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm);
+    if (typeof r === "string") return r;
+  }
   if (jtext.isTextObject(v) || threads.isThreadObject(v)) {
     const r = jtext.isTextObject(v) ? jtext.textInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm) : threads.threadInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm);
     if (typeof r === "string") return r;
@@ -511,6 +517,7 @@ export function javaEquals(a: unknown, b: unknown, vm: VM): boolean {
   if (a instanceof vfs.JFile) return b instanceof vfs.JFile && a.p === b.p;
   if (a instanceof JOptional) return b instanceof JOptional && javaEquals(a.v ?? null, b.v ?? null, vm);
   if (a instanceof JMap) return vm.callVirtual(a, "equals", "(Ljava/lang/Object;)Z", [b]) === 1;
+  if (jextra.isExtraObject(a)) return jextra.extraInvokeVirtual(a, "equals", "(Ljava/lang/Object;)Z", [b], vm) === 1;
   return jutil.utilEquals(a, b, vm) ?? false;
 }
 
@@ -538,6 +545,10 @@ export function javaHash(v: unknown, vm: VM): number {
   }
   if (v instanceof JObject) return vm.callVirtual(v, "hashCode", "()I", []) as number;
   if (v instanceof jutil.JSet || v instanceof jutil.JUuid || v instanceof JMap) return vm.callVirtual(v, "hashCode", "()I", []) as number;
+  if (jextra.isExtraObject(v)) {
+    const r = jextra.extraInvokeVirtual(v, "hashCode", "()I", [], vm);
+    if (typeof r === "number") return r;
+  }
   return vm.identityHash(v as object);
 }
 
@@ -925,6 +936,10 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
   if (owner === "java/text/NumberFormat" || owner === "java/text/DecimalFormat" || owner === "java/time/Duration" || owner === "java/time/Instant" || owner === "java/net/URI") {
     const r = jtext.textInvokeStatic(owner, name, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
+  }
+  {
+    const r = jextra.extraInvokeStatic(owner, name, desc, args, vm);
+    if (r !== jextra.NOT_EXTRA) return r;
   }
   checkBlocked(owner, name);
   if (!STATIC[`${owner}.${name}${desc}`]) {
@@ -1367,6 +1382,10 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = threads.threadInvokeVirtual(self, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
+  if (jextra.isExtraObject(self)) {
+    const r = jextra.extraInvokeVirtual(self, name, desc, args, vm);
+    if (r !== jextra.NOT_EXTRA) return r;
+  }
   if (jtext.isTextObject(self)) {
     const r = jtext.textInvokeVirtual(self, name, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
@@ -1518,6 +1537,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       if (self instanceof JList) return new JClassRef("java/util/ArrayList");
       if (self instanceof JMap) return new JClassRef(self.tree ? "java/util/TreeMap" : "java/util/HashMap");
       if (self instanceof JClassRef) return new JClassRef("java/lang/Class");
+      if (jextra.isExtraObject(self)) return new JClassRef(jextra.extraClassName(self));
       return new JClassRef("java/lang/Object");
   }
   return NO;
@@ -1566,6 +1586,12 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
       }
       case "printStackTrace()V":
         vm.log(vm.str(o));
+        return undefined;
+      case "printStackTrace(Ljava/io/PrintWriter;)V":
+      case "printStackTrace(Ljava/io/PrintStream;)V":
+        // The trace's first line (where it was thrown isn't kept here): to the writer, or the mod's log.
+        if (a[0] === null || a[0] === undefined) vm.log(vm.str(o));
+        else vm.callVirtual(a[0], "println", "(Ljava/lang/Object;)V", [o]);
         return undefined;
       case "addSuppressed(Ljava/lang/Throwable;)V":
       case "setStackTrace([Ljava/lang/StackTraceElement;)V":
@@ -1618,6 +1644,10 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
   if (owner === "java/text/DecimalFormat" || owner === "java/net/URI" || owner === "java/net/URL") {
     const r = jtext.textConstruct(owner, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
+  }
+  {
+    const r = jextra.extraConstruct(owner, desc, args, vm);
+    if (r !== jextra.NOT_EXTRA) return r;
   }
   checkBlocked(owner, "<init>");
   if (owner.startsWith("java/io/")) {
@@ -1742,6 +1772,10 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
 }
 
 export function getStatic(owner: string, name: string, vm?: VM): unknown {
+  {
+    const r = jextra.extraGetStatic(owner, name);
+    if (r !== jextra.NOT_EXTRA) return r;
+  }
   {
     const r = jutil.utilGetStatic(owner, name);
     if (r !== jutil.NOT_UTIL) return r;
