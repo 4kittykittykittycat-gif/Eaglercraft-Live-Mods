@@ -228,6 +228,8 @@ export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
 };
 /** Events that exist but never fire here (the integrated server runs in another worker). */
 const SILENT_EVENT_OWNERS = [
+  // Attack/use key presses on the client: accepted, don't fire yet (no hook on the attack key).
+  "net/fabricmc/fabric/api/event/client/player/ClientPreAttackCallback",
   "net/fabricmc/fabric/api/event/lifecycle/v1/Server",
   "net/fabricmc/fabric/api/networking/v1/Server",
   "net/fabricmc/fabric/api/client/networking/v1/ClientPlayConnectionEvents",
@@ -341,7 +343,7 @@ export function fabricMemberLimit(owner: string): string | null {
 /** Members the scanner accepts (everything else under net/fabricmc/fabric/api is "not live yet"). */
 export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/FabricLoader") return LOADER_METHODS.includes(name);
-  if (owner === "net/fabricmc/loader/api/ModContainer") return ["getMetadata", "findPath", "getRootPath", "getRootPaths", "getOrigin", "getContainingMod", "getContainedMods"].includes(name);
+  if (owner === "net/fabricmc/loader/api/ModContainer") return ["getMetadata", "findPath", "getRootPath", "getRootPaths", "getRoot", "getPath", "getOrigin", "getContainingMod", "getContainedMods"].includes(name);
   if (EXTRA_OWNERS.some((p) => owner === p || owner.startsWith(`${p}$`))) return true;
   if (owner === "net/fabricmc/loader/api/MappingResolver") return true;
   if (owner === "net/fabricmc/loader/api/metadata/ModMetadata") return META_METHODS.includes(name);
@@ -662,7 +664,8 @@ export function fabricInvokeVirtual(self: unknown, name: string, desc: string, a
     if (name === "toString") return fabricToString(self);
     // The jar's own files aren't a file system here.
     if (name === "findPath" || name === "getContainingMod") return new JOptional(null);
-    if (name === "getRootPath") return new JPath("/");
+    if (name === "getRootPath" || name === "getRoot") return new JPath("/");
+    if (name === "getPath") return new JPath(`/${vm.str(args[0]).replace(/^\/+/, "")}`);
     if (name === "getOrigin") return new extra.JModOrigin();
     if (name === "getRootPaths" || name === "getContainedMods") return vm.newList(name === "getRootPaths" ? [new JPath("/")] : []);
   }
