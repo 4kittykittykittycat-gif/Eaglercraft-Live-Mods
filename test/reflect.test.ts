@@ -228,6 +228,7 @@ const JDK_SRC: Record<string, string> = {
   "x/Key.java": `package x; public record Key(String ns, int id) {}`,
   "x/Holder.java": `package x; public class Holder {}`,
   "x/Kind.java": `package x; public enum Kind { A, B }`,
+  "x/Counted.java": `package x; public class Counted extends java.util.ArrayList<String> { int adds; @Override public boolean add(String s) { adds++; return super.add(s.toUpperCase()); } @Override public String toString() { return adds + super.toString(); } }`,
   "x/Sup.java": `package x; public interface Sup extends java.util.function.Supplier<String> {}`,
   "x/Src.java": `package x; public interface Src { String get(); default Src or(Src o) { return () -> get() != null ? get() : o.get(); } static Src of(String s) { return () -> s; } }`,
   "x/Main.java": `package x;
@@ -271,6 +272,17 @@ public class Main {
     sb.append(jul.getName()).append(jul.isLoggable(java.util.logging.Level.INFO)).append(jul.isLoggable(java.util.logging.Level.FINE)).append(java.util.logging.Level.WARNING.intValue()).append(java.util.logging.Logger.getLogger("x") == jul).append(String.class.getPackage().getName()).append(Main.class.getPackage()).append(',');
     java.nio.charset.CharsetDecoder dec = java.nio.charset.StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT);
     sb.append(dec.charset()).append(java.nio.charset.CodingErrorAction.REPLACE).append(',');
+    java.util.Map<String, Integer> dbl = new java.util.HashMap<>() {{ put("a", 1); put("b", 2); }};
+    sb.append(dbl.get("b")).append(dbl.size()).append(dbl instanceof java.util.HashMap).append(dbl instanceof java.util.Map).append(new java.util.TreeMap<>(dbl)).append(dbl).append(',');
+    java.util.List<String> counted = new Counted();
+    counted.add("x");
+    counted.add("y");
+    java.util.List<String> copy = new java.util.ArrayList<>(counted);
+    sb.append(counted).append(counted.get(1)).append(String.join("+", counted)).append(copy).append(counted.contains("X")).append(',');
+    java.util.Map<Object, String> idm = new java.util.IdentityHashMap<>() { @Override public String put(Object k, String v) { return super.put(k, v + "!"); } };
+    idm.put("k", "v");
+    for (java.util.Map.Entry<Object, String> e : idm.entrySet()) sb.append(e.getKey()).append('=').append(e.getValue());
+    sb.append(',');
     Thread t2 = java.util.concurrent.Executors.defaultThreadFactory().newThread(() -> ran += 10);
     t2.setDaemon(true);
     t2.start();

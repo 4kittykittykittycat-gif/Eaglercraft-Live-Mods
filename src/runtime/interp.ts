@@ -722,7 +722,12 @@ export class Interp implements lib.VM {
   isInstance(v: unknown, cls: string): boolean {
     if (v === null || v === undefined) return false;
     if (cls === "java/lang/Object") return true;
-    if (v instanceof JObject) return this.classAssignable(v.cls, cls);
+    if (v instanceof JObject) {
+      if (this.classAssignable(v.cls, cls)) return true;
+      // A mod class extending a Java collection: what its class-library collection is (Map, List...).
+      const d = lib.delegateOf(v);
+      return d !== undefined && d !== v ? this.isInstance(d, cls) : false;
+    }
     if (v instanceof JArray) {
       if (cls === v.type || cls === "java/lang/Cloneable" || cls === "java/io/Serializable") return true;
       return this.arrayAssignable(v.type, cls);

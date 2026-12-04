@@ -1158,7 +1158,11 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/HashMap(Ljava/util/Map;)V":
     case "java/util/LinkedHashMap(Ljava/util/Map;)V":
     case "java/util/TreeMap(Ljava/util/Map;)V":
-      return args[0] instanceof JMap ? Object.assign(new JMap(), { m: new Map(args[0].m), tree: owner === "java/util/TreeMap" ? { cmp: null } : null }) : NOT_UTIL;
+    {
+      // (A mod class extending a Java map: its class-library map.)
+      const src = args[0] instanceof JMap ? args[0] : args[0] instanceof JObject && args[0].fields.get("@delegate") instanceof JMap ? (args[0].fields.get("@delegate") as JMap) : null;
+      return src ? Object.assign(new JMap(), { m: new Map(src.m), tree: owner === "java/util/TreeMap" ? { cmp: null } : null }) : NOT_UTIL;
+    }
     case "java/lang/String([CII)V":
       return String.fromCharCode(...((args[0] as JArray).data as Uint16Array).subarray(args[1] as number, (args[1] as number) + (args[2] as number)));
     case "java/lang/String([B)V":
@@ -1914,8 +1918,11 @@ export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[],
     }
     case "putAll(Ljava/util/Map;)V":
       mut();
-      if (!(a[0] instanceof JMap)) return NOT_UTIL;
-      for (const [k, v] of a[0].m) m.m.set(k, v);
+      {
+        const src = a[0] instanceof JMap ? a[0] : a[0] instanceof JObject && a[0].fields.get("@delegate") instanceof JMap ? (a[0].fields.get("@delegate") as JMap) : null;
+        if (!src) return NOT_UTIL;
+        for (const [k, v] of src.m) m.m.set(k, v);
+      }
       return undefined;
     case "replaceAll(Ljava/util/function/BiFunction;)V":
       mut();

@@ -230,6 +230,14 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
     const h = toGameCollection(refs, v, desc, vm);
     if (h) return h;
   }
+  // A mod class extending a Java collection, where the game takes a collection: its contents.
+  if (v instanceof JObject && !v.host && desc && desc !== "Ljava/lang/Object;") {
+    const d = v.fields.get("@delegate");
+    if (d instanceof JList || d instanceof JSet || d instanceof JMap) {
+      const h = toGameCollection(refs, d, desc, vm);
+      if (h) return h;
+    }
+  }
   if (v instanceof JObject || v instanceof JLambda) {
     if (v instanceof JObject && v.host) return v.host.handle;
     const type = desc?.startsWith("L") && desc !== STRING ? desc.slice(1, -1) : "java/lang/Object";

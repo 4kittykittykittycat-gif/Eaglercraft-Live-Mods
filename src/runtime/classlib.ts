@@ -1260,7 +1260,20 @@ function ciMethod(ci: JCallbackInfo, key: string, a: unknown[], vm: VM): unknown
  * Virtual call on a built-in kind. Returns NO if not handled (caller reports UNSUPPORTED).
  * For JObjects this is only the fallback after mod-class lookup failed (Throwable/Enum/Object methods).
  */
+/**
+ * Concrete Java collections a mod class may extend (`new HashMap<>() {{ put(..); }}`, SnakeYAML's
+ * IdentityHashMap subclasses): the object keeps a class-library collection, and every method the mod
+ * class doesn't override runs on it. (The JDK's own methods calling each other don't reach the mod's
+ * overrides here: putAll doesn't call an overridden put.)
+ */
+const DELEGATE_BASES = new Set(["java/util/HashMap", "java/util/LinkedHashMap", "java/util/IdentityHashMap", "java/util/TreeMap", "java/util/WeakHashMap", "java/util/concurrent/ConcurrentHashMap", "java/util/Hashtable", "java/util/ArrayList", "java/util/LinkedList", "java/util/HashSet", "java/util/LinkedHashSet", "java/util/TreeSet", "java/util/ArrayDeque", "java/util/Vector", "java/util/Stack", "java/util/EnumMap"]);
+export const isDelegateBase = (owner: string): boolean => DELEGATE_BASES.has(owner);
+/** The class-library collection behind a mod object extending a concrete Java collection, if any. */
+export const delegateOf = (v: unknown): unknown => (v instanceof JObject ? v.fields.get("@delegate") : undefined);
+
 export function invokeVirtual(self: unknown, owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  const del = delegateOf(self);
+  if (del !== undefined && del !== self) return invokeVirtual(del, owner, name, desc, args, vm);
   if (vfs.isVfsObject(self)) {
     const r = vfs.vfsInvokeVirtual(self, name, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;
@@ -1623,6 +1636,12 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
   if (owner === "java/lang/Object" || owner === "java/lang/Record" || owner === "java/lang/Number") return desc === "()V";
   if (PLAIN_SUPERS.test(owner)) return true;
   if (jabstract.isAbstractBase(owner)) return desc === "()V";
+  if (DELEGATE_BASES.has(owner)) {
+    const d = construct(owner, desc, args, vm);
+    if (d === NO || d === undefined) return false;
+    self.fields.set("@delegate", d);
+    return true;
+  }
   if (owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal") return desc === "()V";
   if (owner === "java/lang/Thread") {
     // A mod class extending Thread: its start() runs run() at once (see threads.ts).
