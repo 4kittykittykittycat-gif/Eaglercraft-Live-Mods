@@ -114,7 +114,21 @@ strip the debug name section"), so the step failed and the in-game test was skip
 **Fix (`1a38ff4`):** `LM_LINK_FIRST=1` in the workflow links the client directly first and accepts that
 refusal when the web folder is complete. **Rebuild: run 47391196470 (17:49 UTC) — read it first.**
 
-What changed (all unit-tested; 135 tests):
+**Results of rebuild 47391196470 (`1a38ff4`):** **36 of 85 real mods running** (was 25/43), 11/11 features,
+client commands (gamma, nightvision, livemods, pingwheel), 6/8 settings screens (Entity Culling and
+MidnightLib failed on library gaps fixed since: BitSet, Base64, EnumMap, Gson adapters). **World: the
+player gets in**, then the game crashes with a `ClassCastException` in the render frame right after
+GammaUtils cancels `OptionInstance.get` (hook 186; the trace's last call is `cancelValue`).
+- `hook_off=186` (run 47402964622): no crash; the player stays in the world ~40 s.
+- Then the **integrated-server worker** throws "Maximum call stack size exceeded" ~5 s after the join,
+  and the world ends. **The same happens with no mods at all** (`world_first`, run 47407398521: the check
+  passes because it looks at the moment the world loads; the overflow comes 0–5 s later). Not mod code
+  (mods never run in the worker). Next: `js_stack` input (V8 stack size) to see whether it is stack depth;
+  if it is, it's a kit/worker issue to report, not something to paper over in the test.
+- Rebuild **47409665832** (19:34 UTC) carries everything below plus the cancel-value trace (`cancelInfo`:
+  hook id, return type, the mod's value class) to pin GammaUtils' crash.
+
+What changed (all unit-tested; 138 tests):
 - **MixinExtras `@Expression` subset** (`src/mixinexpr.ts`, from the public "Expression Language" wiki
   page): the targeted node of a call, field read/write, `new`, literal, or a local (`@Definition(local =
   @Local(...))`) becomes the plain INVOKE/FIELD/NEW/CONSTANT/LOAD/STORE point. `@ModifyExpressionValue` on
@@ -134,6 +148,13 @@ What changed (all unit-tested; 135 tests):
   `compareToIgnoreCase`, `Map.replace(k, old, new)`, `%x` of negative bytes fixed — **outputs compared with
   the JVM** (`test/jdk-extra.test.ts`). `mod-refs.ts`' coverage check read only 3 of the library files:
   151 calls were wrongly listed as missing.
+- **From the headless and real runs' strikes:** map views are live for removals (`entrySet().removeIf`,
+  `keySet().remove`, `iterator().remove` threw `UnsupportedOperationException`: Shatterbyte Lib, Entity
+  Culling's config), set iterators remove, `AbstractList/Collection/Map` removals and `putAll` go through
+  the mod's own methods; `BitSet`, `Base64`, atomic arrays, `ClassValue` subclasses, `CountDownLatch`,
+  `Semaphore`, `EnumMap`'s Enum-keyed methods, headless AWT/Swing (`HeadlessException`, as a headless
+  JVM), Guava `Files` over mod storage, `GsonBuilder.registerType*` with mod types kept page-side (limit),
+  functional interfaces bridged on game objects (needs a build).
 - **Fabric:** colour resolvers, server configuration tasks (Puzzles Lib), reload-listener keys, the
   transfer API impl, resource-condition accessors: accepted, no effect. GLFW `glfwGetKeyName`.
 - **Census: 146 of 200 (70.6% of downloads)** at `c1f8da3`; all-features ceiling 151 / 75.9%.
