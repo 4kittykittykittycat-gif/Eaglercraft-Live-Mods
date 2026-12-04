@@ -316,7 +316,19 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       const mark = refs.pendingWriters.length;
       try {
         const raw = args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm));
-        return wrap(refs, sig.ret, gameCall(refs, () => fn(self ? (self.handle as number) : 0, raw), `${owner.replace(/\//g, ".")}.${name}`));
+        const where = `${owner.replace(/\//g, ".")}.${name}`;
+        const out = gameCall(refs, () => fn(self ? (self.handle as number) : 0, raw), where);
+        // An export that should give a handle or a number gave no value at all: the game may have
+        // thrown inside without the exception reaching JS (run 47331724726: Minecraft.getInstance() ->
+        // null during disconnect). Report the game's exception when it kept one.
+        if ((out === null || out === undefined) && sig.ret !== "V" && sig.ret !== STRING) {
+          const text = refs.lastError?.() ?? null;
+          if (text) {
+            const nl = text.indexOf("\n");
+            throw new GameThrow((nl < 0 ? text : text.slice(0, nl)).replace(/\./g, "/"), nl < 0 ? null : text.slice(nl + 1), where);
+          }
+        }
+        return wrap(refs, sig.ret, out);
       } catch (e) {
         // Content registries are frozen once the game runs (a live mod comes in later): registering
         // a sound, particle type... gives the value back unregistered, so the mod keeps its object
