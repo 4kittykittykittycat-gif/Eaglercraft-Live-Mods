@@ -277,12 +277,27 @@ export class JJulLevel {
 const JUL_LEVELS: Record<string, JJulLevel> = Object.fromEntries(
   ([["OFF", 2147483647], ["SEVERE", 1000], ["WARNING", 900], ["INFO", 800], ["CONFIG", 700], ["FINE", 500], ["FINER", 400], ["FINEST", 300], ["ALL", -2147483648]] as const).map(([n, v]) => [n, new JJulLevel(n, v)]),
 );
+/** Charset.newDecoder/newEncoder: configuration chains work; decoding through buffers isn't here. */
+export class JCharsetCoder {
+  constructor(
+    readonly charset: string,
+    readonly kind: "decoder" | "encoder",
+  ) {}
+}
+/** A constant of a small JDK class that only names something (CodingErrorAction.REPORT). */
+export class JNamedConst {
+  constructor(
+    readonly owner: string,
+    readonly name: string,
+  ) {}
+}
+const CODING_ACTIONS: Record<string, JNamedConst> = Object.fromEntries(["IGNORE", "REPLACE", "REPORT"].map((n) => [n, new JNamedConst("java/nio/charset/CodingErrorAction", n)]));
 /** Class.getPackage(): a name only (no manifest versions). */
 export class JPackage {
   constructor(readonly name: string) {}
 }
 
-const UTIL_CLASSES = [JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage];
+const UTIL_CLASSES = [JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -304,6 +319,8 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JJulLogger) return cls === "java/util/logging/Logger";
   if (v instanceof JJulLevel) return cls === "java/util/logging/Level" || cls === "java/io/Serializable";
   if (v instanceof JPackage) return cls === "java/lang/Package" || cls === "java/lang/reflect/AnnotatedElement";
+  if (v instanceof JCharsetCoder) return cls === (v.kind === "decoder" ? "java/nio/charset/CharsetDecoder" : "java/nio/charset/CharsetEncoder");
+  if (v instanceof JNamedConst) return cls === v.owner;
   if (v instanceof JBigInt) return ["java/math/BigInteger", "java/lang/Number", "java/lang/Comparable"].includes(cls);
   if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
   if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
@@ -325,6 +342,7 @@ export function utilToString(v: unknown, vm: VM): string | null {
   if (v instanceof JPair) return `(${vm.str(v.l)},${vm.str(v.r)})`;
   if (v instanceof JMutable) return vm.str(v.v);
   if (v instanceof JPackage) return `package ${v.name}`;
+  if (v instanceof JNamedConst) return v.name;
   if (v instanceof JJulLevel) return v.name;
   return null;
 }
@@ -1057,6 +1075,7 @@ export function primTypeRef(boxOwner: string): JClassRef | null {
 
 export function utilGetStatic(owner: string, name: string): unknown {
   if (owner === "java/util/logging/Level") return Object.hasOwn(JUL_LEVELS, name) ? JUL_LEVELS[name] : NOT_UTIL;
+  if (owner === "java/nio/charset/CodingErrorAction") return Object.hasOwn(CODING_ACTIONS, name) ? CODING_ACTIONS[name] : NOT_UTIL;
   if (owner === JUL && name === "GLOBAL_LOGGER_NAME") return "global";
   if (name === "TYPE" && Object.hasOwn(PRIM_TYPE, owner)) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
   if (owner === "java/nio/charset/StandardCharsets") return new JCharset(name.replace(/_/g, "-"));
@@ -1215,7 +1234,25 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JPattern) return patternMethod(self, key, args, vm);
   if (self instanceof JMatcher) return matcherMethod(self, key, args, vm);
   if (self instanceof JUuid) return uuidMethod(self, key, args);
-  if (self instanceof JCharset) return key === "name()Ljava/lang/String;" || key === "displayName()Ljava/lang/String;" || key === "toString()Ljava/lang/String;" ? self.name : NOT_UTIL;
+  if (self instanceof JCharset) {
+    if (name === "newDecoder" || name === "newEncoder") return new JCharsetCoder(self.name, name === "newDecoder" ? "decoder" : "encoder");
+    if (name === "canEncode") return 1;
+    return key === "name()Ljava/lang/String;" || key === "displayName()Ljava/lang/String;" || key === "toString()Ljava/lang/String;" ? self.name : NOT_UTIL;
+  }
+  if (self instanceof JCharsetCoder) {
+    if (["onMalformedInput", "onUnmappableCharacter", "replaceWith", "reset"].includes(name)) return self;
+    if (name === "charset") return new JCharset(self.charset);
+    if (name === "malformedInputAction" || name === "unmappableCharacterAction") return CODING_ACTIONS.REPORT;
+    if (name === "averageCharsPerByte" || name === "maxCharsPerByte" || name === "averageBytesPerChar") return 1;
+    if (name === "maxBytesPerChar") return self.charset.toUpperCase() === "UTF-8" ? 3 : 1;
+    return NOT_UTIL;
+  }
+  if (self instanceof JNamedConst) {
+    if (name === "toString" || name === "name") return self.name;
+    if (name === "hashCode") return stringHash(self.name);
+    if (name === "equals") return args[0] === self ? 1 : 0;
+    return NOT_UTIL;
+  }
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
   if (self instanceof JJulLogger) return julMethod(self, name, desc, args, vm);

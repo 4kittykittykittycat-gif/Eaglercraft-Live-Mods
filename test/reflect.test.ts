@@ -269,6 +269,8 @@ public class Main {
     java.util.logging.Logger jul = java.util.logging.Logger.getLogger(Main.class.getPackage().getName());
     jul.fine("dropped");
     sb.append(jul.getName()).append(jul.isLoggable(java.util.logging.Level.INFO)).append(jul.isLoggable(java.util.logging.Level.FINE)).append(java.util.logging.Level.WARNING.intValue()).append(java.util.logging.Logger.getLogger("x") == jul).append(String.class.getPackage().getName()).append(Main.class.getPackage()).append(',');
+    java.nio.charset.CharsetDecoder dec = java.nio.charset.StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT);
+    sb.append(dec.charset()).append(java.nio.charset.CodingErrorAction.REPLACE).append(',');
     Thread t2 = java.util.concurrent.Executors.defaultThreadFactory().newThread(() -> ran += 10);
     t2.setDaemon(true);
     t2.start();
