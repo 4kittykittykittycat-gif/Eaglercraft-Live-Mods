@@ -327,6 +327,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
           // With the official method's locals (decl-from-refs), only those are passed: locals only
           // this client's patched code has are never asked for, and cost a crossing each call.
           const official = h.officialLocals?.length ? new Set(h.officialLocals.map((o) => o.name)) : null;
+          // (Unnamed locals, like a for-each iterator, are "" on both sides.)
           const ls = h.locals === true ? localsAt(pc).filter((l) => !official || official.has(l.name ?? "")) : [];
           if (h.locals === true) out.locals = ls;
           const helperDesc = `(${shape.static ? "" : `L${shape.owner};`}${sig.params.join("")}${ls.map((l) => l.desc).join("")})${sig.ret}`;

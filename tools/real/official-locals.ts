@@ -9,10 +9,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RawClass } from "../../src/hookgen/rawclass.ts";
-import { instructions, insnLength, localAccess, localVariables, readCode, type LocalVar } from "../../src/hookgen/code.ts";
+import { frameLocals, instructions, insnLength, localAccess, localVariables, readCode, slotsOf, type LocalVar } from "../../src/hookgen/code.ts";
 
 export interface OfficialLocal {
   slot: number;
+  /** "" for a compiler-made local with no name (a for-each loop's iterator), typed from the stack map frame. */
   name: string;
   desc: string;
   /** Which local of its type it is, in slot order (Mixin's @ModifyVariable/@Local ordinal). */
@@ -80,10 +81,30 @@ export function officialLocalsAt(dir: string, owner: string, method: string, sit
   let firstLocal = isStatic ? 0 : 1;
   const sig = c.memberDesc(m);
   for (const t of sig.slice(1, sig.indexOf(")")).match(/\[*(?:L[^;]+;|[ZBCSIFJD])/g) ?? []) firstLocal += t === "J" || t === "D" ? 2 : 1;
-  return lvt
-    .filter((v) => v.slot >= firstLocal && v.start <= pc && pc < v.start + v.length)
-    .sort((a, b) => a.slot - b.slot)
-    .map((v) => ({ slot: v.slot, name: v.name, desc: v.desc }));
+  const bySlot = new Map<number, OfficialLocal>();
+  for (const v of lvt) if (v.slot >= firstLocal && v.start <= pc && pc < v.start + v.length && !bySlot.has(v.slot)) bySlot.set(v.slot, { slot: v.slot, name: v.name, desc: v.desc });
+  // Unnamed locals (as the build's hookgen and Mixin see them): from the last stack map frame, when
+  // nothing was stored to that slot since.
+  const init: (string | null)[] = isStatic ? [] : [`L${owner};`];
+  for (const t of sig.slice(1, sig.indexOf(")")).match(/\[*(?:L[^;]+;|[ZBCSIFJD])/g) ?? []) init.push(t === "Z" || t === "B" || t === "C" || t === "S" ? "I" : t);
+  const fr = frameLocals(code, (i) => c.cp.className(i), init).filter((f) => f.offset <= pc).at(-1);
+  if (fr) {
+    const stored = new Set<number>();
+    for (const q of pcs) {
+      if (q < fr.offset || q >= pc) continue;
+      const acc = localAccess(bytes, q);
+      if (acc?.store) {
+        stored.add(acc.slot);
+        if (acc.kind === "J" || acc.kind === "D") stored.add(acc.slot + 1);
+      }
+    }
+    for (const [slot, d] of slotsOf(fr.locals)) {
+      if (slot < firstLocal || bySlot.has(slot) || stored.has(slot)) continue;
+      if ([...bySlot.values()].some((l) => (l.desc === "J" || l.desc === "D") && l.slot + 1 === slot)) continue;
+      bySlot.set(slot, { slot, name: "", desc: d });
+    }
+  }
+  return [...bySlot.values()].sort((a, b) => a.slot - b.slot);
 }
 
 /**

@@ -1113,8 +1113,12 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
     // The official method's locals at this site (when the build knows them): mods count those, so
     // locals only this client's patched code has are left out, and @Local(index) means the official slot.
     const official = hook.officialLocals?.length ? hook.officialLocals : null;
-    const locals = official ? all.filter((l) => l.arg || official.some((o) => o.name === l.name)) : all;
-    const capOrder = official ? official.map((o) => locals.find((l) => !l.arg && l.name === o.name)) : null;
+    const locals = official ? all.filter((l) => l.arg || official.some((o) => o.name === (l.name ?? ""))) : all;
+    // Unnamed locals ("" officially, no name here) line up in order.
+    const unnamed = locals.filter((l) => !l.arg && !l.name);
+    const unnamedK = (o: { slot: number }) => official!.filter((x) => !x.name && x.slot < o.slot).length;
+    const lineUp = (o: { slot: number; name: string }) => (o.name ? locals.find((l) => !l.arg && l.name === o.name) : unnamed[unnamedK(o)]);
+    const capOrder = official ? official.map(lineUp) : null;
     const out: Extra[] = [];
     let enc = 0;
     let cap = locals.findIndex((l) => !l.arg); // CAPTURE: the locals after the method's arguments, in slot order
@@ -1127,8 +1131,9 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         const pool = locals.filter((l) => (lp.argsOnly ? l.arg : true));
         let pick: (typeof locals)[number] | undefined;
         if (lp.index !== undefined && lp.index >= 0) {
-          const officialName = official?.find((o) => o.slot === lp.index)?.name;
-          pick = officialName !== undefined ? pool.find((l) => l.name === officialName) : pool.find((l) => l.slot === lp.index);
+          const o = official?.find((x) => x.slot === lp.index);
+          pick = o ? lineUp(o) : pool.find((l) => l.slot === lp.index);
+          if (pick && !pool.includes(pick)) pick = undefined;
         }
         else if (lp.name) pick = pool.find((l) => l.name === lp.name);
         else {
