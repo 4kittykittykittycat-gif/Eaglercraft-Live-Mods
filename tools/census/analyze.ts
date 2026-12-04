@@ -195,6 +195,23 @@ for (const r of rows) {
     remainingBlockers.set(rule, e);
   }
 }
+// What keeps mods from the v0.4 level that the all-kinds level would take (the next mixin features
+// to build): each blocking finding's message with its numbers and names made generic, sole blockers too.
+const liveGap = new Map<string, { mods: Set<string>; sole: number; downloads: number; example: string }>();
+const generic = (msg: string) => msg.replace(/\b(mixin config|config plugin) \S+/g, "$1 …").replace(/\([^)]*\)/g, "(…)").replace(/\d+/g, "N").slice(0, 120);
+for (const r of rows) {
+  if (isCandidate(r.live, false) || !isCandidate(r.all, true)) continue;
+  const keys = [...new Set(blocking(r.live).map((f) => `${f.rule}: ${generic(f.message)}`))];
+  for (const k of keys) {
+    const e = liveGap.get(k) ?? { mods: new Set<string>(), sole: 0, downloads: 0, example: r.m.slug };
+    if (!e.mods.has(r.m.slug)) {
+      e.mods.add(r.m.slug);
+      e.downloads += r.m.downloads;
+      if (keys.length === 1) e.sole++;
+    }
+    liveGap.set(k, e);
+  }
+}
 // Fabric API / Loader members the live runtime lacks, by how many mods need them (FABRIC_API_MEMBER).
 const fabricMissing = new Map<string, { mods: Set<string>; sole: number; downloads: number }>();
 for (const r of rows) {
@@ -300,6 +317,8 @@ md.push("## Verdicts (no hook table: assumes every needed hook exists)", "", "| 
 for (const v of ["WORKS", "WORKS_WITH_LIMITS", "NEEDS_CATALOG_BUILD", "NOT_SUPPORTED"]) md.push(`| ${v} | ${verdicts1[v] ?? 0} | ${verdictsLive[v] ?? 0} | ${verdictsAll[v] ?? 0} |`);
 md.push("", "## Roadmap: mods that become live-capable at each engine level", "", "(Assuming enough hooks are compiled in; the next table shows how many.)", "", "| Engine level | Mods | % downloads | Hooks for all of them |", "|---|---|---|---|");
 for (const l of levels) md.push(`| ${l.level} | ${l.mods} | ${l.downloadsPct}% | ${l.hooksForAll} |`);
+md.push("", "## What keeps mods from v0.4 that every mixin feature would unblock", "", "| Blocking finding (generic) | Mods | Only blocker | % downloads | e.g. |", "|---|---|---|---|---|");
+for (const [k, v] of [...liveGap.entries()].sort((a, b) => b[1].mods.size - a[1].mods.size).slice(0, 30)) md.push(`| ${k.replace(/\|/g, "\\|")} | ${v.mods.size} | ${v.sole} | ${pct(v.downloads, totalDownloads)}% | ${v.example} |`);
 md.push("", "## What still blocks mods at the last level", "", "| Rule | Mods blocked | Only blocker | % downloads |", "|---|---|---|---|");
 for (const [k, v] of Object.entries(summary.remainingBlockers)) md.push(`| ${k} | ${v.mods} | ${v.sole} | ${v.downloadsPct}% |`);
 md.push("", "## Fabric API / Loader parts the live runtime lacks (by class; first finding per mod)", "", "| Class | Mods | Mods where Fabric API is the only blocker | % downloads |", "|---|---|---|---|");
