@@ -86,6 +86,25 @@ They're on a phone: short replies, big work.
 
 ---
 
+## 0.5 Session 3 (2026-12-04, after this handoff was first written) — "do all 5"
+
+The user asked for all five ways to more mod support at once. Done in one batch (full build 47368329688,
+started 15:45 UTC — **read it first**):
+1. **World:** deferred game calls (`Deferred.java` java hook at `Minecraft.tick` HEAD + page queue,
+   `handles.ts DEFERRED`): screen changes/disconnects from mod code run in Java on the next tick.
+2. **Mod set:** 42 more census mods in `tools/real/mods.txt` (86 jars with dependencies; 425 hooks, ~5,700
+   bridge members, 159 peers; preview compiles). `build-skip.txt`: jade (size), sound physics (OpenAL),
+   yacl (process exec), nuit. **Watch the kit build's memory**: if it OOMs, move the largest mods
+   (fzzy-config, presence-footsteps, resourceful-lib, not-enough-animations) to `build-skip.txt`.
+3. **Mixin features:** VAR hooks (`@ModifyVariable` at INVOKE/INVOKE_ASSIGN/FIELD/RETURN/TAIL),
+   `@ModifyConstant`/`@ModifyExpressionValue` at CONSTANT for real mods, `@ModifyReturnValue` at TAIL.
+4. **Fabric API:** renderer API, datagen, pack/model-loading internals accepted with limits.
+5. **Content:** `Item` and `MobEffect` peers.
+Plus hookgen robustness (private nested types opened, `throws Throwable` helpers, javac-rejected hooks
+dropped and retried). **Census: 135 of 200 mods (66.3% of downloads)**, up from 118 / 57.7%; the
+all-features ceiling is 150 / 75.1%. Remaining v0.4 gaps: MixinExtras expressions (~9 mods incl. Mod Menu
+and Iris), `@Inject` at CONSTANT / CTOR_HEAD. Tests: 121.
+
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all
