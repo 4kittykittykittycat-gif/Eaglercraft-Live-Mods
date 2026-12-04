@@ -19,6 +19,9 @@ const T0 = Date.now();
 const secs = () => Math.round((Date.now() - T0) / 1000);
 execFileSync("node", [new URL("../web-inject.mjs", import.meta.url).pathname, webDir, hookedDir, htmlName, ...(inline ? ["--inline"] : [])], { stdio: "inherit" });
 
+// Candidate CSP for the game's own origin (docs/SANDBOX.md), report-only: it never blocks anything
+// here; the console's "[Report Only]" lines (summed up in csp.json) show what the client still needs.
+const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css", ".png": "image/png" };
 const root = resolve(webDir);
 const server = createServer((req, res) => {
@@ -26,7 +29,7 @@ const server = createServer((req, res) => {
   const file = p.startsWith(root) && existsSync(p) && statSync(p).isDirectory() ? join(p, "index.html") : p;
   if (!file.startsWith(root) || !existsSync(file)) return res.writeHead(404).end();
   // Cross-origin isolation, in case the client uses SharedArrayBuffer / workers.
-  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" });
+  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "content-security-policy-report-only": CSP });
   res.end(readFileSync(file));
 }).listen(0);
 const url = `http://127.0.0.1:${server.address().port}/${htmlName}`;
@@ -445,6 +448,16 @@ try {
   const kept = quiet.length > 2000 ? [...quiet.slice(0, 600), `... ${quiet.length - 2000} lines left out ...`, ...quiet.slice(-1400)] : quiet;
   writeFileSync(join(outDir, "console.log"), kept.join("\n") + "\n");
   writeFileSync(join(outDir, "worker.log"), workerLines.slice(-1500).join("\n") + "\n");
+  // What the candidate CSP would have refused (report-only), by kind: evidence for docs/SANDBOX.md.
+  const csp = {};
+  for (const l of [...lines, ...workerLines]) {
+    if (!l.includes("[Report Only]")) continue;
+    const what = (/Refused to ([^']+?)(?: '| because|\.)/.exec(l)?.[1] ?? "other").trim();
+    const dir = /directive: "([a-z-]+)/.exec(l)?.[1] ?? "?";
+    const k = `${dir}: ${what}`;
+    (csp[k] ??= { count: 0, first: l.slice(0, 300) }).count++;
+  }
+  writeFileSync(join(outDir, "csp.json"), JSON.stringify({ policy: CSP, reportOnly: true, violations: csp }, null, 2));
   await browser.close();
   server.close();
 }
