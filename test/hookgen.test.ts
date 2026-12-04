@@ -96,7 +96,7 @@ test("hookgen resolves name-only hooks, call targets and bridge members against 
   assert.doesNotMatch(install, /Exports::/);
   // Install runs from the first hook on a client-only class (the server build never reaches it).
   assert.match(r.sources.get("modlab/gen/Hooks.java")!, /static void install\(\) \{\s+installed = true;\s+Install\.run\(\);/);
-  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /m0\(net\.minecraft\.client\.Minecraft self\) \{\s+if \(!installed\) install\(\);/);
+  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /m0\(net\.minecraft\.client\.Minecraft self\)( throws Throwable)? \{\s+if \(!installed\) install\(\);/);
   assert.doesNotMatch(r.sources.get("modlab/gen/Hooks.java")!, /static \{\s+Install\.run/);
   // Ambiguity is an error, not a guess.
   assert.throws(() => generateHooks(classes, { ...decl, hooks: [{ id: 0, owner: "net/minecraft/client/Minecraft", method: "nope", at: "HEAD" }], classes: {} }, { backend: "teavm" }), /no such method; methods: .*getFps/);

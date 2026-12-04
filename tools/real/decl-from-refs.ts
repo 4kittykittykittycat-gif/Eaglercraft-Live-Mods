@@ -55,7 +55,10 @@ const peers = new Set<string>(base.peers ?? []);
 // Shared (client and server) types a client mod may extend: only reached through peers made from
 // page exports, never from the integrated server. SimpleJsonResourceReloadListener: Paginated
 // Advancements' frame-type loader (its constructor ran into the missing peer: entrypoint strike).
-const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable", "net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener", "net/minecraft/server/packs/resources/PreparableReloadListener"]);
+const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable", "net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener", "net/minecraft/server/packs/resources/PreparableReloadListener",
+  // Content classes (first catalog step): mods' items and mob effects can be made (entrypoints run on);
+  // the game's registries are frozen, so they stay unregistered (FABRIC_LIMITED / registry note).
+  "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect"]);
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
 // lambdas config screens hand to library code (Cloth Config's BooleanConsumer, codecs' Function4).

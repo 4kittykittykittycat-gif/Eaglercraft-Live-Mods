@@ -216,7 +216,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     } else {
       body.push(`    ${ret_(`m${m.index}_outer(${passArgs})`)}`);
     }
-    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  public static ${R} m${m.index}(${allParams}) {`, ...body, `  }`);
+    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  public static ${R} m${m.index}(${allParams}) throws Throwable {`, ...body, `  }`);
 
     // METHOD layer (@WrapMethod / @Overwrite), then the inner layer.
     const methodHook = m.hooks.find((h) => h.at === "METHOD");
@@ -228,7 +228,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       exports.push(`  /*@hooks ${methodHook.id}*/`, ...exportFn(backend, `o${methodHook.id}`, ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `Hooks.m${m.index}_inner(${[...(m.isStatic ? [] : [fromRaw(`L${m.owner};`, "self")]), ...sig.params.map((p, i) => fromRaw(p, `a${i}`))].join(", ")})`));
     }
     outer.push(`    ${ret_(`m${m.index}_inner(${passArgs})`)}`);
-    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  static ${R} m${m.index}_outer(${allParams}) {`, ...outer, `  }`);
+    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  static ${R} m${m.index}_outer(${allParams}) throws Throwable {`, ...outer, `  }`);
 
     // Inner layer: ARG hooks, HEAD, vanilla body, RETURN/TAIL.
     const inner: string[] = [];
@@ -290,7 +290,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     for (const j of java.filter((x) => x.at !== "HEAD")) inner.push(javaCall(j.call, j.modifyReturn === true && ret !== "V"));
     if (ret !== "V") inner.push(`    return r;`);
     // Marker: hook-classes.sh excludes these hooks if javac rejects this method (and retries).
-    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  public static ${R} m${m.index}_inner(${allParams}) {`, ...inner, `  }`);
+    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  public static ${R} m${m.index}_inner(${allParams}) throws Throwable {`, ...inner, `  }`);
 
     // Call sites and constants inside the vanilla body.
     const ctxArgs = sig.params.map((_, i) => `${ctx}_p${i}[sp - 1]`);
@@ -348,7 +348,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         voidCall: tRet === "V",
       });
       const postArgs = (v: string | null) => [String(id), `${ctx}_self[sp - 1]`, ...(v === null ? [] : [v]), ...ctxArgs, ...locals.map((d, i) => toRaw(d, `x${i}`))].join(", ");
-      hooks.push(`  /*@hooks ${id}*/`, `  public static ${jtype(tRet)} c${id}(${helperParams}) {`, `    final int sp = ${ctx}_sp;`);
+      hooks.push(`  /*@hooks ${id}*/`, `  public static ${jtype(tRet)} c${id}(${helperParams}) throws Throwable {`, `    final int sp = ${ctx}_sp;`);
       if (tRet === "V") {
         hooks.push(
           `    if (!ON[${id}] || sp == 0) { ${realCall}; return; }`,

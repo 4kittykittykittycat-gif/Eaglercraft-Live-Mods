@@ -18,3 +18,7 @@ pickupnotifier          # GuiRenderer/GuiItemRenderState targets not in 26.2
 visuality               # Slime/AmethystClusterBlock targets not in 26.2
 puzzleslib              # too big for the browser build's memory ceiling: 1369 methods, 493 fields, 145 hooks, 101 peers
 creativecore            # too big for the browser build's memory ceiling: 698 methods, 138 fields, 40 peers
+jade                    # too big for the browser build's memory ceiling: 1167 methods, 379 fields (session 3 sizing)
+sound_physics_remastered # targets com/mojang/blaze3d/audio/Library (OpenAL): not in the browser client
+yet_another_config_lib_v3 # starts OS processes (NOT_SUPPORTED); pulled in as a dependency
+nuit                    # LevelRenderer.addSkyPass signature not in 26.2
