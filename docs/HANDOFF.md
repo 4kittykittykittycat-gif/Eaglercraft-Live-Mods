@@ -455,7 +455,24 @@ What we learned (session 2):
    **run 47358423732 (`hook_off` = GammaUtils' hooks 23–35) was running at handoff.** Next suspects:
    AppleSkin's HUD hooks (0, 3, 10–14, 17, 68), Ping Wheel's 82/83. The page now also prints the call
    trace on a game crash report (`552d9c4`), so the next crash names the calls before it.
-6. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
+   **Run 47358423732 (GammaUtils' hooks off)** never reached the world: a trap at the end of the
+   settings-screen loop, right after Escape → hook 55 (`KeyboardHandler.keyPress` → `keyPressed`, bound by
+   **jamlib's `@WrapOperation`**, so not split) → the screen closes → `Gui.setScreen` → hook 84 →
+   `illegal cast`. Same class of bug: a wrapper makes the game's call from the page, and closing a screen
+   can suspend (options/config saved to storage). It didn't happen in 47344125739, so it's timing-dependent.
+   Run 47361058374 (hooks 55 and 23–35 off) was running at handoff.
+6. **The remaining design work: wrappers around calls that may suspend.** Split call sites cover
+   injects and value changes; `@WrapOperation`/`@Redirect`/`@WrapMethod` still call the original from the
+   page. Plan: make the wrapper's own frame resumable. `Interp.execute(rc, m, locals)` is recursive per
+   frame (`interp.ts` ~1327); add a resumable entry for the handler's top frame (`{pc, stack, locals}`):
+   when the handler (directly, in its own frame — the usual `return original.call(...)`) calls
+   `Operation.call`, the interpreter saves the frame and returns "run the original with these args" to
+   Java; Java (generated `c<id>`: a loop `while (N.w<id>(...) == RUN_ORIGINAL) { r = realCall(args from
+   N.argX); N.wr<id>(r); }`) makes the call itself, then resumes the handler with the result. A handler
+   that calls the original from a nested frame falls back to today's path. Budget/strike accounting must
+   span the suspension. This is a hookgen + interpreter change (full build) and the last structural blocker
+   for worlds with wrapper mods. Until then, `hook_off` (dispatch input) bisects.
+7. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
    the world:` line), and tooltips by hovering an item in the inventory.
 
 The call trace now keeps 120 calls and records strikes (`203ab55`), so the next trap's dump
