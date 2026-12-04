@@ -2,7 +2,7 @@
 
 > For the next Claude session. Read **every** section before your first change. Everything here is either
 > **verified** (a CI run id or a test is named) or marked **unverified / hypothesis**. Written 2026-12-04
-> ~04:20 UTC by the session that built the v0.4 beta (30 commits; real-game feature checks 6 → 11/11).
+> ~04:55 UTC by the session that built the v0.4 beta (30 commits; real-game feature checks 6 → 11/11).
 
 ---
 
@@ -18,7 +18,8 @@ don't wait idle on builds, don't hand work back to me, don't lower the bar.
 1. Attach the repo 4kittykittykittycat-gif/Eaglercraft-Live-Mods (push access), clone it, check out
    modlab-v0.1 (same as ui-dev).
 2. Read docs/HANDOFF.md completely. Its rules (section 2) are mine and non-negotiable.
-3. Do "Your first 45 minutes" (section 3), then work the roadmap (section 9) top-down, using the fast
+3. Do "Your first 45 minutes" (section 3) — the first job is the Iceberg regression in section 8.0 —
+   then work the roadmap (section 9) top-down, using the fast
    loops (section 4): unit tests (1 min) → headless (3 min) → cached real-game run (~11 min) → full build
    (~70 min, only when the hook list changes).
 4. Keep README.md, docs/RUNTIME.md and docs/HANDOFF.md honest and current (verified vs assumed, run ids).
@@ -44,8 +45,8 @@ They're on a phone: short replies, big work.
 
 | Metric | Start of last session | **Now** (verified) | Target for "very very good" |
 |---|---|---|---|
-| Real-game feature checks (8 features) | 6 | **11/11** (run 47260705446) | stay 11/11 |
-| Real Modrinth mods running (of 43 jars) | 21 | **24** (+ Iceberg disabled; fix pushed) | **≥ 28** (every in-build, client-side mod) |
+| Real-game feature checks (8 features) | 6 | **11/11** at `18bba1e` (run 47260705446) — **6/11 at `4676226`** (run 47264063504: Iceberg regression, §8.0) | 11/11 with every real mod loaded |
+| Real Modrinth mods running (of 43 jars) | 21 | **25** (run 47264063504; Iceberg now loads — and crashes rendering, §8.0) | **≥ 28** (every in-build, client-side mod), game still ticking |
 | Mods' settings screens open, 0 strikes | many struck | **7/8 shown, 6 with 0 strikes** | **8/8, 0 strikes** |
 | Wasm traps in the in-game run (`pageerror`) | many | **30** (first at ~307 s) | **0** |
 | Singleplayer world loads in CI | never | **no** | **yes**, with HUD/tooltip mods verified in-world |
@@ -83,7 +84,7 @@ They're on a phone: short replies, big work.
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` =
-  `4676226` (+ this file's commit). Local clone used: `/home/claude/eaglercraft-live-mods`.
+  `4676226` + docs-only commits (this file, README). Local clone used: `/home/claude/eaglercraft-live-mods`.
 - **Last finished real-game run: `47260705446`** (commit `18bba1e`, cached client, 11 min 10 s):
   ```
   ok   client page loads; page runtime installed; game registered (first hooked call ran)
@@ -101,9 +102,14 @@ They're on a phone: short replies, big work.
   Settings screens (all `active`): appleskin 0 strikes, betteradvancements 0, cloth-config 0, libipn 0,
   mousetweaks 0, pingwheel 0, gammautils 1 (entrypoint: MobEffect subclass), jamlib (opened nothing: state
   stayed `title`). **The Mouse Tweaks and `Optional.stream` fixes are confirmed in the real game.**
-- **Run in flight at handoff: `47264063504`** (commit `4676226`, started 04:06 UTC; was still installing
-  tools at 14 min, so the runner was queued): checks the Iceberg/Advancement Plaques fix (`JDK_IFACE_OF`)
-  and libipn's `modCount`. **Read it first.**
+- **Newest run: `47264063504`** (commit `4676226`, cached client, finished ~04:45 UTC after a ~20 min
+  runner queue). Good: **Iceberg loads (19 hooks, 0 strikes)**, libipn's `modCount` fix confirmed (0
+  strikes), 25/43 active, client commands still pass. **Bad — a regression (§8.0):** 1 s after Iceberg's
+  hooks went live the game threw `ReportedException: Rendering screen` (a Java `NullPointerException` in
+  screen rendering), the game stopped ticking (the "keeps ticking" check failed), the feature test mod only
+  reached **6/11** (its `Minecraft.tick` checks never ran), Controlling and Paginated Advancements got
+  struck by `Object.getClass()` on a game screen, and the first trap came at 219 s right after Ping Wheel's
+  `TooltipSupplier` threw an NPE. **Fix §8.0 first.**
 - Census (commit `c0b10a3`): WORKS 5, WORKS_WITH_LIMITS 105, NEEDS_CATALOG_BUILD 58, NOT_SUPPORTED 32 →
   **110 mods / 53.2% of downloads live-capable**; with every remaining mixin feature: 132 / 65.8%.
 - Tests: **100 passing** (`npx tsx --test test/*.test.ts`, ~1 min; needs `javac`/`java`/`jar` on PATH).
@@ -150,11 +156,10 @@ Standing rules from the work so far:
 
 1. Clone, `git checkout modlab-v0.1`, install deps if needed (`npm ci`), `npx tsc --noEmit -p .`, run the
    tests (§14.1).
-2. Read run `47264063504` with §14.2. Record: active mods (Iceberg? Advancement Plaques?), settings
-   screens, the first `pageerror` and the 15 lines before it.
-3. Update the scoreboard (§0.2) and README "Verified in the real game" with that run.
-4. Start roadmap item 2 (the trap, §8.1): add the instrumentation to `tools/real/ingame-test.mjs` and
-   `src/web/page.ts`, push to `modlab-v0.1` (runtime/test-only → cached client, ~11 min).
+2. Re-read run `47264063504` with §14.2 (or a newer run, if one exists) and the §8.0 timeline.
+3. Update README "Verified in the real game" honestly (11/11 at `18bba1e`; the Iceberg regression at `4676226`).
+4. Start §8.0: the `HostRef.getClass` fix + the hook-off debug switch + handler-return logging; push to
+   `modlab-v0.1` (runtime/test-only → cached client). Then §8.1 hypothesis 0 (peer `null` returns).
 5. While it runs: roadmap items that only need headless (§9), on `ui-dev`.
 
 ---
@@ -331,21 +336,21 @@ APIs, Fabric internals, or too big for the browser build's memory ceiling).
 | betteradvancements | ✅ active, screen ✅ | — | — |
 | cicada | ✅ active | fixed this session (JUL, SnakeYAML, collections…) | — |
 | cloth-config | ✅ active, screen ✅ | — | — |
-| controlling | ✅ active, 2 hooks | needed batch loading (searchables) | — |
+| controlling | ✅ active, 2 hooks (struck in 47264063504) | `getClass()` on a game screen (§8.0) | `HostRef.getClass` fix |
 | durabilitytooltip | ✅ active | tooltip never seen in-world; headless-only CCE in `TomlTable.get` (stand-in game) | verify in-world |
 | explorerscompass | ⚠ active, 4 hooks | `ExplorersCompassItem extends Item` → can't subclass live (registries) | catalog build |
 | fabric-language-kotlin | ✅ active | — | — |
 | gammautils | ⚠ active, 13 hooks, screen ✅ | `ClientStatusEffect extends MobEffect` (entrypoint strike) | catalog build, or a MobEffect peer (server-side type: careful) |
 | jamlib | ✅ active, 11 hooks | its settings screen opened nothing (state stayed `title`) | §8.6 |
-| libipn | ✅ active, 11 hooks, screen ✅ | struck on close by `modCount` → fixed `4676226` | confirm in 47264063504 |
+| libipn | ✅ active, 11 hooks, screen ✅ | `modCount` fixed `4676226`, **confirmed** (0 strikes) | — |
 | livemods_features | ✅ (ours) | 11/11 | — |
 | mousetweaks | ✅ active, screen ✅ | fixed `18bba1e`, confirmed | — |
 | naturescompass | ⚠ active, 4 hooks | `NaturesCompassItem extends Item` | catalog build |
-| paginatedadvancements | ⚠ active, 2 hooks | `extends SimpleJsonResourceReloadListener` | allow that peer + Fabric resource reload (no-op today) |
-| pingwheel | ✅ active, 2 hooks, screen ✅, `/pingwheel` command | the game traps right after the settings loop where its screen is last (§8.1) | **root-cause** |
+| paginatedadvancements | ⚠ active, 2 hooks | `extends SimpleJsonResourceReloadListener`; struck in 47264063504 by `getClass()` on a game screen (§8.0) | `HostRef.getClass` fix; allow that peer + Fabric resource reload |
+| pingwheel | ✅ active, 2 hooks, screen ✅, `/pingwheel` command | its `CommonClient.Game` stays `null` (client entrypoint didn't finish? check its strikes), so its `TooltipSupplier` NPEs; the trap follows (§8.1 hypothesis 0) | **root-cause** |
 | placeholder-api, prickle, resourcefulconfig, searchables, supermartijn642configlib, yosbr | ✅ active | resourcefulconfig needed `Gui.screen` (shadows fix) | — |
-| advancementplaques | ⚠ active | entrypoint: `Failed to load service … iceberg IPlatformHelper` (Iceberg was disabled) — logged **1,466 times** in one run | confirm with Iceberg fixed; §8.4, §8.5 |
-| iceberg | ⛔ disabled (3 strikes) | `java/lang/Object.iterator()` from class-library code → fixed `4676226` (`JDK_IFACE_OF`) | confirm |
+| advancementplaques | ⚠ active | with Iceberg loaded its entrypoint now stops at Iceberg's `UnsafeUtil` (`Class.getDeclaredField` on `sun.misc.Unsafe`) → `SECURITY` — **correct, keep blocked**; earlier it logged `Failed to load service … IPlatformHelper` 1,466× | needs an Unsafe-free path in Iceberg (not ours); §8.5 |
+| iceberg | ✅ active, 19 hooks, 0 strikes (since `4676226`) | **its hooks crash screen rendering** (§8.0) | **fix §8.0** |
 | enchdesc | ⛔ rejected | `unsortedEnchantment` capture wants `…ObjectIterator, Object2IntMap$Entry, Holder` → "wants more locals than are visible" | §8.3 |
 | forgeconfigapiport | ⛔ rejected | needs `CycleButton.builder(Function, Supplier)`: **uncallable from Java source** (ambiguous with `builder(Function, T)`; every cast/witness tried) | §8.8 |
 | betterf3, boatiview, bookshelf, cherishedworlds, creativecore, cristellib, enhancedvisuals, globalpacks, highlighter, main_menu_credits, make_bubbles_pop, mru, notenoughcrashes, pickupnotifier, puzzleslib, visuality | ⛔ skip (16) | see `build-skip.txt` | revisit only if the ceiling allows / targets exist |
@@ -353,6 +358,43 @@ APIs, Fabric internals, or too big for the browser build's memory ceiling).
 ---
 
 ## 8. Open problems — deep dives
+
+### 8.0 Iceberg makes the game crash while rendering (**regression, fix first**)
+
+Run 47264063504 (`4676226`) timeline (`ingame/console.log`):
+- 163 s `iceberg: loaded bound to 19 hook(s)`; active hooks now include **36–54** (Iceberg's).
+- 164 s `[Render thread/ERROR]: Reported exception thrown! net.minecraft.ReportedException: Rendering screen`
+  with `java.lang.NullPointerException` (JS stack only shows Wasm frames).
+- 179 s the "real mods imported live … the game keeps ticking" check **fails** (no new `[hello] client
+  ticks` lines in 3 s). The feature mod's `Minecraft.tick` checks (field, local, assign, store,
+  plugin-extra) never report → **6/11**.
+- 179–182 s Controlling (`OpenGuiMixin.upgradeControlScreen`) and Paginated Advancements
+  (`GuiMixin.…modifyAdvancementsScreen`) struck: `game method java/lang/Object.getClass() is not exposed`
+  — they called `getClass()` on a game screen (`HostRef`; probably the crash screen). `interp.ts`
+  `invokeVirtual`'s `HostRef` branch sends it to the bridge; `classlib.ts` already has the right answer
+  (`new JClassRef(self.cls)`) but isn't reached. **Fix:** answer `getClass()` (and other final `Object`
+  methods) for `HostRef` before `bridgeInvoke` (note `self.cls` is the static type, not the runtime class).
+- 217 s Ping Wheel: `UNCAUGHT in OptionInstance$TooltipSupplier.apply: NullPointerException: Cannot read
+  field "options" because "nx.pingwheel.common.CommonClient.Game" is null` → 219 s first `illegal cast`.
+
+Iceberg's hook sites in this build (`real-results/hooked/hooktable.json`): 36 `Minecraft.disconnect` INVOKE
+`setScreenAndShow` · 37 `Minecraft.renderFrame` INVOKE_STRING `ProfilerFiller.popPush` (`ldc=extract`) ·
+38 `Minecraft.setLevel` HEAD · 39/40 `GuiGraphicsExtractor.setTooltipForNextFrame` HEAD (cancellable) ·
+41 `setTooltipForNextFrameInternal` HEAD · **42 `GuiGraphicsExtractor.tooltip` ARG `List`** (Iceberg
+replaces the tooltip component list) · 43/44 `tooltip` HEAD/TAIL · 45 `Screen.getTooltipFromItem` HEAD ·
+46/47 `ClientBundleTooltip.extractSelectedItemTooltip` HEAD/TAIL · 48 `TooltipRenderUtil.extractTooltipBackground`
+HEAD · 49 `ClientLevel.<init>` TAIL · 50 `ClientPacketListener.handleTakeItemEntity` INVOKE `ItemStack.shrink`
+(+locals) · 51/52 `TextColor.<init>` TAIL · 53 `TextColor.parseColor` HEAD · 54 `Item.getPlayerPOVHitResult` HEAD.
+
+Suspects, most likely first: **42** (an `@ModifyVariable`/ARG handler returning a list the game then
+iterates — a `null`, or a copy with elements that aren't `ClientTooltipComponent`s), the cancellable HEAD
+hooks on tooltip methods returning `null` through a `CallbackInfoReturnable`, then 37.
+
+Plan: (1) add a page debug switch to keep chosen hook ids off (e.g. `window.__lmHookOff = [42]`, read in
+`ModRuntime.refreshActive`) and a log of each Iceberg handler's return value type for its first calls;
+(2) bisect in cached real runs (~11 min each, more if the runner queues); (3) fix the value path
+(`unwrapValue` for `List<ClientTooltipComponent>`), not Iceberg. Keep Iceberg loading — it's a library 4+
+census mods need.
 
 ### 8.1 The Wasm trap after the settings-screen loop (**#1 blocker**)
 
@@ -370,6 +412,13 @@ Why it's fatal: TeaVM's Wasm-GC output here is **non-strict**: a wrong cast is a
 so later frames trap too. **Find the first trap's cause.**
 
 Hypotheses (test in this order):
+0. **A peer callback returning `null` traps.** In two runs the trap came right after a Ping Wheel
+   callback failed (47231431994: struck out; 47264063504: `TooltipSupplier.apply` NPE at 217 s → trap at
+   219 s). When a peer method fails, `PeerHost.call` falls back to `null`/`0` for interface methods with no
+   game implementation. If the generated Java (or TeaVM's non-strict JSO conversion) casts that result
+   with a non-nullable cast, a `null` traps. Test: a tiny test mod whose peer method (e.g. a
+   `TooltipSupplier`) returns `null`, in a cached real run. Fix candidates: make the generated peer code
+   null-safe, or fall back to a safe non-null default where the game can't take `null`.
 1. A value a mod callback returns to the game has the wrong runtime type for a cast in game code (Ping
    Wheel's `OptionInstance` callbacks: slider `IntFunction` result, `CaptionBasedToString`,
    `TooltipSupplier`; or a per-frame callback from Advancement Plaques/Iceberg). `PeerHost.call` unwraps
@@ -448,7 +497,8 @@ thread (background tasks run at once; a second wait stops them), disabled mods' 
 ## 9. Roadmap (prioritized)
 
 **Now (your session):**
-1. Read run 47264063504; confirm Iceberg/Plaques/libipn. Update docs + scoreboard.
+1. **§8.0 Iceberg regression** (game crash at 164 s → 6/11): `HostRef.getClass`, hook bisect, fix the value
+   path. Back to 11/11 with Iceberg loaded.
 2. §8.1 trap: instrument → find the first trapping call → fix (likely a page-side type check on peer
    returns) → 0 `pageerror`.
 3. §8.2 world: get it loading; verify AppleSkin/tooltip mods in-world; add in-world checks to the test.
@@ -521,7 +571,7 @@ thread (background tasks run at once; a second wait stops them), disabled mods' 
 | jamlib: `NavigableSet.iterator()` | bridged only under `Iterable`/`Collection` | `VIA_COLLECTION` (`18bba1e`) |
 | Iceberg: handler mismatch | `@Inject` handler taking only `CallbackInfo` | `Binding.noArgs` (`06f3f5e`) |
 | Iceberg: `reflect.Array.newInstance` blocked | the whole `java/lang/reflect/` was blocked | allow `Array` (arrays only) (`9c92156`) |
-| Iceberg: `java/lang/Object.iterator()` not exposed | the class library's `callVirtual` used owner `java/lang/Object` on game objects | `JDK_IFACE_OF` (`4676226`, pending confirmation) |
+| Iceberg: `java/lang/Object.iterator()` not exposed | the class library's `callVirtual` used owner `java/lang/Object` on game objects | `JDK_IFACE_OF` (`4676226`): Iceberg now loads — and exposes §8.0 |
 | Advancement Plaques: `LockSupport.parkNanos` | NightConfig's watcher thread loops forever | threads stop at their 2nd wait (`4997084`) |
 | Cicada chain | lambda default methods, JUL, `getPackage`, charset decoder, `IdentityHashMap` subclass | `3b37f53`…`7c1ea05` |
 | libipn on close: `modCount` | Kotlin `ArrayDeque` → `java.util.AbstractList.modCount` | `JDK_PROTECTED_FIELDS` (`4676226`) |
@@ -703,7 +753,7 @@ client isn't published. Use them to decide what to fix, not as user research.*
 | Getting mods in | 8/10 | Mods menu on title + pause, Import Mods, drag & drop, verdict before running, live on/off | plain-language verdicts; a "why" per reason |
 | Mod coverage | 6/10 | 24/43 real jars; census 110/200 (53.2%) live-capable | MixinExtras expressions (Mod Menu), Fabric renderer API, catalog builds |
 | Settings screens | 7/10 | 7/8 shown, 6 with 0 strikes | jamlib's screen; no trap after the loop |
-| Stability | 3/10 | the game traps (Wasm) after the settings loop; the world can't load in CI | §8.1, §8.2 |
+| Stability | 3/10 | Iceberg's hooks crash screen rendering (§8.0); the game traps (Wasm) after the settings loop; the world can't load in CI | §8.0, §8.1, §8.2 |
 | Playing in a world | ?/10 | never reached in CI | §8.2 |
 | Error clarity | 4/10 | developer-grade Java names | translate common rules into player words |
 | Accessibility | 4/10 | Minecraft's own menus (keyboard navigation should match vanilla); **untested**: screen reader/narrator, touch/phone, text scaling; English-only messages | test keyboard-only, narrator, a phone; localize mod-manager strings |
