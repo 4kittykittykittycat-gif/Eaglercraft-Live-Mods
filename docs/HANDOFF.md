@@ -53,7 +53,7 @@ They're on a phone: short replies, big work.
 | Real Modrinth mods running (of 43 jars) | 21 | 25 (game crashed) | **25, game keeps ticking** (same runs) | **≥ 28** (every in-build, client-side mod) |
 | Mods' settings screens open, 0 strikes | many struck | 7/8 shown | **8/8 shown, 7 with 0 strikes** (47274072284; gammautils' one strike is its MobEffect entrypoint) | 8/8, 0 strikes |
 | Wasm traps in the in-game run (`pageerror`) | many | 30 | **0** in all three runs above | 0 — keep it there |
-| Singleplayer world loads in CI | never | never | **not yet** — root cause found (suspending game calls made from the page), fix in full build 47344125739 (§8.2) | **yes**, with HUD/tooltip mods verified in-world |
+| Singleplayer world loads in CI | never | never | **the player joins a world** (47344125739, split call sites), then a caught `ClassCastException` in the first in-world frame (§8.2) | **yes**, with HUD/tooltip mods verified in-world |
 | Census: top-200 mods live-capable | 97 / 44.4% | 110 / 53.2% | **118 / 57.7%** (census for `7a692f9`; later Fabric additions not yet re-counted) | ≥ 120 / 60% |
 | Unit + JVM-diff tests | 94 | 100 | **116** | grows with every fix |
 | Sandbox / origin split / CSP | not started | not started | **designed** (`docs/SANDBOX.md`), phase 0 (report-only CSP in the test) running | phases 1–4 before any public build |
@@ -447,6 +447,14 @@ What we learned (session 2):
    (a) a Java-side split for `@ModifyArg`/`@ModifyReceiver`/`@WrapWithCondition` (page returns the new
    args/decision, Java calls), (b) for wrappers, TeaVM's JSPI/async options (UNVERIFIED), or refuse such
    bindings on known-suspending targets with a clear reason.
+   **Result, full build 47344125739 (`b132981`): no trap at all; the player joined the world** (worker log:
+   `EaglerEagl9129 joined the game`). Then the client threw a Java `ClassCastException` in the first
+   in-world `Render Frame` (a caught crash: crash screen, `Affected level` in the report), the client
+   disconnected and the server stopped. Suspect: GammaUtils (its entrypoint is struck at its `MobEffect`
+   subclass, and it binds `@ModifyExpressionValue` on `getActiveEffects` and lightmap/fog values) —
+   **run 47358423732 (`hook_off` = GammaUtils' hooks 23–35) was running at handoff.** Next suspects:
+   AppleSkin's HUD hooks (0, 3, 10–14, 17, 68), Ping Wheel's 82/83. The page now also prints the call
+   trace on a game crash report (`552d9c4`), so the next crash names the calls before it.
 6. Then the in-world checks (`f3d899e`: AppleSkin's hooks must be called in the world; `mods called in
    the world:` line), and tooltips by hovering an item in the inventory.
 
