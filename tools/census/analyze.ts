@@ -35,7 +35,7 @@ const CAPS_ALL_KINDS: EngineCaps = {
   ...CAPS_PLUGINS,
   engineVersion: "census-all-kinds",
   injectors: new Set([...CAPS_STAGE1.injectors, "redirect", "modifyArg", "modifyArgs", "modifyVariable", "modifyConstant", "overwrite", "modifyExpressionValue", "modifyReceiver", "wrapWithCondition", "wrapOperation", "wrapMethod", "mixinExtrasOther"]),
-  injectPoints: new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW", "CONSTANT", "LOAD", "STORE", "JUMP", "INVOKE_STRING"]),
+  injectPoints: new Set(["HEAD", "CTOR_HEAD", "RETURN", "TAIL", "INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW", "CONSTANT", "LOAD", "STORE", "JUMP", "INVOKE_STRING"]),
   kindPoints: undefined,
 };
 

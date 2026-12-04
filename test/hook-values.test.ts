@@ -59,6 +59,7 @@ const table: HookTable = {
     { id: 2, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "RETURN", cancellable: true },
     { id: 3, owner: GAME, method: "twice()I", at: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0 },
     { id: 5, owner: GAME, method: "seven()I", at: "CONSTANT", constant: { int: 7 } },
+    { id: 6, owner: GAME, method: "<init>()V", at: "CTOR_HEAD" },
     { id: 4, owner: GAME, method: "addOne(I)I", at: "VAR", varAt: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0, local: { slot: 2, desc: "I", name: "a" } },
   ],
   classes: { [GAME]: [] },
@@ -141,6 +142,11 @@ public class TipsMixin {
   private int lm$var(int a) { return a * 2; }
   @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "seven", at = @At(value = "CONSTANT", args = "intValue=7"))
   private int lm$seven(int v) { return v + 1; }
+  public static int atSeven = 0, ctorHeads = 0;
+  @Inject(method = "seven", at = @At(value = "CONSTANT", args = "intValue=7"), cancellable = true)
+  private void lm$atSeven(CallbackInfoReturnable<Integer> cir) { atSeven++; cir.setReturnValue(99); }
+  @Inject(method = "<init>", at = @At("CTOR_HEAD"))
+  private void lm$ctorHead(CallbackInfo ci) { ctorHeads++; }
   @Inject(method = "any", at = @At("RETURN"), cancellable = true)
   private void lm$any(Object o, CallbackInfoReturnable<Object> cir) { cir.setReturnValue(new Thing()); }
 }
@@ -252,6 +258,20 @@ test("@ModifyVariable at a call site binds to a VAR hook and changes the local",
   const { of, glue, rt } = await setup(MIXIN);
   assert.ok(rt.list().find((x) => x.id === "tips")!.hooks.includes(4), "bound to the VAR hook");
   assert.equal(glue.fireConst(4, of({ tips: true }), 21, [21]), 42);
+});
+
+test("@Inject at a constant runs before it (a cancel is ignored and logged); @Inject at CTOR_HEAD binds to the constructor hook", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  const m = rt.list().find((x) => x.id === "tips")!;
+  assert.ok(m.hooks.includes(5) && m.hooks.includes(6), `bound: ${m.hooks}`);
+  assert.equal(glue.fireConst(5, of({ tips: true }), 7, []), 8, "the constant's value is only changed by @ModifyExpressionValue");
+  glue.fireVoid(6, of({ tips: true }));
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/TipsMixin", "atSeven"), 1);
+  assert.equal(vm.getStaticField("lm/TipsMixin", "ctorHeads"), 1);
+  assert.equal(m.status, "active");
+  const m2 = rt.list().find((x) => x.id === "tips")!;
+  assert.ok(m2.log.some((l) => /cancelled at a constant; ignored/.test(l)), JSON.stringify(m2.log));
 });
 
 test("@ModifyExpressionValue at a constant binds to the CONSTANT hook", { skip: !java && "no java on PATH" }, async () => {

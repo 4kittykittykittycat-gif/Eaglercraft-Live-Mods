@@ -76,7 +76,7 @@ for (const m of mods) {
     const varAt = posRaw.startsWith("VAR:") ? (posRaw.slice(4) as NonNullable<HookDecl["varAt"]>) : undefined;
     const pos = varAt ? (varAt === "INVOKE_ASSIGN" ? "INVOKE" : varAt === "RETURN" || varAt === "TAIL" ? "VAR_RET" : varAt) : posRaw;
     const at =
-      pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" || pos === "FIELD" || pos === "NEW" || pos === "STORE" || pos === "LOAD" || pos === "CONSTANT"
+      pos === "HEAD" || pos === "CTOR_HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" || pos === "FIELD" || pos === "NEW" || pos === "STORE" || pos === "LOAD" || pos === "CONSTANT"
         ? pos
         : pos === "INVOKE" || pos === "INVOKE_STRING" || pos === "INVOKE_ASSIGN"
           ? "INVOKE"

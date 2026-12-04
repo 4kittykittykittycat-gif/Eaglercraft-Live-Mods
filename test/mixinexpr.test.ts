@@ -139,3 +139,64 @@ public class Calc {
   assert.deepEqual(r.table.hooks.map((h) => h.id), [0, 2], r.report.join("\n"));
   assert.match(r.report.join("\n"), /hook 1: from a MixinExtras expression: 2 such sites/);
 });
+
+test("CTOR_HEAD hooks run right after super()/this() (fields not yet set), TAIL ones before each return: verified on the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "ctorhead-"));
+  put(
+    join(dir, "game-src/g/Foo.java"),
+    `package g;
+public class Foo {
+  public int v;
+  static int seed() { return 4; }
+  public Foo(int x) { super(); v = x * 2; }
+  public Foo() { this(new Foo(seed()).v + 1); }
+}`,
+  );
+  run("javac", ["--release", "21", "-g", "-d", join(dir, "vanilla"), join(dir, "game-src/g/Foo.java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
+  const decl: HookTable = {
+    schema: 1,
+    kind: "hooktable",
+    baseBuildId: "t",
+    minecraftVersion: "26.2",
+    hooks: [
+      { id: 0, owner: "g/Foo", method: "<init>(I)V", at: "CTOR_HEAD" },
+      { id: 1, owner: "g/Foo", method: "<init>(I)V", at: "TAIL" },
+      { id: 2, owner: "g/Foo", method: "<init>()V", at: "CTOR_HEAD" },
+    ],
+    classes: {},
+  };
+  const r = generateHooks(classes, decl, { backend: "jvm" });
+  assert.deepEqual(r.table.hooks.map((h) => h.id).sort(), [0, 1, 2], r.report.join("\n"));
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "src", p), t);
+  put(
+    join(dir, "test/CtorHarness.java"),
+    `import modlab.gen.*;
+public class CtorHarness implements JvmDispatch {
+  static StringBuilder log = new StringBuilder();
+  public int fireVoid(int id, int self, Object[] args) { log.append(id).append(":").append(args.length > 0 ? args[0] : "-").append(" "); return 0; }
+  public Object fireValue(int id, int self, Object v, Object[] args) { return v; }
+  public Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing) { return null; }
+  public Object fireConst(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireArg(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireMethod(int id, int self, Object[] args) { return null; }
+  public int takeCancel() { return 0; }
+  public Object cancelValue() { return null; }
+  public static void main(String[] a) {
+    JvmDispatch.Holder.d = new CtorHarness();
+    for (int i = 0; i < 3; i++) Hooks.ON[i] = true;
+    int v = new g.Foo().v;
+    System.out.println("LOG " + log.toString().trim() + " V " + v);
+  }
+}
+`,
+  );
+  run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "gen"), ...files(join(dir, "src"), ".java")]);
+  run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "test-out"), join(dir, "test/CtorHarness.java")]);
+  const out = run("java", ["-Xverify:all", "-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "test-out")].join(":"), "CtorHarness"]);
+  // new Foo(): its argument builds new Foo(4) first (head 0, tail 1), then this(9) runs Foo(9) (head 0,
+  // tail 1), then Foo()'s own head (2) after its this(...) call. v = 18.
+  assert.match(out, /^LOG 0:4 1:4 0:9 1:9 2:- V 18$/m);
+});

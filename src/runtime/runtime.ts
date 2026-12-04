@@ -1049,6 +1049,15 @@ export class ModRuntime {
     this.valueVm = null;
     let v = value;
     for (const b of this.bindingsFor(hookId)) {
+      if (b.role === "inject") {
+        // @Inject at CONSTANT: runs before the constant is used; the value isn't changed. A cancel can't
+        // return from the game method here: it is ignored and logged (a limit).
+        if (b.mod.status !== "active") continue;
+        const ci = new JCallbackInfo(b.handler.name, b.cancellable, parseMethodDesc(descOf(this.hooks.get(hookId)!.method)).ret !== "V");
+        this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
+        if (ci.cancelled) this.log(b.mod, `limit: ${b.handler.name} cancelled at a constant; ignored (the game method can't return there)`);
+        continue;
+      }
       const old = v;
       v = this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old);
     }

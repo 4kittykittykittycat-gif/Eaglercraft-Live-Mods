@@ -22,7 +22,7 @@ import { constantOfAt, type AtSpec, type Injector, type InjectorKind, type Selec
 import type { BaseIndex } from "../scan.ts";
 import { parseMethodDesc } from "./values.ts";
 
-export type HookAt = "HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD" | "VAR";
+export type HookAt = "HEAD" | "CTOR_HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD" | "VAR";
 
 /** A local variable a hook site passes to handlers (slot, erased type, name from the local variable table). */
 export interface HookLocal {
@@ -164,7 +164,8 @@ export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt |
   const v = at?.value;
   const site = v === "INVOKE" || v === "INVOKE_STRING" || v === "INVOKE_ASSIGN" ? "INVOKE" : v === "FIELD" ? "FIELD" : v === "NEW" ? "NEW" : null;
   if (kind === "modifyExpressionValue" && v === "CONSTANT") return "CONSTANT";
-  if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : site;
+  // CTOR_HEAD: a constructor right after its super()/this() call. CONSTANT: before the constant is loaded (the CONSTANT hook).
+  if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" || v === "CTOR_HEAD" || v === "CONSTANT" ? v : site;
   // TAIL (the last return) binds to the RETURN hook, which changes the value after the method returns
   // from any of its returns: the same for single-return methods; for others a limit (every return).
   if (kind === "modifyReturnValue") return v === "RETURN" || v === "TAIL" ? "RETURN" : null;

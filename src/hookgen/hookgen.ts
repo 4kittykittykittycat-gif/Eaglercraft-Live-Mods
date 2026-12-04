@@ -188,12 +188,16 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     // Constructors can't be renamed: TAIL/RETURN hooks become a call to Hooks.t<k>(this, args...)
     // right before each `return` (the object is fully constructed there). Other positions: not yet.
     if (name === "<init>") {
+      // TAIL/RETURN: before each return (the object is fully constructed). CTOR_HEAD: right after the
+      // constructor's own super()/this() call (fields set by initializers may not be set yet).
       const tails: HookDecl[] = [];
+      const heads: HookDecl[] = [];
       for (const h of declared) {
         if (h.at === "TAIL" || h.at === "RETURN") tails.push({ ...h, static: false, modifyReturn: undefined, cancellable: false });
-        else skip(`hook ${h.id} (${key} @${h.at})`, new FormatError("HOOKGEN", `${key}: only TAIL/RETURN hooks in constructors`));
+        else if (h.at === "CTOR_HEAD") heads.push({ ...h, static: false, modifyReturn: undefined, cancellable: false });
+        else skip(`hook ${h.id} (${key} @${h.at})`, new FormatError("HOOKGEN", `${key}: only TAIL/RETURN/CTOR_HEAD hooks in constructors`));
       }
-      if (!tails.length) continue;
+      if (!tails.length && !heads.length) continue;
       try {
         const codeAttr = m.attrs.find((a) => a.name === "Code")!;
         const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
@@ -205,25 +209,47 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
           loads.push(p === "J" ? 0x16 : p === "F" ? 0x17 : p === "D" ? 0x18 : p.length === 1 ? 0x15 : 0x19, slot);
           slot += isWide(p) ? 2 : 1;
         }
-        const index = k++;
-        const call = invokestatic(c, HOOKS, `t${index}`, `(L${owner};${params.join("")})V`);
         const edits: Edits = new Map();
-        for (const pc of instructions(code.code)) {
-          if (code.code[pc] !== 0xb1) continue;
-          const e = new Uint8Array(loads.length + call.length + 1);
-          e.set(loads);
-          e.set(call, loads.length);
-          e[e.length - 1] = 0xb1;
+        const parts: string[] = [];
+        if (heads.length) {
+          const pc = delegateCall(c, code.code);
+          if (pc < 0) throw new FormatError("HOOKGEN", `${key}: no super()/this() call found for CTOR_HEAD`);
+          const index = k++;
+          const call = invokestatic(c, HOOKS, `t${index}`, `(L${owner};${params.join("")})V`);
+          // The delegate call stays; the hook call goes right after it.
+          const len = 3;
+          const e = new Uint8Array(len + loads.length + call.length);
+          e.set(code.code.subarray(pc, pc + len));
+          e.set(loads, len);
+          e.set(call, len + loads.length);
           edits.set(pc, e);
+          resolved.push(...heads);
+          methods.push({ index, owner, name, desc, vanilla: "", isStatic: false, hooks: heads, sites: [], ctor: true });
+          parts.push(...heads.map((h) => `${h.id}:${h.at}`));
         }
-        if (!edits.size) throw new FormatError("HOOKGEN", `${key}: no return instruction`);
+        if (tails.length) {
+          const index = k++;
+          const call = invokestatic(c, HOOKS, `t${index}`, `(L${owner};${params.join("")})V`);
+          let n = 0;
+          for (const pc of instructions(code.code)) {
+            if (code.code[pc] !== 0xb1) continue;
+            const e = new Uint8Array(loads.length + call.length + 1);
+            e.set(loads);
+            e.set(call, loads.length);
+            e[e.length - 1] = 0xb1;
+            edits.set(pc, e);
+            n++;
+          }
+          if (!n) throw new FormatError("HOOKGEN", `${key}: no return instruction`);
+          resolved.push(...tails);
+          methods.push({ index, owner, name, desc, vanilla: "", isStatic: false, hooks: tails, sites: [], ctor: true });
+          parts.push(...tails.map((h) => `${h.id}:${h.at}`));
+        }
         code.maxStack = Math.max(code.maxStack, slot);
         codeAttr.data = writeCode(rewriteCode(code, edits, c.cp));
         c.access = toPublic(c.access);
         touched.add(owner);
-        resolved.push(...tails);
-        methods.push({ index, owner, name, desc, vanilla: "", isStatic: false, hooks: tails, sites: [], ctor: true });
-        report.push(`hooked ${owner}.${name}${desc}: ${tails.map((h) => `${h.id}:${h.at}`).join(" ")} (constructor)`);
+        report.push(`hooked ${owner}.${name}${desc}: ${parts.join(" ")} (constructor)`);
       } catch (e) {
         skip(`method ${key} (constructor hooks)`, e);
       }
@@ -921,6 +947,25 @@ function stubCode(c: RawClass, owner: string, isStatic: boolean, desc: string, h
   out.u2(0); // exception table
   out.u2(0); // attributes
   return out.bytes();
+}
+
+/**
+ * A constructor's own super()/this() call: the first invokespecial <init> not paired with a `new`
+ * before it (arguments can create objects: those `new`s are matched first).
+ */
+function delegateCall(c: RawClass, code: Uint8Array): number {
+  let pending = 0;
+  for (const pc of instructions(code)) {
+    const op = code[pc];
+    if (op === 0xbb) pending++;
+    else if (op === 0xb7) {
+      const ref = c.cp.memberRef((code[pc + 1] << 8) | code[pc + 2]);
+      if (ref.name !== "<init>") continue;
+      if (pending === 0) return pc;
+      pending--;
+    }
+  }
+  return -1;
 }
 
 function countSites(code: Uint8Array, match: (pc: number) => boolean): number {
