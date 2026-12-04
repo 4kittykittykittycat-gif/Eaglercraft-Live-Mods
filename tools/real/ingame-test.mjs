@@ -126,6 +126,9 @@ try {
   }
   check("game registered with the page runtime (first hooked call ran)", ready, lines.filter((l) => /modlab|error|Error/.test(l)).slice(-15).join("\n"));
   if (!ready) throw new Error("game never became ready");
+  // CSP canary: an image from another origin must show up as a report-only img-src violation, or the
+  // report in csp.json (empty in run 47319732138) proves nothing.
+  await page.evaluate(() => { const i = new Image(); i.src = "https://csp-canary.invalid/x.png"; }).catch(() => {});
   await page.waitForTimeout(3000);
 
   // Into a singleplayer world, by clicking through the menus (1280x720, GUI scale 3): real mods'
@@ -465,7 +468,8 @@ try {
     const k = `${dir}: ${what}`;
     (csp[k] ??= { count: 0, first: l.slice(0, 300) }).count++;
   }
-  writeFileSync(join(outDir, "csp.json"), JSON.stringify({ policy: CSP, reportOnly: true, violations: csp }, null, 2));
+  const canarySeen = [...lines, ...workerLines].some((l) => l.includes("[Report Only]") && l.includes("csp-canary.invalid"));
+  writeFileSync(join(outDir, "csp.json"), JSON.stringify({ policy: CSP, reportOnly: true, canarySeen, violations: csp }, null, 2));
   await browser.close();
   server.close();
 }
