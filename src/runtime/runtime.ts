@@ -961,15 +961,20 @@ export class ModRuntime {
         : original;
       for (const w of of("wrapOperation")) {
         const inner = core;
-        core = (r, xs) =>
-          this.guard(
+        core = (r, xs) => {
+          // A wrapper that already ran the original and then failed: the game gets that result; the
+          // original (a click, a screen change) never runs twice (run 47328598759's Create New World).
+          let ran = false;
+          let result: unknown;
+          return this.guard(
             w,
             () => {
-              const op = new JOperation((all) => (hasRecv ? inner(all[0], all.slice(1)) : inner(null, all)), [...(hasRecv ? [recvDesc] : []), ...tsig.params], tsig.ret);
+              const op = new JOperation((all) => ((ran = true), (result = hasRecv ? inner(all[0], all.slice(1)) : inner(null, all))), [...(hasRecv ? [recvDesc] : []), ...tsig.params], tsig.ret);
               return this.invoke(w, self, [...(hasRecv ? [r] : []), ...xs, op, ...enc(w)]);
             },
-            () => inner(r, xs),
+            () => (ran ? result : inner(r, xs)),
           );
+        };
       }
       value = core(recv, a);
     }
@@ -1010,7 +1015,11 @@ export class ModRuntime {
     let core: (xs: unknown[]) => unknown = ow ? (xs) => this.guard(ow, () => this.invoke(ow, self, xs), () => original(xs)) : original;
     for (const w of list.filter((b) => b.role === "wrapMethod")) {
       const inner = core;
-      core = (xs) => this.guard(w, () => this.invoke(w, self, [...xs, new JOperation((all) => inner(all), esig.params, esig.ret)]), () => inner(xs));
+      core = (xs) => {
+        let ran = false;
+        let result: unknown;
+        return this.guard(w, () => this.invoke(w, self, [...xs, new JOperation((all) => ((ran = true), (result = inner(all))), esig.params, esig.ret)]), () => (ran ? result : inner(xs)));
+      };
     }
     return core(args);
   }

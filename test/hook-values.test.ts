@@ -32,6 +32,8 @@ public class Tips {
   public Tips inner() { return this; }
   public Tips pick() { return inner(); }
   public Object any(Object o) { return o; }
+  public int bump() { return 1; }
+  public int twice() { return bump(); }
 }`);
   put(join(dir, "src/lm/TipsMixin.java"), mixinSrc);
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
@@ -53,6 +55,7 @@ const table: HookTable = {
     { id: 0, owner: GAME, method: "tooltip(Ljava/lang/String;Ljava/util/List;)V", at: "ARG", argType: "Ljava/util/List;", param: 1 },
     { id: 1, owner: GAME, method: "pick()Lnet/minecraft/client/gui/Tips;", at: "INVOKE", target: `L${GAME};inner()L${GAME};`, ordinal: 0, cancellable: true },
     { id: 2, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "RETURN", cancellable: true },
+    { id: 3, owner: GAME, method: "twice()I", at: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0 },
   ],
   classes: { [GAME]: [] },
 };
@@ -108,10 +111,11 @@ async function setup(mixinSrc: string) {
   const jar = buildJar(dir, mixinSrc);
   const g = fakeGame();
   const rt = new ModRuntime({ table, bridge: handleBridge(g.spec, g.refs), minecraftVersion: "26.2", providedMods: ENV.providedMods });
-  const glue = hookGlue(rt, table, g.refs, { 1: (recv) => recv });
+  const calls = { bump: 0 };
+  const glue = hookGlue(rt, table, g.refs, { 1: (recv) => recv, 3: () => ++calls.bump });
   const info = await rt.addJar(jar, "tips.jar");
   assert.equal(info.status, "active", `${info.reason}`);
-  return { ...g, rt, glue };
+  return { ...g, rt, glue, calls };
 }
 
 const MIXIN = `package lm;
@@ -127,6 +131,8 @@ public class TipsMixin {
   private List<Object> lm$mutable(List<Object> lines) { Object o = lines; seen = o.getClass().getName() + ";" + (o.equals(o)) + ";" + (o.hashCode() != 0); List<Object> copy = new ArrayList<>(lines); copy.add("extra"); return copy; }
   @Inject(method = "pick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Tips;inner()Lnet/minecraft/client/gui/Tips;"), cancellable = true)
   private void lm$pick(CallbackInfoReturnable<Tips> cir) { cir.setReturnValue((Tips) (Object) this); }
+  @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "twice", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Tips;bump()I"))
+  private int lm$wrap(Tips t, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Integer> op) { op.call(t); throw new IllegalStateException("after the original"); }
   @Inject(method = "any", at = @At("RETURN"), cancellable = true)
   private void lm$any(Object o, CallbackInfoReturnable<Object> cir) { cir.setReturnValue(new Thing()); }
 }
@@ -189,4 +195,13 @@ test("hook values: a game object of the wrong type is refused before the game ca
   assert.equal(bridge.isInstance!(five, "net/minecraft/A"), true);
   assert.equal(bridge.isInstance!(six, "net/minecraft/A"), false);
   assert.equal(bridge.classNameOf!(five), "net.minecraft.A$Sub");
+});
+
+test("a wrapper that ran the original and then failed: the game gets that result, the original never runs twice", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt, calls } = await setup(MIXIN);
+  const self = of({ tips: true });
+  const r = glue.fireCall(3, self, self, [], []);
+  assert.equal(calls.bump, 1, "the original ran once");
+  assert.equal(r, 1, "the game got the original's result");
+  assert.match(rt.list().find((x) => x.id === "tips")!.errors.map((e) => e.message).join("\n"), /after the original/);
 });
