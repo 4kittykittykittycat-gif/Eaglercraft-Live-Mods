@@ -12,6 +12,7 @@
 import { HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
 import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, type VM } from "./classlib.ts";
 import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
+import { JThread } from "./threads.ts";
 
 export const NOT_UTIL = Symbol("not util");
 
@@ -902,6 +903,9 @@ for (const [n, d] of [
   ["newScheduledThreadPool", "(I)Ljava/util/concurrent/ScheduledExecutorService;"],
 ] as const)
   def(S(EX, n, d), () => new JExecutor());
+// (Executors here ignore thread factories; a mod that makes a thread with one gets a Thread whose
+// start() runs the task at once, as threads.ts does.)
+def(S(EX, "defaultThreadFactory", "()Ljava/util/concurrent/ThreadFactory;"), () => new JNativeFn("java/util/concurrent/ThreadFactory", ([r]) => new JThread("pool-1-thread-1", r)));
 const CF = "java/util/concurrent/CompletableFuture";
 const runNow = (vm: VM, fn: unknown, kind: keyof typeof SAM): JFuture => {
   try {

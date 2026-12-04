@@ -496,7 +496,21 @@ function analyzeOne(key: string, superName: string, interfaces: string[], ctx: P
   const rawRoot = !!rootSig?.startsWith("<");
   for (const c of classChain) for (const x of superIfaces(c, rawRoot ? RAW : (env.get(c.name) ?? new Map()))) ifaceQueue.push({ name: x.name, via: null, own: x.own });
   // `implements I`: raw only when I is generic (its supertypes then erased); otherwise what I fixes holds.
-  for (const i of interfaces) ifaceQueue.push({ name: i, via: i, own: JDK_PEER_SAMS[i]?.tps || (ctx.known(i) && sigAttr(ctx.cls(i))?.startsWith("<")) ? RAW : new Map() });
+  // A direct interface another direct supertype already extends is redundant: `I.super.m()` through it
+  // is illegal when that supertype overrides m ("bad type qualifier I in default super call").
+  const supersOf = (name: string, acc = new Set<string>()): Set<string> => {
+    const sam = JDK_PEER_SAMS[name];
+    const next = sam ? (sam.supers ?? []).map((x) => x.name) : !name.startsWith("java/") && ctx.known(name) ? ctx.cls(name).interfaceNames() : [];
+    for (const n of next) if (!acc.has(n)) (acc.add(n), supersOf(n, acc));
+    return acc;
+  };
+  const inherited = new Set<string>();
+  for (const c of classChain) for (const n of c.interfaceNames()) (inherited.add(n), supersOf(n, inherited));
+  for (const i of interfaces) supersOf(i, inherited);
+  for (const i of interfaces) {
+    if (inherited.has(i)) continue;
+    ifaceQueue.push({ name: i, via: i, own: JDK_PEER_SAMS[i]?.tps || (ctx.known(i) && sigAttr(ctx.cls(i))?.startsWith("<")) ? RAW : new Map() });
+  }
   const seenIface = new Set<string>();
   while (ifaceQueue.length) {
     const { name: iname, via, own } = ifaceQueue.shift()!;

@@ -51,9 +51,12 @@ const extendable = new Set<string>(base.extendable ?? []);
 const peers = new Set<string>(base.peers ?? []);
 // Only client-side types (screens, widgets, HUD, renderers, input) and a few shared interfaces the
 // client uses: mod items, blocks, entities and network buffers need the server's registries anyway.
-const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent"]);
+const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable"]);
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
-const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t));
+// Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
+// lambdas config screens hand to library code (Cloth Config's BooleanConsumer, codecs' Function4).
+const LIB_FN = /^(com\/google\/common\/base\/(Predicate|Supplier|Function)|it\/unimi\/dsi\/fastutil\/\w+\/\w+(Consumer|Predicate|Function|Supplier|Comparator|Operator)|com\/mojang\/datafixers\/util\/Function\d+|net\/minecraft\/util\/FormattedCharSink)$/;
+const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t) || LIB_FN.test(t));
 
 for (const m of mods) {
   for (const h of m.hooks) {

@@ -260,6 +260,11 @@ public class Main {
     t.start();
     t.join();
     sb.append(ran).append(t.getName()).append(Thread.currentThread() != null).append(',');
+    Thread t2 = java.util.concurrent.Executors.defaultThreadFactory().newThread(() -> ran += 10);
+    t2.setDaemon(true);
+    t2.start();
+    t2.join();
+    sb.append(ran).append(',');
     Object[] kinds = Kind.values();
     Enum<?>[] asEnum = (Enum<?>[]) kinds;
     sb.append(asEnum.length).append(kinds instanceof Enum[]).append(kinds instanceof Comparable[]).append(',');
