@@ -104,6 +104,8 @@ interface Binding {
   fullArgs?: boolean;
   /** Extra handler arguments when they aren't a plain enclosing-argument prefix (@Local, locals capture). */
   extras?: Extra[];
+  /** @Inject handler that takes only the CallbackInfo, not the target's arguments (Mixin allows that). */
+  noArgs?: boolean;
 }
 
 export interface RuntimeOptions {
@@ -824,7 +826,7 @@ export class ModRuntime {
       const returnable = targetRet !== "V";
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, returnable);
       if (returnable && hook.at !== "HEAD") ci.rv = box(targetRet, value);
-      this.guard(b, () => this.invoke(b, self, [...args, ci, ...this.extra(b, args, [])]), () => undefined);
+      this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : args), ci, ...this.extra(b, args, [])]), () => undefined);
       if (ci.cancelled) {
         if (returnable) value = unbox(targetRet, ci.rv, b.mod.vm);
         return { cancel: true, value };
@@ -859,7 +861,7 @@ export class ModRuntime {
       for (const b of of(role)) {
         if (b.mod.status !== "active") continue;
         const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
-        this.guard(b, () => this.invoke(b, self, [...enclosing, ci, ...enc(b)]), () => undefined);
+        this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...enc(b)]), () => undefined);
         if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
       }
       return null;
@@ -1096,7 +1098,7 @@ function localsOf(hook: HookDecl): { slot: number; desc: string; name?: string; 
  * or @Inject(locals = CAPTURE_*) locals. Throws on mismatch so a bad handler is a load-time
  * rejection, never a mid-frame crash.
  */
-function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick<Binding, "enclosing" | "argIndex" | "fullArgs" | "extras"> {
+function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick<Binding, "enclosing" | "argIndex" | "fullArgs" | "extras" | "noArgs"> {
   const h = parseMethodDesc(inj.handler.desc);
   const e = parseMethodDesc(descOf(hook.method));
   const site = isCallSite(hook.at) && hook.target ? callShape(hook) : null;
@@ -1184,6 +1186,11 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
     case "injectAfter": {
       const ci = e.ret === "V" ? `L${CI};` : `L${CIR};`;
       const n = e.params.length;
+      // Just the CallbackInfo (then locals, if captured): Mixin lets a handler leave out the target's arguments.
+      if (n > 0 && h.ret === "V" && (h.params[0] === ci || h.params[0] === `L${CI};`) && !same(h.params.slice(0, n), e.params)) {
+        const extras = extrasFrom(1, !!inj.localsCapture);
+        return { enclosing: 0, noArgs: true, ...(extras ? { extras } : {}) };
+      }
       if (!same(h.params.slice(0, n), e.params) || h.ret !== "V") fail("handler parameters don't match the target");
       if (h.params[n] !== ci && h.params[n] !== `L${CI};`) fail("handler parameters don't match the target (expected a CallbackInfo after the arguments)");
       const extras = extrasFrom(n + 1, !!inj.localsCapture);
