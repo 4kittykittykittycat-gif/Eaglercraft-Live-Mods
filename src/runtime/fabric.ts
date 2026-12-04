@@ -31,6 +31,15 @@ export const FABRIC_PROVIDED: Record<string, string> = {
   "fabric-networking-api-v1": FABRIC_API_VERSION,
 };
 
+/**
+ * Fabric API's own module ids (fabric-resource-loader-v0, fabric-api-base...): mods may depend on a
+ * module instead of "fabric-api". Each is there when Fabric API is; what a mod uses of it is judged
+ * member by member like any Fabric API use. (fabric-permissions-api-v0 is a separate library.)
+ */
+export function isFabricApiModule(id: string): boolean {
+  return id === "fabric-api-base" || id === "fabric-renderer-indigo" || (/^fabric-[a-z0-9-]+-v\d+$/.test(id) && id !== "fabric-permissions-api-v0");
+}
+
 /** What the runtime gives each mod's VM. */
 export interface FabricServices {
   readonly modId: string;

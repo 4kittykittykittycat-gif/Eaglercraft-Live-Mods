@@ -6,6 +6,7 @@ import { HandleRefs, handleBridge } from "../src/runtime/handles.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { scanBytes, CAPS_LIVE } from "../src/scan.ts";
+import { javaAvailable } from "./helpers.ts";
 
 const MC = "net/minecraft/client/Minecraft";
 const table: HookTable = {
@@ -189,4 +190,18 @@ test("commons-lang / commons-io parts mods use are provided by the class library
   const m = rt.list()[0];
   assert.deepEqual(m.errors, []);
   assert.deepEqual(m.log, ["[commons] 007|ab  |xyxy|true|true|true|'q'|true|Steve|c|2|2.5|k3|set|gz|dir/file"]);
+});
+
+test("a dependency on a Fabric API module (fabric-resource-loader-v0) is met by Fabric API; separate fabric-* libraries aren't", { skip: !javaAvailable() && "no java on PATH" }, async () => {
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { execFileSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "fabmod-"));
+  writeFileSync(join(dir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "moddep", version: "1.0.0", depends: { "fabric-resource-loader-v0": ">=3.0.0", "fabric-api-base": "*", "fabric-permissions-api-v0": "*" } }));
+  execFileSync("jar", ["--create", "--file", join(dir, "m.jar"), "-C", dir, "fabric.mod.json"], { stdio: "ignore" });
+  const r = await scanBytes(new Uint8Array(readFileSync(join(dir, "m.jar"))), "m.jar", { minecraftVersion: "26.2", caps: CAPS_LIVE, providedMods: provided });
+  const missing = r.findings.filter((f) => f.rule === "MISSING_DEPENDENCY").map((f) => f.message);
+  assert.deepEqual(missing, ['requires mod "fabric-permissions-api-v0" which this client does not provide']);
+  assert.ok(!r.findings.some((f) => f.rule === "DEPENDENCY_VERSION"), JSON.stringify(r.findings));
 });

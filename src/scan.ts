@@ -4,7 +4,7 @@
  */
 import { ownerKind, denied } from "./owners.ts";
 import { utilProvides } from "./runtime/jutil.ts";
-import { fabricMemberLimit, fabricMemberSupported } from "./runtime/fabric.ts";
+import { fabricMemberLimit, fabricMemberSupported, isFabricApiModule } from "./runtime/fabric.ts";
 import { FormatError } from "./errors.ts";
 import { type ClassFile } from "./classfile.ts";
 import { clientMixins, mixinClassEntry, openJar, DEFAULT_JAR_LIMITS, type Jar, type JarLimits } from "./jar.ts";
@@ -249,6 +249,8 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
       }
       continue;
     }
+    // A Fabric API module (its version is the module's own, not Fabric API's: not compared).
+    if (env.providedMods.has("fabric-api") && !env.providedMods.has(dep) && !nestedIds.has(dep) && isFabricApiModule(dep)) continue;
     const have = env.providedMods.get(dep) ?? nestedIds.get(dep);
     if (have === undefined) {
       ctx.add({

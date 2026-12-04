@@ -22,7 +22,7 @@ import { openJar, type EntrypointRef, type FabricModJson, type Jar } from "../ja
 import { readMixin, type AtSpec, type Injector } from "../mixin.ts";
 import { scanBytes, CAPS_LIVE, type EngineCaps, type VerdictReport } from "../scan.ts";
 import { box, unbox, JArgs, JCallbackInfo, JList, JOperation, CI, CIR } from "./classlib.ts";
-import { callListener, eventsForHook, CLIENT_COMMANDS_CB, JClientCommandSource, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
+import { callListener, eventsForHook, isFabricApiModule, CLIENT_COMMANDS_CB, JClientCommandSource, JFabricEvent, type FabricModInfo, type FabricServices } from "./fabric.ts";
 import { Vfs } from "./vfs.ts";
 
 const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "Java", fabricloader: "Fabric Loader", "fabric-api": "Fabric API (Live Mods edition)" };
@@ -189,7 +189,7 @@ export class ModRuntime {
     return {
       modId: mod.id,
       events: this.fabricEvents,
-      isModLoaded: (id) => this.opts.providedMods.has(id) || this.mods.some((m) => m.id === id && m.status === "active"),
+      isModLoaded: (id) => this.opts.providedMods.has(id) || (this.opts.providedMods.has("fabric-api") && isFabricApiModule(id)) || this.mods.some((m) => m.id === id && m.status === "active"),
       listenersChanged: () => this.refreshActive(),
       minecraft: () => this.opts.minecraft?.() ?? null,
       commandDispatcher: () => this.commandDispatcher,
