@@ -125,6 +125,7 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
   };
   // Mixin's "<init>" means every constructor: one hook each (extra ids after the list's own).
   let extraId = Math.max(-1, ...decl.hooks.map((h) => h.id)) + 1;
+  const declaredKeys = new Set(decl.hooks.filter((h) => h.method.includes("(")).map((h) => `${h.owner} ${h.method} ${h.at}`));
   decl = {
     ...decl,
     hooks: decl.hooks.flatMap((h) => {
@@ -134,6 +135,18 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
           const c = gameCls(h.owner);
           const ctors = c.methods.filter((m) => c.memberName(m) === "<init>").map((m) => c.memberDesc(m));
           if (ctors.length > 1) return ctors.map((d, i) => ({ ...h, id: i === 0 ? h.id : extraId++, method: `<init>${d}` }));
+        }
+        // A name without a descriptor that has overloads, at HEAD/RETURN/TAIL: one hook each; the runtime
+        // binds a mod's handler to the overload its parameters fit (hooktable.ts matchHooks).
+        if (!h.method.includes("(") && (h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL") && known(h.owner) && !isLib(h.owner)) {
+          const c = gameCls(h.owner);
+          const all = c.methods.filter((m) => c.memberName(m) === h.method && !(m.access & ACC_BRIDGE_SYNTH)).map((m) => c.memberDesc(m));
+          if (all.length > 1) {
+            // Overloads another hook of the list already covers (same position) keep that hook.
+            const fresh = all.filter((d) => !declaredKeys.has(`${h.owner} ${h.method}${d} ${h.at}`));
+            report.push(`hook ${h.id}: ${h.owner}.${h.method} has ${all.length} overloads: one hook each (${fresh.length} new)`);
+            return fresh.map((d, i) => ({ ...h, id: i === 0 ? h.id : extraId++, method: `${h.method}${d}` }));
+          }
         }
         return [resolveHookDecl(h, gameCls, report)];
       } catch (e) {

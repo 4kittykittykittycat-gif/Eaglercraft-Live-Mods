@@ -59,11 +59,12 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipCo
   // Content classes (first catalog step): mods' items and mob effects can be made (entrypoints run on);
   // the game's registries are frozen, so they stay unregistered (FABRIC_LIMITED / registry note).
   "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect"]);
+// Gson (com/google/gson/): config libraries' TypeAdapters, serializers and exclusion strategies (MidnightLib).
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
 // lambdas config screens hand to library code (Cloth Config's BooleanConsumer, codecs' Function4).
 const LIB_FN = /^(com\/google\/common\/base\/(Predicate|Supplier|Function)|it\/unimi\/dsi\/fastutil\/\w+\/\w+(Consumer|Predicate|Function|Supplier|Comparator|Operator)|com\/mojang\/datafixers\/util\/Function\d+|net\/minecraft\/util\/FormattedCharSink)$/;
-const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t) || LIB_FN.test(t));
+const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t) || LIB_FN.test(t) || t.startsWith("com/google/gson/"));
 
 for (const m of mods) {
   for (const h of m.hooks) {

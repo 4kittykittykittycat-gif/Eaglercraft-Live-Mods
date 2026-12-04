@@ -267,12 +267,38 @@ export function argTarget(inj: Injector, methodDesc: string, isStatic: boolean):
   return ofType.length === 1 ? ofType[0] : -1;
 }
 
+const CI_DESC = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;";
+const CIR_DESC = "Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;";
+
+/**
+ * Whether a handler's parameters single out this hooked method among overloads: an @Inject handler
+ * that takes the method's arguments then the right CallbackInfo; a @ModifyReturnValue handler of its
+ * return type. Other kinds, and argument-less @Inject handlers, can't tell overloads apart (false).
+ */
+function handlerFits(inj: Injector, h: HookDecl): boolean {
+  const hp = parseMethodDesc(inj.handler.desc).params;
+  const t = parseMethodDesc(h.method.slice(h.method.indexOf("(")));
+  if (inj.kind === "inject") {
+    const ci = t.ret === "V" ? CI_DESC : CIR_DESC;
+    return t.params.length > 0 && hp.length > t.params.length && t.params.every((p, i) => hp[i] === p) && (hp[t.params.length] === ci || hp[t.params.length] === CI_DESC);
+  }
+  if (inj.kind === "modifyReturnValue") return hp[0] === t.ret;
+  return false;
+}
+
 /** Hooks that one injector (for one target class, method selector and @At) binds to. */
 export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Selector, inj: Injector, at: AtSpec | null): HookDecl[] {
   const pos = hookPositionFor(inj.kind, at);
   if (!pos) return [];
   let found = hooks.filter((h) => h.owner === target && h.at === pos && (sel.desc ? h.method === sel.name + sel.desc : methodName(h.method) === sel.name));
-  if (!sel.desc && sel.name !== "<init>" && new Set(found.map((h) => h.method)).size > 1) return []; // ambiguous overloads ("<init>": every constructor)
+  // A name without a descriptor and several overloads (constructors too): the ones the handler's own
+  // parameters fit (a handler written for one overload names its arguments); still several: ambiguous
+  // ("<init>" with an argument-less handler: every constructor).
+  if (!sel.desc && new Set(found.map((h) => h.method)).size > 1) {
+    const fit = found.filter((h) => handlerFits(inj, h));
+    if (fit.length) found = fit;
+    if (sel.name !== "<init>" && new Set(found.map((h) => h.method)).size > 1) return [];
+  }
   if (inj.kind === "modifyReturnValue") found = found.filter((h) => h.modifyReturn === true);
   const ordinalOk = (h: HookDecl) => at?.ordinal === undefined || at.ordinal < 0 || h.ordinal === at.ordinal;
   if (pos === "INVOKE") {

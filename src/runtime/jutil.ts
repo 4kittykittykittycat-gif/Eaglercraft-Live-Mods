@@ -244,6 +244,17 @@ export class JAtomic {
     public v: unknown,
   ) {}
 }
+/**
+ * Atomic{Reference,Integer,Long}FieldUpdater (Kotlin coroutines, lock-free code): reads and writes a
+ * field of the mod's own objects by name. Only the mod's own classes: a game or JDK class is refused,
+ * so this is no way into game or JDK internals.
+ */
+export class JFieldUpdater {
+  constructor(
+    readonly kind: "I" | "J" | "L",
+    readonly key: string,
+  ) {}
+}
 /** commons-lang Pair / ImmutablePair. */
 export class JPair {
   constructor(
@@ -305,7 +316,7 @@ export class JPackage {
   constructor(readonly name: string) {}
 }
 
-const UTIL_CLASSES = [JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
+const UTIL_CLASSES = [JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -313,6 +324,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface;
+  if (v instanceof JFieldUpdater) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", L: "Reference" }[v.kind]}FieldUpdater`;
   if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
   if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
   if (v instanceof JCollector) return cls === "java/util/stream/Collector";
@@ -391,6 +403,7 @@ const SAM: Record<string, Sam> = {
   IntPredicate: { name: "test", desc: "(I)Z" },
   IntUnaryOperator: { name: "applyAsInt", desc: "(I)I" },
   IntBinaryOperator: { name: "applyAsInt", desc: "(II)I" },
+  LongBinaryOperator: { name: "applyAsLong", desc: "(JJ)J" },
   IntConsumer: { name: "accept", desc: "(I)V" },
   BinaryOperator: { name: "apply", desc: "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" },
   UnaryOperator: { name: "apply", desc: "(Ljava/lang/Object;)Ljava/lang/Object;" },
@@ -508,7 +521,23 @@ function mutableSet(s: JSet, vm: VM): void {
 
 const S = (owner: string, name: string, desc: string) => `${owner}.${name}${desc}`;
 type Fn = (a: unknown[], vm: VM) => unknown;
+const EMULATED_VIRTUAL_LATE: [string, string[]][] = [];
 const STATIC: Record<string, Fn> = {};
+{
+  const AT = "java/util/concurrent/atomic/";
+  const make = (kind: "I" | "J" | "L") => (a: unknown[], vm: VM) => {
+    const cls = a[0] instanceof JClassRef ? a[0].name.replace(/\./g, "/") : null;
+    const field = a[a.length - 1];
+    if (!cls || typeof field !== "string") vm.throwJava("java/lang/IllegalArgumentException", "field updater needs a class and a field name");
+    if (!vm.classInfo?.(cls!)) throw new HostError("SECURITY", `blocked: a field updater on ${cls!.replace(/\//g, ".")} (only a mod's own classes)`);
+    return new JFieldUpdater(kind, `${cls}.${field}`);
+  };
+  STATIC[`${AT}AtomicReferenceFieldUpdater.newUpdater(Ljava/lang/Class;Ljava/lang/Class;Ljava/lang/String;)L${AT}AtomicReferenceFieldUpdater;`] = make("L");
+  STATIC[`${AT}AtomicIntegerFieldUpdater.newUpdater(Ljava/lang/Class;Ljava/lang/String;)L${AT}AtomicIntegerFieldUpdater;`] = make("I");
+  STATIC[`${AT}AtomicLongFieldUpdater.newUpdater(Ljava/lang/Class;Ljava/lang/String;)L${AT}AtomicLongFieldUpdater;`] = make("J");
+  const methods = ["get", "set", "lazySet", "getAndSet", "compareAndSet", "weakCompareAndSet", "incrementAndGet", "decrementAndGet", "getAndIncrement", "getAndDecrement", "addAndGet", "getAndAdd", "updateAndGet", "getAndUpdate", "accumulateAndGet", "getAndAccumulate"];
+  for (const k of ["Reference", "Integer", "Long"]) EMULATED_VIRTUAL_LATE.push([`${AT}Atomic${k}FieldUpdater`, methods]);
+}
 const def = (key: string, f: Fn) => (STATIC[key] = f);
 
 // Collections
@@ -938,6 +967,7 @@ const EMULATED_VIRTUAL: Record<string, string[]> = {
 };
 EMULATED_VIRTUAL["java/util/Random"] = ["nextInt", "nextLong", "nextBoolean", "nextFloat", "nextDouble", "nextGaussian", "setSeed", "nextBytes"];
 EMULATED_VIRTUAL["java/util/concurrent/ThreadLocalRandom"] = EMULATED_VIRTUAL["java/util/Random"];
+for (const [k, v] of EMULATED_VIRTUAL_LATE) EMULATED_VIRTUAL[k] = v;
 EMULATED_VIRTUAL[TFB] = ["setNameFormat", "setDaemon", "setPriority", "setUncaughtExceptionHandler", "setThreadFactory", "build"];
 EMULATED_VIRTUAL["java/util/Properties"] = ["getProperty", "setProperty", "stringPropertyNames", "load", "store", "get", "put", "containsKey", "remove", "keySet", "entrySet", "isEmpty", "size"];
 const EMULATED_CTORS = new Set([`${TFB}()V`, "java/util/Properties()V", "java/util/Properties(Ljava/util/Properties;)V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
@@ -1295,6 +1325,7 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JExecutor) return executorMethod(self, name, desc, args, vm);
   if (self instanceof JFuture) return futureMethod(self, name, args, vm);
   if (self instanceof JAtomic) return atomicMethod(self, name, args, vm);
+  if (self instanceof JFieldUpdater) return fieldUpdaterMethod(self, name, args, vm);
   if (self instanceof JPair) {
     if (name === "getLeft" || name === "getKey") return self.l;
     if (name === "getRight" || name === "getValue") return self.r;
@@ -1499,6 +1530,25 @@ function atomicMethod(x: JAtomic, name: string, a: unknown[], vm: VM): unknown {
   }
   if (name === "toString") return x.kind === "L" ? vm.str(x.v) : x.kind === "Z" ? (x.v ? "true" : "false") : String(x.v);
   return NOT_UTIL;
+}
+
+function fieldUpdaterMethod(u: JFieldUpdater, name: string, a: unknown[], vm: VM): unknown {
+  const obj = a[0];
+  if (obj === null || obj === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  if (!(obj instanceof JObject)) vm.throwJava("java/lang/ClassCastException", "field updater used on an object of another class");
+  const o = obj as JObject;
+  const cell = new JAtomic(u.kind, o.fields.has(u.key) ? o.fields.get(u.key) : u.kind === "I" ? 0 : u.kind === "J" ? 0n : null);
+  const extra = a.slice(1);
+  // accumulateAndGet(obj, x, fn) / getAndAccumulate: fn(old, x).
+  if (name === "accumulateAndGet" || name === "getAndAccumulate") {
+    const old = cell.v;
+    cell.v = call(vm, extra[1], u.kind === "L" ? "BinaryOperator" : u.kind === "I" ? "IntBinaryOperator" : "LongBinaryOperator", [old, extra[0]]);
+    o.fields.set(u.key, cell.v);
+    return name === "accumulateAndGet" ? cell.v : old;
+  }
+  const r = atomicMethod(cell, name, extra, vm);
+  o.fields.set(u.key, cell.v);
+  return r;
 }
 
 function bigIntMethod(b: JBigInt, name: string, desc: string, a: unknown[], vm: VM): unknown {

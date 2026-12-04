@@ -339,6 +339,10 @@ const NO_EFFECT_OWNERS = [
   "net/fabricmc/fabric/impl/resource/ResourceLoaderImpl",
   "net/fabricmc/fabric/impl/client/model/loading/",
   "net/fabricmc/fabric/impl/client/rendering/ColorResolverRegistryImpl",
+  "net/fabricmc/fabric/api/client/rendering/v1/ColorResolverRegistry",
+  // Server configuration tasks (Puzzles Lib): added from server-side configuration events, which run
+  // with the integrated server in its worker, never here.
+  "net/fabricmc/fabric/api/networking/v1/FabricServerConfigurationPacketListenerImpl",
 ];
 /** Registration calls that are accepted and do nothing here (the thing they register can't run live). */
 const ACCEPTED_STATIC_OWNERS = [
