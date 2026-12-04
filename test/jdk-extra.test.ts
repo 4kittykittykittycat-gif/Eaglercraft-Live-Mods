@@ -59,7 +59,11 @@ public class Jdk {
     Map<String, Integer> mp = new HashMap<>(); mp.put("k", 1);
     o.append(mp.replace("k", 2, 3)).append(mp.replace("k", 1, 5)).append(mp.get("k")).append(' ');
     Set<String> cs = new java.util.concurrent.CopyOnWriteArraySet<>(List.of("b", "a", "b"));
-    o.append(cs).append('|');
+    o.append(cs).append(' ');
+    CountDownLatch latch = new CountDownLatch(2); latch.countDown();
+    boolean early = latch.await(1, TimeUnit.MILLISECONDS); latch.countDown(); latch.await();
+    Semaphore sem = new Semaphore(1); boolean t1 = sem.tryAcquire(); boolean t2 = sem.tryAcquire(); sem.release();
+    o.append(early).append(latch.getCount()).append(t1).append(t2).append(sem.availablePermits()).append('|');
     o.append(col.getRGB()).append(' ').append(col.getGreen()).append(' ').append(java.awt.Color.RED.getRed()).append(' ').append(new java.awt.Color(0x11223344, true).getAlpha()).append(' ').append(java.awt.Color.HSBtoRGB(0.5f, 1f, 1f));
     return o.toString();
   }

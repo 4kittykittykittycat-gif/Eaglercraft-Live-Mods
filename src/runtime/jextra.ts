@@ -10,11 +10,14 @@
  *   java.security.MessageDigest          MD5, SHA-1, SHA-256 (synchronous, in TypeScript)
  *   java.nio.ByteBuffer / ByteOrder      heap buffers over a byte[]
  *   java.awt.Color                       the colour value class (no drawing)
+ *   CountDownLatch / Semaphore           one thread: a wait that could only end by another thread stops
+ *                                        there (InterruptedException), as other waits here
  *
  * Written from the Java SE API documentation (behaviour, formats, constants); no JDK sources.
  */
 import { JArray, JBox } from "./values.ts";
 import type { VM } from "./classlib.ts";
+import { blockForever } from "./threads.ts";
 
 export const NOT_EXTRA = Symbol("not extra");
 
@@ -843,9 +846,70 @@ function colorMethod(c: JColor, name: string, a: unknown[]): unknown {
 }
 
 // ---------------------------------------------------------------------------------------------
+// CountDownLatch, Semaphore (one thread)
+
+export class JLatch {
+  constructor(public count: number) {}
+}
+export class JSemaphore {
+  constructor(public permits: number) {}
+}
+function latchMethod(l: JLatch, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "countDown()V":
+      if (l.count > 0) l.count--;
+      return undefined;
+    case "getCount()J":
+      return BigInt(l.count);
+    case "await()V":
+      if (l.count > 0) blockForever(vm);
+      return undefined;
+    case "await(JLjava/util/concurrent/TimeUnit;)Z":
+      // Nothing else can count down while this waits: the time runs out at once unless it's open.
+      return l.count === 0 ? 1 : 0;
+    case "toString()Ljava/lang/String;":
+      return `java.util.concurrent.CountDownLatch[Count = ${l.count}]`;
+  }
+  return NOT_EXTRA;
+}
+function semaphoreMethod(s: JSemaphore, key: string, a: unknown[], vm: VM): unknown {
+  const n = typeof a[0] === "number" ? (a[0] as number) : 1;
+  switch (key) {
+    case "acquire()V":
+    case "acquire(I)V":
+    case "acquireUninterruptibly()V":
+    case "acquireUninterruptibly(I)V":
+      if (s.permits < n) blockForever(vm);
+      s.permits -= n;
+      return undefined;
+    case "tryAcquire()Z":
+    case "tryAcquire(I)Z":
+    case "tryAcquire(JLjava/util/concurrent/TimeUnit;)Z":
+    case "tryAcquire(IJLjava/util/concurrent/TimeUnit;)Z": {
+      const want = key.startsWith("tryAcquire(I") ? n : 1;
+      if (s.permits < want) return 0;
+      s.permits -= want;
+      return 1;
+    }
+    case "release()V":
+    case "release(I)V":
+      s.permits += n;
+      return undefined;
+    case "availablePermits()I":
+      return s.permits;
+    case "drainPermits()I": {
+      const p = s.permits;
+      s.permits = 0;
+      return p;
+    }
+  }
+  return NOT_EXTRA;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Dispatch
 
-const EXTRA_CLASSES = [JBigDecimal, JRef, JTimeUnit, JDate, JTimeZone, JCalendar, JSimpleDateFormat, JDigest, JByteBuffer, JByteOrder, JColor];
+const EXTRA_CLASSES = [JBigDecimal, JRef, JTimeUnit, JDate, JTimeZone, JCalendar, JSimpleDateFormat, JDigest, JByteBuffer, JByteOrder, JColor, JLatch, JSemaphore];
 export const isExtraObject = (v: unknown): boolean => EXTRA_CLASSES.some((c) => v instanceof c);
 
 export function extraClassName(v: unknown): string {
@@ -860,6 +924,8 @@ export function extraClassName(v: unknown): string {
   if (v instanceof JByteBuffer) return "java/nio/HeapByteBuffer";
   if (v instanceof JByteOrder) return "java/nio/ByteOrder";
   if (v instanceof JColor) return "java/awt/Color";
+  if (v instanceof JLatch) return "java/util/concurrent/CountDownLatch";
+  if (v instanceof JSemaphore) return "java/util/concurrent/Semaphore";
   return "java/lang/Object";
 }
 
@@ -915,6 +981,12 @@ export function extraConstruct(owner: string, desc: string, args: unknown[], vm:
       return new JRef("Soft", args[0]);
     case "java/lang/ref/PhantomReference(Ljava/lang/Object;Ljava/lang/ref/ReferenceQueue;)V":
       return new JRef("Phantom", args[0]);
+    case "java/util/concurrent/CountDownLatch(I)V":
+      if ((args[0] as number) < 0) vm.throwJava("java/lang/IllegalArgumentException", "count < 0");
+      return new JLatch(args[0] as number);
+    case "java/util/concurrent/Semaphore(I)V":
+    case "java/util/concurrent/Semaphore(IZ)V":
+      return new JSemaphore(args[0] as number);
     case "java/util/Date()V":
       return new JDate(Date.now());
     case "java/util/Date(J)V":
@@ -1128,5 +1200,7 @@ export function extraInvokeVirtual(self: unknown, name: string, desc: string, ar
   if (self instanceof JByteBuffer) return byteBufferMethod(self, name, desc, args, vm);
   if (self instanceof JByteOrder) return name === "toString" ? (self.little ? "LITTLE_ENDIAN" : "BIG_ENDIAN") : name === "hashCode" ? (self.little ? 1 : 2) : name === "equals" ? (args[0] === self ? 1 : 0) : NOT_EXTRA;
   if (self instanceof JColor) return colorMethod(self, name, args);
+  if (self instanceof JLatch) return latchMethod(self, key, args, vm);
+  if (self instanceof JSemaphore) return semaphoreMethod(self, key, args, vm);
   return NOT_EXTRA;
 }
