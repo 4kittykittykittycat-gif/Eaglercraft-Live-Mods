@@ -375,6 +375,10 @@ export interface HookGlue {
   fireValue(id: number, self: number, value: unknown, ...args: unknown[]): unknown;
   /** INVOKE call site: returns the call's value. Afterwards takeCancel() says whether to return from the enclosing method. */
   fireCall(id: number, self: number, receiver: number, args: unknown[], enclosing: unknown[], locals?: unknown[]): unknown;
+  /** Split call site (javagen SPLIT): before the game's own call. Afterwards takeCancel() says whether to return. */
+  fireCallPre(id: number, self: number, receiver: number, args: unknown[], enclosing: unknown[], locals?: unknown[]): number;
+  /** Split call site: after the game's own call, with its value (0 for void calls); returns the value to use. */
+  fireCallPost(id: number, self: number, value: unknown, enclosing: unknown[], locals?: unknown[]): unknown;
   /** CONSTANT / STORE / LOAD: value in, value out (locals: the site's local variables, if the build passes them). */
   fireConst(id: number, self: number, value: unknown, enclosing: unknown[], locals?: unknown[]): unknown;
   fireArg(id: number, self: number, value: unknown, enclosing: unknown[]): unknown;
@@ -501,6 +505,21 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
       cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
       if (r.cancel) return cancelled ? undefined : defaultRaw(tsig.ret);
       return out(id, tsig.ret, r.value, () => defaultRaw(tsig.ret));
+    },
+    fireCallPre(id, self, _receiver, _rawArgs, rawEnclosing, rawLocals = []) {
+      const s = shapes.get(id)!;
+      const r = runtime.fireCallPre(id, refs.ref(s.owner, self), wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals));
+      cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
+      return 0;
+    },
+    fireCallPost(id, self, value, rawEnclosing, rawLocals = []) {
+      const s = shapes.get(id)!;
+      const ret = s.tsig!.ret;
+      const r = runtime.fireCallPost(id, refs.ref(s.owner, self), ret === "V" ? undefined : wrap(refs, ret, value), wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals));
+      cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
+      if (ret === "V") return 0;
+      if (r.cancel) return value;
+      return out(id, ret, r.value, () => value);
     },
     fireConst(id, self, value, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;

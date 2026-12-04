@@ -122,6 +122,8 @@ export interface Modlab {
   fireVoid: HookGlue["fireVoid"];
   fireValue: HookGlue["fireValue"];
   fireCall: HookGlue["fireCall"];
+  fireCallPre: HookGlue["fireCallPre"];
+  fireCallPost: HookGlue["fireCallPost"];
   fireConst: HookGlue["fireConst"];
   fireArg: HookGlue["fireArg"];
   fireMethod: HookGlue["fireMethod"];
@@ -520,8 +522,10 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           if (!get || typeof game[get] !== "function") return null;
           return refs.ref(MC, Number(game[get](0)));
         },
-        onHooksChanged: (active) => {
+        onHooksChanged: (active, split) => {
           const set = fn("setHook");
+          // Split call sites (the game makes the call itself) in builds that have them.
+          if (typeof game.setSplit === "function") for (const h of config.table.hooks) if (h.target) (game.setSplit as GameFn)(h.id, split.has(h.id) ? 1 : 0);
           // Debug switch: hook ids listed in globalThis.__lmHookOff stay off (bisecting a mod's hooks).
           const off = new Set(Array.isArray(g.__lmHookOff) ? (g.__lmHookOff as unknown[]).map(Number) : []);
           for (const h of config.table.hooks) set(h.id, active.has(h.id) && !off.has(h.id) ? 1 : 0);
@@ -577,6 +581,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     fireVoid: (id, self, ...a) => traced("fireVoid", id, () => need().fireVoid(id, self, ...a)),
     fireValue: (id, self, v, ...a) => traced("fireValue", id, () => need().fireValue(id, self, v, ...a)),
     fireCall: (id, self, recv, a, e, l) => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l)),
+    fireCallPre: (id, self, recv, a, e, l) => traced("fireCallPre", id, () => need().fireCallPre(id, self, recv, a, e, l)),
+    fireCallPost: (id, self, v, e, l) => traced("fireCallPost", id, () => need().fireCallPost(id, self, v, e, l)),
     fireConst: (id, self, v, e, l) => traced("fireConst", id, () => need().fireConst(id, self, v, e, l)),
     fireArg: (id, self, v, e) => traced("fireArg", id, () => need().fireArg(id, self, v, e)),
     fireMethod: (id, self, a) => traced("fireMethod", id, () => need().fireMethod(id, self, a)),

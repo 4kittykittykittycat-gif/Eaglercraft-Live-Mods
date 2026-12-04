@@ -205,3 +205,18 @@ test("a wrapper that ran the original and then failed: the game gets that result
   assert.equal(r, 1, "the game got the original's result");
   assert.match(rt.list().find((x) => x.id === "tips")!.errors.map((e) => e.message).join("\n"), /after the original/);
 });
+
+test("split call sites: inject-only hooks let the game make the call itself (no JS frame under a suspending call)", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt, calls } = await setup(MIXIN);
+  // Hook 1 has only an @Inject before the call: split. Hook 3 has a @WrapOperation: the page runs the original.
+  assert.ok(rt.splitHooks().has(1), `split: ${[...rt.splitHooks()]}`);
+  assert.ok(!rt.splitHooks().has(3));
+  const self = of({ tips: true });
+  assert.equal(glue.fireCallPre(1, self, self, [], []), 0);
+  assert.equal(glue.takeCancel(), 1, "the @Inject before the call cancelled");
+  assert.equal(glue.cancelValue(), self, "with the game object as the enclosing method's return value");
+  // After the game's own call: no handler changes the value, it goes back as it came.
+  assert.equal(glue.fireCallPost(1, self, 7, []), 7);
+  assert.equal(glue.takeCancel(), 0);
+  assert.equal(calls.bump, 0, "the page never made a game call for the split hook");
+});

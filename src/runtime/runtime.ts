@@ -127,7 +127,11 @@ export interface RuntimeOptions {
   /** Virtual mod storage (config folder) shared by all mods; a fresh in-memory one if not given. */
   vfs?: Vfs;
   /** Called with the set of hook ids that have at least one active binding, whenever it changes. */
-  onHooksChanged?: (active: ReadonlySet<number>) => void;
+  /**
+   * Active hooks changed. `split`: the active call-site hooks whose handlers all inject before/after or
+   * change the call's value, so the game makes the call itself (javagen SPLIT; see fireCallPre/Post).
+   */
+  onHooksChanged?: (active: ReadonlySet<number>, split: ReadonlySet<number>) => void;
   onEvent?: (e: { mod: string; type: "loaded" | "rejected" | "strike" | "disabled" | "log"; detail: string }) => void;
 }
 
@@ -171,6 +175,7 @@ export class ModRuntime {
   private readonly modJson = new Map<ModState, FabricModJson>();
   readonly vfs: Vfs;
   private active = new Set<number>();
+  private split = new Set<number>();
   private order = 0;
   private readonly now: () => number;
   /** Fabric API events (fabric.ts), shared by all mods; and which hook fires which built-in event. */
@@ -248,6 +253,11 @@ export class ModRuntime {
 
   activeHooks(): ReadonlySet<number> {
     return this.active;
+  }
+
+  /** Active call-site hooks the game can run split (the original call made in Java, not from the page). */
+  splitHooks(): ReadonlySet<number> {
+    return this.split;
   }
 
   isHookActive(id: number): boolean {
@@ -994,6 +1004,44 @@ export class ModRuntime {
     return injects("injectAfter") ?? { value, cancel: false };
   }
 
+  /**
+   * Split call site, before the game's own call (made in Java): @Inject before it. A cancel returns from
+   * the enclosing method (cancelValue: its return value).
+   */
+  fireCallPre(hookId: number, self: HostRef | null, enclosing: unknown[], locals: unknown[] = []): { cancel: boolean; cancelValue?: unknown } {
+    this.valueVm = null;
+    const hook = this.hooks.get(hookId)!;
+    const esig = parseMethodDesc(descOf(hook.method));
+    for (const b of this.bindingsFor(hookId)) {
+      if (b.role !== "injectBefore" || b.mod.status !== "active") continue;
+      const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
+      this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
+      if (ci.cancelled) return { cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
+    }
+    return { cancel: false };
+  }
+
+  /** Split call site, after the game's own call: @ModifyExpressionValue on its value, then @Inject after it. */
+  fireCallPost(hookId: number, self: HostRef | null, value: unknown, enclosing: unknown[], locals: unknown[] = []): CallResult {
+    this.valueVm = null;
+    const hook = this.hooks.get(hookId)!;
+    const esig = parseMethodDesc(descOf(hook.method));
+    let v = value;
+    const list = this.bindingsFor(hookId);
+    for (const b of list) {
+      if (b.role !== "modifyExpressionValue" || b.mod.status !== "active") continue;
+      const old = v;
+      v = this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old);
+    }
+    for (const b of list) {
+      if (b.role !== "injectAfter" || b.mod.status !== "active") continue;
+      const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
+      this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
+      if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
+    }
+    return { value: v, cancel: false };
+  }
+
   // ------------------------------------------------------------------------------------------
   // CONSTANT / ARG / METHOD
 
@@ -1119,9 +1167,20 @@ export class ModRuntime {
       const live = evs.some(({ key }) => this.fabricEvents.get(key)?.listeners.some((l) => this.mods.some((m) => m.id === l.modId && m.status === "active")));
       if (live) next.add(id);
     }
-    const changed = next.size !== this.active.size || [...next].some((x) => !this.active.has(x));
+    // Split call sites: every live binding injects before/after or modifies the value (no handler needs
+    // the original inside the page). A call that suspends (TeaVM async) must not run under a JS frame.
+    const split = new Set<number>();
+    for (const id of next) {
+      const hook = this.hooks.get(id);
+      if (!hook || !hook.target || !(hook.at === "INVOKE" || hook.at === "FIELD" || hook.at === "NEW")) continue;
+      const live = (this.byHook.get(id) ?? []).filter((b) => b.mod.status === "active");
+      if (live.length && live.every((b) => SPLIT_ROLES.has(b.role))) split.add(id);
+    }
+    const same = (a: Set<number>, b: Set<number>) => a.size === b.size && [...a].every((x) => b.has(x));
+    const changed = !same(next, this.active) || !same(split, this.split);
     this.active = next;
-    if (changed) this.opts.onHooksChanged?.(next);
+    this.split = split;
+    if (changed) this.opts.onHooksChanged?.(next, split);
   }
 
   /** Per mod: lines seen in the current window (text -> count) and lines held back (HANDOFF §8.5). */
@@ -1161,6 +1220,9 @@ export class ModRuntime {
     this.opts.onEvent?.({ mod: mod.id, type, detail });
   }
 }
+
+/** Roles a split call site can run (none of them needs the original call inside the page). */
+const SPLIT_ROLES: ReadonlySet<Role> = new Set<Role>(["injectBefore", "injectAfter", "modifyExpressionValue"]);
 
 // ---------------------------------------------------------------------------------------------
 // Binding helpers
