@@ -137,6 +137,12 @@ What changed (all unit-tested; 135 tests):
 - **Fabric:** colour resolvers, server configuration tasks (Puzzles Lib), reload-listener keys, the
   transfer API impl, resource-condition accessors: accepted, no effect. GLFW `glfwGetKeyName`.
 - **Census: 146 of 200 (70.6% of downloads)** at `c1f8da3`; all-features ceiling 151 / 75.9%.
+- **Block list changes (reviewed; nothing dangerous opened):** `Runtime.getRuntime()` now answers (a
+  `JRuntime`: `availableProcessors` 1, memory figures, shutdown hooks as no-ops — Kotlin coroutines read
+  it at start: Veinminer), and `Runtime.exec/exit/halt/load/loadLibrary` are blocked **by name** instead
+  (test `jdk-extra.test.ts`: each one is a `SECURITY` strike). `System.setProperty` writes a page-side
+  table that `getProperty` reads (MidnightLib); the fixed properties don't change. Class-library statics
+  and constructors in `jextra.ts` dispatch only after `checkBlocked`.
 - **Not done (needs the user's call):** mods blocked only by `Runtime.exec`/`ProcessBuilder` references
   (yacl, Xaero's maps, FancyMenu...; 18 mods, 4 only by that). They could load with exec failing at run
   time (no process ever starts), but that changes a SAFETY rule's scan verdict — ask first.
