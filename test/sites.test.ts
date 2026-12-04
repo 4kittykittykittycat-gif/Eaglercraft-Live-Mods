@@ -192,6 +192,10 @@ public class Calc {
   const r = generateHooks(classes, decl, { backend: "jvm" });
   assert.equal(r.table.hooks.length, 4, r.report.join("\n"));
   assert.equal(r.table.hooks.find((h) => h.id === 1)?.local?.name, "b");
+  // A hook javac rejected in an earlier attempt (hook-classes.sh: "hook:<id>") is left out, the rest stay.
+  const dropped = generateHooks(classes, decl, { backend: "jvm", excludeBridge: new Set(["hook:1"]) });
+  assert.deepEqual(dropped.table.hooks.map((h) => h.id), [0, 2, 3]);
+  assert.match(r.sources.get("modlab/gen/Hooks.java")!, /\/\*@hooks 0\*\//);
   for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
   for (const [p, t] of r.sources) put(join(dir, "src", p), t);
   put(

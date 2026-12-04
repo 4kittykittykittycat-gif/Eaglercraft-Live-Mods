@@ -216,7 +216,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     } else {
       body.push(`    ${ret_(`m${m.index}_outer(${passArgs})`)}`);
     }
-    hooks.push(`  public static ${R} m${m.index}(${allParams}) {`, ...body, `  }`);
+    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  public static ${R} m${m.index}(${allParams}) {`, ...body, `  }`);
 
     // METHOD layer (@WrapMethod / @Overwrite), then the inner layer.
     const methodHook = m.hooks.find((h) => h.at === "METHOD");
@@ -225,10 +225,10 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       const nat = `m${methodHook.id}`;
       natives.push({ name: nat, ret: ret === "V" ? "int" : rawType(ret), params: [["int", "id"], ["int", "self"], ...sig.params.map((p, i): [string, string] => [rawType(p), `a${i}`])], op: "fireMethod", plain: ["id", "self"], arrays: [sig.params.map((_, i) => `a${i}`)], voidCall: ret === "V" });
       outer.push(`    if (ON[${methodHook.id}]) { ${ret === "V" ? `N.${nat}(${methodHook.id}, ${[hs, ...rawArgs].join(", ")}); return;` : `return ${fromRaw(ret, `N.${nat}(${methodHook.id}, ${[hs, ...rawArgs].join(", ")})`)};`} }`);
-      exports.push(...exportFn(backend, `o${methodHook.id}`, ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `Hooks.m${m.index}_inner(${[...(m.isStatic ? [] : [fromRaw(`L${m.owner};`, "self")]), ...sig.params.map((p, i) => fromRaw(p, `a${i}`))].join(", ")})`));
+      exports.push(`  /*@hooks ${methodHook.id}*/`, ...exportFn(backend, `o${methodHook.id}`, ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `Hooks.m${m.index}_inner(${[...(m.isStatic ? [] : [fromRaw(`L${m.owner};`, "self")]), ...sig.params.map((p, i) => fromRaw(p, `a${i}`))].join(", ")})`));
     }
     outer.push(`    ${ret_(`m${m.index}_inner(${passArgs})`)}`);
-    hooks.push(`  static ${R} m${m.index}_outer(${allParams}) {`, ...outer, `  }`);
+    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  static ${R} m${m.index}_outer(${allParams}) {`, ...outer, `  }`);
 
     // Inner layer: ARG hooks, HEAD, vanilla body, RETURN/TAIL.
     const inner: string[] = [];
@@ -289,7 +289,8 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     }
     for (const j of java.filter((x) => x.at !== "HEAD")) inner.push(javaCall(j.call, j.modifyReturn === true && ret !== "V"));
     if (ret !== "V") inner.push(`    return r;`);
-    hooks.push(`  public static ${R} m${m.index}_inner(${allParams}) {`, ...inner, `  }`);
+    // Marker: hook-classes.sh excludes these hooks if javac rejects this method (and retries).
+    hooks.push(`  /*@hooks ${m.hooks.map((h) => h.id).join(",")}*/`, `  public static ${R} m${m.index}_inner(${allParams}) {`, ...inner, `  }`);
 
     // Call sites and constants inside the vanilla body.
     const ctxArgs = sig.params.map((_, i) => `${ctx}_p${i}[sp - 1]`);
@@ -300,6 +301,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         const nat = `k${id}`;
         natives.push({ name: nat, ret: rawType(t), params: [["int", "id"], ["int", "self"], [rawType(t), "v"], ...sig.params.map((p, i): [string, string] => [rawType(p), `e${i}`])], op: "fireConst", plain: ["id", "self", "v"], arrays: [sig.params.map((_, i) => `e${i}`)] });
         hooks.push(
+          `  /*@hooks ${id}*/`,
           `  public static ${jtype(t)} k${id}(${jtype(t)} v) {`,
           `    final int sp = ${ctx}_sp;`,
           `    if (!ON[${id}] || sp == 0) return v;`,
@@ -346,7 +348,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         voidCall: tRet === "V",
       });
       const postArgs = (v: string | null) => [String(id), `${ctx}_self[sp - 1]`, ...(v === null ? [] : [v]), ...ctxArgs, ...locals.map((d, i) => toRaw(d, `x${i}`))].join(", ");
-      hooks.push(`  public static ${jtype(tRet)} c${id}(${helperParams}) {`, `    final int sp = ${ctx}_sp;`);
+      hooks.push(`  /*@hooks ${id}*/`, `  public static ${jtype(tRet)} c${id}(${helperParams}) {`, `    final int sp = ${ctx}_sp;`);
       if (tRet === "V") {
         hooks.push(
           `    if (!ON[${id}] || sp == 0) { ${realCall}; return; }`,
@@ -380,7 +382,8 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       }
       hooks.push(`  }`);
       // Original: what JS calls to perform the real call.
-      exports.push(...exportFn(backend, `o${id}`, tRet, ["int recv", ...tsig.params.map((p, i) => `${rawType(p)} a${i}`)], access(s.targetStatic ? tOwner : fromRaw(`L${s.targetOwner};`, "recv"), tsig.params.map((p, i) => fromRaw(p, `a${i}`)))));
+      // The receiver always crosses as a handle (c<id> passes H.of(recv)), String receivers too.
+      exports.push(`  /*@hooks ${id}*/`, ...exportFn(backend, `o${id}`, tRet, ["int recv", ...tsig.params.map((p, i) => `${rawType(p)} a${i}`)], access(s.targetStatic ? tOwner : `((${tOwner}) H.get(recv))`, tsig.params.map((p, i) => fromRaw(p, `a${i}`)))));
     }
   }
 

@@ -86,6 +86,12 @@ export interface GenResult {
 
 export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, opts: GenOptions): GenResult {
   const report: string[] = [];
+  // Hooks javac rejected in an earlier attempt (hook-classes.sh writes "hook:<id>"): left out.
+  const droppedHooks = new Set([...(opts.excludeBridge ?? [])].filter((x) => x.startsWith("hook:")).map((x) => Number(x.slice(5))));
+  if (droppedHooks.size) {
+    for (const h of decl.hooks) if (droppedHooks.has(h.id)) report.push(`hook ${h.id} (${h.owner}.${h.method} @${h.at}): excluded (Java can't compile it)`);
+    decl = { ...decl, hooks: decl.hooks.filter((h) => !droppedHooks.has(h.id)) };
+  }
   const parsed = new Map<string, RawClass>();
   const libs = opts.libs ?? new Map<string, Uint8Array>();
   const isLib = (name: string) => !input.has(name) && libs.has(name);
@@ -502,6 +508,12 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       touched.add(t);
     }
   };
+  // Types in hooked methods' and call targets' descriptors appear in Hooks.java (helper signatures,
+  // casts): open them up too (private nested types such as ChatComponent.LineConsumer, Hud.ContextualInfo).
+  for (const h of resolved) {
+    widenTypesIn(h.method.slice(h.method.indexOf("(")));
+    if (h.target) widenTypesIn(h.target);
+  }
   for (const [owner, members] of Object.entries(decl.classes)) {
     if (unnamable(owner)) {
       report.push(`bridge: ${owner} is an anonymous/local class Java can't name (skipped)`);

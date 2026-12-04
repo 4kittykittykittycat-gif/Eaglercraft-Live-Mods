@@ -43,11 +43,15 @@ members = dict(l.split(" ", 1) for l in (out / "bridge-members.txt").read_text()
 cache = {}
 bad = set()
 # Bridge exports (b/g/s/n<id>) map to members; peer code carries /*@peer key#member*/ markers.
-for m in re.finditer(r"modlab/gen/(Exports|P\d+)\.java:(\d+): error", (out / "javac.log").read_text()):
+for m in re.finditer(r"modlab/gen/(Exports|Hooks|P\d+)\.java:(\d+): error", (out / "javac.log").read_text()):
     f = m.group(1)
     lines = cache.setdefault(f, (gen / f"{f}.java").read_text().splitlines())
     i = int(m.group(2)) - 1
     while i >= 0:
+        hm = re.search(r"/\*@hooks ([\d,]+)\*/", lines[i])
+        if hm:
+            bad.update("hook:" + x for x in hm.group(1).split(",") if x)
+            break
         pm = re.search(r"/\*@peer (.+?)\*/", lines[i])
         if pm:
             bad.add("peer:" + pm.group(1))
