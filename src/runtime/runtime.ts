@@ -1018,9 +1018,12 @@ export class ModRuntime {
   }
 
   private strike(mod: ModState, err: unknown, where: string): void {
-    const code = err instanceof HostError ? err.code : "INTERNAL";
+    // A Java exception that got here without passing a top-level call is the mod's own, uncaught.
+    const code = err instanceof HostError ? err.code : err instanceof JavaThrow ? "UNCAUGHT" : "INTERNAL";
     const trace = err instanceof HostError || err instanceof JavaThrow ? err.trace : [];
-    const message = (err instanceof Error ? err.message : String(err)) + (trace.length ? ` (at ${trace.slice(0, 4).join(" < ")})` : "");
+    const jmsg = err instanceof JavaThrow ? err.obj.fields.get("@message") : undefined;
+    const text = err instanceof JavaThrow ? `uncaught ${err.obj.cls.name.replace(/\//g, ".")}${jmsg != null ? `: ${String(jmsg)}` : ""}` : err instanceof Error ? err.message : String(err);
+    const message = text + (trace.length ? ` (at ${trace.slice(0, 4).join(" < ")})` : "");
     mod.strikes++;
     mod.errors.push({ code, message, where });
     if (mod.errors.length > 20) mod.errors.shift();

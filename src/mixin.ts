@@ -322,7 +322,7 @@ export function simpleName(desc: string): string {
 }
 
 /** getFoo / isFoo / setFoo -> foo ; callFoo / invokeFoo -> foo (Mixin's documented naming convention). */
-function inferAccessorName(method: string, accessor: boolean): string {
+export function inferAccessorName(method: string, accessor: boolean): string {
   const prefixes = accessor ? ["get", "is", "set"] : ["call", "invoke", "new", "create"];
   for (const p of prefixes) {
     if (method.startsWith(p) && method.length > p.length) {

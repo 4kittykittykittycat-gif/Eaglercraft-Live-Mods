@@ -985,7 +985,7 @@ export class Interp implements lib.VM {
 
   /** invokespecial (not <init>): private methods and super.foo() calls. */
   private invokeExact(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
-    if (self === null || self === undefined) this.throwJava("java/lang/NullPointerException", null);
+    if (self === null || self === undefined) this.throwJava("java/lang/NullPointerException", `Cannot invoke "${dotted(owner)}.${name}()" because value is null`);
     if (this.mixins.has(owner)) return this.invokeMixinMember(owner, name, desc, self, args);
     const rc = this.classes.get(owner);
     if (rc) {
@@ -1054,7 +1054,8 @@ export class Interp implements lib.VM {
         if (sam) return this.invokeVirtual("java/lang/Object", sam.name, sam.desc, fn, args);
         throw new HostError("UNSUPPORTED", `calling ${dotted(fn.cls.name)} as a function from the class library`);
       }
-      this.throwJava("java/lang/NullPointerException", null);
+      if (fn instanceof HostRef) throw new HostError("UNSUPPORTED", `calling a game object (${dotted(fn.cls)}) as a function from the class library`);
+      this.throwJava("java/lang/NullPointerException", `Cannot call a function because it is ${fn === null || fn === undefined ? "null" : typeof fn}`);
     }
     const l = fn as JLambda;
     // A lambda runs in the mod that made it (its classes), whoever calls it.

@@ -196,10 +196,12 @@ for (const m of mods) {
     if (peerOk(k)) peers.add(k);
     else skipped.push(`${m.modId}: peer ${k} (not a client-side game type)`);
   }
+  // "Lowner;.member": the mixin's @Shadow fields and methods (read and called through the bridge).
   for (const s of m.shadows) {
     if (s.includes("<accessor")) continue;
-    const dot = s.indexOf(".");
-    add(s.slice(0, dot), s.slice(dot + 1));
+    const at = s.indexOf(";.");
+    if (s.startsWith("L") && at > 0) add(s.slice(1, at), s.slice(at + 2));
+    else if (s.indexOf(".") > 0) add(s.slice(0, s.indexOf(".")), s.slice(s.indexOf(".") + 1));
   }
 }
 

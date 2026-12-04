@@ -415,7 +415,7 @@ export const boxClassOf = (desc: string): string | undefined => BOX_OF[desc];
 
 /** Unbox to a primitive descriptor, with Java's widening where the box type differs. */
 export function unbox(desc: string, v: unknown, vm: VM): unknown {
-  if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  if (v === null || v === undefined) vm.throwJava("java/lang/NullPointerException", `Cannot unbox a null value to ${desc}`);
   if (!(v instanceof JBox)) return v;
   const x = v.v;
   switch (desc) {

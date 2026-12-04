@@ -11,6 +11,7 @@ import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { openJar, type Jar } from "../src/jar.ts";
 import { findAnnotation, strings, type ClassFile } from "../src/classfile.ts";
+import { inferAccessorName } from "../src/mixin.ts";
 import { CAPS_LIVE, extendableKey, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 import { ownerKind } from "../src/owners.ts";
@@ -155,7 +156,19 @@ async function walk(jar: Jar, acc: Acc): Promise<void> {
     for (const m of [...cf.fields, ...cf.methods]) {
       const isField = cf.fields.includes(m);
       if (mixin && findAnnotation(m.annotations, SHADOW)) for (const t of targets) acc.shadows.add(`${t}.${m.name}${isField ? ":" : ""}${m.desc}`);
-      if (mixin && (findAnnotation(m.annotations, ACCESSOR) || findAnnotation(m.annotations, INVOKER))) for (const t of targets) acc.shadows.add(`${t}.<accessor ${m.name}>${m.desc}`);
+      const accAnn = mixin ? (findAnnotation(m.annotations, ACCESSOR) ?? findAnnotation(m.annotations, INVOKER)) : undefined;
+      if (accAnn) {
+        for (const t of targets) acc.shadows.add(`${t}.<accessor ${m.name}>${m.desc}`);
+        // The member it reaches (bridged like a shadow): @Accessor a field (getter's return or
+        // setter's parameter type), @Invoker a method of the same descriptor. Constructor invokers
+        // go through the class's constructor refs instead.
+        const isAcc = !!findAnnotation(m.annotations, ACCESSOR);
+        const name = strings(accAnn.values.value)[0] || inferAccessorName(m.name, isAcc);
+        const params = m.desc.slice(1, m.desc.indexOf(")"));
+        const ret = m.desc.slice(m.desc.indexOf(")") + 1);
+        const member = isAcc ? `${name}:${ret !== "V" ? ret : params}` : name === "<init>" || /^(new|create)[A-Z]/.test(m.name) ? null : `${name}${m.desc}`;
+        if (member && !member.endsWith(":")) for (const t of targets) acc.shadows.add(`${t}.${member}`);
+      }
       for (const r of m.code?.refs ?? []) {
         if (r.op === "invoke" || r.op === "field") {
           const key = `${r.owner}.${r.name}${r.op === "field" ? ":" : ""}${r.desc}`;
