@@ -157,6 +157,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       if (lines) console.error(`[modlab] last ${lines.length} game/mod calls before the first ${what}:\n  ${lines.join("\n  ")}`);
     };
     addEventListener("error", () => dump("page error"));
+    // A Java exception the game caught and reported (its crash screen): the calls before it too
+    // (run 47344125739: ClassCastException in the first in-world "Render Frame").
+    const con = g.console as { error?: (...a: unknown[]) => void } | undefined;
+    if (con && typeof con.error === "function") {
+      const orig = con.error.bind(con);
+      con.error = (...a: unknown[]) => {
+        orig(...a);
+        if (typeof a[0] === "string" && a[0].includes("Reported exception thrown")) dump("game crash report");
+      };
+    }
     addEventListener("unhandledrejection", () => dump("unhandled rejection"));
   }
   // Key state for mods that read input through GLFW (fabric.ts glfwInvokeStatic).
