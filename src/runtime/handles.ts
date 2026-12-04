@@ -450,7 +450,7 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
       const sig = parseMethodDesc(h.method.slice(h.method.indexOf("(")));
       const t = h.target && isCallSite(h.at) ? callShape(h) : null;
       const c = h.constant;
-      const valueDesc = h.at === "STORE" || h.at === "LOAD" ? (h.local?.desc ?? "I") : c?.string !== undefined ? STRING : "I";
+      const valueDesc = h.at === "STORE" || h.at === "LOAD" || h.at === "VAR" ? (h.local?.desc ?? "I") : c?.string !== undefined ? STRING : "I";
       const locals = Array.isArray(h.locals) ? h.locals.map((l) => l.desc) : [];
       return [h.id, { owner: h.owner, params: sig.params, ret: sig.ret, t, tsig: t ? parseMethodDesc(t.desc) : null, valueDesc, locals }] as const;
     }),

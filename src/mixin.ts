@@ -381,6 +381,37 @@ const argTypeOf = (desc: string): string => {
   return m ? m[1] : "";
 };
 
+const VAR_AT = new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD", "RETURN", "TAIL"]);
+
+/**
+ * A constant's value from @Constant(intValue = 5) or @At(value = "CONSTANT", args = "intValue=5") as one
+ * hook-key word: "int=5", "float=0.5", "double=2.0", "long=7", "string=<uri-encoded>" (null if none).
+ */
+export function constantSpec(c: Record<string, unknown> | undefined): string | null {
+  if (!c) return null;
+  for (const [k, name] of [["intValue", "int"], ["floatValue", "float"], ["doubleValue", "double"], ["longValue", "long"], ["stringValue", "string"]] as const) {
+    if (c[k] === undefined || c[k] === null) continue;
+    const v = Array.isArray(c[k]) ? (c[k] as unknown[])[0] : c[k];
+    return `${name}=${name === "string" ? encodeURIComponent(String(v)) : String(v)}`;
+  }
+  return null;
+}
+
+/** @At(value = "CONSTANT", args = {"intValue=5"}) as a constant spec object. */
+export function constantOfAt(at: AtSpec): Record<string, unknown> | undefined {
+  for (const a of at.args) {
+    const eq = a.indexOf("=");
+    if (eq < 0) continue;
+    const k = a.slice(0, eq).trim(), v = a.slice(eq + 1).trim();
+    if (k === "intValue") return { intValue: Number(v) };
+    if (k === "floatValue") return { floatValue: Number(v) };
+    if (k === "doubleValue") return { doubleValue: Number(v) };
+    if (k === "longValue") return { longValue: v };
+    if (k === "stringValue") return { stringValue: v };
+  }
+  return undefined;
+}
+
 /** STORE/LOAD @ModifyVariable: which local ("type=I index=3 name=x" parts given). */
 function localSpec(inj: Injector): string {
   const p = parseDescParams(inj.handler.desc)[0] ?? "";
@@ -398,18 +429,23 @@ export function censusRecords(modId: string, mx: MixinClass): CensusRecord[] {
       const positions = inj.at.length
         ? inj.at.map((a) =>
             [
-              a.value,
+              // @ModifyVariable at a call, field access or return: a VAR hook (hooktable.ts), with its local.
+              inj.kind === "modifyVariable" && VAR_AT.has(a.value) ? `VAR:${a.value}` : a.value,
               a.target?.raw,
               a.ordinal !== undefined ? `#${a.ordinal}` : "",
               ...(a.value === "INVOKE_STRING" ? a.args.filter((x) => x.startsWith("ldc=")) : []),
               a.value === "FIELD" && a.opcode !== undefined ? `op=${a.opcode}` : "",
-              (a.value === "STORE" || a.value === "LOAD") && inj.kind === "modifyVariable" ? localSpec(inj) : "",
+              (a.value === "STORE" || a.value === "LOAD" || VAR_AT.has(a.value)) && inj.kind === "modifyVariable" ? localSpec(inj) : "",
+              a.value === "CONSTANT" ? (constantSpec(constantOfAt(a)) ?? "") : "",
               inj.localParams?.length || inj.localsCapture ? "+locals" : "",
             ]
               .filter(Boolean)
               .join(" "),
           )
-        : [inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD"];
+        : inj.kind === "modifyConstant"
+          ? // One hook per constant the @ModifyConstant names (its ordinal is the occurrence).
+            ((inj.extra.constant as Record<string, unknown>[] | undefined) ?? [undefined]).map((c) => ["CONSTANT", constantSpec(c) ?? "", typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0 ? `#${inj.extra.ordinal}` : ""].filter(Boolean).join(" "))
+          : ["METHOD"];
       const methods = inj.methods.length ? inj.methods.map((m) => m.raw) : ["?"];
       for (const targetMethod of methods) {
         for (const position of positions) {

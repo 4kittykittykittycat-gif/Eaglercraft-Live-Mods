@@ -1386,15 +1386,15 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
       const i = index >= 0 ? (tp[index] === type ? index : fail(`argument ${index} isn't ${type}`)) : candidates.length === 1 ? candidates[0] : fail(`ambiguous @ModifyArg: ${candidates.length} arguments of type ${type}`);
       return { ...withExtras([type], type), argIndex: i, fullArgs: false };
     }
-    case "modifyExpressionValue":
-      return withExtras([t!.ret], t!.ret);
-    case "modifyConstant": {
+    case "modifyConstant":
+    case "modifyExpressionValue": {
+      if (inj.kind === "modifyExpressionValue" && hook.at !== "CONSTANT") return withExtras([t!.ret], t!.ret);
       const c = hook.constant ?? {};
       const type = c.int !== undefined ? "I" : c.float !== undefined ? "F" : c.double !== undefined ? "D" : c.long !== undefined ? "J" : "Ljava/lang/String;";
       return withExtras([type], type);
     }
     case "modifyVariable": {
-      if (hook.at === "STORE" || hook.at === "LOAD") {
+      if (hook.at === "STORE" || hook.at === "LOAD" || hook.at === "VAR") {
         const p = hook.local?.desc ?? fail("no local variable");
         return withExtras([p], p);
       }

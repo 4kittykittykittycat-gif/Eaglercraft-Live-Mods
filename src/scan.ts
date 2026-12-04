@@ -98,10 +98,10 @@ export const CAPS_LIVE: EngineCaps = {
     wrapOperation: SITES,
     modifyArg: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),
     modifyArgs: new Set(["INVOKE", "INVOKE_ASSIGN", "NEW"]),
-    modifyExpressionValue: SITES,
+    modifyExpressionValue: new Set([...SITES, "CONSTANT"]),
     wrapWithCondition: SITES,
     modifyReceiver: new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD"]),
-    modifyVariable: new Set(["HEAD", "STORE", "LOAD"]),
+    modifyVariable: new Set(["HEAD", "STORE", "LOAD", "INVOKE", "INVOKE_ASSIGN", "FIELD", "RETURN", "TAIL"]),
   },
   languageAdapters: new Set(["default", "kotlin"]), // kotlin: objects, classes and top-level functions (fabric-language-kotlin's rules)
   mixinPlugins: true, // run as mod code: onLoad, getMixins, shouldApplyMixin (pre/postApply's ASM trees don't exist)

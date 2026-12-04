@@ -67,13 +67,18 @@ for (const m of mods) {
     // "owner method[desc] @POSITION [target]"
     const match = /^(\S+) (\S+) @(\S+)(?: (.*))?$/.exec(h);
     if (!match) continue;
-    const [, owner, method, pos, rest = ""] = match;
+    const [, owner, method, posRaw, rest = ""] = match;
+    // "@VAR:INVOKE Lt;m()V #0 type=I name=x": @ModifyVariable at a call/field/return (hooktable.ts VAR).
+    const varAt = posRaw.startsWith("VAR:") ? (posRaw.slice(4) as NonNullable<HookDecl["varAt"]>) : undefined;
+    const pos = varAt ? (varAt === "INVOKE_ASSIGN" ? "INVOKE" : varAt === "RETURN" || varAt === "TAIL" ? "VAR_RET" : varAt) : posRaw;
     const at =
-      pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" || pos === "FIELD" || pos === "NEW" || pos === "STORE" || pos === "LOAD"
+      pos === "HEAD" || pos === "TAIL" || pos === "RETURN" || pos === "METHOD" || pos === "ARG" || pos === "FIELD" || pos === "NEW" || pos === "STORE" || pos === "LOAD" || pos === "CONSTANT"
         ? pos
         : pos === "INVOKE" || pos === "INVOKE_STRING" || pos === "INVOKE_ASSIGN"
           ? "INVOKE"
-          : null;
+          : pos === "VAR_RET"
+            ? "VAR_RET"
+            : null;
     // Flags and key=value parts after the target: "#ordinal", "op=180", "type=I index=3 name=x lord=0", "+locals".
     const words = rest.split(" ").filter(Boolean);
     const kv = (k: string) => words.find((w) => w.startsWith(`${k}=`))?.slice(k.length + 1);
@@ -107,7 +112,20 @@ for (const m of mods) {
         continue;
       }
     }
-    if (at === "STORE" || at === "LOAD") {
+    // "CONSTANT int=5 #0" (@ModifyConstant / @ModifyExpressionValue at CONSTANT): the constant and its occurrence.
+    let constant: HookDecl["constant"];
+    if (at === "CONSTANT") {
+      const spec = words.find((w) => /^(int|float|double|long|string)=/.test(w));
+      if (!spec) {
+        skipped.push(`${m.modId}: ${h} (a constant without a value)`);
+        continue;
+      }
+      const [k, v] = [spec.slice(0, spec.indexOf("=")), spec.slice(spec.indexOf("=") + 1)];
+      constant = k === "string" ? { string: decodeURIComponent(v) } : k === "long" ? { long: v } : { [k]: Number(v) };
+      const ord = words.find((w) => w.startsWith("#"));
+      ordinal = ord ? Number(ord.slice(1)) : undefined;
+    }
+    if (at === "STORE" || at === "LOAD" || varAt) {
       const type = kv("type");
       if (!type) {
         skipped.push(`${m.modId}: ${h} (no variable type)`);
@@ -137,10 +155,10 @@ for (const m of mods) {
     }
     // Overloads are separate hook points when the mod names the descriptor.
     const argType = at === "ARG" ? rest.replace(/ ?\+locals/, "").trim() : undefined;
-    const key = `${owner} ${name} ${at}${target ? ` ${target} ${ordinal} ${ldc ?? ""} ${fieldOp ?? ""}` : ""}${argType ? ` ${argType}` : ""}${local ? ` ${JSON.stringify(local)} ${localOrdinal ?? ""} ${ordinal}` : ""}`;
+    const key = `${owner} ${name} ${at}${varAt ? `:${varAt}` : ""}${constant ? ` ${JSON.stringify(constant)} ${ordinal ?? ""}` : ""}${target ? ` ${target} ${ordinal} ${ldc ?? ""} ${fieldOp ?? ""}` : ""}${argType ? ` ${argType}` : ""}${local ? ` ${JSON.stringify(local)} ${localOrdinal ?? ""} ${ordinal}` : ""}`;
     // Official locals at the site (see official-locals.ts): STORE/LOAD by name; captures line up by name.
     let officialLocal: OfficialLocal | null = null;
-    if (officialDir && local && (at === "STORE" || at === "LOAD")) {
+    if (officialDir && local && !varAt && (at === "STORE" || at === "LOAD")) {
       officialLocal = officialLocalName(officialDir, owner, name, at, local, localOrdinal, ordinal ?? 0);
       if (officialLocal) {
         local = { slot: -1, desc: local.desc, name: officialLocal.name };
@@ -160,7 +178,8 @@ for (const m of mods) {
       }
       continue;
     }
-    const d: HookDecl = { id: next++, owner, method: name, at: at as HookDecl["at"] };
+    const d: HookDecl = { id: next++, owner, method: name, at: (varAt ? "VAR" : at) as HookDecl["at"] };
+    if (varAt) d.varAt = varAt;
     have.set(key, d);
     if (target) {
       d.target = target;
@@ -182,6 +201,10 @@ for (const m of mods) {
       if (localOrdinal !== undefined) d.localOrdinal = localOrdinal;
     }
     if (argType) d.argType = argType;
+    if (constant) {
+      d.constant = constant;
+      if (ordinal !== undefined) d.ordinal = ordinal;
+    }
     if (at === "HEAD" || at === "RETURN") d.cancellable = true;
     if (at === "RETURN") d.modifyReturn = true;
     hooks.push(d);

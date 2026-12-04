@@ -34,6 +34,8 @@ public class Tips {
   public Object any(Object o) { return o; }
   public int bump() { return 1; }
   public int twice() { return bump(); }
+  public int addOne(int k) { int a = k; return bump() + a; }
+  public int seven() { return 7; }
 }`);
   put(join(dir, "src/lm/TipsMixin.java"), mixinSrc);
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
@@ -56,6 +58,8 @@ const table: HookTable = {
     { id: 1, owner: GAME, method: "pick()Lnet/minecraft/client/gui/Tips;", at: "INVOKE", target: `L${GAME};inner()L${GAME};`, ordinal: 0, cancellable: true },
     { id: 2, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "RETURN", cancellable: true },
     { id: 3, owner: GAME, method: "twice()I", at: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0 },
+    { id: 5, owner: GAME, method: "seven()I", at: "CONSTANT", constant: { int: 7 } },
+    { id: 4, owner: GAME, method: "addOne(I)I", at: "VAR", varAt: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0, local: { slot: 2, desc: "I", name: "a" } },
   ],
   classes: { [GAME]: [] },
 };
@@ -133,6 +137,10 @@ public class TipsMixin {
   private void lm$pick(CallbackInfoReturnable<Tips> cir) { cir.setReturnValue((Tips) (Object) this); }
   @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "twice", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Tips;bump()I"))
   private int lm$wrap(Tips t, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Integer> op) { op.call(t); throw new IllegalStateException("after the original"); }
+  @ModifyVariable(method = "addOne", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Tips;bump()I"), name = "a")
+  private int lm$var(int a) { return a * 2; }
+  @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "seven", at = @At(value = "CONSTANT", args = "intValue=7"))
+  private int lm$seven(int v) { return v + 1; }
   @Inject(method = "any", at = @At("RETURN"), cancellable = true)
   private void lm$any(Object o, CallbackInfoReturnable<Object> cir) { cir.setReturnValue(new Thing()); }
 }
@@ -238,4 +246,16 @@ test("deferred game calls: screen changes from mod code are queued for Java's ne
   bridge.invoke("net/minecraft/client/gui/Gui", "setScreen", desc, gui, [null]);
   assert.equal(direct, 1, "not called from the page");
   assert.deepEqual(q, [[0, screen.handle], [0, 0]]);
+});
+
+test("@ModifyVariable at a call site binds to a VAR hook and changes the local", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  assert.ok(rt.list().find((x) => x.id === "tips")!.hooks.includes(4), "bound to the VAR hook");
+  assert.equal(glue.fireConst(4, of({ tips: true }), 21, [21]), 42);
+});
+
+test("@ModifyExpressionValue at a constant binds to the CONSTANT hook", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  assert.ok(rt.list().find((x) => x.id === "tips")!.hooks.includes(5), "bound to the CONSTANT hook");
+  assert.equal(glue.fireConst(5, of({ tips: true }), 7, []), 8);
 });

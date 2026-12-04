@@ -384,6 +384,14 @@ export function loadLocal(desc: string, slot: number): Uint8Array {
   return Uint8Array.of(0xc4, base, slot >> 8, slot & 0xff);
 }
 
+export function storeLocal(desc: string, slot: number): Uint8Array {
+  const base = desc === "J" ? 0x37 : desc === "F" ? 0x38 : desc === "D" ? 0x39 : desc.length === 1 ? 0x36 : 0x3a;
+  const short = desc === "J" ? 0x3f : desc === "F" ? 0x43 : desc === "D" ? 0x47 : desc.length === 1 ? 0x3b : 0x4b;
+  if (slot <= 3) return Uint8Array.of(short + slot);
+  if (slot <= 255) return Uint8Array.of(base, slot);
+  return Uint8Array.of(0xc4, base, slot >> 8, slot & 0xff);
+}
+
 /** A local-variable store or load at pc: its slot and kind ("I" for int-like, "J", "F", "D", "A"), or null. */
 export function localAccess(code: Uint8Array, pc: number): { store: boolean; slot: number; kind: string } | null {
   let op = code[pc];

@@ -14,7 +14,7 @@
 import { FormatError } from "../errors.ts";
 import { parseMethodDesc, isWide } from "../runtime/values.ts";
 import { callShape, parseTarget, type HookDecl, type HookLocal, type HookTable } from "../runtime/hooktable.ts";
-import { frameLocals, frameOffsets, instructions, insnLength, loadLocal, localAccess, localVariables, readCode, rewriteCode, slotsOf, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
+import { frameLocals, frameOffsets, instructions, insnLength, loadLocal, localAccess, storeLocal, localVariables, readCode, rewriteCode, slotsOf, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
 import { analyzePeers, BASE_PEERS, hasSameArityOverload, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
@@ -345,6 +345,37 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
           const orig = code.code.subarray(site.pc, site.pc + insnLength(code.code, site.pc));
           edits.set(site.pc, h.at === "STORE" ? concat(tail, orig) : concat(orig, tail));
           sites.push({ kind: "const", hook: out, constType: site.local.desc });
+        } else if (h.at === "VAR") {
+          // @ModifyVariable at a call, a field access or a return: the local in scope there goes through
+          // Hooks.k<id>(v) right before that instruction (INVOKE_ASSIGN: right after the call's result
+          // is stored), as Mixin does: load, hook, store back.
+          const v = h.varAt ?? fail(h, "VAR hook without a position");
+          let anchor: number;
+          let after = false;
+          if (v === "INVOKE" || v === "INVOKE_ASSIGN") {
+            anchor = findCallSite(c, code.code, { ...h, at: "INVOKE" }).pc;
+            if (v === "INVOKE_ASSIGN") {
+              const pcs = instructions(code.code);
+              const next = pcs.find((q) => q > anchor && localAccess(code.code, q)?.store);
+              if (next === undefined) fail(h, "no store after the call (INVOKE_ASSIGN)");
+              anchor = next!;
+              after = true;
+            }
+          } else if (v === "FIELD") anchor = findFieldSite(c, code.code, { ...h, at: "FIELD" }).pc;
+          else {
+            const rets = instructions(code.code).filter((q) => code.code[q] >= 0xac && code.code[q] <= 0xb1);
+            if (!rets.length) fail(h, "no return instruction");
+            anchor = v === "TAIL" ? rets[rets.length - 1] : (rets[h.ordinal ?? 0] ?? fail(h, `return #${h.ordinal ?? 0} not found`));
+          }
+          const at = after ? anchor + insnLength(code.code, anchor) : anchor;
+          const local = varLocalAt(lvt(), at, h) ?? fail(h, `local ${h.local?.name ?? h.local?.desc ?? "?"} not in scope at the ${v} site`);
+          out.local = local;
+          out.locals = undefined;
+          const mod = concat(loadLocal(local.desc, local.slot), invokestatic(c, HOOKS, `k${h.id}`, `(${local.desc})${local.desc}`), storeLocal(local.desc, local.slot));
+          const prev = edits.get(anchor) ?? code.code.subarray(anchor, anchor + insnLength(code.code, anchor));
+          edits.set(anchor, after ? concat(prev, mod) : concat(mod, prev));
+          extraStack = Math.max(extraStack, local.desc === "J" || local.desc === "D" ? 2 : 1);
+          sites.push({ kind: "const", hook: out, constType: local.desc });
         } else if (h.at === "CONSTANT") {
           const site = findConstant(c, code.code, h);
           if (edits.has(site.pc)) throw new FormatError("HOOKGEN", `hook ${h.id}: constant already hooked by another id`);
@@ -994,6 +1025,24 @@ function findLocalSite(code: CodeAttr, h: HookDecl, lvt: LocalVar[], store: bool
     if (seen++ === (h.ordinal ?? 0)) return { pc, local: { slot: a.slot, desc: spec.desc, ...(v?.name ? { name: v.name } : {}) } };
   }
   throw new FormatError("HOOKGEN", `hook ${h.id}: ${store ? "store to" : "load of"} local ${spec.name ?? (spec.slot >= 0 ? `#${spec.slot}` : spec.desc)} #${h.ordinal ?? 0} not found in ${h.owner}.${h.method}${lvt.length ? "" : " (no local variable table)"}`);
+}
+
+/** VAR: the local a @ModifyVariable names, in scope at pc (by slot, name, or type and ordinal among that type). */
+function varLocalAt(lvt: LocalVar[], pc: number, h: HookDecl): HookLocal | null {
+  const spec = h.local;
+  if (!spec) return null;
+  const inScope = lvt.filter((x) => x.start <= pc && pc < x.start + x.length);
+  if (spec.slot >= 0) {
+    const v = inScope.find((x) => x.slot === spec.slot);
+    return { slot: spec.slot, desc: spec.desc, ...(v?.name ? { name: v.name } : {}) };
+  }
+  if (spec.name) {
+    const v = inScope.find((x) => x.name === spec.name && x.desc === spec.desc);
+    return v ? { slot: v.slot, desc: v.desc, name: v.name } : null;
+  }
+  const ofType = inScope.filter((x) => x.desc === spec.desc).sort((x, y) => x.slot - y.slot);
+  const v = h.localOrdinal !== undefined ? ofType[h.localOrdinal] : ofType.length === 1 ? ofType[0] : undefined;
+  return v ? { slot: v.slot, desc: v.desc, name: v.name } : null;
 }
 
 function fail(h: HookDecl, why: string): never {

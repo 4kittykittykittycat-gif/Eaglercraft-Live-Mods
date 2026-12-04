@@ -18,11 +18,11 @@
  * Call sites (INVOKE/FIELD/NEW) and STORE/LOAD can pass local variables (`locals`, resolved by the
  * build from the method's local variable table) for @Local and locals capture.
  */
-import type { AtSpec, Injector, InjectorKind, Selector } from "../mixin.ts";
+import { constantOfAt, type AtSpec, type Injector, type InjectorKind, type Selector } from "../mixin.ts";
 import type { BaseIndex } from "../scan.ts";
 import { parseMethodDesc } from "./values.ts";
 
-export type HookAt = "HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD";
+export type HookAt = "HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD" | "VAR";
 
 /** A local variable a hook site passes to handlers (slot, erased type, name from the local variable table). */
 export interface HookLocal {
@@ -70,6 +70,8 @@ export interface HookDecl {
   local?: HookLocal;
   /** STORE/LOAD in a hook list, by type: which local of that type in scope (Mixin's @ModifyVariable ordinal). */
   localOrdinal?: number;
+  /** VAR (@ModifyVariable at a call, field access or return): where the local is changed (target/ordinal as for INVOKE/FIELD). */
+  varAt?: "INVOKE" | "INVOKE_ASSIGN" | "FIELD" | "RETURN" | "TAIL";
   /**
    * The official (Mojang) method's local variables in scope at this site, by name in slot order, and
    * their slots there. Mods count locals in the official bytecode (@Local index/ordinal, locals
@@ -156,12 +158,13 @@ export const CALL_SITE_KINDS: ReadonlySet<InjectorKind> = new Set<InjectorKind>(
 export function hookPositionFor(kind: InjectorKind, at: AtSpec | null): HookAt | null {
   const v = at?.value;
   const site = v === "INVOKE" || v === "INVOKE_STRING" || v === "INVOKE_ASSIGN" ? "INVOKE" : v === "FIELD" ? "FIELD" : v === "NEW" ? "NEW" : null;
+  if (kind === "modifyExpressionValue" && v === "CONSTANT") return "CONSTANT";
   if (kind === "inject") return v === "HEAD" || v === "RETURN" || v === "TAIL" ? v : site;
   if (kind === "modifyReturnValue") return v === "RETURN" ? "RETURN" : null;
   if (kind === "modifyArg" || kind === "modifyArgs") return site === "INVOKE" || site === "NEW" ? site : null;
   if (kind === "modifyReceiver") return site === "INVOKE" || site === "FIELD" ? site : null;
   if (CALL_SITE_KINDS.has(kind)) return site;
-  if (kind === "modifyVariable") return v === "HEAD" ? "ARG" : v === "STORE" || v === "LOAD" ? v : null;
+  if (kind === "modifyVariable") return v === "HEAD" ? "ARG" : v === "STORE" || v === "LOAD" ? v : v === "INVOKE" || v === "INVOKE_ASSIGN" || v === "FIELD" || v === "RETURN" || v === "TAIL" ? "VAR" : null;
   if (kind === "modifyConstant") return "CONSTANT";
   if (kind === "wrapMethod" || kind === "overwrite") return "METHOD";
   return null;
@@ -268,7 +271,22 @@ export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Sele
   }
   if (pos === "NEW") found = found.filter((h) => sameNew(h.target, at?.target) && ordinalOk(h));
   if (pos === "STORE" || pos === "LOAD") found = found.filter((h) => !!h.local && localMatches(inj, h) && ordinalOk(h));
-  if (pos === "CONSTANT") found = found.filter((h) => constantMatches(h.constant, inj.extra.constant) && (typeof inj.extra.ordinal !== "number" || inj.extra.ordinal < 0 || h.ordinal === inj.extra.ordinal));
+  if (pos === "VAR") {
+    const v = at?.value;
+    found = found.filter(
+      (h) =>
+        h.varAt === v &&
+        !!h.local &&
+        localMatches(inj, h) &&
+        (v === "INVOKE" || v === "INVOKE_ASSIGN" ? sameTarget(h.target, at?.target) && ordinalOk(h) : v === "FIELD" ? sameField(h.target, at?.target) && ordinalOk(h) : v === "RETURN" ? ordinalOk(h) : true),
+    );
+  }
+  if (pos === "CONSTANT") {
+    // @ModifyConstant: its @Constant list and ordinal; @ModifyExpressionValue: the @At's args and ordinal.
+    const spec = inj.kind === "modifyConstant" ? inj.extra.constant : at ? [constantOfAt(at) ?? {}] : undefined;
+    const ord = inj.kind === "modifyConstant" ? inj.extra.ordinal : at?.ordinal;
+    found = found.filter((h) => constantMatches(h.constant, spec) && (typeof ord !== "number" || ord < 0 || h.ordinal === ord));
+  }
   if (pos === "ARG") found = found.filter((h) => h.param === argTarget(inj, h.method.slice(h.method.indexOf("(")), h.static === true));
   return found;
 }

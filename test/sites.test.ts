@@ -152,3 +152,78 @@ test("extendable access wideners: final game classes and methods open up for pee
   for (const [q, t] of r.sources) put(join(dir, "src", q), t);
   run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "gen"), ...files(join(dir, "src"), ".java")]);
 });
+
+test("VAR hooks: @ModifyVariable at a call, after a call's assignment, at a field access and at the return run verified on the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "sites-var-"));
+  put(join(dir, "game-src/g/Calc.java"), `package g;
+public class Calc {
+  int base = 1;
+  int twice(int x) { return x * 2; }
+  public int calc(int k) {
+    int a = k + 1;
+    int b = twice(a);
+    int c = base + a;
+    return a + b + c;
+  }
+  public int last(int k) {
+    int r = k * 3;
+    if (k < 0) return -1;
+    base = r;
+    return base;
+  }
+}`);
+  run("javac", ["--release", "21", "-g", "-d", join(dir, "vanilla"), join(dir, "game-src/g/Calc.java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "vanilla"), ".class")) classes.set(relative(join(dir, "vanilla"), f).slice(0, -6).split("\\").join("/"), new Uint8Array(readFileSync(f)));
+  const M = "calc(I)I";
+  const decl: HookTable = {
+    schema: 1,
+    kind: "hooktable",
+    baseBuildId: "t",
+    minecraftVersion: "26.2",
+    hooks: [
+      { id: 0, owner: "g/Calc", method: M, at: "VAR", varAt: "INVOKE", target: "Lg/Calc;twice(I)I", ordinal: 0, local: { slot: -1, desc: "I", name: "a" } },
+      { id: 1, owner: "g/Calc", method: M, at: "VAR", varAt: "INVOKE_ASSIGN", target: "Lg/Calc;twice(I)I", ordinal: 0, local: { slot: -1, desc: "I", name: "b" } },
+      { id: 2, owner: "g/Calc", method: M, at: "VAR", varAt: "FIELD", target: "Lg/Calc;base:I", ordinal: 0, local: { slot: -1, desc: "I", name: "a" } },
+      { id: 3, owner: "g/Calc", method: "last(I)I", at: "VAR", varAt: "FIELD", target: "Lg/Calc;base:I", ordinal: 0, local: { slot: -1, desc: "I", name: "r" } },
+    ],
+    classes: {},
+  };
+  const r = generateHooks(classes, decl, { backend: "jvm" });
+  assert.equal(r.table.hooks.length, 4, r.report.join("\n"));
+  assert.equal(r.table.hooks.find((h) => h.id === 1)?.local?.name, "b");
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "src", p), t);
+  put(
+    join(dir, "test/VarHarness.java"),
+    `import modlab.gen.*;
+public class VarHarness implements JvmDispatch {
+  public int fireVoid(int id, int self, Object[] args) { return 0; }
+  public Object fireValue(int id, int self, Object v, Object[] args) { return v; }
+  public Object fireCall(int id, int self, int recv, Object[] args, Object[] enclosing) { return null; }
+  public Object fireConst(int id, int self, Object v, Object[] enclosing) { int x = (Integer) v; return id == 0 ? x + 10 : id == 1 ? x + 1000 : id == 2 ? x + 100000 : x + 7; }
+  public Object fireArg(int id, int self, Object v, Object[] enclosing) { return v; }
+  public Object fireMethod(int id, int self, Object[] args) { return null; }
+  public int takeCancel() { return 0; }
+  public Object cancelValue() { return null; }
+  public static void main(String[] a) {
+    String off = new g.Calc().calc(5) + "/" + new g.Calc().last(2);
+    JvmDispatch.Holder.d = new VarHarness();
+    for (int i = 0; i < 4; i++) Hooks.ON[i] = true;
+    System.out.println("OFF " + off);
+    System.out.println("ON " + new g.Calc().calc(5) + "/" + new g.Calc().last(2));
+  }
+}
+`,
+  );
+  run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "gen"), ...files(join(dir, "src"), ".java")]);
+  run("javac", ["--release", "21", "-cp", `${join(dir, "hooked")}:${join(dir, "gen")}`, "-d", join(dir, "test-out"), join(dir, "test/VarHarness.java")]);
+  const out = run("java", ["-Xverify:all", "-cp", [join(dir, "hooked"), join(dir, "gen"), join(dir, "test-out")].join(":"), "VarHarness"]);
+  // Off: a 6, b 12, c 7 -> 25; last: r 6 -> 6.
+  assert.match(out, /^OFF 25\/6$/m);
+  // On, with Mixin's semantics (the local changes right before the instruction; values already on the
+  // stack keep theirs): a 6 -> 16 at the call, but twice got 6 (loaded before): b 12, then +1000 after
+  // its store = 1012; a 16 -> 100016 right before getfield base, then loaded: c = 100017; sum 201045.
+  // last: r changes at the putfield, after r was loaded: base and the result stay 6.
+  assert.match(out, /^ON 201045\/6$/m);
+});
