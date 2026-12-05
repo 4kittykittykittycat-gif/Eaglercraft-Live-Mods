@@ -1,0 +1,19 @@
+// TeaVM Wasm-GC build of the VANILLA toy game (no hookgen): what load-time weaving starts from.
+plugins {
+    id "java"
+    id "org.teavm" version "0.17.0"
+}
+repositories { mavenCentral() }
+sourceSets { main { java { srcDirs = ["../game/src", "src"] } } }
+dependencies { implementation teavm.libs.jso }
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+teavm {
+    all { mainClass = "weave.Exports" }
+    wasmGC {
+        targetFileName = "game.wasm"
+        obfuscated = false
+    }
+}
