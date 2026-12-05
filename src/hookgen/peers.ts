@@ -281,6 +281,109 @@ export function typeVarParams(sig: string | null): boolean[] | null {
   return out;
 }
 
+/**
+ * How many type parameters a generic method declares, when none has a bound other than Object (so
+ * `<Object, ...>` is a valid explicit type argument list), else null. "<T:Ljava/lang/Object;>(...)".
+ */
+export function unboundedTypeParams(sig: string | null): number | null {
+  if (!sig || sig[0] !== "<") return null;
+  let depth = 0;
+  let end = 0;
+  for (let i = 0; i < sig.length; i++) {
+    if (sig[i] === "<") depth++;
+    else if (sig[i] === ">" && --depth === 0) {
+      end = i;
+      break;
+    }
+  }
+  const body = sig.slice(1, end);
+  const params = body.match(/[A-Za-z_$][\w$]*:[^:]*?(?=[A-Za-z_$][\w$]*:|$)/g);
+  if (!params) return null;
+  // Each: "T:Ljava/lang/Object;" (class bound) or "T::Lpkg/Iface;" (interface bound: not Object)
+  if (params.some((p) => p.slice(p.indexOf(":")) !== ":Ljava/lang/Object;")) return null;
+  return params.length;
+}
+
+/**
+ * A generic method's parameter types as Java source with type variables as Object
+ * ("java.util.function.Supplier<Object>"), or null where one can't be written that way (inner
+ * classes of generic classes). Primitive and array parameters come back as null entries.
+ */
+export function genericParamCasts(sig: string | null): (string | null)[] | null {
+  if (!sig) return null;
+  let i = 0;
+  if (sig[0] === "<") {
+    let depth = 0;
+    for (; i < sig.length; i++) {
+      if (sig[i] === "<") depth++;
+      else if (sig[i] === ">" && --depth === 0) {
+        i++;
+        break;
+      }
+    }
+  }
+  if (sig[i] !== "(") return null;
+  i++;
+  let ok = true;
+  const ref = (): string => {
+    const c = sig[i];
+    if (c === "T") {
+      const e = sig.indexOf(";", i);
+      i = e + 1;
+      return "Object";
+    }
+    if (c === "[") {
+      i++;
+      const inner = sig[i] === "L" || sig[i] === "T" || sig[i] === "[" ? ref() : prim();
+      return `${inner}[]`;
+    }
+    if (c !== "L") {
+      ok = false;
+      i++;
+      return "Object";
+    }
+    i++;
+    let name = "";
+    while (sig[i] !== "<" && sig[i] !== ";") name += sig[i++];
+    let args = "";
+    if (sig[i] === "<") {
+      i++;
+      const parts: string[] = [];
+      while (sig[i] !== ">") {
+        if (sig[i] === "*") {
+          i++;
+          parts.push("?");
+        } else if (sig[i] === "+") {
+          i++;
+          parts.push(`? extends ${ref()}`);
+        } else if (sig[i] === "-") {
+          i++;
+          parts.push(`? super ${ref()}`);
+        } else parts.push(ref());
+      }
+      i++;
+      args = `<${parts.join(", ")}>`;
+    }
+    if (sig[i] === ".") ok = false; // inner class of a generic class
+    while (sig[i] !== ";" && i < sig.length) i++;
+    i++;
+    return name.replace(/\//g, ".").replace(/\$/g, ".") + args;
+  };
+  const PRIM: Record<string, string> = { Z: "boolean", B: "byte", C: "char", S: "short", I: "int", J: "long", F: "float", D: "double" };
+  const prim = (): string => PRIM[sig[i++]] ?? "Object";
+  const out: (string | null)[] = [];
+  while (i < sig.length && sig[i] !== ")") {
+    if (PRIM[sig[i]]) {
+      i++;
+      out.push(null);
+    } else if (sig[i] === "[") {
+      ref();
+      out.push(null);
+    } else out.push(ref());
+  }
+  return ok ? out : null;
+}
+
 /** Other methods of that name and arity in the class (overloads a generic call could confuse). */
 export function hasSameArityOverload(c: RawClass, name: string, desc: string): boolean {
   const n = parseMethodDesc(desc).params.length;

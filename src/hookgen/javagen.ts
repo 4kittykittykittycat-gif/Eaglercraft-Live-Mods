@@ -63,9 +63,30 @@ export interface GenBridge {
   decl?: string;
   /** Argument types to cast to, when they differ from `desc` (a generic JDK method the game class fixes). */
   castDesc?: string;
+  /**
+   * Explicit type arguments (all Object) for a generic method with a same-arity overload: with raw
+   * arguments Java can't pick between builder(Function, Supplier<T>) and builder(Function, T).
+   */
+  witness?: number;
+  /** With witness: argument casts as generic Java types (type variables as Object), null = the usual cast. */
+  gcasts?: (string | null)[];
 }
 
 const STRING = "Ljava/lang/String;";
+
+/** java.util.function interfaces and their one method (an exact method reference names it). */
+const FN_METHOD: Record<string, string> = { Supplier: "get", Function: "apply", BiFunction: "apply", UnaryOperator: "apply", BinaryOperator: "apply", Consumer: "accept", BiConsumer: "accept", Predicate: "test", BiPredicate: "test", BooleanSupplier: "getAsBoolean", IntSupplier: "getAsInt", LongSupplier: "getAsLong", DoubleSupplier: "getAsDouble", IntFunction: "apply", ToIntFunction: "applyAsInt", IntConsumer: "accept", IntPredicate: "test", IntUnaryOperator: "applyAsInt" };
+
+/**
+ * An argument cast to a generic type. A java.util.function value goes as a method reference: with an
+ * overload taking a bare type variable there (CycleButton.builder(Function, Supplier<T>) next to
+ * builder(Function, T)) only a lambda or method reference lets Java pick the functional one.
+ */
+function genericArg(cast: string, v: string): string {
+  const m = /^java\.util\.function\.(\w+)(<|$)/.exec(cast);
+  const fn = m ? FN_METHOD[m[1]] : undefined;
+  return fn ? `((${cast}) H.get(${v}))::${fn}` : `((${cast}) H.get(${v}))`;
+}
 
 /** Classes only the client has (the integrated server, built separately, never does). */
 export const isClientOnly = (owner: string): boolean => owner.startsWith("net/minecraft/client/") || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("com/mojang/realmsclient/");
@@ -397,8 +418,9 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     } else if (b.kind === "method") {
       const sig = parseMethodDesc(b.desc);
       const casts = b.castDesc ? parseMethodDesc(b.castDesc).params : sig.params;
-      const arg = (p: string, i: number) => (b.tv?.[i] && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(isObj(p) && isObj(casts[i] ?? p) ? (casts[i] ?? p) : p, `a${i}`));
-      exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${b.name}(${sig.params.map(arg).join(", ")})`));
+      const arg = (p: string, i: number) => (b.gcasts?.[i] && isObj(p) ? genericArg(b.gcasts[i]!, `a${i}`) : b.tv?.[i] && isObj(p) ? `H.u(H.get(a${i}))` : fromRaw(isObj(p) && isObj(casts[i] ?? p) ? (casts[i] ?? p) : p, `a${i}`));
+      const targs = b.witness ? `<${Array(b.witness).fill("Object").join(", ")}>` : "";
+      exports.push(...exportFn(backend, `b${b.id}`, sig.ret, ["int self", ...sig.params.map((p, i) => `${rawType(p)} a${i}`)], `${self}.${targs}${b.name}(${sig.params.map(arg).join(", ")})`));
     } else {
       exports.push(...exportFn(backend, `g${b.id}`, b.desc, ["int self"], `${self}.${b.name}`));
       if (!b.final) exports.push(...setterFn(backend, `s${b.id}`, b.desc, `${self}.${b.name}`));

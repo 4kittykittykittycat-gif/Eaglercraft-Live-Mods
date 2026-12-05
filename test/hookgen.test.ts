@@ -313,3 +313,27 @@ test("hookgen: <enumconstants> bridges every constant of a game enum, in declara
   for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
   run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
 });
+
+test("hookgen: compiler bridge methods and generic overloads Java finds ambiguous still compile (ListTag.add(Object), CycleButton.builder)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-erasure-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "src/g/Tag.java"), "package g; public interface Tag {}");
+  put(join(dir, "src/g/ListTag.java"), "package g; public class ListTag extends java.util.AbstractList<Tag> { final java.util.ArrayList<Tag> l = new java.util.ArrayList<>(); public boolean add(Tag t) { return l.add(t); } public Tag get(int i) { return l.get(i); } public int size() { return l.size(); } public void tick() {} }");
+  put(join(dir, "src/g/Cycle.java"), "package g; public class Cycle<T> { public static <T> Cycle<T> builder(java.util.function.Function<T, String> f, java.util.function.Supplier<T> s) { return new Cycle<>(); } public static <T> Cycle<T> builder(java.util.function.Function<T, String> f, T initial) { return new Cycle<>(); } }");
+  run("javac", ["--release", "21", "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
+  const classes = new Map(files(join(dir, "classes"), ".class").map((f) => [relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f))] as const));
+  const d: HookTable = { ...decl, hooks: [{ id: 0, owner: "g/ListTag", method: "tick", at: "HEAD" }], classes: { "g/ListTag": ["add(Ljava/lang/Object;)Z"], "g/Cycle": ["builder(Ljava/util/function/Function;Ljava/util/function/Supplier;)Lg/Cycle;", "builder(Ljava/util/function/Function;Ljava/lang/Object;)Lg/Cycle;"] } };
+  const r = generateHooks(classes, d, { backend: "jvm" });
+  for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);
+  for (const [p, t] of r.sources) put(join(dir, "gen", p), t);
+  try {
+    run("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "hooked"), "-d", join(dir, "genout"), ...files(join(dir, "gen"), ".java")]);
+  } catch (e) {
+    assert.fail(String((e as { stderr?: string }).stderr ?? e));
+  }
+  // and the right overload is the one called: the Supplier one for the Supplier key
+  const exp = r.sources.get("modlab/gen/Exports.java")!;
+  assert.match(exp, /Cycle\.<Object>builder\(.*Supplier<Object>\) H\.get\(a1\)\)::get\)/);
+  assert.match(exp, /Cycle\.<Object>builder\(.*\(\(Object\) H\.get\(a1\)\)\)/);
+  assert.match(exp, /\(\(g\.ListTag\) H\.get\(self\)\)\.add\(\(\(g\.Tag\) H\.get\(a0\)\)\)/);
+});

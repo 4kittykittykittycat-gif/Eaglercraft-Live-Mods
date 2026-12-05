@@ -16,7 +16,7 @@ import { parseMethodDesc, isWide } from "../runtime/values.ts";
 import { callShape, parseTarget, type HookDecl, type HookLocal, type HookTable } from "../runtime/hooktable.ts";
 import { frameLocals, frameOffsets, instructions, insnLength, loadLocal, localAccess, storeLocal, localVariables, readCode, rewriteCode, slotsOf, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
-import { analyzePeers, BASE_PEERS, hasSameArityOverload, signatureOf, typeVarParams, type GenPeer } from "./peers.ts";
+import { analyzePeers, BASE_PEERS, hasSameArityOverload, genericParamCasts, signatureOf, typeVarParams, unboundedTypeParams, type GenPeer } from "./peers.ts";
 import { generateJava, type GenEntry, type GenMethod, type GenBridge } from "./javagen.ts";
 
 export const GEN_PKG = "modlab/gen";
@@ -690,8 +690,22 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
         const gsig = signatureOf(found.c, found.mem);
         // Bare type-variable arguments go through H.u (intersection bounds), unless an overload of the
         // same arity would make that ambiguous: then plain casts pick the right one.
-        const tv = gsig?.startsWith("<") && !hasSameArityOverload(found.c, name, desc) ? (typeVarParams(gsig) ?? undefined) : undefined;
-        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv, ...(decl ? { decl } : {}) });
+        // A compiler bridge method (ListTag.add(Object) for add(Tag)): Java can't call it by its erased
+        // types; the one real method of that name and arity gives the argument types (cast).
+        if (found.mem.access & 0x0040) {
+          const arity = parseMethodDesc(desc).params.length;
+          const real = [...new Set(found.c.methods.filter((x) => found.c.memberName(x) === name && !(x.access & ACC_BRIDGE_SYNTH) && parseMethodDesc(found.c.memberDesc(x)).params.length === arity).map((x) => found.c.memberDesc(x)))];
+          const castDesc = real.length === 1 ? real[0] : undefined;
+          if (castDesc) widenTypesIn(castDesc);
+          bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, ...(castDesc ? { castDesc } : {}), ...(decl ? { decl } : {}) });
+          report.push(`bridge ${owner}.${key}: a compiler bridge method${castDesc ? `; arguments as ${castDesc}` : ""}`);
+          continue;
+        }
+        const overloaded = hasSameArityOverload(found.c, name, desc);
+        const tv = gsig?.startsWith("<") && !overloaded ? (typeVarParams(gsig) ?? undefined) : undefined;
+        const witness = gsig?.startsWith("<") && overloaded ? (unboundedTypeParams(gsig) ?? undefined) : undefined;
+        const gcasts = witness ? (genericParamCasts(gsig) ?? undefined) : undefined;
+        bridgeList.push({ kind: "method", id, owner, name, desc, isStatic, generic: !!gsig?.startsWith("<"), tv, ...(witness ? { witness } : {}), ...(gcasts ? { gcasts } : {}), ...(decl ? { decl } : {}) });
       } else {
         // Instance fields of game classes lose `final` so mods can set them, as Mixin's @Mutable
         // accessors do (run e37f941: Cloth Config replaces Button.onPress). Statics and library fields keep it.
