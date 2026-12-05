@@ -62,7 +62,9 @@ test("selector parsing", () => {
   assert.deepEqual(parseSelector("render"), { raw: "render", owner: undefined, name: "render", desc: undefined, wildcard: false });
   assert.deepEqual(parseSelector("Lnet/a/B;foo(I)V"), { raw: "Lnet/a/B;foo(I)V", owner: "net/a/B", name: "foo", desc: "(I)V", wildcard: false });
   assert.equal(parseSelector("Lnet/a/B;field:I").desc, "I");
-  assert.equal(parseSelector("tick*").wildcard, true);
+  assert.equal(parseSelector("tick*").wildcard, false, "a quantifier, not a pattern");
+  assert.equal(parseSelector("tick*").multi, true);
+  assert.equal(parseSelector("ti*ck").wildcard, true);
   assert.equal(parseSelector("<init>").name, "<init>");
 });
 

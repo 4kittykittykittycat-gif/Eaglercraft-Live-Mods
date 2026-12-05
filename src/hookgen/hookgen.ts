@@ -131,6 +131,19 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     hooks: decl.hooks.flatMap((h) => {
       try {
         if (unnamable(h.owner) || unnamable(h.method) || (h.target && unnamable(h.target))) throw new FormatError("HOOKGEN", `${h.owner}: anonymous/local classes can't be named in Java`);
+        // "name*" (Mixin's quantifier): every method of that name, at any position; "<init>*": every constructor.
+        if (!h.method.includes("(") && h.method.length > 1 && h.method.endsWith("*") && !h.method.slice(0, -1).includes("*")) {
+          const name = h.method.slice(0, -1);
+          if (known(h.owner) && !isLib(h.owner)) {
+            const c = gameCls(h.owner);
+            const all = c.methods.filter((m) => c.memberName(m) === name && !(m.access & ACC_BRIDGE_SYNTH)).map((m) => c.memberDesc(m));
+            if (!all.length) throw new FormatError("HOOKGEN", `${h.owner}.${h.method}: no method named ${name}`);
+            const fresh = all.filter((d) => !declaredKeys.has(`${h.owner} ${name}${d} ${h.at}`));
+            report.push(`hook ${h.id}: ${h.owner}.${h.method}: ${all.length} method(s) named ${name}, one hook each (${fresh.length} new)`);
+            return fresh.map((d, i) => resolveHookDecl({ ...h, id: i === 0 ? h.id : extraId++, method: `${name}${d}` }, gameCls, report));
+          }
+          h = { ...h, method: name };
+        }
         if (h.method === "<init>" && known(h.owner) && !isLib(h.owner)) {
           const c = gameCls(h.owner);
           const ctors = c.methods.filter((m) => c.memberName(m) === "<init>").map((m) => c.memberDesc(m));

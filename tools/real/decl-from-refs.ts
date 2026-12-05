@@ -111,7 +111,10 @@ for (const m of mods) {
         skipped.push(`${m.modId}: ${h} (${at} without a target)`);
         continue;
       }
-      target = at === "NEW" && !t.startsWith("L") ? `L${t.replace(/\./g, "/")};` : t;
+      // NEW's target may be the constructor's descriptor with the class as its return type:
+      // "(Lnet/minecraft/core/BlockPos;Z)Lpkg/Thing;" is Lpkg/Thing;<init>(Lnet/minecraft/core/BlockPos;Z)V.
+      const ctorDesc = at === "NEW" ? /^(\([^)]*\))L([^;]+);$/.exec(t) : null;
+      target = ctorDesc ? `L${ctorDesc[2]};<init>${ctorDesc[1]}V` : at === "NEW" && !t.startsWith("L") ? `L${t.replace(/\./g, "/")};` : t;
       ordinal = ord ? Number(ord.slice(1)) : 0;
       const op = kv("op");
       if (op) fieldOp = op === "180" || op === "178" ? "get" : "put";

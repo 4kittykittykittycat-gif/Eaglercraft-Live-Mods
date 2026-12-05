@@ -72,6 +72,8 @@ export interface Selector {
   name: string;
   desc?: string;
   wildcard: boolean;
+  /** "name*": Mixin's quantifier, every method of that name (all overloads; "<init>*": every constructor). */
+  multi?: boolean;
 }
 
 export interface AtSpec {
@@ -476,6 +478,8 @@ export function parseSelector(raw: string): Selector {
     name = s.slice(0, colon);
     desc = s.slice(colon + 1);
   }
+  // "name*" is the name with Mixin's "any number of matches" quantifier, not a pattern.
+  if (name.length > 1 && name.endsWith("*") && !name.slice(0, -1).includes("*") && !desc) return { raw, owner, name: name.slice(0, -1), wildcard: false, multi: true };
   return { raw, owner, name, desc: desc || undefined, wildcard: name.includes("*") };
 }
 

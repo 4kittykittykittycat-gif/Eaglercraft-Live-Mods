@@ -200,6 +200,9 @@ function sameNew(hookTarget: string | undefined, sel: Selector | undefined): boo
   const t = parseTarget(hookTarget);
   const raw = sel.raw.trim();
   if (!raw.includes("(")) return raw.replace(/^L|;$/g, "").replace(/\./g, "/") === t.owner;
+  // "(args)Lpkg/Thing;": the constructor's arguments, the class as the return type.
+  const ctor = /^(\([^)]*\))L([^;]+);$/.exec(raw);
+  if (ctor) return ctor[2] === t.owner && `${ctor[1]}V` === t.desc;
   return (!sel.owner || sel.owner === t.owner) && (!sel.desc || sel.desc === t.desc);
 }
 
@@ -297,7 +300,7 @@ export function matchHooks(hooks: readonly HookDecl[], target: string, sel: Sele
   if (!sel.desc && new Set(found.map((h) => h.method)).size > 1) {
     const fit = found.filter((h) => handlerFits(inj, h));
     if (fit.length) found = fit;
-    if (sel.name !== "<init>" && new Set(found.map((h) => h.method)).size > 1) return [];
+    if (sel.name !== "<init>" && !sel.multi && new Set(found.map((h) => h.method)).size > 1) return [];
   }
   if (inj.kind === "modifyReturnValue") found = found.filter((h) => h.modifyReturn === true);
   const ordinalOk = (h: HookDecl) => at?.ordinal === undefined || at.ordinal < 0 || h.ordinal === at.ordinal;
