@@ -1,0 +1,71 @@
+wasm scenario: PASS
+  ok   baseline renders without mods
+  ok   baseline fps is unmodified
+  ok   no hooks active without mods
+  ok   goodmod verdict WORKS and active
+  ok   goodmod bound to hooks 0,1,2
+  ok   goodmod entrypoint ran (lambda + string concat + println)
+  ok   goodmod draws a frame counter from its added field
+  ok   goodmod caps fps through @ModifyReturnValue
+  ok   hudmod verdict WORKS and active
+  ok   hudmod reads a game field via @Accessor and re-enters the game
+  ok   hudmod calls a private game method via @Invoker
+  ok   duckmod (added interface) verdict WORKS and active
+  ok   duckmod calls its interface on the game's Gui
+  ok   cancelmod active
+  ok   cancelmod cancels Gui.render on half of the frames
+  ok   disabling cancelmod restores every frame (live, no rebuild)
+  ok   game keeps rendering while hostile mods fail
+  ok   loopmod disabled after 3 strikes with BUDGET
+  ok   throwmod disabled after 3 strikes with UNCAUGHT
+  ok   floodmod disabled after 3 strikes with ALLOC
+  ok   escapemod disabled after 3 strikes with SECURITY
+  ok   well-behaved mods survive
+  ok   goodmod still drawing after hostile mods
+  ok   advanced mod (redirect/overwrite/access widener) rejected as NEEDS_CATALOG_BUILD
+  ok   native/exec mod rejected as NOT_SUPPORTED
+  ok   title baseline (no mods on it)
+  ok   constmod verdict and binding
+  ok   exprmod verdict and binding
+  ok   argmod verdict and binding
+  ok   redirmod verdict and binding
+  ok   wrapmod verdict and binding
+  ok   argsmod verdict and binding
+  ok   condmod verdict and binding
+  ok   invokemod verdict and binding
+  ok   methodmod verdict and binding
+  ok   overmod verdict and binding
+  ok   badwrapmod verdict and binding
+  ok   a second @Redirect on the same call is rejected as a conflict
+  ok   @ModifyConstant changes a constant
+  ok   @ModifyExpressionValue changes a call's result
+  ok   @ModifyVariable (HEAD arg) and @ModifyArg change arguments
+  ok   @Redirect replaces a call (and captures enclosing args)
+  ok   @WrapOperation calls the original twice with new args
+  ok   @ModifyArgs edits several arguments
+  ok   @WrapWithCondition lets the call through
+  ok   @WrapWithCondition skips the call
+  ok   @Inject before/after a call
+  ok   cancellable @Inject at a call returns from the method
+  ok   @WrapMethod wraps a whole method
+  ok   @WrapMethod applies to calls from game code
+  ok   @Overwrite replaces a method
+  ok   @WrapMethod wraps an @Overwrite
+  ok   a crashing @WrapOperation fails open to the vanilla call, then is disabled
+  ok   five mods compose on one method (arg -> redirect -> expression -> constant -> modifyArg -> wrap)
+  ok   all off: vanilla again
+wasm scenario via self-installed functions: PASS (56/56)
+  wasm hook cost (ns/call): {
+  calls: 2000000,
+  noHookNsPerCall: 0.3,
+  hookOffNsPerCall: 0.89,
+  hookOnNsPerCall: 464.3,
+  overheadOffPct: 192.49
+}
+  js   hook cost (ns/call): {
+  calls: 2000000,
+  noHookNsPerCall: 0.68,
+  hookOffNsPerCall: 3.23,
+  hookOnNsPerCall: 441.52,
+  overheadOffPct: 373.54
+}

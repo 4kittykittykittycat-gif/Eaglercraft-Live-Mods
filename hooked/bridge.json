@@ -1,0 +1,491 @@
+{
+  "methods": {
+    "net/minecraft/client/gui/Gui.render(Lnet/minecraft/client/gui/GuiGraphics;F)V": "b0",
+    "net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V": "b1",
+    "net/minecraft/client/gui/GuiGraphics.drawString(Ljava/lang/String;III)V": "b2",
+    "net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft;": "b3",
+    "net/minecraft/client/Minecraft.getFps()I": "b4",
+    "net/minecraft/client/Minecraft.tick()V": "b5",
+    "net/minecraft/client/Minecraft.getLaunchedVersion()Ljava/lang/String;": "b7"
+  },
+  "fields": {
+    "net/minecraft/client/Minecraft.fps:I": {
+      "get": "g6",
+      "set": "s6"
+    }
+  },
+  "peers": {
+    "java/lang/Object": {
+      "super": "java/lang/Object",
+      "interfaces": [],
+      "ancestors": [],
+      "ctors": {
+        "()V": "pn0"
+      },
+      "methods": [],
+      "fields": {}
+    },
+    "java/lang/Object&java/lang/Runnable": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/lang/Runnable"
+      ],
+      "ancestors": [
+        "java/lang/Runnable"
+      ],
+      "ctors": {
+        "()V": "pn2"
+      },
+      "methods": [
+        {
+          "name": "run",
+          "desc": "()V",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/concurrent/Callable": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/concurrent/Callable"
+      ],
+      "ancestors": [
+        "java/util/concurrent/Callable"
+      ],
+      "ctors": {
+        "()V": "pn4"
+      },
+      "methods": [
+        {
+          "name": "call",
+          "desc": "()Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/Consumer": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/Consumer"
+      ],
+      "ancestors": [
+        "java/util/function/Consumer"
+      ],
+      "ctors": {
+        "()V": "pn6"
+      },
+      "methods": [
+        {
+          "name": "accept",
+          "desc": "(Ljava/lang/Object;)V",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/BiConsumer": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/BiConsumer"
+      ],
+      "ancestors": [
+        "java/util/function/BiConsumer"
+      ],
+      "ctors": {
+        "()V": "pn8"
+      },
+      "methods": [
+        {
+          "name": "accept",
+          "desc": "(Ljava/lang/Object;Ljava/lang/Object;)V",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/Supplier": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/Supplier"
+      ],
+      "ancestors": [
+        "java/util/function/Supplier"
+      ],
+      "ctors": {
+        "()V": "pn10"
+      },
+      "methods": [
+        {
+          "name": "get",
+          "desc": "()Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/Function": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/Function"
+      ],
+      "ancestors": [
+        "java/util/function/Function"
+      ],
+      "ctors": {
+        "()V": "pn12"
+      },
+      "methods": [
+        {
+          "name": "apply",
+          "desc": "(Ljava/lang/Object;)Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/BiFunction": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/BiFunction"
+      ],
+      "ancestors": [
+        "java/util/function/BiFunction"
+      ],
+      "ctors": {
+        "()V": "pn14"
+      },
+      "methods": [
+        {
+          "name": "apply",
+          "desc": "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/UnaryOperator": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/UnaryOperator"
+      ],
+      "ancestors": [
+        "java/util/function/UnaryOperator",
+        "java/util/function/Function"
+      ],
+      "ctors": {
+        "()V": "pn16"
+      },
+      "methods": [
+        {
+          "name": "apply",
+          "desc": "(Ljava/lang/Object;)Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/BinaryOperator": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/BinaryOperator"
+      ],
+      "ancestors": [
+        "java/util/function/BinaryOperator",
+        "java/util/function/BiFunction"
+      ],
+      "ctors": {
+        "()V": "pn18"
+      },
+      "methods": [
+        {
+          "name": "apply",
+          "desc": "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/Predicate": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/Predicate"
+      ],
+      "ancestors": [
+        "java/util/function/Predicate"
+      ],
+      "ctors": {
+        "()V": "pn20"
+      },
+      "methods": [
+        {
+          "name": "test",
+          "desc": "(Ljava/lang/Object;)Z",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/BiPredicate": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/BiPredicate"
+      ],
+      "ancestors": [
+        "java/util/function/BiPredicate"
+      ],
+      "ctors": {
+        "()V": "pn22"
+      },
+      "methods": [
+        {
+          "name": "test",
+          "desc": "(Ljava/lang/Object;Ljava/lang/Object;)Z",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/BooleanSupplier": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/BooleanSupplier"
+      ],
+      "ancestors": [
+        "java/util/function/BooleanSupplier"
+      ],
+      "ctors": {
+        "()V": "pn24"
+      },
+      "methods": [
+        {
+          "name": "getAsBoolean",
+          "desc": "()Z",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/IntSupplier": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/IntSupplier"
+      ],
+      "ancestors": [
+        "java/util/function/IntSupplier"
+      ],
+      "ctors": {
+        "()V": "pn26"
+      },
+      "methods": [
+        {
+          "name": "getAsInt",
+          "desc": "()I",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/DoubleSupplier": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/DoubleSupplier"
+      ],
+      "ancestors": [
+        "java/util/function/DoubleSupplier"
+      ],
+      "ctors": {
+        "()V": "pn28"
+      },
+      "methods": [
+        {
+          "name": "getAsDouble",
+          "desc": "()D",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/IntConsumer": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/IntConsumer"
+      ],
+      "ancestors": [
+        "java/util/function/IntConsumer"
+      ],
+      "ctors": {
+        "()V": "pn30"
+      },
+      "methods": [
+        {
+          "name": "accept",
+          "desc": "(I)V",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/IntFunction": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/IntFunction"
+      ],
+      "ancestors": [
+        "java/util/function/IntFunction"
+      ],
+      "ctors": {
+        "()V": "pn32"
+      },
+      "methods": [
+        {
+          "name": "apply",
+          "desc": "(I)Ljava/lang/Object;",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/IntPredicate": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/IntPredicate"
+      ],
+      "ancestors": [
+        "java/util/function/IntPredicate"
+      ],
+      "ctors": {
+        "()V": "pn34"
+      },
+      "methods": [
+        {
+          "name": "test",
+          "desc": "(I)Z",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/IntUnaryOperator": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/IntUnaryOperator"
+      ],
+      "ancestors": [
+        "java/util/function/IntUnaryOperator"
+      ],
+      "ctors": {
+        "()V": "pn36"
+      },
+      "methods": [
+        {
+          "name": "applyAsInt",
+          "desc": "(I)I",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/ToIntFunction": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/ToIntFunction"
+      ],
+      "ancestors": [
+        "java/util/function/ToIntFunction"
+      ],
+      "ctors": {
+        "()V": "pn38"
+      },
+      "methods": [
+        {
+          "name": "applyAsInt",
+          "desc": "(Ljava/lang/Object;)I",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/ToDoubleFunction": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/ToDoubleFunction"
+      ],
+      "ancestors": [
+        "java/util/function/ToDoubleFunction"
+      ],
+      "ctors": {
+        "()V": "pn40"
+      },
+      "methods": [
+        {
+          "name": "applyAsDouble",
+          "desc": "(Ljava/lang/Object;)D",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/DoubleConsumer": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/DoubleConsumer"
+      ],
+      "ancestors": [
+        "java/util/function/DoubleConsumer"
+      ],
+      "ctors": {
+        "()V": "pn42"
+      },
+      "methods": [
+        {
+          "name": "accept",
+          "desc": "(D)V",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/function/ObjIntConsumer": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/function/ObjIntConsumer"
+      ],
+      "ancestors": [
+        "java/util/function/ObjIntConsumer"
+      ],
+      "ctors": {
+        "()V": "pn44"
+      },
+      "methods": [
+        {
+          "name": "accept",
+          "desc": "(Ljava/lang/Object;I)V",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    },
+    "java/lang/Object&java/util/Comparator": {
+      "super": "java/lang/Object",
+      "interfaces": [
+        "java/util/Comparator"
+      ],
+      "ancestors": [
+        "java/util/Comparator"
+      ],
+      "ctors": {
+        "()V": "pn46"
+      },
+      "methods": [
+        {
+          "name": "compare",
+          "desc": "(Ljava/lang/Object;Ljava/lang/Object;)I",
+          "abstract": true
+        }
+      ],
+      "fields": {}
+    }
+  }
+}

@@ -1,0 +1,5 @@
+total 248
+-rw-r--r-- 1 runner runner 209723 Dec  5 20:24 spike.wasm
+-rw-r--r-- 1 runner runner  40879 Dec  5 20:24 spike.wasm-runtime.js
+-rw-r--r-- 1 runner runner 40879 Dec  5 20:24 spikes/wasm-hooks/java/build/generated/teavm/wasm-gc/spike.wasm-runtime.js
+-rw-r--r-- 1 runner runner 209723 Dec  5 20:24 spikes/wasm-hooks/java/build/generated/teavm/wasm-gc/spike.wasm

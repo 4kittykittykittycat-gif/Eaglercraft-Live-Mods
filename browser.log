@@ -1,0 +1,25 @@
+▲ [WARNING] This case clause will never be evaluated because it duplicates an earlier case clause [duplicate-case]
+
+    src/runtime/classlib.ts:2001:9:
+      2001 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  The earlier case clause is here:
+
+    src/runtime/classlib.ts:1995:9:
+      1995 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+web-inject: added scripts to spike-out/web/index.html
+web-inject: 9 hooks, 7 bridge methods, 1 bridge fields
+  ok   toy wasm loads in Chromium
+  ok   game self-installed and called gameReady
+  ok   drop panel is on the page
+  ok   goodmod WORKS and active in the browser
+  ok   goodmod draws its frame counter in the browser
+  ok   goodmod's @ModifyReturnValue caps getFps at 999
+  ok   call-site mod (redirect) is active
+  ok   @Redirect replaces a call inside the Wasm game
+  ok   a throwing mod is disabled, game keeps rendering
+  ok   game still renders after the strike-out
+browser run: PASS
