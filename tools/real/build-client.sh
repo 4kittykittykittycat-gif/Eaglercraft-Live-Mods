@@ -34,6 +34,15 @@ oversize() { grep -qE "lean standalone exceeded the|did not strip the debug name
 link_client() {
   (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
 }
+# Load-time weaving (docs/HANDOFF.md §0.9) needs the client's method names. LM_KEEP_NAMES=1 turns off the
+# toolchain's obfuscation for the web target, so TeaVM writes the Wasm name section; the workflow then
+# moves the names into a separate map and strips them from the served classes.wasm (spikes/wasm-weave/names.ts).
+if [ "${LM_KEEP_NAMES:-0}" = 1 ]; then
+  lw="$proj/wasm-toolchain/link-web-target-standalone.js"
+  sed -i -E 's#^(\s*)obfuscated: !diagnostic,#\1obfuscated: false, // LM_KEEP_NAMES (was: !diagnostic)#; s#^(\s*)obfuscated: true,#\1obfuscated: false, // LM_KEEP_NAMES (was: true)#' "$lw"
+  echo "LM_KEEP_NAMES: $(grep -c 'LM_KEEP_NAMES' "$lw") obfuscation setting(s) turned off in $lw"
+  grep -n "obfuscated:" "$lw" || true
+fi
 # Big hook lists (thousands of bridge members) run the kit's in-process link out of memory after about an
 # hour (run 47368329688: TeaVM "GC overhead limit exceeded" at its 10 GiB heap). LM_LINK_FIRST=1 links
 # the client directly first (the same script, without the kit's cap), then packages with --reuse-client.

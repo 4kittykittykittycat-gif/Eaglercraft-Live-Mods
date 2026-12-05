@@ -7,12 +7,14 @@
  *   - a woven module (a prologue in a few real game functions, a new exported function) validates
  *     and compiles, and how long parse / weave / compile take at this size.
  *
- *   npx tsx spikes/wasm-weave/probe-real.ts <classes.wasm> <out.json> [census.csv]
+ *   npx tsx spikes/wasm-weave/probe-real.ts <classes.wasm> <out.json> [census.csv] [classes.names.json]
+ *
+ * Names come from the module's name section, or from the map names.ts wrote when the build moved them out.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { I, WasmModule, applyEdits, decodeAll, newEdits } from "./weave.ts";
 
-const [wasmPath, outPath = "weave-probe.json", censusPath] = process.argv.slice(2);
+const [wasmPath, outPath = "weave-probe.json", censusPath, namesPath] = process.argv.slice(2);
 const R: Record<string, unknown> = { startedAt: new Date().toISOString(), node: process.version };
 const ms = (t: number) => +(performance.now() - t).toFixed(1);
 
@@ -21,6 +23,11 @@ async function main() {
   let t = performance.now();
   const m = new WasmModule(bytes);
   R.parseMs = ms(t);
+  if (!m.names.size && namesPath && existsSync(namesPath)) {
+    t = performance.now();
+    for (const [k, v] of Object.entries(JSON.parse(readFileSync(namesPath, "utf8")) as Record<string, string>)) m.names.set(Number(k), v);
+    R.namesFrom = { map: namesPath, ms: ms(t) };
+  }
   R.module = { bytes: bytes.length, functions: m.funcTypeOf.length, imported: m.importedFuncs, types: m.types.length, named: m.names.size, sections: m.sections.map((x) => `${x.name ?? x.id}:${x.end - x.start}`) };
   const names = [...m.names.values()];
   R.nameSample = names.filter((_, i) => i % Math.max(1, Math.floor(names.length / 40)) === 0).slice(0, 40);

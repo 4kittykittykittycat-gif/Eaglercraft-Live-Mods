@@ -134,11 +134,15 @@ jobs:
         env:
           # ~5,700 bridge members: the kit's in-process link runs out of memory (run 47368329688).
           LM_LINK_FIRST: "1"
+          # Method names for load-time weaving: kept by the link, then moved into classes.names.json.
+          LM_KEEP_NAMES: "1"
         run: |
           set -o pipefail
           bash tools/real/build-client.sh work/kit work/project work/hooked work/out/livemods-test.html 2>&1 | tee client.log
           # The web folder links into build dirs that aren't cached: keep a copy with real files.
           rm -rf work/web-built && cp -rL work/project/target_teavm_wasm_gc/build/web work/web-built && du -sh work/web-built
+          # Names out of the served module, into a map next to it (never published: the cache only).
+          node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/names.ts work/web-built/classes.wasm work/web-built/classes.names.json 2>&1 | tee -a client.log || true
 
       - name: Save the built client
         if: steps.client.outcome == 'success'
@@ -162,7 +166,7 @@ jobs:
           wasm=$(find work/web-built work/out -name classes.wasm -size +1M 2>/dev/null | head -1)
           echo "classes.wasm: $wasm"
           git fetch -q --depth 1 origin census-results 2>/dev/null && git show FETCH_HEAD:census.csv > work/census.csv 2>/dev/null || true
-          node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/probe-real.ts "$wasm" report/weave-probe.json work/census.csv 2>&1 | tail -60 | tee weave.log
+          node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/probe-real.ts "$wasm" report/weave-probe.json work/census.csv "$(dirname "$wasm")/classes.names.json" 2>&1 | tail -60 | tee weave.log
           # Where the kit's toolchain decides obfuscation and the name section (for a names-on build):
           # file:line and the line itself, from the toolchain only.
           { grep -rnI --include='*.js' --include='*.mjs' --include='*.java' --include='*.gradle' --include='*.json' -E "obfuscat|nameSection|debugInformation|setDebugInformation|stripName|name section" work/project/wasm-toolchain 2>/dev/null | cut -c1-300 | head -80; } > report/weave-toolchain.txt || true

@@ -290,6 +290,12 @@ What changed (all unit-tested; 138 tests):
   in the served copy (the build log's "did not strip the debug name section" refers to a size check, not
   to names being present). Names are the one missing input: next is a build that emits them (TeaVM
   obfuscated=false, or debug info) and turns them into a separate map so the shipped file stays lean.
+- **Run 47577255093 (`89d17af`, fast): 22/22 in-game checks again.** The kit's toolchain sets obfuscation in
+  `wasm-toolchain/link-web-target-standalone.js` (lines 74 `obfuscated: !diagnostic`, 79 `obfuscated: true`);
+  its linker passes it to TeaVM's `WasmGCTarget.setObfuscated`. Names-on build (next slow build):
+  `LM_KEEP_NAMES=1` in build-client.sh turns those two off (logged); the workflow then moves the name section
+  into `work/web-built/classes.names.json` (`spikes/wasm-weave/names.ts`) so the served classes.wasm is as lean
+  as before, and the weaving probe reads the map.
 - **Load-time weaving spike** (`spikes/wasm-weave`, branch `weave-spike`, run 47562537975, 9/9): see §0.9.
 - 160+ tests pass (`npx tsx --test test/*.test.ts`).
 
