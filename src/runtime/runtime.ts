@@ -893,7 +893,7 @@ export class ModRuntime {
   private extra(b: Binding, enclosing: unknown[], locals: unknown[]): unknown[] {
     if (!b.extras) return b.enclosing ? enclosing.slice(0, b.enclosing) : [];
     return b.extras.map((x) => {
-      const v = x.from === "enc" ? enclosing[x.i] : locals[x.i];
+      const v = x.from === "enc" ? enclosing[x.i] : x.from === "none" ? null : locals[x.i];
       // MixinExtras LocalRef: reads work; a write can't reach the game's local here (a limit, logged).
       return x.ref ? new JLocalRef(v, () => this.log(b.mod, `limit: ${b.handler.name} wrote a local through a LocalRef; the game's local keeps its value`)) : v;
     });
@@ -1344,7 +1344,8 @@ const INT_LIKE = new Set(["I", "Z", "B", "C", "S"]);
 const localFits = (have: string, want: string) => have === want || (INT_LIKE.has(have) && INT_LIKE.has(want)) || (want === "Ljava/lang/Object;" && (have.startsWith("L") || have.startsWith("[")));
 
 /** One extra handler argument: an enclosing-method argument, or a local variable the site passes. */
-type Extra = { from: "enc" | "local"; i: number; ref?: boolean };
+/** "none": a local this build's code doesn't keep at the site (a loop's hidden iterator): null. */
+type Extra = { from: "enc" | "local" | "none"; i: number; ref?: boolean };
 
 /** The locals a handler can pick from at this hook: the site's captured locals, else the method's arguments. */
 function localsOf(hook: HookDecl): { slot: number; desc: string; name?: string; from: "enc" | "local"; i: number; arg: boolean }[] {
@@ -1423,7 +1424,16 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
         if (!capturedLocals) fail(`locals capture: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
         // Skip second halves are not listed; take locals in slot order (the official method's order
         // when the build knows it).
+        const o = capOrder ? official![capK] : undefined;
         const l = capOrder ? capOrder[capK++] : cap >= 0 ? locals[cap] : undefined;
+        // A for-each loop's hidden iterator (unnamed officially) that this client's code keeps
+        // elsewhere: handlers capture it to reach the locals after it and don't use it (Enchantment
+        // Descriptions' unsortedEnchantment, run 47451603696). It comes as null.
+        if (!l && o && !o.name && /^L(java\/util\/|it\/unimi\/dsi\/fastutil\/).*Iterator;$/.test(o.desc) && /Iterator;$/.test(type)) {
+          out.push({ from: "none", i: 0 });
+          cap++;
+          continue;
+        }
         if (!l) fail(`locals capture: handler wants more locals than are visible here`);
         // An unnamed local's type comes from a stack map frame, which can be less specific than what
         // Mixin infers from the code (Iterator vs ObjectIterator): any reference type fits it.

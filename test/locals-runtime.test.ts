@@ -154,3 +154,51 @@ test("locals capture and @Local line up with the official method when the client
   const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
   assert.ok(String(vm.getStaticField("lm/LocalsMixin", "log")).includes("capture:5,10,n5,true;"), String(vm.getStaticField("lm/LocalsMixin", "log")));
 });
+
+test("locals capture: a loop's hidden iterator the client's code doesn't keep at the site comes as null (Enchantment Descriptions)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "locals-iter-"));
+  const src: Record<string, string> = {
+    "net/minecraft/client/Box.java": SRC["net/minecraft/client/Box.java"],
+    "net/minecraft/client/Toy.java": SRC["net/minecraft/client/Toy.java"],
+    "lm/IterMixin.java": `package lm;
+import net.minecraft.client.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.*;
+@Mixin(Toy.class)
+public class IterMixin {
+  public static String log = "";
+  @Inject(method = "run(I)Ljava/lang/String;", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Box;grow(I)I"), locals = LocalCapture.CAPTURE_FAILHARD)
+  private void lm$each(int k, CallbackInfoReturnable<String> cir, String name, java.util.Iterator<?> it, Box b) { log += name + "," + (it == null) + "," + (b != null) + ";"; }
+}`,
+  };
+  for (const [p, t] of Object.entries(src)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "itermod", version: "1.0.0", environment: "client", mixins: ["itermod.mixins.json"] }));
+  put(join(jarDir, "itermod.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["IterMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "itermod.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+  const t: HookTable = {
+    ...table,
+    hooks: [
+      {
+        id: 0, owner: TOY, method: M, at: "INVOKE", target: `L${BOX};grow(I)I`, ordinal: 0, targetStatic: false, cancellable: true,
+        // The client's code at the site: no iterator local (its loop keeps it elsewhere).
+        locals: [{ slot: 1, desc: "I", name: "k" }, { slot: 2, desc: "Ljava/lang/String;", name: "name" }, { slot: 4, desc: `L${BOX};`, name: "b" }],
+        officialLocals: [{ slot: 2, name: "name", desc: "Ljava/lang/String;" }, { slot: 3, name: "", desc: "Ljava/util/Iterator;" }, { slot: 4, name: "b", desc: `L${BOX};` }],
+      },
+    ],
+  };
+  const no = () => {
+    throw new HostError("UNSUPPORTED", "no game");
+  };
+  const rt = new ModRuntime({ table: t, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "itermod.jar"))), "itermod.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  const box = new HostRef(BOX, 2, 2);
+  rt.fireCall(0, new HostRef(TOY, 1, 1), box, [3], [5], () => 13, [5, "n5", box]);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/IterMixin", "log"), "n5,true,true;");
+});
