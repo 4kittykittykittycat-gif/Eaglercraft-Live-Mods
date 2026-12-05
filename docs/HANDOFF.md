@@ -280,6 +280,16 @@ What changed (all unit-tested; 138 tests):
   change had also sent WaveyCapes' shadow `addLayer` call to `AvatarRenderer` (exposed under
   `LivingEntityRenderer`): shadows keep the object's class again, and the bridge now finds an inherited
   method under its declaring class when the receiver is an instance of it (`lmIsA`).
+- **Run 47575610765 (`a87bbf4`, fast): ALL in-game checks pass** — world loads with every hook on and 35 real
+  mods; in-world tooltip asked for without strikes; Iceberg's tooltip hooks run in the world; the game keeps
+  running in the world; sandbox phase 1; 11/11 features; settings screens 6/8 (was 8/8: Forge Config API
+  Port is now struck earlier, InvMove's KeyMapping cast — next).
+- **Weaving probe on the real client (same run, `report/weave-probe.json`):** classes.wasm 134.7 MB,
+  237,478 functions, 141,361 types; weave.ts decodes all 237,354 bodies (45.5M instructions, 0 failures,
+  2.1 s); parse 456 ms, weave 65 ms; the woven module compiles (880 ms vs 844 ms vanilla). **No name section**
+  in the served copy (the build log's "did not strip the debug name section" refers to a size check, not
+  to names being present). Names are the one missing input: next is a build that emits them (TeaVM
+  obfuscated=false, or debug info) and turns them into a separate map so the shipped file stays lean.
 - **Load-time weaving spike** (`spikes/wasm-weave`, branch `weave-spike`, run 47562537975, 9/9): see §0.9.
 - 160+ tests pass (`npx tsx --test test/*.test.ts`).
 
