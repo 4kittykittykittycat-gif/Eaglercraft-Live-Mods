@@ -250,7 +250,40 @@ What changed (all unit-tested; 138 tests):
   method-handle lookup, Resourceful Config's web server (a network server). Compasses need content
   registration (a content build). Rejected-for-hooks mods that need call-site hooks on `invokespecial`
   (Chat Animation, Not Enough Animations) need a split-only hook form for super calls — not done.
-- 160+ tests pass (`npx tsx --test test/*.test.ts`). Real-client run for this merge: see §1 and README.
+- **Run 47554335890 (`4c65621`, this merge): FAIL at the world step only.** 35/85 real mods active,
+  4 turned off on purpose (both compasses, Advancement Plaques, JECH), 46 rejected; 11/11 features, 8/8
+  settings screens, client commands, **sandbox phase 1 passed** (jar handed over by the launcher origin runs
+  in the framed game). Puzzle no longer strikes (Optional fix). The resource reload after import then
+  failed: "Failed to create avatar models" (a page-side NullPointerException reached the game). The only
+  new avatar hooks are WaveyCapes' (314 `AvatarRenderer.<init>*` RETURN, newly bindable via `name*`; 458
+  `LivingEntityRenderer.addLayer` HEAD). The call trace wasn't dumped (it matched "Reported", the log said
+  "Unreported"); fixed. The new cast messages named Prickle's problem: `Gson.toJson(Object, Type,
+  JsonWriter)` with a page-side Type (AttributeFix, Enchantment Descriptions) — now rewritten page-side
+  (`handles.ts gsonWithModType`). Advancement Plaques now stops on `new ThreadGroup` (NightConfig's file
+  watcher; a thread there would run its watch loop at once): left off. Forge Config API Port: a mod
+  StreamCodec peer the game can't cast (needs a peer for that interface: build). Resourceful Config/Lib got
+  past ListTag and now need `com.mojang.datafixers.Products$P1..P4` exposed (build). javac-all.log: 40
+  exclusions with reasons (results branch).
+- **Load-time weaving spike** (`spikes/wasm-weave`, branch `weave-spike`, run 47562537975, 9/9): see §0.9.
+- 160+ tests pass (`npx tsx --test test/*.test.ts`).
+
+### 0.9 An alternative to compiled-in hooks: weave the Wasm at load
+
+The client's build-time hooks and per-member exports are what limit scale (TeaVM ran out of memory at
+~5,700 bridge members, run 47368329688; the census's 154 mods need ~2,920 hooks). Proven on TeaVM 0.17's
+Wasm-GC output of the toy game built with **no hooks** (run 47562537975): at load, `weave.ts` edits the
+bytes before compiling — a HEAD hook with cancel, a call-site redirect through a new wrapper, and a new
+exported bridge function — all work. New functions/types/exports are appended, so no index shifts; only
+edited bodies are decoded (all 156 bodies of the toy decode). Build-time needs found: (1) method names
+(TeaVM writes the name section only when not obfuscated; or ship a separate map), (2) targeted methods
+kept out of TeaVM's inliner (FULL inlines methods under 20 instructions; ADVANCED inlines once-used methods
+under 100; virtual calls and `synchronized` methods are never inlined) — a never-run block over the limit
+(`weave.Keep`), (3) natives wrapped in padded Java methods (TeaVM 0.17 inlines `@JSBody` calls through its
+generic `teavmJso.callFunctionN` imports). Census split for the 154 mods' injection points: ~48% method
+level (start/end/whole), ~16% bridge only, ~29% call sites, the rest field/constant/new/locals. Not proven
+yet: the real client (Eaglercraft's TeaVM 0.13.1 patch, 134 MB module, obfuscated=true, FULL), call sites
+through TeaVM's vtables (`call_ref`), locals (keep compiled hooks for those), and a fast byte copier for
+134 MB (the spike copies via number arrays).
 
 ## 1. Snapshot (verified facts)
 

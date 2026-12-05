@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { ModRuntime, setupStopReason } from "../src/runtime/runtime.ts";
 class GameThrowLike extends Error {}
 import { HandleRefs, handleBridge, hookGlue, unwrapValue, wrapValue } from "../src/runtime/handles.ts";
-import { JOptional } from "../src/runtime/values.ts";
+import { JBox, JClassRef, JOptional } from "../src/runtime/values.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { ENV, javaAvailable } from "./helpers.ts";
 
@@ -261,6 +261,33 @@ test("hook values: a mod Optional reaches the game as a game Optional, and a gam
   const old = new HandleRefs();
   old.values = { ...g.refs.values!, newOpt: undefined, optGet: undefined };
   assert.throws(() => unwrapValue(old, new JOptional(null), "Ljava/util/Optional;"), /Optional can't be passed to the game/);
+});
+
+test("the game's Gson with a mod's Type: serialized by the value's own class, scalars read by JsonElement's getters (Prickle, run 47554335890)", () => {
+  const g = fakeGame();
+  const called: string[] = [];
+  const G = "com/google/gson/Gson";
+  const methods: Record<string, (self: number, args: unknown[]) => unknown> = {
+    [`${G}.toJsonTree(Ljava/lang/Object;)Lcom/google/gson/JsonElement;`]: (_s, [v]) => (called.push(`tree(${JSON.stringify(g.heap[v as number])})`), g.of({ el: true })),
+    [`${G}.toJson(Lcom/google/gson/JsonElement;Lcom/google/gson/stream/JsonWriter;)V`]: () => (called.push("write"), 0),
+    [`${G}.toJson(Ljava/lang/Object;Ljava/lang/reflect/Type;Lcom/google/gson/stream/JsonWriter;)V`]: () => {
+      throw new Error("the game would throw ClassCastException here");
+    },
+    ["com/google/gson/JsonElement.getAsBoolean()Z"]: () => 1,
+    ["com/google/gson/JsonElement.getAsString()Ljava/lang/String;"]: () => g.of({ str: "hi" }),
+  };
+  const bridge = handleBridge({ methods }, g.refs);
+  const gson = g.refs.ref(G, g.of({ gson: 1 }))!;
+  const writer = g.refs.ref("com/google/gson/stream/JsonWriter", g.of({ w: 1 }))!;
+  bridge.invoke(G, "toJson", "(Ljava/lang/Object;Ljava/lang/reflect/Type;Lcom/google/gson/stream/JsonWriter;)V", gson, [new JBox("java/lang/Boolean", 1), new JClassRef("java/lang/Boolean"), writer], undefined as never);
+  assert.equal(called.length, 2, called.join(" "));
+  assert.match(called[0], /^tree\(\{"box":\d+,"v":1\}\)$/, "the Boolean went through toJsonTree(Object)");
+  assert.equal(called[1], "write", "then toJson(JsonElement, JsonWriter)");
+  const el = g.refs.ref("com/google/gson/JsonElement", g.of({ el: 2 }))!;
+  const b = bridge.invoke(G, "fromJson", "(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;)Ljava/lang/Object;", gson, [el, new JClassRef("java/lang/Boolean")], undefined as never);
+  assert.ok(b instanceof JBox && b.cls === "java/lang/Boolean" && b.v === 1, String(b));
+  // a game Type (a HostRef) goes to the game unchanged
+  assert.throws(() => bridge.invoke(G, "toJson", "(Ljava/lang/Object;Ljava/lang/reflect/Type;Lcom/google/gson/stream/JsonWriter;)V", gson, [null, g.refs.ref("java/lang/reflect/Type", g.of({ t: 1 })), writer], undefined as never), /ClassCastException|game would throw/);
 });
 
 test("a game ClassCastException with no message names what the page handed over (TeaVM keeps none)", () => {

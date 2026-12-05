@@ -168,7 +168,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const orig = con.error.bind(con);
       con.error = (...a: unknown[]) => {
         orig(...a);
-        if (typeof a[0] === "string" && a[0].includes("Reported exception thrown")) dump("game crash report");
+        // "Reported" or "Unreported exception thrown!" (run 47554335890: "Failed to create avatar models")
+        if (typeof a[0] === "string" && /eported exception thrown/.test(a[0])) dump("game crash report");
       };
     }
     addEventListener("unhandledrejection", () => dump("unhandled rejection"));

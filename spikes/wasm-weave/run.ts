@@ -135,7 +135,7 @@ async function main() {
   writeFileSync(join(outDir, "woven.wasm"), woven);
   let valid = true;
   try {
-    await WebAssembly.compile(woven);
+    await WebAssembly.compile(woven as Uint8Array<ArrayBuffer>);
   } catch (err) {
     valid = false;
     R.compileError = String(err);

@@ -9,9 +9,9 @@ import type { Bridge, Interp } from "./interp.ts";
 import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
-import { GameThrow, HostError, HostRef, JArray, JBox, JLambda, JObject, JOptional, JavaThrow, parseMethodDesc } from "./values.ts";
+import { GameThrow, HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
-import { JIterator, JList, JMap, mapEntries } from "./classlib.ts";
+import { JIterator, JList, JMap, box, mapEntries } from "./classlib.ts";
 import { JListIter, JSet, items } from "./jutil.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
@@ -353,8 +353,45 @@ export const DEFERRED: Readonly<Record<string, number>> = {
   "net/minecraft/client/Minecraft.disconnectWithSavingScreen()V": 3,
 };
 
+/** JsonElement getters for a mod's scalar Type (Gson.fromJson(JsonElement, Type) with a class literal). */
+const JSON_SCALARS: Record<string, [string, string]> = {
+  "java/lang/Boolean": ["getAsBoolean", "()Z"],
+  "java/lang/Integer": ["getAsInt", "()I"],
+  "java/lang/Long": ["getAsLong", "()J"],
+  "java/lang/Float": ["getAsFloat", "()F"],
+  "java/lang/Double": ["getAsDouble", "()D"],
+  "java/lang/Short": ["getAsShort", "()S"],
+  "java/lang/Byte": ["getAsByte", "()B"],
+  "java/lang/String": ["getAsString", "()Ljava/lang/String;"],
+};
+
+/**
+ * The game's Gson called with a mod's Type (a class literal or Field.getGenericType() from mod code):
+ * the game can't cast a page value to java.lang.reflect.Type (Prickle's ConfigManager.save, used by
+ * AttributeFix and Enchantment Descriptions; run 47554335890). Serializing goes through the overloads
+ * that take the value's own class; reading a scalar uses JsonElement's getters. Undefined: not handled.
+ */
+function gsonWithModType(bridge: Bridge, name: string, desc: string, self: HostRef, args: unknown[], vm: Interp | undefined): { v: unknown } | undefined {
+  const G = "com/google/gson/Gson";
+  const again = (n: string, d: string, a: unknown[]) => bridge.invoke(G, n, d, self, a, vm as Interp);
+  if (name === "toJson" && desc === "(Ljava/lang/Object;Ljava/lang/reflect/Type;Lcom/google/gson/stream/JsonWriter;)V") {
+    const tree = again("toJsonTree", "(Ljava/lang/Object;)Lcom/google/gson/JsonElement;", [args[0]]);
+    return { v: again("toJson", "(Lcom/google/gson/JsonElement;Lcom/google/gson/stream/JsonWriter;)V", [tree, args[2]]) };
+  }
+  if (name === "toJsonTree" && desc === "(Ljava/lang/Object;Ljava/lang/reflect/Type;)Lcom/google/gson/JsonElement;") return { v: again("toJsonTree", "(Ljava/lang/Object;)Lcom/google/gson/JsonElement;", [args[0]]) };
+  if (name === "toJson" && desc === "(Ljava/lang/Object;Ljava/lang/reflect/Type;)Ljava/lang/String;") return { v: again("toJson", "(Ljava/lang/Object;)Ljava/lang/String;", [args[0]]) };
+  if (name === "fromJson" && desc === "(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;)Ljava/lang/Object;" && args[1] instanceof JClassRef) {
+    const g = JSON_SCALARS[args[1].name];
+    const el = args[0];
+    if (!g || !(el instanceof HostRef)) return undefined;
+    const v = bridge.invoke("com/google/gson/JsonElement", g[0], g[1], el, [], vm as Interp);
+    return { v: g[1] === "()Ljava/lang/String;" ? v : box(g[1].slice(2), v) };
+  }
+  return undefined;
+}
+
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
-  return {
+  const bridge: Bridge = {
     modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
     isInstance: (r: HostRef, cls: string) => refs.values?.isA?.(r.handle as number, cls) === 1,
     classNameOf: (r: HostRef) => refs.values?.classOf?.(r.handle as number) ?? null,
@@ -363,6 +400,14 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       return refs.peers ?? undefined;
     },
     invoke(owner, name, desc, self, args, vm) {
+      if (owner === "com/google/gson/Gson" && self && desc.includes("Ljava/lang/reflect/Type;")) {
+        const ti = parseMethodDesc(desc).params.indexOf("Ljava/lang/reflect/Type;");
+        const t = args[ti];
+        if (t !== null && t !== undefined && !(t instanceof HostRef)) {
+          const r = gsonWithModType(bridge, name, desc, self, args, vm);
+          if (r) return r.v;
+        }
+      }
       const key = `${owner}.${name}${desc}`;
       const fn = spec.methods[key];
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
@@ -428,6 +473,7 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       gameCall(refs, () => f(self ? (self.handle as number) : 0, raw), `${owner.replace(/\//g, ".")}.${name}`);
     },
   };
+  return bridge;
 }
 
 /** What a game's hook sites call. Values cross as raw game values: numbers, strings, object handles. */
