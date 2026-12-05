@@ -43,7 +43,7 @@ final class ModList extends ObjectSelectionList<ModList.Row> {
 
     @Override
     public Component getNarration() {
-      return Component.literal(mod.name);
+      return Component.literal(mod.narration());
     }
 
     @Override

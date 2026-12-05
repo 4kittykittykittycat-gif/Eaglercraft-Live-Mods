@@ -5,7 +5,7 @@ import java.util.List;
 
 /** One row of the Mods screens, copied from the page runtime. */
 final class Mod {
-  String key, id, name, version, description, authors, verdict, status, reason, fileName;
+  String key, id, name, version, description, authors, verdict, status, reason, badgeText, summary, fileName;
   boolean enabled, builtin;
 
   static List<Mod> all() {
@@ -22,6 +22,9 @@ final class Mod {
       m.verdict = Js.get(i, "verdict");
       m.status = Js.get(i, "status");
       m.reason = Js.get(i, "reason");
+      // Player words from the page (src/runtime/words.ts); older pages have none: badge() falls back.
+      m.badgeText = Js.get(i, "badge");
+      m.summary = Js.get(i, "summary");
       m.fileName = Js.get(i, "fileName");
       m.enabled = "true".equals(Js.get(i, "enabled"));
       m.builtin = "true".equals(Js.get(i, "builtin"));
@@ -30,19 +33,20 @@ final class Mod {
     return out;
   }
 
-  /** Short label for the verdict/status, and its colour. */
+  /** Short label for the verdict/status (always words, so it never rests on colour alone), and its colour. */
   String badge() {
+    if (badgeText != null && !badgeText.isEmpty()) return badgeText;
     if (builtin) return "Built in";
     switch (status) {
       case "loading": return "Loading...";
       case "off": return "Off";
-      case "disabled": return "Stopped (errors)";
-      case "rejected": return "Can't run live";
+      case "disabled": return "Stopped";
+      case "rejected": return "Can't run here yet";
       default: break;
     }
     switch (verdict) {
       case "WORKS": return "Running";
-      case "WORKS_WITH_LIMITS": return "Running (limits)";
+      case "WORKS_WITH_LIMITS": return "Running, with limits";
       default: return status;
     }
   }
@@ -56,6 +60,13 @@ final class Mod {
       case "rejected": return 0xFFFFAA00;
       default: return "WORKS".equals(verdict) ? 0xFF55FF55 : 0xFFFFFF55;
     }
+  }
+
+  /** What a screen reader says for this mod: name, status, and the plain sentence. */
+  String narration() {
+    StringBuilder b = new StringBuilder(name == null ? "" : name).append(". ").append(badge()).append('.');
+    if (summary != null && !summary.isEmpty()) b.append(' ').append(summary);
+    return b.toString();
   }
 
   int iconColor() {

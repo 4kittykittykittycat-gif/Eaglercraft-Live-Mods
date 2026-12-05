@@ -10,6 +10,7 @@
  */
 import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
 import { CallTrace } from "./trace.ts";
+import { playerWords } from "../runtime/words.ts";
 import { launcherMessage, stateMessage } from "./messages.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
 import type { HookTable } from "../runtime/hooktable.ts";
@@ -59,6 +60,9 @@ export interface UiRow {
   verdict: string;
   status: string; // active | disabled | rejected | off | loading | builtin
   reason: string;
+  /** Player words (words.ts): the status badge and one plain sentence; reason stays as the details. */
+  badge: string;
+  summary: string;
   enabled: boolean;
   builtin: boolean;
   fileName: string;
@@ -207,9 +211,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
 
   const library = config.library ?? new ModLibrary();
   const BUILTIN: UiRow[] = [
-    { key: "builtin:minecraft", id: "minecraft", name: "Minecraft", version: config.minecraftVersion ?? "26.2", description: "The base game.", authors: "Mojang Studios", verdict: "", status: "builtin", reason: "", enabled: true, builtin: true, fileName: "" },
-    { key: "builtin:eaglercraft", id: "eaglercraft", name: "Eaglercraft 26.2", version: "u1", description: "Minecraft in the browser. Ported by o_xer.", authors: "o_xer", verdict: "", status: "builtin", reason: "", enabled: true, builtin: true, fileName: "" },
-    { key: "builtin:livemods", id: "livemods", name: "Live Mods", version: "0.4", description: "Loads Fabric mods while the game runs, with no rebuild. Mods stay on this device.", authors: "maz_35 and team", verdict: "", status: "builtin", reason: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:minecraft", id: "minecraft", name: "Minecraft", version: config.minecraftVersion ?? "26.2", description: "The base game.", authors: "Mojang Studios", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:eaglercraft", id: "eaglercraft", name: "Eaglercraft 26.2", version: "u1", description: "Minecraft in the browser. Ported by o_xer.", authors: "o_xer", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:livemods", id: "livemods", name: "Live Mods", version: "0.4", description: "Loads Fabric mods while the game runs, with no rebuild. Mods stay on this device.", authors: "maz_35 and team", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", enabled: true, builtin: true, fileName: "" },
   ];
   let rows: UiRow[] = [...BUILTIN];
   let revision = 1;
@@ -279,6 +283,10 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       ...BUILTIN,
       ...[...saved.values()].map((s): UiRow => {
         const info = loadedId.has(s.key) ? live.get(loadedId.get(s.key)!) : undefined;
+        const verdict = info?.verdict ?? s.verdict ?? "";
+        const status = busy.has(s.key) ? "loading" : info ? (s.enabled ? info.status : "off") : s.enabled ? (s.verdict ? "rejected" : "loading") : "off";
+        const reason = info?.reason ?? s.reason ?? "";
+        const words = playerWords(verdict, status, reason);
         return {
           key: s.key,
           id: s.id ?? "",
@@ -286,9 +294,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           version: s.version ?? "",
           description: s.description ?? "",
           authors: s.authors ?? "",
-          verdict: info?.verdict ?? s.verdict ?? "",
-          status: busy.has(s.key) ? "loading" : info ? (s.enabled ? info.status : "off") : s.enabled ? (s.verdict ? "rejected" : "loading") : "off",
-          reason: info?.reason ?? s.reason ?? "",
+          verdict,
+          status,
+          reason,
+          badge: words.badge,
+          summary: words.summary,
           enabled: s.enabled,
           builtin: false,
           fileName: s.fileName,
@@ -719,7 +729,9 @@ function panel(m: Modlab): { refresh(): void } {
       ...mods.map((x) => {
         const row = document.createElement("div");
         row.style.cssText = "border-top:1px solid #333;padding:3px 0;";
-        row.textContent = `${x.name} (${x.id}): ${x.verdict}, ${x.status}${x.reason ? ` — ${x.reason}` : ""}`;
+        const w = playerWords(x.verdict, x.status, x.reason);
+        row.textContent = `${x.name}: ${w.badge}${w.summary ? ` — ${w.summary}` : ""}`;
+        row.title = `${x.id}: ${x.verdict}, ${x.status}${x.reason ? ` — ${x.reason}` : ""}`; // details on hover
         return row;
       }),
     );

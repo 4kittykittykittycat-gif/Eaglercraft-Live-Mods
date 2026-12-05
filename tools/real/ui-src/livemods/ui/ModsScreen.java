@@ -108,11 +108,17 @@ public final class ModsScreen extends Screen {
       g.textWithWordWrap(this.font, Component.literal(selected.description), x, y, w, 0xFFFFFFFF);
       y += this.font.wordWrapHeight(Component.literal(selected.description), w) + 6;
     }
-    if (!selected.reason.isEmpty() && !selected.builtin) {
-      g.textWithWordWrap(this.font, Component.literal(selected.reason), x, y, w, 0xFFFFAA00);
-      y += this.font.wordWrapHeight(Component.literal(selected.reason), w) + 6;
+    // The plain sentence first (src/runtime/words.ts), then the technical reason as a details line.
+    if (selected.summary != null && !selected.summary.isEmpty() && !selected.builtin) {
+      g.textWithWordWrap(this.font, Component.literal(selected.summary), x, y, w, selected.badgeColor());
+      y += this.font.wordWrapHeight(Component.literal(selected.summary), w) + 4;
     }
-    if (!selected.fileName.isEmpty()) g.text(this.font, this.font.plainSubstrByWidth(selected.fileName, w), x, y, 0xFF606060);
+    if (!selected.reason.isEmpty() && !selected.builtin && !"active".equals(selected.status)) {
+      Component details = Component.literal("Details: " + selected.reason);
+      g.textWithWordWrap(this.font, details, x, y, w, 0xFF9A9A9A);
+      y += this.font.wordWrapHeight(details, w) + 6;
+    }
+    if (!selected.fileName.isEmpty()) g.text(this.font, this.font.plainSubstrByWidth(selected.fileName, w), x, y, 0xFF8A8A8A);
   }
 
   @Override
