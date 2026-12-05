@@ -173,10 +173,24 @@ async function loadRuntime(runtimePath: string): Promise<(b: Uint8Array) => Prom
   const mod = (await import(pathToFileURL(mjs).href)) as Record<string, any>;
   const load = mod.load ?? mod.default?.load ?? mod.default?.wasmGC?.load ?? (globalThis as any).TeaVM?.wasmGC?.load;
   if (typeof load !== "function") throw new Error(`no load() in runtime (keys ${Object.keys(mod)})`);
-  // TeaVM's load may return the exports directly or an object with .exports; both handled by callers
+  // TeaVM's loader returns only its @JSExport functions; the raw instance (with exports the weaver
+  // added) is taken where the page would take it: WebAssembly.instantiate.
+  const W = WebAssembly as unknown as Record<string, (...a: any[]) => any>;
+  const orig = W.instantiate;
   return async (b) => {
-    const r = await load(b);
-    return r.exports ? r : { exports: r };
+    let raw: Record<string, unknown> | undefined;
+    W.instantiate = async (...a: any[]) => {
+      const r = await orig.apply(WebAssembly, a);
+      raw = (r.instance ?? r).exports;
+      return r;
+    };
+    try {
+      const r = await load(b);
+      const ex = r.exports ?? r;
+      return { exports: new Proxy(ex, { get: (t, k) => (k in t ? t[k] : raw?.[k as string]) }) };
+    } finally {
+      W.instantiate = orig;
+    }
   };
 }
 
