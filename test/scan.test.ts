@@ -51,6 +51,9 @@ test("evil mod: NOT_SUPPORTED with native, exec and the blocked-API limits", asy
     assert.ok(rules(r).has(rule), `missing ${rule}`);
   }
   assert.ok(r.missingSymbols.includes("java/lang/System.loadLibrary"));
+  // Process starting alone doesn't refuse a mod (the user's call): it's blocked when reached.
+  const exec = r.findings.filter((f) => f.rule === "PROCESS_EXEC");
+  assert.ok(exec.length && exec.every((f) => f.severity === "limit"), JSON.stringify(exec));
 });
 
 test("wrong Minecraft version and non-Fabric jars", async () => {

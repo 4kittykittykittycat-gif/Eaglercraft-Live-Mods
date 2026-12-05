@@ -81,7 +81,7 @@ Hookgen limits (v1):
 | File | What it does |
 |---|---|
 | `src/runtime/interp.ts` | JVM bytecode interpreter (v0 back-end). Budgets per call: instructions (2M: a big config screen's init can take ~1M), call depth (200), allocation (32 MiB), array length. Engine errors (`HostError`) can't be caught by mod code. |
-| `src/runtime/classlib.ts` | The only Java library mod code can use: strings (with Java regex `replaceAll`/`split`/`matches`), boxing, Math, StringBuilder, ArrayList/HashMap, Optional, exceptions, enums, lambdas, `System.out`. Reflection, threads, processes, sockets and `System.exit` are blocked (`SECURITY`); files go to the mod storage. |
+| `src/runtime/classlib.ts` | The only Java library mod code can use: strings (with Java regex `replaceAll`/`split`/`matches`), boxing, Math, StringBuilder, ArrayList/HashMap, Optional, exceptions, enums, lambdas, `System.out`. Reflection, threads, processes (`Runtime.exec`, `Process*`: a mod that only references them loads; reaching them is a `SECURITY` strike, no process starts), sockets and `System.exit` are blocked (`SECURITY`); files go to the mod storage. |
 | `src/runtime/jutil.ts` | More of java.util/java.lang, chosen from what real mods call: streams and collectors (eager), HashSet/LinkedHashSet/TreeSet, TreeMap order, deques, Collections/Arrays/Objects, Comparator factories (also default methods on mod lambdas, and mod classes implementing functional interfaces), Character and number helpers, `String.format`, regex `Pattern`/`Matcher`, UUID, charsets. `tools/mod-refs.ts` lists the java calls real mods make that the class library still lacks. |
 | `src/runtime/vfs.ts` | Mod storage: the files mods see (config folder), held by the page. |
 | `src/runtime/fabric.ts` | Fabric API / Fabric Loader, Live Mods edition. |
@@ -176,7 +176,7 @@ Full tables are on the `census-results` branch. Assumes Fabric API and every cen
 
 (Census run for commit c0b10a3 on the `census-results` branch; v0.2/v0.3 rows from the run of 2026-12-02.) Two scanner fixes moved the most: Fabric API module ids (`fabric-resource-loader-v0`...) count as installed with Fabric API, and Fabric API modules a mod bundles (jar-in-jar, as Mod Menu does) aren't judged as the mod's own code.
 
-Still blocked: Fabric API parts not provided live (37 mods; the only blocker for 28: mostly the rendering API's meshes and quads, render-state data keys, client tags), process exec (18), dependencies outside the census (14), native code (~25 across rules), runtime class definition (7), Vulkan (5).
+Still blocked: Fabric API parts not provided live (37 mods; the only blocker for 28: mostly the rendering API's meshes and quads, render-state data keys, client tags), dependencies outside the census (14), native code (~25 across rules), runtime class definition (7), Vulkan (5).
 
 The first census also found scanner bugs, now fixed: 4 top mods were wrongly rejected over raw newlines in `fabric.mod.json`, and resource-only jars scored WORKS (now `RESOURCES`, limit).
 

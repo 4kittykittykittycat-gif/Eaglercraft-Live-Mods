@@ -175,9 +175,10 @@ What changed (all unit-tested; 138 tests):
   (test `jdk-extra.test.ts`: each one is a `SECURITY` strike). `System.setProperty` writes a page-side
   table that `getProperty` reads (MidnightLib); the fixed properties don't change. Class-library statics
   and constructors in `jextra.ts` dispatch only after `checkBlocked`.
-- **Not done (needs the user's call):** mods blocked only by `Runtime.exec`/`ProcessBuilder` references
-  (yacl, Xaero's maps, FancyMenu...; 18 mods, 4 only by that). They could load with exec failing at run
-  time (no process ever starts), but that changes a SAFETY rule's scan verdict — ask first.
+- **Done after the user said yes (2026-12-04, session 3 part 3):** mods that reference `Runtime.exec` /
+  `ProcessBuilder` load (`PROCESS_EXEC` is a scan limit now, not a refusal). At run time `Runtime.exec` and
+  every `Process`/`ProcessBuilder`/`ProcessHandle` use are a `SECURITY` strike the mod can't catch; no
+  process ever starts (test `jdk-extra.test.ts`). YACL is no longer left out of the build.
 
 ### 0.7 Session 3, part 3 — the world works with mods
 

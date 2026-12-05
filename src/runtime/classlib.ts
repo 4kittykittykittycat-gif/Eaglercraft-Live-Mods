@@ -664,7 +664,8 @@ const BLOCKED_PREFIXES = [
   "java/lang/reflect/",
   "java/lang/invoke/MethodHandles",
   "java/lang/ClassLoader",
-  "java/lang/ProcessBuilder",
+  // Process, ProcessBuilder, ProcessHandle: no operating-system process is ever started or seen.
+  "java/lang/Process",
   "java/lang/Thread",
   // Real thread pools stay blocked; executors, futures, concurrent maps and atomics are emulated
   // single-threaded in runtime/jutil.ts (tasks run at once, on the game thread, within the budget).

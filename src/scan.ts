@@ -562,7 +562,10 @@ const startsWithAny = (...p: string[]) => (c: string) => p.some((x) => c.startsW
 export const API_RULES: ApiRule[] = [
   { rule: "NATIVE_LOAD", severity: "unsupported", member: (o, n) => (o === "java/lang/System" || o === "java/lang/Runtime") && (n === "loadLibrary" || n === "load"), message: "loads a native library", alternative: "Needs a browser replacement for the native code (see Substitute Card)." },
   { rule: "NATIVE_BRIDGE", severity: "unsupported", cls: startsWithAny("com/sun/jna/", "jnr/", "java/lang/foreign/"), message: "calls native code through JNA/JNR/FFM" },
-  { rule: "PROCESS_EXEC", severity: "unsupported", cls: (c) => c === "java/lang/ProcessBuilder", member: (o, n) => o === "java/lang/Runtime" && n === "exec", message: "starts operating-system processes" },
+  // The user's call (2026-12-04): mods that only reference process starting load; at run time every
+  // Process/ProcessBuilder/ProcessHandle use and Runtime.exec is blocked (a SECURITY strike), so no
+  // process ever starts (test/jdk-extra.test.ts). Most use it to open a folder or a link.
+  { rule: "PROCESS_EXEC", severity: "limit", cls: (c) => c === "java/lang/ProcessBuilder" || c === "java/lang/Process" || c === "java/lang/ProcessHandle", member: (o, n) => o === "java/lang/Runtime" && n === "exec", message: "can start operating-system processes; that is blocked here (the mod is stopped if it tries), no process ever starts" },
   { rule: "CLASS_DEFINITION", severity: "unsupported", member: (o, n) => (n === "defineClass" || n === "defineHiddenClass") && (o.startsWith("java/lang/") || o.endsWith("ClassLoader")), message: "defines classes at runtime" },
   // Blocked at run time like every sandbox escape; bundled libraries (Kotlin coroutines' debug agent) carry such classes unused.
   { rule: "INSTRUMENTATION", severity: "limit", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "contains JVM instrumentation/agent code; it never runs here (blocked if reached)" },

@@ -144,7 +144,7 @@ public final class Files {
   assert.equal(vm.call("mod/Files2", "run", "()Ljava/lang/String;", undefined, []), "true false hi true 5000 1:c.txt b.json 0");
 });
 
-test("Runtime.getRuntime() answers (processors, memory, shutdown hooks) but exec, exit, halt and load stay blocked", { skip: !java && "no java on PATH" }, () => {
+test("Runtime.getRuntime() answers (processors, memory, shutdown hooks) but exec, exit, halt, load, ProcessBuilder and ProcessHandle stay blocked", { skip: !java && "no java on PATH" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "jdkrt-"));
   put(
     join(dir, "src/mod/Rt.java"),
@@ -155,13 +155,20 @@ public class Rt {
   public static void exit() { Runtime.getRuntime().exit(0); }
   public static void halt() { Runtime.getRuntime().halt(0); }
   public static void load() { Runtime.getRuntime().loadLibrary("x"); }
+  public static void pb() throws Exception { new ProcessBuilder("sh", "-c", "true").start(); }
+  public static void pbInherit() throws Exception { new ProcessBuilder(java.util.List.of("sh")).inheritIO().start().waitFor(); }
+  public static void pid() { ProcessHandle.current().pid(); }
+  public static void execOne() throws Exception { Runtime.getRuntime().exec("sh"); }
+  public static String caught() { try { Runtime.getRuntime().exec(new String[] {"open", "x"}); return "ran"; } catch (Throwable t) { return "caught " + t; } }
 }`,
   );
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Rt.java")], { stdio: "ignore" });
   const vm = new Interp({ invoke: no, getField: no, setField: no });
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Rt", "ok", "()Ljava/lang/String;", undefined, []), "1 true");
-  for (const m of ["exec", "exit", "halt", "load"]) assert.throws(() => vm.call("mod/Rt", m, "()V", undefined, []), /SECURITY/, m);
+  for (const m of ["exec", "exit", "halt", "load", "pb", "pbInherit", "pid", "execOne"]) assert.throws(() => vm.call("mod/Rt", m, "()V", undefined, []), /SECURITY/, m);
+  // A blocked call is not a Java exception the mod can catch and carry on from (no process either way).
+  assert.throws(() => vm.call("mod/Rt", "caught", "()Ljava/lang/String;", undefined, []), /SECURITY/);
 });
 
 test("mod classes on AbstractList/AbstractCollection/AbstractMap: removal and putAll go through the mod's own methods, as the JDK", { skip: !java && "no java on PATH" }, () => {
