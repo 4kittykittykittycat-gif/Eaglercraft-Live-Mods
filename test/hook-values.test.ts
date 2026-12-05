@@ -38,6 +38,7 @@ public class Tips {
   public int twice() { return bump(); }
   public int addOne(int k) { int a = k; return bump() + a; }
   public int seven() { return 7; }
+  public boolean ok() { return true; }
 }`);
   put(join(dir, "src/lm/TipsMixin.java"), mixinSrc);
   if (entry) put(join(dir, "src/lm/Boot.java"), entry);
@@ -64,6 +65,7 @@ const table: HookTable = {
     { id: 5, owner: GAME, method: "seven()I", at: "CONSTANT", constant: { int: 7 } },
     { id: 6, owner: GAME, method: "<init>()V", at: "CTOR_HEAD" },
     { id: 9, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "HEAD", cancellable: true },
+    { id: 10, owner: GAME, method: "ok()Z", at: "HEAD", cancellable: true },
     { id: 7, owner: GAME, method: "addOne(I)I", at: "LOAD", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 8, owner: GAME, method: "addOne(I)I", at: "STORE", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 4, owner: GAME, method: "addOne(I)I", at: "VAR", varAt: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0, local: { slot: 2, desc: "I", name: "a" } },
@@ -156,7 +158,9 @@ public class TipsMixin {
   @Inject(method = "<init>", at = @At("CTOR_HEAD"))
   private void lm$ctorHead(CallbackInfo ci) { ctorHeads++; }
   @Inject(method = "any", at = @At("HEAD"), cancellable = true)
-  private void lm$anyHead(Object o, CallbackInfoReturnable<Object> cir) { if ("gamma".equals(o)) cir.setReturnValue(2.5); }
+  private void lm$anyHead(Object o, CallbackInfoReturnable<Object> cir) { if ("gamma".equals(o)) cir.setReturnValue(2.5); if ("drop".equals(o)) cir.cancel(); }
+  @Inject(method = "ok", at = @At("HEAD"), cancellable = true)
+  private void lm$okHead(CallbackInfo ci) { ci.cancel(); }
   public static int stores = 0;
   @com.llamalad7.mixinextras.expression.Definition(id = "a", local = @com.llamalad7.mixinextras.sugar.Local(type = int.class, name = "a"))
   @com.llamalad7.mixinextras.expression.Expression("a")
@@ -209,6 +213,16 @@ test("hook values: a boxed Double a HEAD cancel returns for an Object method rea
   assert.equal(glue.fireVoid(9, self, of({ str: "gamma" })), 1);
   const h = glue.cancelValue() as number;
   assert.deepEqual(heap[h], { box: 4, v: 2.5 }, "a game Double, not the raw number 2.5");
+});
+
+test("hook values: a cancel with no return value returns false/0 or null, as Mixin does (WaveyCapes cancels addLayer(), a boolean method; run 47565209156)", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  const self = of({ tips: true });
+  assert.equal(glue.fireVoid(10, self), 1, "cancelled");
+  assert.equal(glue.cancelValue(), 0, "a boolean method returns false");
+  assert.equal(glue.fireVoid(9, self, of({ str: "drop" })), 1);
+  assert.equal(glue.cancelValue(), 0, "an Object method returns null (handle 0)");
+  assert.equal(rt.list().find((x) => x.id === "tips")!.strikes, 0, "no strike: it's what Mixin does");
 });
 
 test("hook values: a value the game can't take strikes the mod and the game keeps its own value", { skip: !java && "no java on PATH" }, async () => {

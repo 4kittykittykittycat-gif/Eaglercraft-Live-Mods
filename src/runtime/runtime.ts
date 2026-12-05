@@ -933,7 +933,7 @@ export class ModRuntime {
       if (returnable && hook.at !== "HEAD") ci.rv = box(targetRet, value);
       this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : args), ci, ...this.extra(b, args, [])]), () => undefined);
       if (ci.cancelled) {
-        if (returnable) value = unbox(targetRet, ci.rv, b.mod.vm);
+        if (returnable) value = cancelReturn(targetRet, ci.rv, b.mod.vm);
         return { cancel: true, value };
       }
     }
@@ -975,7 +975,7 @@ export class ModRuntime {
         if (b.mod.status !== "active") continue;
         const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
         this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...enc(b)]), () => undefined);
-        if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
+        if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
       }
       return null;
     };
@@ -1087,7 +1087,7 @@ export class ModRuntime {
       if (b.role !== "injectBefore" || b.mod.status !== "active") continue;
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
       this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
-      if (ci.cancelled) return { cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
+      if (ci.cancelled) return { cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
     }
     return { cancel: false };
   }
@@ -1108,7 +1108,7 @@ export class ModRuntime {
       if (b.role !== "injectAfter" || b.mod.status !== "active") continue;
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
       this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
-      if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : unbox(esig.ret, ci.rv, b.mod.vm) };
+      if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
     }
     return { value: v, cancel: false };
   }
@@ -1303,6 +1303,18 @@ export class ModRuntime {
 
 /** Roles a split call site can run (none of them needs the original call inside the page). */
 const SPLIT_ROLES: ReadonlySet<Role> = new Set<Role>(["injectBefore", "injectAfter", "modifyExpressionValue"]);
+/**
+ * The value a cancelled hook returns from a method of type `desc`. A cancel with no return value set
+ * returns the default, as Mixin's getReturnValueZ/I/... do: false/0 for primitives, null for objects
+ * (WaveyCapes cancels LivingEntityRenderer.addLayer, a boolean method, with ci.cancel(): unboxing the
+ * missing value threw NullPointerException outside the mod's guard and the game failed to create its
+ * avatar models, run 47565209156).
+ */
+export function cancelReturn(desc: string, rv: unknown, vm: Interp): unknown {
+  if (rv === null || rv === undefined) return desc.length === 1 ? defaultValue(desc) : null;
+  return unbox(desc, rv, vm);
+}
+
 /**
  * Why a mod whose entrypoint failed can't run at all (it is turned off rather than left half set up),
  * or null when it can keep going with its setup incomplete. Runs 47451603696: Advancement Plaques'

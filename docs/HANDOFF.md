@@ -264,6 +264,14 @@ What changed (all unit-tested; 138 tests):
   StreamCodec peer the game can't cast (needs a peer for that interface: build). Resourceful Config/Lib got
   past ListTag and now need `com.mojang.datafixers.Products$P1..P4` exposed (build). javac-all.log: 40
   exclusions with reasons (results branch).
+- **Run 47565209156 (`e38707f`, fast run, cached client):** same 35/85, 11/11, 8/8, sandbox phase 1 pass;
+  Prickle fix confirmed (Enchantment Descriptions: no errors; AttributeFix got further). The crash trace
+  named the cause: `fireVoid 458 -> threw` — WaveyCapes cancels `LivingEntityRenderer.addLayer` (returns
+  boolean) with `ci.cancel()` and no value; unboxing the missing value threw NullPointerException outside the
+  mod's guard. Fixed: `runtime.ts cancelReturn` (false/0/null like Mixin; all four cancel paths). AttributeFix:
+  its accessor set `java/lang/Object.maxValue` (a game object typed Object in mod code); accessors and shadows
+  now use the mixin target (`interp.ts invokeMixinMember`). api-check's publish step failed on a push race
+  (two runs publishing at once); its checks passed.
 - **Load-time weaving spike** (`spikes/wasm-weave`, branch `weave-spike`, run 47562537975, 9/9): see §0.9.
 - 160+ tests pass (`npx tsx --test test/*.test.ts`).
 

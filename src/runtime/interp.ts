@@ -1292,7 +1292,16 @@ export class Interp implements lib.VM {
   private invokeMixinMember(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
     const mv = this.mixins.get(owner)!;
     const key = name + desc;
-    const target = self instanceof HostRef ? self.cls : mv.targets[0];
+    // The member lives on the mixin's target. A game object that reached mod code typed as a supertype
+    // (Object, from a generic collection) keeps that type on the page, so its class only counts when it
+    // is one of the targets (AttributeFix set "java/lang/Object.maxValue" on a RangedAttribute through its
+    // accessor, run 47565209156). With several targets, the one the object is an instance of.
+    const target =
+      self instanceof HostRef && mv.targets.includes(self.cls)
+        ? self.cls
+        : self instanceof HostRef && mv.targets.length > 1
+          ? (mv.targets.find((t) => this.bridge.isInstance?.(self, t)) ?? mv.targets[0])
+          : mv.targets[0];
     const host = self instanceof HostRef ? self : null;
     if (mv.shadowMethods.has(key)) return this.bridgeInvoke(target, name, desc, host, args);
     const acc = mv.accessors.get(key);
