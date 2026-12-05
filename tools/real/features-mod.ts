@@ -184,8 +184,12 @@ const world: string[] = [];
   const items = raw("net/minecraft/world/item/Items");
   const hudM = hud?.methods.find((m) => hud.memberName(m) === "extractRenderState" && hud.memberDesc(m) === `(L${GG};Lnet/minecraft/client/DeltaTracker;)V`);
   const tipM = gg?.methods.find((m) => gg.memberName(m) === "setTooltipForNextFrame" && gg.memberDesc(m) === "(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V");
-  const sword = items?.fields.find((f) => items.memberName(f) === "DIAMOND_SWORD");
-  if (hud && hudM && tipM && sword && hud.access & 0x0001) {
+  const sword = items?.fields.find((f) => items.memberName(f) === "DIAMOND_SWORD" && items.memberDesc(f) === "Lnet/minecraft/world/item/Item;");
+  const stack = raw("net/minecraft/world/item/ItemStack");
+  const stackCtor = stack?.methods.some((m) => stack.memberName(m) === "<init>" && stack.memberDesc(m) === "(Lnet/minecraft/world/level/ItemLike;)V" && m.access & 0x0001);
+  const mcField = (n: string, d: string) => mc.fields.some((f) => mc.memberName(f) === n && mc.memberDesc(f) === d && f.access & 0x0001);
+  const fields = mcField("player", "Lnet/minecraft/client/player/LocalPlayer;") && mcField("font", "Lnet/minecraft/client/gui/Font;");
+  if (hud && hudM && tipM && sword && stackCtor && fields && hud.access & 0x0001 && tipM.access & 0x0001) {
     mixins.WorldMixin = `package livemods.features.mixin;
 ${imports}
 @Mixin(net.minecraft.client.gui.Hud.class)
@@ -202,7 +206,7 @@ public class WorldMixin {
 }`;
     world.push("world-tooltip");
     report.push("world-tooltip: Hud.extractRenderState HEAD -> GuiGraphicsExtractor.setTooltipForNextFrame(Font, ItemStack, int, int)");
-  } else report.push(`world-tooltip: not generated (Hud.extractRenderState ${!!hudM}, setTooltipForNextFrame(ItemStack) ${!!tipM}, Items.DIAMOND_SWORD ${!!sword})`);
+  } else report.push(`world-tooltip: not generated (Hud.extractRenderState ${!!hudM}, setTooltipForNextFrame(ItemStack) ${!!tipM}, Items.DIAMOND_SWORD ${!!sword}, new ItemStack(ItemLike) ${!!stackCtor}, Minecraft.player/font ${fields})`);
 }
 
 // Plugin: BrokenMixin must never apply (it would throw); ExtraMixin comes from getMixins().
