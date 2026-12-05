@@ -436,12 +436,17 @@ export function simpleName(desc: string): string {
   return internal.slice(internal.lastIndexOf("/") + 1);
 }
 
-/** getFoo / isFoo / setFoo -> foo ; callFoo / invokeFoo -> foo (Mixin's documented naming convention). */
+/**
+ * getFoo / isFoo / setFoo -> foo ; callFoo / invokeFoo -> foo (Mixin's documented naming convention).
+ * A name that is all upper case after the prefix keeps its case (Mixin's AccessorInfo: getURL -> URL,
+ * getGUI_TEXTURED_SNIPPET -> GUI_TEXTURED_SNIPPET; Puzzle's splash screen, run 47433261755).
+ */
 export function inferAccessorName(method: string, accessor: boolean): string {
   const prefixes = accessor ? ["get", "is", "set"] : ["call", "invoke", "new", "create"];
   for (const p of prefixes) {
     if (method.startsWith(p) && method.length > p.length) {
-      const rest = method.slice(p.length);
+      const rest = method.slice(p.length).replace(/_\$md.*$/, "");
+      if (rest.length > 1 && rest === rest.toUpperCase()) return rest;
       return rest[0].toLowerCase() + rest.slice(1);
     }
   }

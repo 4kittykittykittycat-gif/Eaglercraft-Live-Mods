@@ -679,3 +679,42 @@ public class Mod {
   vm.addClass(parseClass(new Uint8Array(readFileSync(join(out, "vm/Mod.class")))));
   assert.equal(vm.call("vm/Mod", "run", "()Ljava/lang/String;", undefined, []), "a-Integer(1)-Double(2.5)-Character(99)-Boolean(1)-Long(7);str:hello;int:42;39;2true;15;L1[x,Integer(3)];M3[k,Integer(9)];2false");
 });
+
+test("Gson.toJson of a mod object into a game JsonWriter goes token by token; into a StringBuilder appends", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "gson-writer-"));
+  const src: Record<string, string> = {
+    "com/google/gson/Gson.java": `package com.google.gson;
+public class Gson { public void toJson(Object o, java.lang.reflect.Type t, com.google.gson.stream.JsonWriter w) {} public void toJson(Object o, Appendable a) {} }`,
+    "com/google/gson/stream/JsonWriter.java": `package com.google.gson.stream; public class JsonWriter { public JsonWriter(java.io.Writer w) {} }`,
+    "cfg/Opt.java": `package cfg;
+public class Opt { public int size = 3; public String name = "x"; public boolean on = true; public double r = 0.5; public int[] xs = {1};
+  public static String run(com.google.gson.Gson g, com.google.gson.stream.JsonWriter w) { g.toJson(new Opt(), Opt.class, w); StringBuilder sb = new StringBuilder("<"); g.toJson(new Opt(), sb); return sb.toString(); } }`,
+  };
+  for (const [p, t] of Object.entries(src)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const calls: string[] = [];
+  const vm = new Interp({
+    invoke: (owner, name, desc, _self, args) => {
+      if (owner === "com/google/gson/stream/JsonWriter") {
+        calls.push(`${name}${desc.slice(0, desc.indexOf(")") + 1)}${args.map((a) => String(a)).join(",")}`);
+        return _self;
+      }
+      throw new HostError("UNSUPPORTED", `${owner}.${name} reached the game`);
+    },
+    getField: no,
+    setField: no,
+  });
+  for (const f of files(join(out, "cfg"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const got = vm.call("cfg/Opt", "run", "(Lcom/google/gson/Gson;Lcom/google/gson/stream/JsonWriter;)Ljava/lang/String;", undefined, [new HostRef("com/google/gson/Gson", 1, 1), new HostRef("com/google/gson/stream/JsonWriter", 2, 2)]);
+  assert.deepEqual(calls, [
+    "beginObject()",
+    "name(Ljava/lang/String;)size", "jsonValue(Ljava/lang/String;)3",
+    "name(Ljava/lang/String;)name", "value(Ljava/lang/String;)x",
+    "name(Ljava/lang/String;)on", "value(Z)1",
+    "name(Ljava/lang/String;)r", "jsonValue(Ljava/lang/String;)0.5",
+    "name(Ljava/lang/String;)xs", "beginArray()", "jsonValue(Ljava/lang/String;)1", "endArray()",
+    "endObject()",
+  ]);
+  assert.match(String(got), /^<\{\s*"size": 3,/);
+});

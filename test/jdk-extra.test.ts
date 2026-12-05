@@ -28,6 +28,8 @@ public class Jdk {
   static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
   public static String run() throws Exception {
     StringBuilder o = new StringBuilder();
+    o.append("abcdef", 1, 4).append(new char[] {'x', 'y', 'z'}, 1, 2).append((CharSequence) new StringBuilder("pq"), 0, 1);
+    Appendable ap = new StringBuilder(); ap.append("AB", 1, 2).append('c').append("d"); o.append(ap).append('|');
     BigDecimal a = new BigDecimal("12.345");
     o.append(a.setScale(2, RoundingMode.HALF_UP)).append(' ').append(a.setScale(1, RoundingMode.DOWN)).append(' ');
     o.append(BigDecimal.valueOf(0.1).add(BigDecimal.valueOf(0.2))).append(' ').append(BigDecimal.valueOf(2.5).setScale(0, RoundingMode.HALF_EVEN)).append(' ');

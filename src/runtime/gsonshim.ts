@@ -12,7 +12,7 @@
 import type { Member } from "../classfile.ts";
 import { ACC } from "../classfile.ts";
 import { JArray, JBox, JClassRef, JObject, defaultValue, type RClass } from "./values.ts";
-import { JList, JMap, primitiveToString, box, construct, type VM } from "./classlib.ts";
+import { JList, JMap, JStringBuilder, primitiveToString, box, construct, type VM } from "./classlib.ts";
 import { JReader, JWriter } from "./vfs.ts";
 import { JParamType, parseGenericType, type ReflectVM } from "./reflect.ts";
 
@@ -120,6 +120,34 @@ function write(t: Json, indent: string): string {
   if (!keys.length) return "{}";
   const ni = indent + "  ";
   return `{\n${keys.map((k) => `${ni}${quote(k)}: ${write((t as { [k: string]: Json })[k], ni)}`).join(",\n")}\n${indent}}`;
+}
+
+const JW = "com/google/gson/stream/JsonWriter";
+const JWD = `L${JW};`;
+
+/** A tree written into a Gson JsonWriter (the game's or one the mod made) through its own methods. */
+function streamTo(w: unknown, t: Json, vm: VM, depth = 0): void {
+  if (depth > 512) vm.throwJava("java/lang/IllegalStateException", "JSON nesting too deep");
+  const call = (name: string, desc: string, args: unknown[] = []) => (vm.invokeVirtual ? vm.invokeVirtual(JW, name, desc, w, args) : vm.callVirtual(w, name, desc, args));
+  if (t === null) call("nullValue", `()${JWD}`);
+  else if (typeof t === "boolean") call("value", `(Z)${JWD}`, [t ? 1 : 0]);
+  else if (typeof t === "number") {
+    if (Number.isSafeInteger(t)) call("value", `(J)${JWD}`, [BigInt(t)]);
+    else call("value", `(D)${JWD}`, [t]);
+  } else if (typeof t === "string") call("value", `(Ljava/lang/String;)${JWD}`, [t]);
+  else if (Array.isArray(t)) {
+    call("beginArray", `()${JWD}`);
+    for (const x of t) streamTo(w, x, vm, depth + 1);
+    call("endArray", `()${JWD}`);
+  } else if ("$num" in t && Object.keys(t).length === 1 && typeof t.$num === "string") call("jsonValue", `(Ljava/lang/String;)${JWD}`, [t.$num]);
+  else {
+    call("beginObject", `()${JWD}`);
+    for (const [k, v] of Object.entries(t)) {
+      call("name", `(Ljava/lang/String;)${JWD}`, [k]);
+      streamTo(w, v as Json, vm, depth + 1);
+    }
+    call("endObject", `()${JWD}`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -242,10 +270,19 @@ export function gsonInvoke(name: string, desc: string, args: unknown[], vm: VM):
   const rvm = vm as ReflectVM;
   if (name === "toJson" && !desc.startsWith("(Lcom/google/gson/JsonElement;")) {
     if (!involvesMod([args[0]], rvm)) return NOT_GSON;
-    const text = write(toTree(args[0], rvm, 0) ?? null, "");
+    const tree = toTree(args[0], rvm, 0) ?? null;
+    // toJson(Object, Type, JsonWriter): the game's JsonWriter takes the tree token by token, so its
+    // own settings (indent, nulls) apply (Prickle's config files: AttributeFix, run 47446899180).
+    if (desc.endsWith("Lcom/google/gson/stream/JsonWriter;)V")) {
+      streamTo(args[args.length - 1], tree, vm);
+      return undefined;
+    }
+    const text = write(tree, "");
     const sink = desc.endsWith(")Ljava/lang/String;") ? null : args[args.length - 1];
     if (!sink) return text;
     if (sink instanceof JWriter) sink.buf += text;
+    else if (sink instanceof JStringBuilder) sink.s += text;
+    else if (vm.invokeVirtual) vm.invokeVirtual("java/lang/Appendable", "append", "(Ljava/lang/CharSequence;)Ljava/lang/Appendable;", sink, [text]);
     else vm.callVirtual(sink, "append", "(Ljava/lang/CharSequence;)Ljava/lang/Appendable;", [text]);
     return undefined;
   }

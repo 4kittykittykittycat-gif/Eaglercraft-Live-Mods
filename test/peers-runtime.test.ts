@@ -5,12 +5,15 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileS
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseClass } from "../src/classfile.ts";
-import { Interp } from "../src/runtime/interp.ts";
+import { Interp, mixinView } from "../src/runtime/interp.ts";
+import { readMixin as readMixinClass } from "../src/mixin.ts";
+import { fileURLToPath } from "node:url";
 import { HandleRefs, handleBridge } from "../src/runtime/handles.ts";
 import { PeerHost, type PeerSpec } from "../src/runtime/peers.ts";
 import { javaAvailable } from "./helpers.ts";
 
 const java = javaAvailable();
+const root = fileURLToPath(new URL("..", import.meta.url));
 const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
 const put = (p: string, d: string) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
 
@@ -23,6 +26,12 @@ public abstract class Screen {
   public String render() { return "vanilla"; }
   public int twice() { return width * 2; }
   protected void add(Object w) {}
+}`,
+  "mod/ScreenAccessor.java": `package mod;
+@org.spongepowered.asm.mixin.Mixin(game.Screen.class)
+public interface ScreenAccessor {
+  @org.spongepowered.asm.mixin.gen.Accessor("width") int lm$getWidth();
+  @org.spongepowered.asm.mixin.gen.Accessor("title") String lm$getTitle();
 }`,
   "game/OnPress.java": `package game;
 public interface OnPress { void onPress(Object b); }`,
@@ -40,7 +49,9 @@ public class MyScreen extends game.Screen {
   static int pressed;
   static int ran;
   public MyScreen() { super("My"); }
-  @Override protected void init() { inits++; this.width = 7; add(game.Game.button("hi", b -> pressed++)); }
+  @Override protected void init() { inits++; this.width = 7; add(game.Game.button("hi", b -> pressed++)); viaAccessor = ((mod.ScreenAccessor) this).lm$getWidth() + ((mod.ScreenAccessor) this).lm$getTitle(); }
+  public String viaAccessor;
+  public static String viaAccessor(Object s) { return ((MyScreen) s).viaAccessor; }
   @Override public String render() { return "mod:" + super.render() + ":" + twice() + ":" + title + ":" + (hasShift() ? "S" : "-"); }
   static boolean hasShift() { return game.Game.shift(); }
   public static String go() {
@@ -58,7 +69,8 @@ public class MyScreen extends game.Screen {
 test("peers at runtime: a mod screen subclass, lambdas as game callbacks, super calls and protected fields", { skip: !java && "no java on PATH" }, () => {
   const dir = mkdtempSync(join(tmpdir(), "peers-rt-"));
   for (const [p, t] of Object.entries(SRC)) put(join(dir, "src", p), t);
-  execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
 
   // A fake client: objects by handle, and the exports the generated Java would provide.
   const objs: Record<string, unknown>[] = [{}];
@@ -111,11 +123,16 @@ test("peers at runtime: a mod screen subclass, lambdas as game callbacks, super 
         "game/Game.screen()Lgame/Screen;": () => current,
         "game/Game.shift()Z": () => 1,
       },
+      fields: {
+        "game/Screen.width:I": { get: (h: number) => objs[h].width },
+        "game/Screen.title:Ljava/lang/String;": { get: (h: number) => objs[h].title },
+      },
     },
     refs,
   );
   const vm = new Interp(bridge);
   for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  vm.addMixin(mixinView(readMixinClass(parseClass(new Uint8Array(readFileSync(join(dir, "out/mod/ScreenAccessor.class")))))!));
   const M = "mod/MyScreen";
 
   assert.equal(vm.call(M, "go", "()Ljava/lang/String;", undefined, []), "ok+same");
@@ -124,6 +141,7 @@ test("peers at runtime: a mod screen subclass, lambdas as game callbacks, super 
   assert.equal(objs[current].mask, "1100", "the mod overrides init and render, not twice/add");
   gameCall(current, 0);
   assert.equal(objs[current].width, 7, "this.width = 7 went to the game object");
+  assert.equal(vm.call(M, "viaAccessor", "(Ljava/lang/Object;)Ljava/lang/String;", undefined, [refs.peerTargets.get(current)]), "7My", "an accessor interface on the mod screen reads its game part (TRender's CottonClientScreen)");
   assert.equal(added.length, 1, "add(...) ran the game's own (protected) method");
   assert.equal(gameCall(current, 1), "mod:vanilla:14:My:S", "render: super.render(), inherited twice(), protected field, inherited static");
   assert.equal(vm.call(M, "inits", "(Ljava/lang/Object;)I", undefined, [refs.peerTargets.get(current)]), 1);

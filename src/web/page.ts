@@ -237,13 +237,27 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const bytes = await library.bytes(s.key);
       if (!bytes) continue;
       try {
-        const zip = ZipArchive.open(bytes);
-        for (const name of zip.names()) {
-          if (!name.startsWith("assets/") || name.endsWith("/")) continue;
-          const data = await zip.read(name);
-          if ((total += data.length) > MAX_ASSET_BYTES) break;
-          next.set(name, data);
-        }
+        // Jars nested in the mod (META-INF/jars: a library like Entity Culling's TRender) bring
+        // their own textures and lang files; the outer jar's files win on clashes.
+        const visit = async (b: Uint8Array, depth: number): Promise<void> => {
+          const zip = ZipArchive.open(b);
+          for (const name of zip.names()) {
+            if (depth < 2 && name.startsWith("META-INF/jars/") && name.endsWith(".jar")) {
+              try {
+                await visit(await zip.read(name), depth + 1);
+              } catch {
+                log(`${s.fileName}: nested ${name} not readable for assets`);
+              }
+            }
+          }
+          for (const name of zip.names()) {
+            if (!name.startsWith("assets/") || name.endsWith("/")) continue;
+            const data = await zip.read(name);
+            if ((total += data.length) > MAX_ASSET_BYTES) break;
+            next.set(name, data);
+          }
+        };
+        await visit(bytes, 0);
       } catch (e) {
         log(`${s.fileName}: assets not readable (${(e as Error).message})`);
       }

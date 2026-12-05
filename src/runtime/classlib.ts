@@ -1236,6 +1236,19 @@ function boxMethod(b: JBox, key: string, a: unknown[], vm: VM): unknown {
 function sbMethod(sb: JStringBuilder, key: string, a: unknown[], vm: VM): unknown {
   if (key.startsWith("append(")) {
     const d = key.slice(7, key.indexOf(")"));
+    // append(CharSequence, start, end) / append(char[], offset, len): a part only, as the JDK does.
+    if (d === "Ljava/lang/CharSequence;II") {
+      const t = a[0] === null ? "null" : vm.str(a[0]);
+      const [s0, e0] = [a[1] as number, a[2] as number];
+      if (s0 < 0 || e0 > t.length || s0 > e0) vm.throwJava("java/lang/IndexOutOfBoundsException", `start ${s0}, end ${e0}, length ${t.length}`);
+      sb.s += t.slice(s0, e0);
+      return sb;
+    }
+    if (d === "[CII") {
+      const data = (a[0] as JArray).data as Uint16Array;
+      sb.s += String.fromCharCode(...data.subarray(a[1] as number, (a[1] as number) + (a[2] as number)));
+      return sb;
+    }
     sb.s += d.length === 1 ? primitiveToString(d, a[0]) : d === "[C" ? String.fromCharCode(...((a[0] as JArray).data as Uint16Array)) : vm.str(a[0]);
     vm.alloc(16);
     return sb;

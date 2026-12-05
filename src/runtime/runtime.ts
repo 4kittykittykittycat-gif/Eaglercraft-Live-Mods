@@ -990,7 +990,13 @@ export class ModRuntime {
           return this.guard(
             w,
             () => {
-              const op = new JOperation((all) => ((ran = true), (result = hasRecv ? inner(all[0], all.slice(1)) : inner(null, all))), [...(hasRecv ? [recvDesc] : []), ...tsig.params], tsig.ret);
+              const given = [...(hasRecv ? [r] : []), ...xs];
+              const descs = [...(hasRecv ? [recvDesc] : []), ...tsig.params];
+              const op = new JOperation((all0) => {
+                const all = this.keepGameArgs(w, hookId, all0, given, descs);
+                ran = true;
+                return (result = hasRecv ? inner(all[0], all.slice(1)) : inner(null, all));
+              }, descs, tsig.ret);
               return this.invoke(w, self, [...(hasRecv ? [r] : []), ...xs, op, ...enc(w)]);
             },
             () => (ran ? result : inner(r, xs)),
@@ -1006,6 +1012,31 @@ export class ModRuntime {
     }
 
     return injects("injectAfter") ?? { value, cancel: false };
+  }
+
+  private readonly nullArgWarned = new Set<string>();
+
+  /**
+   * A @WrapOperation that hands the game's call a null object where the game gave a real one: on the
+   * JVM the mod passes its own object there (a render pipeline, a texture id); here it is null only
+   * because the mod's setup failed earlier (a strike in its entrypoint). The game would take the null
+   * and fail later, outside the mod's call (a render-frame NullPointerException that ends the game:
+   * Puzzle's splash screen, run 47433261755). The game's own value is kept instead, logged once (a limit).
+   */
+  private keepGameArgs(b: Binding, hookId: number, all: unknown[], given: unknown[], descs: string[]): unknown[] {
+    let out = all;
+    for (let i = 0; i < descs.length && i < all.length; i++) {
+      const d = descs[i];
+      if ((d[0] !== "L" && d[0] !== "[") || (all[i] !== null && all[i] !== undefined) || given[i] === null || given[i] === undefined) continue;
+      if (out === all) out = [...all];
+      out[i] = given[i];
+      const key = `${b.mod.id}|${hookId}|${i}`;
+      if (!this.nullArgWarned.has(key)) {
+        this.nullArgWarned.add(key);
+        this.log(b.mod, `limit: ${b.handler.name} passed null for argument ${i} (${d}) of the game's call; the game's own value is used (the mod's object was never made here)`);
+      }
+    }
+    return out;
   }
 
   /**

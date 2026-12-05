@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readMixin, parseSelector, censusRecords } from "../src/mixin.ts";
+import { readMixin, parseSelector, censusRecords, inferAccessorName } from "../src/mixin.ts";
 import { classFrom } from "./helpers.ts";
 
 test("@Inject head (cancellable) and tail, plus added @Unique field", async () => {
@@ -76,4 +76,15 @@ test("census rows: one per target x method x position", async () => {
       "net/minecraft/client/gui/Gui render(Lnet/minecraft/client/gui/GuiGraphics;F)V inject TAIL",
     ],
   );
+});
+
+test("accessor name inference: upper-case names keep their case (Mixin's AccessorInfo rule)", () => {
+  assert.equal(inferAccessorName("getGUI_TEXTURED_SNIPPET", true), "GUI_TEXTURED_SNIPPET");
+  assert.equal(inferAccessorName("getURL", true), "URL");
+  assert.equal(inferAccessorName("getFoo", true), "foo");
+  assert.equal(inferAccessorName("setMaxValue", true), "maxValue");
+  assert.equal(inferAccessorName("isOnGround", true), "onGround");
+  assert.equal(inferAccessorName("getX", true), "x");
+  assert.equal(inferAccessorName("invokeTick", false), "tick");
+  assert.equal(inferAccessorName("callFoo_$md$abc$0", false), "foo");
 });

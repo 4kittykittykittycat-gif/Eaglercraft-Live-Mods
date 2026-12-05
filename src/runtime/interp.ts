@@ -1050,7 +1050,15 @@ export class Interp implements lib.VM {
 
   invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown {
     if (self === null || self === undefined) this.throwJava("java/lang/NullPointerException", `Cannot invoke "${dotted(owner)}.${name}()" because value is null`);
-    if (this.mixins.has(owner)) return this.invokeMixinMember(owner, name, desc, self, args);
+    if (this.mixins.has(owner)) {
+      // An accessor/duck interface a mixin puts on a game class, called on a mod subclass of it
+      // (TRender's CottonClientScreen through ScreenAccessor, Entity Culling's config screen, run
+      // 47446899180): the mod object's game part answers (its peer), never a null game object.
+      if (self instanceof JObject && self.host && !this.classes.get(owner)?.methods.get(name + desc)?.code) return this.invokeMixinMember(owner, name, desc, self.host, args);
+      if (self instanceof JObject && !self.host && (this.mixins.get(owner)!.accessors.has(name + desc) || this.mixins.get(owner)!.shadowMethods.has(name + desc)))
+        throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name} on a mod object (${dotted(self.cls.name)}) with no game part yet`, `${owner}.${name}${desc}`);
+      return this.invokeMixinMember(owner, name, desc, self, args);
+    }
     if (self instanceof JObject && self.cls.cf) {
       const t = this.findMethod(self.cls, name + desc, true);
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
@@ -1074,7 +1082,7 @@ export class Interp implements lib.VM {
         if (mine !== undefined && mine !== null) return this.invokeVirtual(owner, name, desc, mine, args);
         throw new HostError("UNSUPPORTED", `a game object (${dotted(self.cls)} #${String(self.handle)}) reached mod code as ${dotted(owner)}`, `${owner}.${name}${desc}`);
       }
-      const added = this.findAddedMethod(self.cls, name + desc);
+      const added = this.findAddedMethod(self, name + desc);
       if (added) return this.execute(added.rc, added.m, this.makeLocals(added.m, self, args));
       const e = this.gameEnumMethod(owner, name, desc, self, args);
       if (e !== NO) return e;
@@ -1230,17 +1238,35 @@ export class Interp implements lib.VM {
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
 
-  /** A method that one of our mixins merged into the game class `cls`. */
-  private findAddedMethod(cls: string, key: string): { rc: RClass; m: Member } | null {
-    for (const mv of this.mixins.values()) {
-      if (!mv.targets.includes(cls) || mv.shadowMethods.has(key) || mv.accessors.has(key)) continue;
+  /**
+   * A method that one of our mixins merged into this game object's class or one of its game
+   * superclasses (Entity Culling's Cullable on Entity, called on a player: run 47446899180). A mixin
+   * on the object's own class comes first.
+   */
+  private findAddedMethod(self: HostRef, key: string): { rc: RClass; m: Member } | null {
+    // Only mixins that have this method (or an added interface with it) are asked about the
+    // object's class: this runs before every game call on a game object.
+    const has = (mv: MixinView): boolean => {
+      if (mv.shadowMethods.has(key) || mv.accessors.has(key)) return false;
+      if (this.classes.get(mv.name)?.methods.get(key)?.code) return true;
+      return mv.interfaces.some((i) => {
+        const irc = this.classes.get(i);
+        return !!irc && !!this.findMethod(irc, key, true)?.m.code;
+      });
+    };
+    const all = [...this.mixins.values()].filter(has);
+    if (!all.length) return null;
+    const own = all.filter((mv) => mv.targets.includes(self.cls));
+    const inherited = all.filter((mv) => !mv.targets.includes(self.cls) && mv.targets.some((t) => this.bridge.isInstance?.(self, t)));
+    const views = [...own, ...inherited];
+    for (const mv of views) {
+      if (mv.shadowMethods.has(key) || mv.accessors.has(key)) continue;
       const rc = this.classes.get(mv.name);
       const m = rc?.methods.get(key);
       if (rc && m?.code && !(m.access & ACC.STATIC)) return { rc, m };
     }
     // Default methods of interfaces that mixins add to this game class.
-    for (const mv of this.mixins.values()) {
-      if (!mv.targets.includes(cls)) continue;
+    for (const mv of views) {
       for (const iface of mv.interfaces) {
         const irc = this.classes.get(iface);
         const t = irc ? this.findMethod(irc, key, true) : null;
