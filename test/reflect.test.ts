@@ -716,5 +716,35 @@ public class Opt { public int size = 3; public String name = "x"; public boolean
     "name(Ljava/lang/String;)xs", "beginArray()", "jsonValue(Ljava/lang/String;)1", "endArray()",
     "endObject()",
   ]);
-  assert.match(String(got), /^<\{\s*"size": 3,/);
+  assert.match(String(got), /^<\{"size":3,"name":"x"/, "compact, as a Gson without setPrettyPrinting writes");
+});
+
+test("Gson with game values in a mod config: an Identifier as its text both ways; compact unless the builder asked for pretty printing", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "gson-game-"));
+  const src: Record<string, string> = {
+    "com/google/gson/Gson.java": `package com.google.gson;
+public class Gson { public String toJson(Object o) { return null; } public <T> T fromJson(String s, Class<T> c) { return null; } }`,
+    "net/minecraft/resources/Identifier.java": `package net.minecraft.resources; public class Identifier { public static Identifier tryParse(String s) { return null; } }`,
+    "cfg/Look.java": `package cfg;
+public class Look { public net.minecraft.resources.Identifier icon; public String name = "n";
+  public static String run(com.google.gson.Gson g, net.minecraft.resources.Identifier id) { Look l = new Look(); l.icon = id; String out = g.toJson(l); Look back = g.fromJson("{\\"icon\\": \\"mymod:star\\"}", Look.class); return out + "|" + (back.icon == null ? "null" : back.icon.getClass().getSimpleName()); } }`,
+  };
+  for (const [p, t] of Object.entries(src)) put(join(dir, "src", p), t);
+  const out = join(dir, "out");
+  execFileSync("javac", ["--release", "21", "-d", out, ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const ID = "net/minecraft/resources/Identifier";
+  const parsed: string[] = [];
+  const vm = new Interp({
+    invoke: (owner, name, _desc, self, args) => {
+      if (owner === ID && name === "tryParse") return (parsed.push(String(args[0])), new HostRef(ID, 9, 9));
+      if (name === "toString" && self instanceof HostRef && self.cls === ID) return "minecraft:stone";
+      throw new HostError("UNSUPPORTED", `${owner}.${name} reached the game`);
+    },
+    getField: no,
+    setField: no,
+  });
+  for (const f of files(join(out, "cfg"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const got = String(vm.call("cfg/Look", "run", `(Lcom/google/gson/Gson;L${ID};)Ljava/lang/String;`, undefined, [new HostRef("com/google/gson/Gson", 1, 1), new HostRef(ID, 2, 2)]));
+  assert.equal(got, `{"icon":"minecraft:stone","name":"n"}|Identifier`);
+  assert.deepEqual(parsed, ["mymod:star"]);
 });

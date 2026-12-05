@@ -11,7 +11,7 @@
  */
 import type { Member } from "../classfile.ts";
 import { ACC } from "../classfile.ts";
-import { JArray, JBox, JClassRef, JObject, defaultValue, type RClass } from "./values.ts";
+import { HostRef, JArray, JBox, JClassRef, JObject, defaultValue, type RClass } from "./values.ts";
 import { JList, JMap, JStringBuilder, primitiveToString, box, construct, type VM } from "./classlib.ts";
 import { JReader, JWriter } from "./vfs.ts";
 import { JParamType, parseGenericType, type ReflectVM } from "./reflect.ts";
@@ -78,6 +78,11 @@ function toTree(v: unknown, vm: ReflectVM, depth: number): Json | undefined {
       if (val !== null && val !== undefined) o[key] = val;
     }
     return o;
+  }
+  // A game object: its text (an Identifier's "namespace:path"; a game enum's name, as Gson writes enums).
+  if (v instanceof HostRef) {
+    if (vm.gameEnumConstants?.(v.cls)) return vm.str(vm.callVirtual(v, "name", "()Ljava/lang/String;", []));
+    return vm.str(v);
   }
   if (v instanceof JList) return v.items.map((x) => toTree(x, vm, depth + 1) ?? null);
   if (v instanceof JMap) {
@@ -150,6 +155,17 @@ function streamTo(w: unknown, t: Json, vm: VM, depth = 0): void {
   }
 }
 
+/** Gson's default output (no setPrettyPrinting): no spaces or newlines. */
+function writeCompact(t: Json): string {
+  if (t === null) return "null";
+  if (typeof t === "boolean") return t ? "true" : "false";
+  if (typeof t === "number") return String(t);
+  if (typeof t === "string") return quote(t);
+  if (Array.isArray(t)) return `[${t.map(writeCompact).join(",")}]`;
+  if ("$num" in t && Object.keys(t).length === 1 && typeof t.$num === "string") return t.$num;
+  return `{${Object.keys(t).map((k) => `${quote(k)}:${writeCompact((t as { [k: string]: Json })[k])}`).join(",")}}`;
+}
+
 // ---------------------------------------------------------------------------------------------
 // fromJson
 
@@ -163,6 +179,7 @@ function readAll(src: unknown, vm: ReflectVM): string {
   return vm.str(src);
 }
 
+const IDENTIFIER = "net/minecraft/resources/Identifier";
 const NUM: Record<string, string> = { "java/lang/Integer": "I", "java/lang/Long": "J", "java/lang/Short": "S", "java/lang/Byte": "B", "java/lang/Float": "F", "java/lang/Double": "D", "java/lang/Boolean": "Z", "java/lang/Character": "C" };
 
 /** A JSON value as the Java type `type` (a JClassRef, a JParamType, or a descriptor string). */
@@ -205,6 +222,13 @@ function fromTree(j: unknown, type: unknown, vm: ReflectVM, depth: number): unkn
       o.fields.set(`${owner.name}.${f.name}`, v);
     }
     return o;
+  }
+  // Game value types mods keep in configs: an Identifier from its "namespace:path" text (what the
+  // adapters mods register for it do; Puzzle, MidnightLib), a game enum constant from its name.
+  if (raw === IDENTIFIER && typeof j === "string") return vm.invokeStaticGame ? vm.invokeStaticGame(IDENTIFIER, "tryParse", `(Ljava/lang/String;)L${IDENTIFIER};`, [j]) : null;
+  if (typeof j === "string" && !rc && vm.gameEnumConstants) {
+    const consts = vm.gameEnumConstants(raw);
+    if (consts) return consts.find((c) => vm.str(vm.callVirtual(c, "name", "()Ljava/lang/String;", [])) === j) ?? null;
   }
   if (/^java\/util\/(List|ArrayList|Collection|LinkedList|Set|HashSet|LinkedHashSet|TreeSet|SortedSet|Iterable)$/.test(raw) || raw === "java/lang/Iterable") {
     const items = (Array.isArray(j) ? j : []).map((x) => fromTree(x, targs[0] ?? "Ljava/lang/Object;", vm, depth + 1));
@@ -266,7 +290,7 @@ function parseLenient(text: string, vm: ReflectVM): unknown {
 // ---------------------------------------------------------------------------------------------
 
 /** com.google.gson.Gson methods with mod values; NOT_GSON when the game's Gson should handle it. */
-export function gsonInvoke(name: string, desc: string, args: unknown[], vm: VM): unknown {
+export function gsonInvoke(name: string, desc: string, args: unknown[], vm: VM, pretty = true): unknown {
   const rvm = vm as ReflectVM;
   if (name === "toJson" && !desc.startsWith("(Lcom/google/gson/JsonElement;")) {
     if (!involvesMod([args[0]], rvm)) return NOT_GSON;
@@ -277,7 +301,7 @@ export function gsonInvoke(name: string, desc: string, args: unknown[], vm: VM):
       streamTo(args[args.length - 1], tree, vm);
       return undefined;
     }
-    const text = write(tree, "");
+    const text = pretty ? write(tree, "") : writeCompact(tree);
     const sink = desc.endsWith(")Ljava/lang/String;") ? null : args[args.length - 1];
     if (!sink) return text;
     if (sink instanceof JWriter) sink.buf += text;

@@ -239,6 +239,8 @@ export class Interp implements lib.VM {
   private readonly classes = new ClassTable(this);
   private readonly builtins = new Map<string, RClass>();
   private readonly mixins = new Map<string, MixinView>();
+  /** Game GsonBuilders that asked for pretty printing, and the Gsons they made (by reference key). */
+  private readonly prettyGson = new Set<string | number>();
   /** Fields that mixins add to game objects: HostRef.key -> (mixinClass.field -> value). */
   private readonly side = new Map<string | number, Map<string, unknown>>();
   private readonly hashes = new WeakMap<object, number>();
@@ -988,9 +990,16 @@ export class Interp implements lib.VM {
   private bridgeInvoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown {
     lib.checkBlocked(owner, name);
     if (owner === "com/google/gson/Gson" && self) {
-      // The game's Gson can't see mod classes: a mod config object is (de)serialized here.
-      const r = gsonInvoke(name, desc, args, this);
+      // The game's Gson can't see mod classes: a mod config object is (de)serialized here, pretty
+      // only when the Gson came from a builder that asked for it (as Gson does).
+      const r = gsonInvoke(name, desc, args, this, this.prettyGson.has(self.key));
       if (r !== NOT_GSON) return r;
+    }
+    if (owner === "com/google/gson/GsonBuilder" && self && (name === "setPrettyPrinting" || name === "create")) {
+      const r = this.bridge.invoke(owner, name, desc, self, args, this);
+      if (name === "setPrettyPrinting") this.prettyGson.add(self.key);
+      else if (this.prettyGson.has(self.key) && r instanceof HostRef) this.prettyGson.add(r.key);
+      return this.fromHost(parseMethodDesc(desc).ret, r);
     }
     if (owner === "com/google/gson/GsonBuilder" && self && name.startsWith("registerType") && args.some((a) => this.isModType(a) || a instanceof JLambda || a instanceof JObject || a instanceof JClassRef)) {
       // A type adapter for a mod class (MidnightLib, Prickle): the game's GsonBuilder can't take mod
