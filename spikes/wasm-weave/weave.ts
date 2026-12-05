@@ -78,6 +78,7 @@ export interface FuncType {
 
 interface Section {
   id: number;
+  head: number; // offset of the section id byte
   start: number; // content start
   end: number;
   name?: string;
@@ -100,7 +101,7 @@ export class WasmModule {
     while (p < bytes.length) {
       const id = bytes[p];
       const [size, q] = readU(bytes, p + 1);
-      const sec: Section = { id, start: q, end: q + size };
+      const sec: Section = { id, head: p, start: q, end: q + size };
       if (id === 0) {
         const [n, r] = readU(bytes, q);
         sec.name = new TextDecoder().decode(bytes.subarray(r, r + n));
@@ -410,37 +411,87 @@ export function newEdits(): Edits {
   return { prologue: new Map(), redirects: [], newFuncs: [], newTypes: [], newExports: [] };
 }
 
-const section = (id: number, content: number[]) => [id, ...u(content.length), ...content];
-const vt = (t: ValType) => t;
 
-/** Applies the edits; returns the new module bytes. */
+/** Output built from chunks: untouched ranges are views of the input (no per-byte copying). */
+class Out {
+  readonly parts: Uint8Array[] = [];
+  size = 0;
+  add(x: Uint8Array | number[]): void {
+    const a = x instanceof Uint8Array ? x : Uint8Array.from(x);
+    this.parts.push(a);
+    this.size += a.length;
+  }
+  join(): Uint8Array {
+    const r = new Uint8Array(this.size);
+    let o = 0;
+    for (const p of this.parts) {
+      r.set(p, o);
+      o += p.length;
+    }
+    return r;
+  }
+}
+
+/**
+ * Applies the edits; returns the new module bytes. Only edited sections are rebuilt, and in the code
+ * section only edited bodies: runs of untouched bodies are copied as one slice (a 134 MB client is
+ * mostly one memcpy).
+ */
 export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
   const b = m.bytes;
-  const out: number[][] = [[...b.subarray(0, 8)]];
-  const raw = (sec: Section) => [...b.subarray(sec.start - (sec.end - sec.start >= 0 ? 0 : 0), sec.end)];
+  const out = new Out();
+  out.add(b.subarray(0, 8));
+  const section = (id: number, body: Out) => {
+    out.add([id, ...u(body.size)]);
+    for (const p of body.parts) out.add(p);
+  };
   for (const sec of m.sections) {
     if (sec.id === 1 && e.newTypes.length) {
       const [n, p] = readU(b, sec.start);
-      const add = e.newTypes.flatMap((t) => [0x60, ...u(t.params.length), ...t.params.flatMap(vt), ...u(t.results.length), ...t.results.flatMap(vt)]);
-      out.push(section(1, [...u(n + e.newTypes.length), ...b.subarray(p, sec.end), ...add]));
+      const o = new Out();
+      o.add(u(n + e.newTypes.length));
+      o.add(b.subarray(p, sec.end));
+      o.add(e.newTypes.flatMap((t) => [0x60, ...u(t.params.length), ...t.params.flat(), ...u(t.results.length), ...t.results.flat()]));
+      section(1, o);
     } else if (sec.id === 3 && e.newFuncs.length) {
       const [n, p] = readU(b, sec.start);
-      out.push(section(3, [...u(n + e.newFuncs.length), ...b.subarray(p, sec.end), ...e.newFuncs.flatMap((f) => u(f.type))]));
+      const o = new Out();
+      o.add(u(n + e.newFuncs.length));
+      o.add(b.subarray(p, sec.end));
+      o.add(e.newFuncs.flatMap((f) => u(f.type)));
+      section(3, o);
     } else if (sec.id === 7 && e.newExports.length) {
       const [n, p] = readU(b, sec.start);
-      out.push(section(7, [...u(n + e.newExports.length), ...b.subarray(p, sec.end), ...e.newExports.flatMap((x) => [...str(x.name), 0, ...u(x.func)])]));
+      const o = new Out();
+      o.add(u(n + e.newExports.length));
+      o.add(b.subarray(p, sec.end));
+      o.add(e.newExports.flatMap((x) => [...str(x.name), 0, ...u(x.func)]));
+      section(7, o);
     } else if (sec.id === 10) {
-      const parts: number[] = [...u(m.bodies.length + e.newFuncs.length)];
+      const o = new Out();
+      o.add(u(m.bodies.length + e.newFuncs.length));
       const touched = new Set<number>([...e.prologue.keys(), ...e.redirects.map((r) => r.f)]);
+      // Start of the current run of untouched bodies (their size prefixes included), or -1.
+      let runStart = -1;
+      let runEnd = -1;
+      const flush = () => {
+        if (runStart >= 0) o.add(b.subarray(runStart, runEnd));
+        runStart = -1;
+      };
+      // Each body's size prefix starts right after the previous body ends.
+      let prefix = readU(b, sec.start)[1];
       for (let i = 0; i < m.bodies.length; i++) {
         const f = i + m.importedFuncs;
         const [bs, be] = m.bodies[i];
         if (!touched.has(f)) {
-          parts.push(...u(be - bs));
-          for (let k = bs; k < be; k++) parts.push(b[k]);
+          if (runStart < 0) runStart = prefix;
+          runEnd = be;
+          prefix = be;
           continue;
         }
-        const swaps = new Map<number, [number, number]>(); // op offset -> [imm end, new target]
+        flush();
+        prefix = be;
+        const swaps = new Map<number, [number, number]>();
         const counts = new Map<number, number>();
         const want = e.redirects.filter((r) => r.f === f);
         const exprStart = walkBody(b, bs, be, (at, op, next, imm) => {
@@ -451,33 +502,30 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
           if (r) swaps.set(at, [next, r.newTarget]);
         });
         if (swaps.size !== want.length) throw new Error(`function ${f}: found ${swaps.size} of ${want.length} call sites`);
-        const body: number[] = [...b.subarray(bs, exprStart), ...(e.prologue.get(f) ?? [])];
+        const body = new Out();
+        body.add(b.subarray(bs, exprStart));
+        body.add(e.prologue.get(f) ?? []);
         let k = exprStart;
         for (const [at, [next, nt]] of [...swaps].sort((x, y) => x[0] - y[0])) {
-          for (; k < at; k++) body.push(b[k]);
-          body.push(0x10, ...u(nt));
+          body.add(b.subarray(k, at));
+          body.add([0x10, ...u(nt)]);
           k = next;
         }
-        for (; k < be; k++) body.push(b[k]);
-        parts.push(...u(body.length), ...body);
+        body.add(b.subarray(k, be));
+        o.add(u(body.size));
+        for (const p of body.parts) o.add(p);
       }
+      flush();
       for (const f of e.newFuncs) {
         const body = [...f.locals, ...f.expr];
-        parts.push(...u(body.length), ...body);
+        o.add([...u(body.length), ...body]);
       }
-      out.push(section(10, parts));
+      section(10, o);
     } else {
-      out.push([sec.id, ...u(sec.end - sec.start), ...raw(sec)]);
+      out.add(b.subarray(sec.head, sec.end));
     }
   }
-  const total = out.reduce((a, x) => a + x.length, 0);
-  const r = new Uint8Array(total);
-  let o = 0;
-  for (const x of out) {
-    r.set(x, o);
-    o += x.length;
-  }
-  return r;
+  return out.join();
 }
 
 /** Instruction helpers for woven code. */
