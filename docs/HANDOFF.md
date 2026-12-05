@@ -200,7 +200,14 @@ What changed (all unit-tested; 138 tests):
   class answer on its subclasses (Entity Culling's `Cullable` on players); `Gson.toJson(obj, type,
   JsonWriter)` with mod objects writes through the JsonWriter (Prickle configs: AttributeFix); assets of
   jars nested in a mod are served (TRender's textures).
-- **Verification run:** real-client **47451603696** on `cd186d6`, no `hook_off`. Result: _pending_.
+- **Verification run:** real-client **47451603696** on `cd186d6`, no `hook_off`. Result: _pending — read
+  `real-results` first next session_.
+- **On ui-dev after `cd186d6` (not in that build; push to modlab-v0.1 for a full build):** `99e7641` Fabric
+  gaps (old `FabricLoader.INSTANCE`, `VersionParsingException`, `FabricStatusTree`, `FabricBlockGetter`
+  defaults); `f89b157` PROCESS_EXEC is a limit (user said yes), every Process use blocked at run time,
+  YACL back in the build; `e061dc8` Mixin's `name*` quantifier and NEW targets as constructor
+  descriptors (hookgen + runtime); `509eb72` Gson: Identifier fields, game enums, compact output.
+  147 tests pass.
 
 ## 1. Snapshot (verified facts)
 
