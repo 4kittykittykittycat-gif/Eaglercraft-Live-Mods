@@ -287,6 +287,20 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
   return v;
 }
 
+/** One value crossing into the game, for error messages: its game class, or what kind of page value it is. */
+export function describeCrossing(refs: HandleRefs, v: unknown, desc: string): string {
+  if (v === null || v === undefined) return "null";
+  if (v instanceof HostRef) return `game ${refs.values?.classOf?.(v.handle as number) ?? v.cls.replace(/\//g, ".")}`;
+  if (v instanceof JObject) return v.host ? `game part of mod ${v.cls.name.replace(/\//g, ".")}` : `mod ${v.cls.name.replace(/\//g, ".")}`;
+  if (v instanceof JLambda) return `lambda ${v.iface.replace(/\//g, ".")}`;
+  if (v instanceof JOptional) return "Optional";
+  if (v instanceof JList || v instanceof JSet || v instanceof JMap) return `mod ${v.constructor.name.slice(1)}`;
+  if (v instanceof JBox) return v.cls.replace(/\//g, ".");
+  if (typeof v === "string") return "String";
+  if (desc.length === 1) return desc;
+  return typeof v;
+}
+
 /** Raw game value -> interpreter value for type `desc` (handles become HostRefs, or the mod object behind a peer). */
 export function wrapValue(refs: HandleRefs, desc: string, v: unknown): unknown {
   // Files and paths the game hands out (Minecraft.gameDirectory...) are the mod's virtual game folder:
@@ -378,6 +392,13 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
         if (e instanceof GameThrow && owner === "net/minecraft/core/Registry" && name === "register" && /frozen/i.test(e.msg ?? "") && args.length === 3 && sig.ret === "Ljava/lang/Object;") {
           vm?.log(`registry ${String(args[1] instanceof HostRef ? "entry" : args[1])} not registered (the game's registries are frozen)`);
           return args[2];
+        }
+        // TeaVM's ClassCastException carries no message: name what the page handed over, so a report
+        // says which value the game couldn't cast (Prickle's config save, Resourceful Config's codec).
+        if (e instanceof GameThrow && e.cls === "java/lang/ClassCastException" && !e.msg) {
+          const what = (v: unknown, d: string) => describeCrossing(refs, v, d);
+          const parts = [self ? `this: ${what(self, `L${owner};`)}` : null, ...args.map((a, i) => `arg ${i} (${sig.params[i]}): ${what(a, sig.params[i])}`)].filter(Boolean);
+          throw new GameThrow(e.cls, `the game couldn't cast a value it was given (${parts.join("; ") || "no arguments"})`, e.where);
         }
         throw e;
       } finally {

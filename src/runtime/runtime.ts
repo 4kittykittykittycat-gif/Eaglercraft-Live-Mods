@@ -619,6 +619,14 @@ export class ModRuntime {
           this.runEntrypoint(mod, ep, method);
         } catch (err) {
           this.strike(mod, err, `entrypoint ${ep.value}`);
+          const stop = setupStopReason(err);
+          if (stop && mod.status === "active") {
+            mod.status = "disabled";
+            mod.reason = stop;
+            this.event(mod, "disabled", stop);
+            this.refreshActive();
+            return;
+          }
           this.setupFailed(mod);
         }
       }
@@ -1295,6 +1303,29 @@ export class ModRuntime {
 
 /** Roles a split call site can run (none of them needs the original call inside the page). */
 const SPLIT_ROLES: ReadonlySet<Role> = new Set<Role>(["injectBefore", "injectAfter", "modifyExpressionValue"]);
+/**
+ * Why a mod whose entrypoint failed can't run at all (it is turned off rather than left half set up),
+ * or null when it can keep going with its setup incomplete. Runs 47451603696: Advancement Plaques'
+ * config needs sun.misc.Unsafe (blocked), then threw NullPointerException every frame; the compasses
+ * make their items after the game's registries are closed.
+ */
+export function setupStopReason(err: unknown): string | null {
+  if (err instanceof HostError && err.code === "SECURITY") {
+    const what = /blocked: ([^ (]+)/.exec(err.message)?.[1] ?? "something";
+    const plain = /Unsafe|getDeclared|reflect|MethodHandle|Lookup|setAccessible/.test(what)
+      ? "reflection into Java or the game"
+      : /Process/.test(what)
+        ? "starting programs"
+        : /System\.exit|Runtime\.(exit|halt)/.test(what)
+          ? "closing the game"
+          : what;
+    return `turned off: its setup needs ${plain} (${what}), which live mods block for safety`;
+  }
+  const text = err instanceof JavaThrow ? String(err.obj.fields.get("@message") ?? "") : err instanceof Error ? err.message : "";
+  if (/intrusive holders|registry is already frozen|Registry is already frozen/i.test(text)) return "turned off: it adds items or blocks, which live mods can't add to a running game yet";
+  return null;
+}
+
 /** Roles that replace a game call or change what it gets or gives (off when the mod's setup failed). */
 const REPLACING_ROLES: ReadonlySet<Role> = new Set<Role>(["redirect", "wrapOperation", "wrapMethod", "overwrite", "modifyArg", "modifyArgs", "modifyReceiver", "wrapWithCondition", "modifyExpressionValue", "modifyReturnValue", "modifyVariable", "modifyConstant"]);
 

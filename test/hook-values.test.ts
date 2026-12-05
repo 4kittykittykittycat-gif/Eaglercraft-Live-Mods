@@ -14,7 +14,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileS
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ModRuntime } from "../src/runtime/runtime.ts";
+import { ModRuntime, setupStopReason } from "../src/runtime/runtime.ts";
+class GameThrowLike extends Error {}
 import { HandleRefs, handleBridge, hookGlue, unwrapValue, wrapValue } from "../src/runtime/handles.ts";
 import { JOptional } from "../src/runtime/values.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
@@ -118,7 +119,7 @@ function fakeGame() {
   return { heap, of, refs, spec };
 }
 
-async function setup(mixinSrc: string, entry?: string) {
+async function setup(mixinSrc: string, entry?: string, expect = "active") {
   const dir = mkdtempSync(join(tmpdir(), "hook-values-"));
   const jar = buildJar(dir, mixinSrc, entry);
   const g = fakeGame();
@@ -126,7 +127,7 @@ async function setup(mixinSrc: string, entry?: string) {
   const calls = { bump: 0 };
   const glue = hookGlue(rt, table, g.refs, { 1: (recv) => recv, 3: () => ++calls.bump });
   const info = await rt.addJar(jar, "tips.jar");
-  assert.equal(info.status, "active", `${info.reason}`);
+  assert.equal(info.status, expect, `${info.reason}`);
   return { ...g, rt, glue, calls };
 }
 
@@ -262,6 +263,18 @@ test("hook values: a mod Optional reaches the game as a game Optional, and a gam
   assert.throws(() => unwrapValue(old, new JOptional(null), "Ljava/util/Optional;"), /Optional can't be passed to the game/);
 });
 
+test("a game ClassCastException with no message names what the page handed over (TeaVM keeps none)", () => {
+  const g = fakeGame();
+  g.refs.lastError = () => "java.lang.ClassCastException";
+  g.refs.values = { ...g.refs.values!, classOf: () => "net.minecraft.Codec$Impl" };
+  const bridge = handleBridge({ methods: { "net/minecraft/Codec.encodeStart(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;": () => { throw new Error("trap"); } } }, g.refs);
+  const self = g.refs.ref("net/minecraft/Codec", g.of({}))!;
+  assert.throws(
+    () => bridge.invoke("net/minecraft/Codec", "encodeStart", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", self, ["text", null]),
+    (e: Error) => /couldn't cast a value it was given \(this: game net\.minecraft\.Codec\$Impl; arg 0 \(Ljava\/lang\/Object;\): String; arg 1 \(Ljava\/lang\/Object;\): null\)/.test(e.message),
+  );
+});
+
 test("a wrapper that ran the original and then failed: the game gets that result, the original never runs twice", { skip: !java && "no java on PATH" }, async () => {
   const { of, glue, rt, calls } = await setup(MIXIN);
   const self = of({ tips: true });
@@ -292,6 +305,26 @@ public class Boot implements net.fabricmc.api.ClientModInitializer {
   glue.fireVoid(6, of({ tips: true }));
   const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
   assert.equal(vm.getStaticField("lm/TipsMixin", "ctorHeads"), 1);
+});
+
+test("a mod whose setup hits a safety block is turned off with a plain reason, its hooks off (Advancement Plaques, run 47451603696)", { skip: !java && "no java on PATH" }, async () => {
+  const BOOT = `package lm;
+public class Boot implements net.fabricmc.api.ClientModInitializer {
+  public void onInitializeClient() { try { net.minecraft.client.gui.Tips.class.getDeclaredField("x"); } catch (Exception e) {} }
+}`;
+  const { of, glue, rt, calls } = await setup(MIXIN, BOOT, "disabled");
+  const m = rt.list().find((x) => x.id === "tips")!;
+  assert.equal(m.status, "disabled");
+  assert.match(m.reason, /turned off: its setup needs reflection into Java or the game \(java\.lang\.Class\.getDeclaredField\), which live mods block for safety/);
+  assert.equal(rt.activeHooks().size, 0);
+  const self = of({ tips: true });
+  assert.equal(glue.fireCall(3, self, self, [], []), 1);
+  assert.equal(calls.bump, 1);
+});
+
+test("setup stop reasons: content the game's closed registries refuse; other failures keep the mod going", () => {
+  assert.match(setupStopReason(new GameThrowLike("This registry can't create intrusive holders"))!, /adds items or blocks/);
+  assert.equal(setupStopReason(new Error("something else")), null);
 });
 
 test("split call sites: inject-only hooks let the game make the call itself (no JS frame under a suspending call)", { skip: !java && "no java on PATH" }, async () => {
