@@ -56,9 +56,9 @@ async function main() {
   const fTitle = one(/^net\.minecraft\.client\.gui\.Gui::renderTitle$/, "Gui.renderTitle");
   const fPut = one(/^weave\.LM::put$/, "LM.put");
   const fGet = one(/^weave\.LM::get$/, "LM.get");
-  const fEnter = one(/enter/, "LM.enter");
-  const fRetI = one(/retI/, "LM.retI");
-  const fRetS = one(/retS/, "LM.retS");
+  const fEnter = one(/^weave\.LM::callEnter$/, "LM.callEnter");
+  const fRetI = one(/^weave\.LM::callRetI$/, "LM.callRetI");
+  const fRetS = one(/^weave\.LM::callRetS$/, "LM.callRetS");
   // Inlining census of the vanilla build: which game methods survive as functions
   R.gameFunctions = [...m.names.values()].filter((n) => n.startsWith("net.minecraft.")).sort();
   const found = { fFps, fVer, fTitle, fPut, fGet, fEnter, fRetI, fRetS };
