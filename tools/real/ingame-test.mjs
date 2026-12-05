@@ -462,6 +462,21 @@ try {
     const apple = mods.find((m) => m.id === "appleskin");
     if (apple && apple.status === "active") check("AppleSkin's hooks run in the world (HUD)", apple.calls > (callsBefore.appleskin ?? 0), `calls before the world ${callsBefore.appleskin ?? 0}, in the world ${apple.calls}`);
     const moved = mods.filter((m) => m.status === "active" && m.calls > (callsBefore[m.id] ?? 0)).map((m) => `${m.id} +${m.calls - (callsBefore[m.id] ?? 0)}`);
+    // Tooltips in the world: the feature test mod asks the HUD for a diamond sword's tooltip
+    // (features-mod.ts WorldMixin); tooltip mods' hooks must run and nothing may be struck for it.
+    const fw = await page.evaluate(() => {
+      const m = window.modlab.runtime.list().find((x) => x.id === "livemods_features");
+      return m ? { want: (m.log.find((l) => l.startsWith("[features] world ")) ?? "").slice(17).split(",").filter(Boolean), done: m.log.filter((l) => l.startsWith("[features] ok ")).map((l) => l.slice(14)), strikes: m.strikes, errors: m.errors.slice(-3).map((e) => `${e.code} ${e.where}: ${e.message}`) } : null;
+    }).catch(() => null);
+    if (fw && fw.want.includes("world-tooltip")) {
+      await shot("in-world-tooltip.png");
+      check("a tooltip is asked for in the world (feature test mod) without strikes", fw.done.includes("world-tooltip") && fw.strikes === 0, JSON.stringify(fw));
+      const tipMods = ["iceberg", "appleskin", "durabilitytooltip", "legendarytooltips", "enchdesc"];
+      const tipMoved = mods.filter((m) => tipMods.includes(m.id) && m.status === "active").map((m) => `${m.id} ${m.calls - (callsBefore[m.id] ?? 0) > 0 ? `+${m.calls - (callsBefore[m.id] ?? 0)}` : "not called"} strikes=${m.strikes}`);
+      console.log(`  tooltip mods in the world: ${tipMoved.join(", ") || "none active"}`);
+      const ice = mods.find((m) => m.id === "iceberg");
+      if (ice && ice.status === "active") check("Iceberg's tooltip hooks run in the world", ice.calls > (callsBefore.iceberg ?? 0), tipMoved.join(", "));
+    }
     console.log(`  mods called in the world: ${moved.join(", ") || "none"}`);
     check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l) => l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
   }

@@ -172,6 +172,39 @@ public class NewMixin {
   } else report.push("new: no object made in Minecraft.tick");
 }
 
+// In a world: the HUD asks for a diamond sword's tooltip (setTooltipForNextFrame with an ItemStack),
+// so tooltip mods' hooks run in the world (Iceberg, AppleSkin's and Durability Tooltip's lines). The
+// in-game test checks this after it enters a world ("[features] world ...").
+const world: string[] = [];
+{
+  const HUD = "net/minecraft/client/gui/Hud";
+  const GG = "net/minecraft/client/gui/GuiGraphicsExtractor";
+  const hud = raw(HUD);
+  const gg = raw(GG);
+  const items = raw("net/minecraft/world/item/Items");
+  const hudM = hud?.methods.find((m) => hud.memberName(m) === "extractRenderState" && hud.memberDesc(m) === `(L${GG};Lnet/minecraft/client/DeltaTracker;)V`);
+  const tipM = gg?.methods.find((m) => gg.memberName(m) === "setTooltipForNextFrame" && gg.memberDesc(m) === "(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V");
+  const sword = items?.fields.find((f) => items.memberName(f) === "DIAMOND_SWORD");
+  if (hud && hudM && tipM && sword && hud.access & 0x0001) {
+    mixins.WorldMixin = `package livemods.features.mixin;
+${imports}
+@Mixin(net.minecraft.client.gui.Hud.class)
+public class WorldMixin {
+  private static int frames;
+  @Inject(method = "extractRenderState", at = @At("HEAD"))
+  private void livemods$tooltip(net.minecraft.client.gui.GuiGraphicsExtractor g, net.minecraft.client.DeltaTracker d, CallbackInfo ci) {
+    Minecraft mc = Minecraft.getInstance();
+    if (mc.player == null || frames >= 600) return;
+    frames++;
+    g.setTooltipForNextFrame(mc.font, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD), 8, 60);
+    FeaturesMod.ok("world-tooltip");
+  }
+}`;
+    world.push("world-tooltip");
+    report.push("world-tooltip: Hud.extractRenderState HEAD -> GuiGraphicsExtractor.setTooltipForNextFrame(Font, ItemStack, int, int)");
+  } else report.push(`world-tooltip: not generated (Hud.extractRenderState ${!!hudM}, setTooltipForNextFrame(ItemStack) ${!!tipM}, Items.DIAMOND_SWORD ${!!sword})`);
+}
+
 // Plugin: BrokenMixin must never apply (it would throw); ExtraMixin comes from getMixins().
 mixins.BrokenMixin = `package livemods.features.mixin;
 ${imports}
@@ -316,6 +349,7 @@ public class FeaturesMod implements ClientModInitializer {
   public void onInitializeClient() {
     System.out.println("[features] expect ${features.join(",")}");
     System.out.println("[features] bonus ${bonus.join(",")}");
+    System.out.println("[features] world ${world.join(",")}");
     // Reflection on the mod's own classes (what config libraries do).
     try {
       Settings s = Settings.class.getDeclaredConstructor().newInstance();
@@ -352,5 +386,5 @@ ${ext ? `    // A subclass of a final game class (access widener: extendable).
   }
 }`,
 );
-put(join(outDir, "features.txt"), [`expect: ${features.join(",")}`, `bonus: ${bonus.join(",")}`, ...report].join("\n") + "\n");
+put(join(outDir, "features.txt"), [`expect: ${features.join(",")}`, `bonus: ${bonus.join(",")}`, `world: ${world.join(",")}`, ...report].join("\n") + "\n");
 console.log(readFileSync(join(outDir, "features.txt"), "utf8"));
