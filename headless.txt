@@ -1,0 +1,302 @@
+  strike durabilitytooltip: UNCAUGHT in entrypoint com.supermartijn642.durabilitytooltip.DurabilityTooltip: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class com.supermartijn642.configlib.toml.TomlElement (at com.supermartijn642.configlib.toml.TomlTable.get < com.supermartijn642.co
+  strike advancementplaques: SECURITY in entrypoint com.anthonyhilyard.advancementplaques.fabric.AdvancementPlaquesFabric: SECURITY: blocked: java.lang.ThreadGroup.<init> (at com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.
+  strike jecharacters: SECURITY in entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: SECURITY: blocked: java.lang.invoke.MethodHandles.publicLookup (at me.towdium.jecharacters.ModernMessageSender.createGetChat < me.towdium.jecharacters.ModernMessageSender.<clinit> < me.towdium.jecharacters.JustEnoughCharacter
+load bookshelf-lib.jar: bookshelf NEEDS_CATALOG_BUILD rejected (calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, net.minecraft.world.level.storage.loot.Bui)
+load cloth-config.jar: cloth-config WORKS_WITH_LIMITS active (no hooks used)
+load creativecore.jar: creativecore NEEDS_CATALOG_BUILD rejected (calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.CompoundTag))
+load cristel-lib.jar: cristellib NEEDS_CATALOG_BUILD rejected (calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P1))
+load fabric-language-kotlin.jar: fabric-language-kotlin WORKS_WITH_LIMITS active (no hooks used)
+load forge-config-api-port.jar: forgeconfigapiport WORKS_WITH_LIMITS active (no hooks used)
+load fzzy-config.jar: fzzy_config NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey))
+load jamlib.jar: jamlib WORKS_WITH_LIMITS active (bound to 11 hook(s))
+load libipn.jar: libipn WORKS_WITH_LIMITS active (bound to 12 hook(s))
+load midnightlib.jar: midnightlib WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load particle-core.jar: particle_core NEEDS_CATALOG_BUILD rejected (requires mod "fzzy_config" which this client does not provide)
+load placeholder-api.jar: placeholder-api WORKS_WITH_LIMITS active (no hooks used)
+load prism-lib.jar: prism WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load puzzles-lib.jar: puzzleslib NEEDS_CATALOG_BUILD rejected (calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registries.Registries, net.minecraft.data.BlockF)
+load resourceful-config.jar: resourcefulconfig NEEDS_CATALOG_BUILD rejected (calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P2))
+load resourceful-lib.jar: resourcefullib NEEDS_CATALOG_BUILD rejected (calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P1))
+load shatterbyte-lib.jar: shatterlib WORKS_WITH_LIMITS active (bound to 20 hook(s))
+load supermartijn642s-config-lib.jar: supermartijn642configlib WORKS_WITH_LIMITS active (no hooks used)
+load 3dskinlayers.jar: skinlayers3d NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build)
+load advancement-plaques.jar: advancementplaques WORKS_WITH_LIMITS disabled (turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety)
+load appleskin.jar: appleskin WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load attributefix.jar: attributefix WORKS_WITH_LIMITS active (no hooks used)
+load badoptimizations.jar: badoptimizations NEEDS_CATALOG_BUILD rejected (calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.debug.DebugScreenDisplayer, net.minecraft.c)
+load better-advancements.jar: betteradvancements WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load better-mount-hud.jar: bettermounthud WORKS active (bound to 5 hook(s))
+load betterf3.jar: betterf3 NEEDS_CATALOG_BUILD rejected (calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList, net.minecraft.client.Minecraft))
+load bisect-mod.jar: bhmenu NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry.swap at INVOKE Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList;access$300(Lnet/minecraf)
+load boat-item-view.jar: boatiview NEEDS_CATALOG_BUILD rejected (calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDispatcher))
+load capes.jar: capes WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load chat-heads.jar: chat_heads NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft))
+load chatanimation.jar: chatanimation NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V in)
+load cherished-worlds.jar: cherishedworlds NEEDS_CATALOG_BUILD rejected (calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, net.minecraft.client.multiplayer.ServerL)
+load cicada.jar: cicada NEEDS_CATALOG_BUILD rejected (calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P6))
+load controlling.jar: controlling WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load durability-tooltip.jar: durabilitytooltip WORKS active (no hooks used)
+load dynamiccrosshair.jar: dynamiccrosshair NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey))
+load easy-anvils.jar: easyanvils NEEDS_CATALOG_BUILD rejected (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+load easy-magic.jar: easymagic NEEDS_CATALOG_BUILD rejected (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+load enchantment-descriptions.jar: enchdesc WORKS active (bound to 5 hook(s))
+load enhancedvisuals.jar: enhancedvisuals NEEDS_CATALOG_BUILD rejected (calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.world.damagesource.DamageTypes))
+load entityculling.jar: entityculling WORKS_WITH_LIMITS active (bound to 11 hook(s))
+load explorers-compass.jar: explorerscompass WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load fabrishot.jar: fabrishot WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load fallingleaves.jar: fallingleaves NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build)
+load fastquit.jar: fastquit NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build)
+load first-person-model.jar: firstperson NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build)
+load gamma-utils.jar: gammautils WORKS_WITH_LIMITS active (bound to 13 hook(s))
+load globalpacks.jar: globalpacks NEEDS_CATALOG_BUILD rejected (target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/util/function/Function;Lnet/minecraft/cl)
+load iceberg.jar: iceberg WORKS_WITH_LIMITS active (bound to 19 hook(s))
+load invmove.jar: invmove WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load item-highlighter.jar: highlighter NEEDS_CATALOG_BUILD rejected (calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft.world.entity.player.Player))
+load jade.jar: jade NEEDS_CATALOG_BUILD rejected (calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.item.Items, net.minecraft.network.codec.B)
+load justenoughcharacters.jar: jecharacters WORKS_WITH_LIMITS disabled (turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety)
+load konkrete.jar: konkrete WORKS_WITH_LIMITS active (bound to 6 hook(s))
+load language-reload.jar: languagereload NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build)
+load livemods-features.jar: livemods_features WORKS_WITH_LIMITS active (bound to 8 hook(s))
+load main-menu-credits.jar: main_menu_credits NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/gui/screens/PauseScreen is not in the base build)
+load make_bubbles_pop.jar: make_bubbles_pop NEEDS_CATALOG_BUILD rejected (calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.client.multiplayer.ClientLevel))
+load melody.jar: melody WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load mouse-tweaks.jar: mousetweaks WORKS active (bound to 1 hook(s))
+load mru.jar: mru NEEDS_CATALOG_BUILD rejected (calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.ResourceKey))
+load natures-compass.jar: naturescompass WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load no-chat-reports.jar: nochatreports NEEDS_CATALOG_BUILD rejected (target method net/minecraft/network/codec/ByteBufCodecs$34.encode(Lio/netty/buffer/ByteBuf;Lcom/google/gson/JsonElement;)V is not in the base build)
+load not-enough-animations.jar: notenoughanimations NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToBody()F in this build)
+load notenoughcrashes.jar: notenoughcrashes NEEDS_CATALOG_BUILD rejected (uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient))
+load nuit.jar: nuit NEEDS_CATALOG_BUILD rejected (calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.RecordCodecBuilder$Instance))
+load paginatedadvancements.jar: paginatedadvancements NEEDS_CATALOG_BUILD rejected (calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2))
+load particle-rain.jar: particlerain NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build)
+load pick-up-notifier.jar: pickupnotifier NEEDS_CATALOG_BUILD rejected (calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.entity.item.ItemEntity))
+load ping-wheel.jar: pingwheel WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load presence-footsteps.jar: presencefootsteps NEEDS_CATALOG_BUILD rejected (calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P3))
+load prickle.jar: prickle WORKS_WITH_LIMITS active (no hooks used)
+load puzzle.jar: puzzle WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load searchables.jar: searchables WORKS active (no hooks used)
+load shulkerboxtooltip.jar: shulkerboxtooltip NEEDS_CATALOG_BUILD rejected (calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15))
+load skyboxify.jar: skyboxify NEEDS_CATALOG_BUILD rejected (calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.Products$P5))
+load smooth-scroll.jar: smoothscroll NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatCompon)
+load sound-physics-remastered.jar: sound_physics_remastered NEEDS_CATALOG_BUILD rejected (calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstance, net.minecraft.sounds.SoundEvents))
+load veinminer.jar: veinminer WORKS_WITH_LIMITS active (no hooks used)
+load visual-workbench.jar: visualworkbench NEEDS_CATALOG_BUILD rejected (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+load visuality.jar: visuality NEEDS_CATALOG_BUILD rejected (calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, net.minecraft.tags.BlockTags))
+load wavey-capes.jar: waveycapes WORKS_WITH_LIMITS active (bound to 7 hook(s))
+load yacl.jar: yet_another_config_lib_v3 WORKS_WITH_LIMITS rejected (failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navig)
+load yeetus-experimentus.jar: yeetusexperimentus WORKS active (bound to 3 hook(s))
+load yosbr.jar: yosbr WORKS active (no hooks used)
+loaded 85 jars in 5917 ms
+config screen cloth-config: JObject
+  strike forgeconfigapiport: UNSUPPORTED in config screen: UNSUPPORTED: com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory; is not available (at fuzs.forgeconfigapiport.fabric.impl.integration.modmenu.ModMenuApiImpl.getModConfigScreenFactory)
+config screen forgeconfigapiport: none
+config screen libipn: JObject
+config screen midnightlib: JObject
+config screen appleskin: JObject
+config screen betteradvancements: JObject
+config screen entityculling: JObject
+config screen fabrishot: JObject
+config screen gammautils: JObject
+  strike invmove: UNCAUGHT in config screen: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class me.pieking1215.invmove.module.config.ConfigEntry (at me.pieking1215.invmove.module.config.ModuleConfig.addTo < me.pieking1215.invmove.InvMoveConfig.setupCloth)
+config screen invmove: none
+config screen mousetweaks: JObject
+config screen pingwheel: JObject
+config screen puzzle: JObject
+config screen waveycapes: JObject
+  strike forgeconfigapiport: UNSUPPORTED in client commands: UNSUPPORTED: mod class fuzs/forgeconfigapiport/fabric/impl/client/commands/arguments/EnumArgument extends net/minecraft/commands/arguments/StringRepresentableArgument, which this build can't subclass live (at fuzs.forgeconfigapiport.fabric.impl.client.commands.argumen
+  strike capes: UNCAUGHT in client commands: uncaught java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8 (at kotlin.jvm.internal.Intrinsics.createParameterIsNullExceptionMessage < kotlin.jvm.internal.Intrinsics.throwParameterIsNullNPE < kotlin.jvm.internal.Intrinsics.checkNotNullParameter 
+client commands: registration callbacks ran
+  strike durabilitytooltip: UNCAUGHT in ItemTooltipCallback.EVENT listener: uncaught java.lang.IllegalStateException: Config has not yet been initialized! (at com.supermartijn642.configlib.ModConfig$Entry.getValue < com.supermartijn642.durabilitytooltip.DurabilityTooltipClient.onItemTooltip)
+  strike capes: UNCAUGHT in me/cael/capes/mixin/client/MixinSkinCustomizationScreen.addOptions: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.OptionsList.getRowLeft()" because value is null (at me.cael.capes.mixin.client.MixinSkinCustomizationScreen.addOptions
+  strike durabilitytooltip: UNCAUGHT in ItemTooltipCallback.EVENT listener: uncaught java.lang.IllegalStateException: Config has not yet been initialized! (at com.supermartijn642.configlib.ModConfig$Entry.getValue < com.supermartijn642.durabilitytooltip.DurabilityTooltipClient.onItemTooltip)
+  strike midnightlib: UNCAUGHT in eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setB
+  strike puzzle: UNCAUGHT in eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setB
+  strike midnightlib: UNCAUGHT in eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onResize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$se
+  strike puzzle: UNCAUGHT in eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onResize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$se
+  strike capes: UNCAUGHT in me/cael/capes/mixin/client/MixinSkinCustomizationScreen.addOptions: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.OptionsList.getRowLeft()" because value is null (at me.cael.capes.mixin.client.MixinSkinCustomizationScreen.addOptions
+  strike entityculling: SECURITY in dev/tr7zw/entityculling/mixin/BlockEntityRenderDispatcherMixin.tryExtractRenderState: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.t
+  strike midnightlib: UNCAUGHT in eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setB
+  strike puzzle: UNCAUGHT in eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setB
+  strike entityculling: SECURITY in dev/tr7zw/entityculling/mixin/BlockEntityRenderDispatcherMixin.tryExtractRenderState: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.t
+
+fired 142 active hooks x3 (stand-in arguments)
+  midnightlib: 3 new error(s) in handlers
+  capes: 2 new error(s) in handlers
+  durabilitytooltip: 2 new error(s) in handlers
+  entityculling: 2 new error(s) in handlers
+  puzzle: 3 new error(s) in handlers
+
+== mods
+bookshelf: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, ne
+cloth-config: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+creativecore: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.
+cristellib: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafix
+fabric-language-kotlin: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+forgeconfigapiport: active WORKS_WITH_LIMITS strikes=2 hooks=0 — no hooks used
+    UNSUPPORTED config screen: UNSUPPORTED: com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory; is not available (at fuzs.forgeconfigapiport.fabric.impl.integration.modmenu.ModMenuApiImpl.getModConfigScreenFactory)
+    UNSUPPORTED client commands: UNSUPPORTED: mod class fuzs/forgeconfigapiport/fabric/impl/client/commands/arguments/EnumArgument extends net/minecraft/commands/arguments/StringRepresentableArgument, which this build can't subclass live (at fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.<init> < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.enumArgument < fuzs.forgeconfiga
+fzzy_config: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)
+jamlib: active WORKS_WITH_LIMITS strikes=0 hooks=11 — bound to 11 hook(s)
+    log: skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/players/PlayerList.remove: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/level/ServerPlayerGameMode.useItemOn: integrated-server code (not loaded here)
+    log: INFO Initializing JamLib on Fabric
+libipn: active WORKS_WITH_LIMITS strikes=0 hooks=12 — bound to 12 hook(s)
+    log: ERROR [libIPN] Failed to read config file  (java.io.IOException: / is a directory)
+midnightlib: disabled WORKS_WITH_LIMITS strikes=3 hooks=2 — disabled after 3 strikes (last: UNCAUGHT)
+    UNCAUGHT eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setButtonPos < eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$onInit)
+    UNCAUGHT eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onResize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setButtonPos < eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$onResize)
+    UNCAUGHT eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setButtonPos < eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$onInit)
+    log: limit: registerTypeAdapter for net.minecraft.resources.Identifier, an adapter not registered; mod objects use Gson's default field rules here
+particle_core: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — requires mod "fzzy_config" which this client does not provide
+placeholder-api: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+prism: active WORKS_WITH_LIMITS strikes=0 hooks=4 — bound to 4 hook(s)
+puzzleslib: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registri
+resourcefulconfig: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Pr
+resourcefullib: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Pr
+shatterlib: active WORKS_WITH_LIMITS strikes=0 hooks=20 — bound to 20 hook(s)
+    log: INFO Loading client configs
+    log: INFO Loading common configs
+    log: INFO Loading server configs
+supermartijn642configlib: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+skinlayers3d: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build
+appleskin: active WORKS_WITH_LIMITS strikes=0 hooks=9 — bound to 9 hook(s)
+    log: skipped net/minecraft/server/level/ServerPlayer.tick: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)
+    log: skipped mezz/jei/fabric/platform/RenderHelper.renderTooltip: another mod's class (not loaded here)
+badoptimizations: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.deb
+betteradvancements: active WORKS_WITH_LIMITS strikes=0 hooks=2 — bound to 2 hook(s)
+    log: INFO Loaded
+bettermounthud: active WORKS strikes=0 hooks=5 — bound to 5 hook(s)
+betterf3: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList,
+bhmenu: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — no hook for net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry.swap at INVOKE Lnet/minecraft/client/gui/screens/multiplayer/Serv
+boatiview: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDisp
+capes: disabled WORKS_WITH_LIMITS strikes=3 hooks=5 — disabled after 3 strikes (last: UNCAUGHT)
+    UNCAUGHT client commands: uncaught java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8 (at kotlin.jvm.internal.Intrinsics.createParameterIsNullExceptionMessage < kotlin.jvm.internal.Intrinsics.throwParameterIsNullNPE < kotlin.jvm.internal.Intrinsics.checkNotNullParameter < me.cael.capes.Capes.onInitializeClient$lambda$0)
+    UNCAUGHT me/cael/capes/mixin/client/MixinSkinCustomizationScreen.addOptions: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.OptionsList.getRowLeft()" because value is null (at me.cael.capes.mixin.client.MixinSkinCustomizationScreen.addOptions)
+    UNCAUGHT me/cael/capes/mixin/client/MixinSkinCustomizationScreen.addOptions: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.OptionsList.getRowLeft()" because value is null (at me.cael.capes.mixin.client.MixinSkinCustomizationScreen.addOptions)
+    log: INFO Trying to read config file...
+    log: INFO No config file found, creating a new one...
+    log: INFO Successfully created default config file.
+chat_heads: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft)
+chatanimation: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/
+cherishedworlds: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, 
+cicada: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Pr
+durabilitytooltip: disabled WORKS strikes=3 hooks=0 — disabled after 3 strikes (last: UNCAUGHT)
+    UNCAUGHT entrypoint com.supermartijn642.durabilitytooltip.DurabilityTooltip: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class com.supermartijn642.configlib.toml.TomlElement (at com.supermartijn642.configlib.toml.TomlTable.get < com.supermartijn642.configlib.toml.TomlConfigFile.get < com.supermartijn642.configlib.toml.TomlConfigFile.getValue < com.supermartijn642.configlib.toml.TomlConfigFile.getValue)
+    UNCAUGHT ItemTooltipCallback.EVENT listener: uncaught java.lang.IllegalStateException: Config has not yet been initialized! (at com.supermartijn642.configlib.ModConfig$Entry.getValue < com.supermartijn642.durabilitytooltip.DurabilityTooltipClient.onItemTooltip)
+    UNCAUGHT ItemTooltipCallback.EVENT listener: uncaught java.lang.IllegalStateException: Config has not yet been initialized! (at com.supermartijn642.configlib.ModConfig$Entry.getValue < com.supermartijn642.durabilitytooltip.DurabilityTooltipClient.onItemTooltip)
+dynamiccrosshair: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)
+enhancedvisuals: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.
+entityculling: active WORKS_WITH_LIMITS strikes=2 hooks=11 — bound to 11 hook(s)
+    SECURITY dev/tr7zw/entityculling/mixin/BlockEntityRenderDispatcherMixin.tryExtractRenderState: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension.tryGetRenderBoundingBox < dev.tr7zw.entityculling.EntityCullingMod.setupAABB)
+    SECURITY dev/tr7zw/entityculling/mixin/BlockEntityRenderDispatcherMixin.tryExtractRenderState: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension.tryGetRenderBoundingBox < dev.tr7zw.entityculling.EntityCullingMod.setupAABB)
+    log: Shutting down culling task!
+explorerscompass: active WORKS_WITH_LIMITS strikes=0 hooks=4 — bound to 4 hook(s)
+    log: skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/MinecraftServer.stopServer()V: integrated-server code (not loaded here)
+fabrishot: active WORKS_WITH_LIMITS strikes=0 hooks=3 — bound to 3 hook(s)
+    log: skipped dev/zelo/renderscale/RenderScale.setShouldScale: another mod's class (not loaded here)
+fallingleaves: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build
+fastquit: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build
+firstperson: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build
+gammautils: active WORKS_WITH_LIMITS strikes=0 hooks=13 — bound to 13 hook(s)
+globalpacks: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/
+iceberg: active WORKS_WITH_LIMITS strikes=0 hooks=19 — bound to 19 hook(s)
+    log: skipped net/minecraft/server/PlayerAdvancements.award: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/MinecraftServer.createLevels: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)
+advancementplaques: disabled WORKS_WITH_LIMITS strikes=1 hooks=0 — turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety
+    SECURITY entrypoint com.anthonyhilyard.advancementplaques.fabric.AdvancementPlaquesFabric: SECURITY: blocked: java.lang.ThreadGroup.<init> (at com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init>)
+invmove: active WORKS_WITH_LIMITS strikes=1 hooks=5 — bound to 5 hook(s)
+    UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class me.pieking1215.invmove.module.config.ConfigEntry (at me.pieking1215.invmove.module.config.ModuleConfig.addTo < me.pieking1215.invmove.InvMoveConfig.setupCloth)
+    log: java.lang.ClassCastException: class java.lang.Object cannot be cast to class me.pieking1215.invmove.module.config.ConfigEntry
+    log: java.lang.ClassCastException: class java.lang.Object cannot be cast to class me.pieking1215.invmove.module.config.ConfigEntry
+highlighter: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft
+jade: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.i
+jecharacters: disabled WORKS_WITH_LIMITS strikes=1 hooks=1 — turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety
+    SECURITY entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: SECURITY: blocked: java.lang.invoke.MethodHandles.publicLookup (at me.towdium.jecharacters.ModernMessageSender.createGetChat < me.towdium.jecharacters.ModernMessageSender.<clinit> < me.towdium.jecharacters.JustEnoughCharacters.<clinit> < me.towdium.jecharacters.JustEnoughCharactersFabric.onInitializeClient)
+    log: mixin plugin me.towdium.jecharacters.mixin.JechMixinPlugin didn't load (UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NoSuchFieldException: delegate); its config's mixins apply as listed
+konkrete: active WORKS_WITH_LIMITS strikes=0 hooks=6 — bound to 6 hook(s)
+    log: mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (Cannot read properties of undefined (reading '0')); its config's mixins apply as listed
+    log: INFO [KONKRETE] Loading v1.11.1 in client-side mode on FABRIC!
+    log: INFO [KONKRETE] Server-side modules initialized and ready to use!
+languagereload: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build
+livemods_features: active WORKS_WITH_LIMITS strikes=0 hooks=8 — bound to 8 hook(s)
+    log: [features] ok plugin
+    log: mixin livemods.features.mixin.BrokenMixin not applied (its config plugin said no)
+    log: [features] expect plugin,plugin-extra,reflection,object,command,field,local,assign,store,extendable
+    log: [features] bonus new
+    log: [features] world world-tooltip
+    log: [features] ok reflection
+    log: [features] object came back as 
+    log: [features] ok extendable
+    log: [features] ok command
+    log: [features] ok plugin-extra
+    log: [features] ok world-tooltip
+    log: [features] ok field
+    log: [features] ok local
+    log: [features] ok assign
+    log: [features] ok new
+    log: [features] ok store
+main_menu_credits: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target class net/minecraft/client/gui/screens/PauseScreen is not in the base build
+make_bubbles_pop: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.cl
+melody: active WORKS_WITH_LIMITS strikes=0 hooks=2 — bound to 2 hook(s)
+    log: mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (Cannot read properties of undefined (reading '0')); its config's mixins apply as listed
+    log: INFO [MELODY] Loading v1.0.17 on FABRIC...
+mousetweaks: active WORKS strikes=0 hooks=1 — bound to 1 hook(s)
+mru: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.Res
+naturescompass: active WORKS_WITH_LIMITS strikes=0 hooks=4 — bound to 4 hook(s)
+    log: skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+    log: skipped net/minecraft/server/MinecraftServer.stopServer()V: integrated-server code (not loaded here)
+nochatreports: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — target method net/minecraft/network/codec/ByteBufCodecs$34.encode(Lio/netty/buffer/ByteBuf;Lcom/google/gson/JsonElement;)V is not in the base build
+notenoughanimations: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToB
+notenoughcrashes: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient)
+nuit: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.Reco
+paginatedadvancements: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2)
+particlerain: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build
+pickupnotifier: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.e
+pingwheel: active WORKS_WITH_LIMITS strikes=0 hooks=2 — bound to 2 hook(s)
+    log: INFO Init
+    log: INFO Saved ServerConfig(defaultChannelMode=auto, playerTrackingEnabled=true, msToRegenerate=1000, rateLimit=5)
+    log: INFO Saved ClientConfig(pingVolume=100, pingDuration=7, pingDistance=2048, correctionPeriod=1.0, itemIconVisible=true, directionIndicatorVisible=true, playerInfoMode=hold, teamColorMode=full, pingSize
+    log: WARN Unable to find game options for migration routine
+presencefootsteps: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Pr
+prickle: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+    log: WARN Version checker is not available. (java.io.IOException: network access is not available to mods (https://updates.blamejared.com/get?n=prickle&gv=&ml=fabric))
+attributefix: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+    log: INFO Initialized AttributeFix. Took 0.05ms.
+enchdesc: active WORKS strikes=0 hooks=5 — bound to 5 hook(s)
+    log: limit: registerTypeAdapter for net.darkhax.pricklemc.common.api.config.comment.WrappedComment, an adapter not registered; mod objects use Gson's default field rules here
+    log: ERROR Encountered syntax errors while loading config file '/config/enchdesc.json'. This means an invalid change was made to the file, or it was corrupted. New changes will not be loaded and the config
+    log: WARN A backup of your invalid config file was created in '/config/enchdesc.json.1683f2c9d.bak'.
+    log: WARN Enchantment enchantment... does not have a description!
+puzzle: disabled WORKS_WITH_LIMITS strikes=3 hooks=9 — disabled after 3 strikes (last: UNCAUGHT)
+    UNCAUGHT eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setButtonPos < eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$onInit)
+    UNCAUGHT eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onResize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setButtonPos < eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$onResize)
+    UNCAUGHT eu/midnightdust/core/mixin/MixinOptionsScreen.midnightlib$onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.client.gui.components.SpriteIconButton.setPosition()" because value is null (at eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$setButtonPos < eu.midnightdust.core.mixin.MixinOptionsScreen.midnightlib$onInit)
+    log: limit: registerTypeAdapter for net.minecraft.resources.Identifier, an adapter not registered; mod objects use Gson's default field rules here
+searchables: active WORKS strikes=0 hooks=0 — no hooks used
+controlling: active WORKS_WITH_LIMITS strikes=0 hooks=2 — bound to 2 hook(s)
+shulkerboxtooltip: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15)
+skyboxify: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.P
+smoothscroll: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/mi
+sound_physics_remastered: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstanc
+veinminer: active WORKS_WITH_LIMITS strikes=0 hooks=0 — no hooks used
+    log: INFO Veinminer Version: 2.12.1 (fabric)
+    log: INFO Created settings.json default config
+    log: WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/OhduvhIc/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)
+    log: WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/dxa0Bm8m/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)
+visuality: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, ne
+waveycapes: active WORKS_WITH_LIMITS strikes=0 hooks=7 — bound to 7 hook(s)
+yet_another_config_lib_v3: rejected WORKS_WITH_LIMITS strikes=0 hooks=0 — failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point
+yeetusexperimentus: active WORKS strikes=0 hooks=3 — bound to 3 hook(s)
+yosbr: active WORKS strikes=0 hooks=0 — no hooks used
+easyanvils: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+easymagic: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+visualworkbench: rejected NEEDS_CATALOG_BUILD strikes=0 hooks=0 — requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+
+active 33/85; with strikes: forgeconfigapiport, entityculling, invmove
+game calls made: 5595 (311 distinct)

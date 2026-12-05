@@ -1,0 +1,205 @@
+== attempt 1
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:2574: error: cannot find symbol
+      ((net.minecraft.client.Minecraft) H.get(self)).setScreen(((net.minecraft.client.gui.screens.Screen) H.get(a0)));
+                                                    ^
+  symbol:   method setScreen(Screen)
+  location: class Minecraft
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4406: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getSelectedCategory());
+                                                                         ^
+  symbol:   method getSelectedCategory()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4430: error: cannot find symbol
+      return (((net.minecraft.client.gui.screens.Screen) H.get(self)).matchesSearch(((java.util.Iterator) H.get(a0))) ? 1 : 0);
+                                                                     ^
+  symbol:   method matchesSearch(Iterator)
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4650: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).addButton(((net.minecraft.client.gui.components.events.GuiEventListener) H.get(a0))));
+                                                                         ^
+  symbol:   method addButton(GuiEventListener)
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4674: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getAllBounds());
+                                                                         ^
+  symbol:   method getAllBounds()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4686: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getBounds());
+                                                                         ^
+  symbol:   method getBounds()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4698: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getChildElements());
+                                                                         ^
+  symbol:   method getChildElements()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4710: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getContentPadding());
+                                                                         ^
+  symbol:   method getContentPadding()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4722: error: cannot find symbol
+      return ((net.minecraft.client.gui.screens.Screen) H.get(self)).getScrollX();
+                                                                    ^
+  symbol:   method getScrollX()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:4734: error: cannot find symbol
+      return ((net.minecraft.client.gui.screens.Screen) H.get(self)).getScrollY();
+                                                                    ^
+  symbol:   method getScrollY()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:9870: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.components.AbstractWidget) H.get(self)).getChildAt(a0, a1));
+                                                                                    ^
+  symbol:   method getChildAt(double,double)
+  location: class AbstractWidget
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:9882: error: cannot find symbol
+      ((net.minecraft.client.gui.components.AbstractWidget) H.get(self)).clamp(a0, a1);
+                                                                        ^
+  symbol:   method clamp(double,double)
+  location: class AbstractWidget
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:9906: error: cannot find symbol
+      return ((net.minecraft.client.gui.components.AbstractWidget) H.get(self)).getLocalX();
+                                                                               ^
+  symbol:   method getLocalX()
+  location: class AbstractWidget
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:9918: error: cannot find symbol
+      return ((net.minecraft.client.gui.components.AbstractWidget) H.get(self)).getLocalY();
+                                                                               ^
+  symbol:   method getLocalY()
+  location: class AbstractWidget
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:15350: error: illegal static interface method call
+      return H.of(((net.minecraft.core.Registry) H.get(self)).register(((net.minecraft.core.WritableRegistry) H.get(a0)), ((net.minecraft.resources.ResourceKey) H.get(a1)), ((java.lang.Object) H.get(a2))));
+                                                                      ^
+  the receiver expression should be replaced with the type qualifier 'Registry'
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:17250: error: cannot find symbol
+      return H.of(((net.minecraft.tags.TagKey) H.get(self)).getName());
+                                                           ^
+  symbol:   method getName()
+  location: class TagKey
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:19734: error: cannot find symbol
+      return H.of(((net.minecraft.world.inventory.AbstractContainerMenu) H.get(self)).getStyle());
+                                                                                     ^
+  symbol:   method getStyle()
+  location: class AbstractContainerMenu
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:21958: error: cannot find symbol
+      return H.of(((net.minecraft.world.level.block.state.BlockState) H.get(self)).getAppearance(((net.minecraft.world.level.BlockAndLightGetter) H.get(a0)), ((net.minecraft.core.BlockPos) H.get(a1)), ((net.minecraft.core.Direction) H.get(a2)), ((net.minecraft.world.level.block.state.BlockState) H.get(a3)), ((net.minecraft.core.BlockPos) H.get(a4))));
+                                                                                  ^
+  symbol:   method getAppearance(BlockAndLightGetter,BlockPos,Direction,BlockState,BlockPos)
+  location: class BlockState
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:28442: error: cannot find symbol
+      ((net.minecraft.client.gui.components.debug.DebugScreenDisplayer) H.get(self)).addToGroup(((net.minecraft.client.gui.components.debug.DebugGroup) H.get(a0)), a1);
+                                                                                                                                           ^
+  symbol:   class DebugGroup
+  location: package net.minecraft.client.gui.components.debug
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:32138: error: cannot find symbol
+      ((net.minecraft.client.gui.components.AbstractButton) H.get(self)).drawCenteredLabel(((net.minecraft.client.gui.GuiGraphicsExtractor) H.get(a0)), ((net.minecraft.network.chat.Component) H.get(a1)), a2, a3, a4);
+                                                                        ^
+  symbol:   method drawCenteredLabel(GuiGraphicsExtractor,Component,int,int,int)
+  location: class AbstractButton
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:32150: error: cannot find symbol
+      ((net.minecraft.client.gui.components.AbstractButton) H.get(self)).drawLabel(((net.minecraft.client.gui.GuiGraphicsExtractor) H.get(a0)), ((net.minecraft.network.chat.Component) H.get(a1)), a2, a3, a4);
+                                                                        ^
+  symbol:   method drawLabel(GuiGraphicsExtractor,Component,int,int,int)
+  location: class AbstractButton
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:32282: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.components.AbstractButton) H.get(self)).styled(((java.util.function.Function) H.get(a0))));
+                                                                                    ^
+  symbol:   method styled(Function)
+  location: class AbstractButton
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:40822: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P1) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((java.util.function.Function<Object, Object>) H.get(a1))::apply));
+                                                                                                                            ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:40834: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P4) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((com.mojang.datafixers.util.Function4<Object, Object, Object, Object, Object>) H.get(a1))));
+                                                                                                                            ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:40846: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P6) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((com.mojang.datafixers.util.Function6<Object, Object, Object, Object, Object, Object, Object>) H.get(a1))));
+                                                                                                                            ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:50517: error: incompatible types: AbstractContainerMenu cannot be converted to AnvilMenu
+    ((net.minecraft.client.gui.screens.inventory.AnvilScreen) H.get(self)).menu = ((net.minecraft.world.inventory.AbstractContainerMenu) H.get(v));
+                                                                                   ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:53173: error: incompatible types: AbstractContainerMenu cannot be converted to EnchantmentMenu
+    ((net.minecraft.client.gui.screens.inventory.EnchantmentScreen) H.get(self)).menu = ((net.minecraft.world.inventory.AbstractContainerMenu) H.get(v));
+                                                                                         ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:54034: error: cannot find symbol
+      return H.of(((net.minecraft.world.level.block.entity.EnchantingTableBlockEntity) H.get(self)).getContainerItems());
+                                                                                                   ^
+  symbol:   method getContainerItems()
+  location: class EnchantingTableBlockEntity
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:63190: error: incompatible types: Object cannot be converted to Tag
+      return (((net.minecraft.nbt.ListTag) H.get(self)).add(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                             ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:63274: error: incompatible types: Object cannot be converted to Identifier
+      ((net.minecraft.server.packs.PackResources.ResourceOutput) H.get(self)).accept(((java.lang.Object) H.get(a0)), ((java.lang.Object) H.get(a1)));
+                                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:67938: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P2) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((java.util.function.BiFunction<Object, Object, Object>) H.get(a1))::apply));
+                                                                                                                            ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:67950: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P3) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((com.mojang.datafixers.util.Function3<Object, Object, Object, Object>) H.get(a1))));
+                                                                                                                            ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:75358: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P15) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((com.mojang.datafixers.util.Function15<Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object>) H.get(a1))));
+                                                                                                                             ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:76110: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P12) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((com.mojang.datafixers.util.Function12<Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object, Object>) H.get(a1))));
+                                                                                                                             ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:76122: error: type argument Object is not within bounds of type-variable F
+      return H.of(((com.mojang.datafixers.Products.P5) H.get(self)).<Object>apply(((com.mojang.datafixers.kinds.Applicative<Object, ?>) H.get(a0)), ((com.mojang.datafixers.util.Function5<Object, Object, Object, Object, Object, Object>) H.get(a1))));
+                                                                                                                            ^
+  where F is a type-variable:
+    F extends K1 declared in interface Applicative
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:76158: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+      return H.of(((net.minecraft.client.renderer.state.level.SkyRenderState) H.get(self)).getDataOrDefault(((net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey) H.get(a0)), ((java.lang.Object) H.get(a1))));
+                                                                                                                                                         ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:76170: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+      ((net.minecraft.client.renderer.state.level.SkyRenderState) H.get(self)).setData(((net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey) H.get(a0)), ((java.lang.Object) H.get(a1)));
+                                                                                                                                    ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:78569: error: package com.minelittlepony.common.client.gui.dimension does not exist
+    return o instanceof com.minelittlepony.common.client.gui.dimension.Bounds ? 1 : 0;
+                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:78573: error: package com.minelittlepony.common.client.gui.dimension does not exist
+    return o instanceof com.minelittlepony.common.client.gui.dimension.Padding ? 1 : 0;
+                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:79629: error: package dev.tr7zw.trender.gui.impl.client.style does not exist
+    return o instanceof dev.tr7zw.trender.gui.impl.client.style.GuiStyle ? 1 : 0;
+                                                               ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:80013: error: cannot find symbol
+    return o instanceof net.minecraft.client.gui.components.debug.DebugGroup ? 1 : 0;
+                                                                 ^
+  symbol:   class DebugGroup
+  location: package net.minecraft.client.gui.components.debug
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:80237: error: package com.minelittlepony.common.client.gui.style does not exist
+    return o instanceof com.minelittlepony.common.client.gui.style.IStyled ? 1 : 0;
+                                                                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/Exports.java:83249: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+    return o instanceof net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey ? 1 : 0;
+                                                                   ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/P145.java:1290: error: incompatible types: AbstractContainerMenu cannot be converted to AnvilMenu
+    super.menu = v;
+                 ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/full-out/src/modlab/gen/P146.java:1306: error: incompatible types: AbstractContainerMenu cannot be converted to EnchantmentMenu
+    super.menu = v;
+                 ^
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+Note: Some messages have been simplified; recompile with -Xdiags:verbose to get full output
+45 errors
