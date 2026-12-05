@@ -1,0 +1,10 @@
+PASS TeaVM's module keeps Java method names (name section) — {"named":187}
+PASS every function body decodes (needed to weave any of them) — {"functions":156,"instructions":12241,"failed":0}
+PASS the functions to weave and the generic natives are all in the module by name — {"fFps":107,"fVer":68,"fTitle":105,"fPut":79,"fGet":80,"fEnter":151,"fRetI":150,"fRetS":152}
+PASS vanilla module loads and runs — {"fps":1234,"title":"Minecraft 26.2@5,2#aaaaaa\n"}
+PASS the woven module validates and compiles
+PASS HEAD hook woven in at load: Minecraft.getFps() cancelled, returns the hook's value — {"fps":99,"calls":[[1,1]]}
+PASS call-site hook woven in at load: Gui.renderTitle's getLaunchedVersion() call redirected — {"draws":"Minecraft LIVE@5,2#aaaaaa\n"}
+PASS bridge function added at load (no build): woven_getFps(handle) calls the game's getFps — {"self":1,"viaBridge":1234}
+PASS vanilla instance unaffected
+weave spike: OK (9/9)

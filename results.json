@@ -1,0 +1,290 @@
+{
+  "startedAt": "2026-12-05T19:57:49.703Z",
+  "node": "v22.23.5",
+  "checks": [
+    {
+      "name": "TeaVM's module keeps Java method names (name section)",
+      "ok": true,
+      "detail": {
+        "named": 187
+      }
+    },
+    {
+      "name": "every function body decodes (needed to weave any of them)",
+      "ok": true,
+      "detail": {
+        "functions": 156,
+        "instructions": 12241,
+        "failed": 0
+      }
+    },
+    {
+      "name": "the functions to weave and the generic natives are all in the module by name",
+      "ok": true,
+      "detail": {
+        "fFps": 107,
+        "fVer": 68,
+        "fTitle": 105,
+        "fPut": 79,
+        "fGet": 80,
+        "fEnter": 151,
+        "fRetI": 150,
+        "fRetS": 152
+      }
+    },
+    {
+      "name": "vanilla module loads and runs",
+      "ok": true,
+      "detail": {
+        "fps": 1234,
+        "title": "Minecraft 26.2@5,2#aaaaaa\n"
+      }
+    },
+    {
+      "name": "the woven module validates and compiles",
+      "ok": true
+    },
+    {
+      "name": "HEAD hook woven in at load: Minecraft.getFps() cancelled, returns the hook's value",
+      "ok": true,
+      "detail": {
+        "fps": 99,
+        "calls": [
+          [
+            1,
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "name": "call-site hook woven in at load: Gui.renderTitle's getLaunchedVersion() call redirected",
+      "ok": true,
+      "detail": {
+        "draws": "Minecraft LIVE@5,2#aaaaaa\n"
+      }
+    },
+    {
+      "name": "bridge function added at load (no build): woven_getFps(handle) calls the game's getFps",
+      "ok": true,
+      "detail": {
+        "self": 1,
+        "viaBridge": 1234
+      }
+    },
+    {
+      "name": "vanilla instance unaffected",
+      "ok": true
+    }
+  ],
+  "files": [
+    "spikes/wasm-weave/java/build/generated/teavm/wasm-gc/game.wasm 49501",
+    "spikes/wasm-weave/java/build/generated/teavm/wasm-gc/game.wasm-runtime.js 40879"
+  ],
+  "jsFiles": [
+    "spikes/wasm-weave/java/build/generated/teavm/wasm-gc/game.wasm-runtime.js"
+  ],
+  "parseMs": 1.49,
+  "module": {
+    "bytes": 49501,
+    "functions": 188,
+    "imported": 32,
+    "types": 160,
+    "named": 187,
+    "sections": [
+      1,
+      2,
+      3,
+      13,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      "name",
+      "teavm.memoryRequirements",
+      "teavm.imports"
+    ]
+  },
+  "decodeAll": {
+    "functions": 156,
+    "instructions": 12241,
+    "failed": 0
+  },
+  "decodeAllMs": 3.78,
+  "decodeMsPerMB": 76.4,
+  "namesSample": [
+    "weave.Exports::frame$exported$0",
+    "weave.Exports::title$exported$1",
+    "weave.Exports::getFps$exported$2",
+    "weave.Exports::version$exported$3",
+    "weave.Exports::drainDraws$exported$4",
+    "weave.Exports::bench$exported$5",
+    "weave.Exports::main_$caller$exported$6",
+    "net.minecraft.client.gui.GuiGraphics::drawString",
+    "net.minecraft.client.Minecraft::getLaunchedVersion",
+    "weave.LM::put",
+    "weave.LM::get",
+    "net.minecraft.client.gui.Gui@isSupertypes",
+    "net.minecraft.client.gui.GuiGraphics@isSupertypes",
+    "weave.Exports@isSupertypes",
+    "net.minecraft.client.gui.Gui::renderTitle",
+    "net.minecraft.client.Minecraft@isSupertypes",
+    "net.minecraft.client.Minecraft::getFps",
+    "net.minecraft.client.Minecraft::bench",
+    "org.teavm.runtime.Fiber::startMain",
+    "org.teavm.runtime.Fiber$startMain$lambda$_38_0@isSupertypes",
+    "org.teavm.runtime.Fiber$startMain$lambda$_38_0::<init>",
+    "org.teavm.runtime.Fiber$startMain$lambda$_38_0::run",
+    "org.teavm.runtime.Fiber::lambda$startMain$0",
+    "weave.Exports::main",
+    "weave.LM::keep",
+    "weave.LM::callRetI",
+    "weave.LM::callEnter",
+    "weave.LM::callRetS",
+    "weave.LM@isSupertypes",
+    "weave.Exports::<clinit>"
+  ],
+  "importNames": [
+    "teavmJso.callFunction1",
+    "teavm.takeStackTrace",
+    "teavm.decorateException",
+    "teavmJso.defineFunction",
+    "teavmJso.defineStaticMethod",
+    "teavmJso.wrapInt",
+    "teavmJso.unwrapInt",
+    "teavmJso.callFunction0",
+    "wasm:js-string.fromCharCode",
+    "teavmJso.createFunction0",
+    "teavmJso.createClass",
+    "teavmJso.createFunction1",
+    "teavmDate.currentTimeMillis",
+    "teavmJso.getProperty",
+    "teavmJso.unwrapBoolean",
+    "teavmConsole.putcharStdout",
+    "wasm:js-string.concat",
+    "wasm:js-string.substring",
+    "wasm:js-string.fromCharCodeArray",
+    "teavmJso.unwrapFloat",
+    "teavmJso.unwrapJavaObject",
+    "teavmJso.wrapObject",
+    "teavmJso.javaObjectToJS",
+    "teavmJso.isPrimitive",
+    "teavmMemory.notifyHeapResized",
+    "teavmJso.isUndefined",
+    "wasm:js-string.length",
+    "wasm:js-string.charCodeAt",
+    "wasm:js-string.intoCharCodeArray",
+    "teavmJso.createFunction2",
+    "teavmJso.callFunction2",
+    "teavmJso.stringBuiltinsSupported"
+  ],
+  "find:Minecraft.getFps": [
+    "107 net.minecraft.client.Minecraft::getFps"
+  ],
+  "find:Minecraft.getLaunchedVersion": [
+    "68 net.minecraft.client.Minecraft::getLaunchedVersion"
+  ],
+  "find:Gui.renderTitle": [
+    "105 net.minecraft.client.gui.Gui::renderTitle"
+  ],
+  "find:LM.put": [
+    "79 weave.LM::put"
+  ],
+  "find:LM.get": [
+    "80 weave.LM::get"
+  ],
+  "find:LM.callEnter": [
+    "151 weave.LM::callEnter"
+  ],
+  "find:LM.callRetI": [
+    "150 weave.LM::callRetI"
+  ],
+  "find:LM.callRetS": [
+    "152 weave.LM::callRetS"
+  ],
+  "gameFunctions": [
+    "net.minecraft.client.Minecraft::bench",
+    "net.minecraft.client.Minecraft::getFps",
+    "net.minecraft.client.Minecraft::getLaunchedVersion",
+    "net.minecraft.client.Minecraft@isSupertypes",
+    "net.minecraft.client.gui.Gui::renderTitle",
+    "net.minecraft.client.gui.Gui@isSupertypes",
+    "net.minecraft.client.gui.GuiGraphics::drawString",
+    "net.minecraft.client.gui.GuiGraphics@isSupertypes"
+  ],
+  "found": {
+    "fFps": 107,
+    "fVer": 68,
+    "fTitle": 105,
+    "fPut": 79,
+    "fGet": 80,
+    "fEnter": 151,
+    "fRetI": 150,
+    "fRetS": 152
+  },
+  "callsToGetFps": 1,
+  "callsToGetLaunchedVersion": 2,
+  "renderTitleCallsGetLaunchedVersion": 1,
+  "getFpsType": {
+    "params": [
+      [
+        99,
+        23
+      ]
+    ],
+    "results": [
+      [
+        127
+      ]
+    ]
+  },
+  "getVerType": {
+    "params": [
+      [
+        99,
+        23
+      ]
+    ],
+    "results": [
+      [
+        99,
+        4
+      ]
+    ]
+  },
+  "putType": {
+    "params": [
+      [
+        99,
+        2
+      ]
+    ],
+    "results": [
+      [
+        127
+      ]
+    ]
+  },
+  "getType": {
+    "params": [
+      [
+        127
+      ]
+    ],
+    "results": [
+      [
+        99,
+        2
+      ]
+    ]
+  },
+  "vanilla": {
+    "fps": 1234,
+    "title": "Minecraft 26.2@5,2#aaaaaa\n"
+  },
+  "weaveMs": 5.3,
+  "wovenBytes": 49148,
+  "ok": true
+}

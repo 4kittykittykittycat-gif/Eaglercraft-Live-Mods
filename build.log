@@ -1,0 +1,24 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :copyWasmGCRuntime
+
+> Task :compileJava
+warning: Supported source version 'RELEASE_11' from annotation processor 'org.gradle.api.internal.tasks.compile.processing.TimeTrackingProcessor' less than -source '21'
+1 warning
+
+> Task :processResources NO-SOURCE
+> Task :classes
+> Task :compileTeavmJava NO-SOURCE
+> Task :processTeavmResources NO-SOURCE
+> Task :teavmClasses UP-TO-DATE
+> Task :generateWasmGC
+> Task :disasmWasmGC SKIPPED
+> Task :emscriptenStubWasmGC SKIPPED
+> Task :emscriptenWasmGC SKIPPED
+> Task :buildWasmGC
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/build-1796500663731.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/spikes/wasm-weave/java/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 8s
+3 actionable tasks: 3 executed
