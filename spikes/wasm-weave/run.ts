@@ -28,7 +28,9 @@ async function main() {
   const files = walk(dir);
   R.files = files.map((f) => `${f} ${statSync(f).size}`);
   const wasmPath = files.find((f) => f.endsWith(".wasm"))!;
-  const runtimePath = files.find((f) => /runtime.*\.js$|\.wasm-runtime\.js$/.test(f)) ?? files.find((f) => f.endsWith(".js"))!;
+  const all = walk(join(dir, "..", "..", "..", ".."));
+  R.jsFiles = all.filter((f) => f.endsWith(".js") || f.endsWith(".mjs"));
+  const runtimePath = (R.jsFiles as string[]).find((f) => /wasm-runtime|runtime/.test(f)) ?? (R.jsFiles as string[])[0];
   const bytes = new Uint8Array(readFileSync(wasmPath));
 
   let t = performance.now();
@@ -48,14 +50,17 @@ async function main() {
     R[`find:${label}`] = hits.map((h) => `${h} ${m.names.get(h)}`);
     return hits.length === 1 ? hits[0] : hits.length > 1 ? hits.sort((a, b) => m.names.get(a)!.length - m.names.get(b)!.length)[0] : -1;
   };
-  const fFps = one(/Minecraft.*getFps/, "Minecraft.getFps");
-  const fVer = one(/Minecraft.*getLaunchedVersion/, "Minecraft.getLaunchedVersion");
-  const fTitle = one(/Gui.*renderTitle/, "Gui.renderTitle");
-  const fPut = one(/LM.*put/, "LM.put");
-  const fGet = one(/LM.*\bget\b|LM[._$]get(?!Fps)/, "LM.get");
-  const fEnter = one(/LM.*enter/, "LM.enter");
-  const fRetI = one(/LM.*retI/, "LM.retI");
-  const fRetS = one(/LM.*retS/, "LM.retS");
+  R.importNames = [...m.importNames.values()];
+  const fFps = one(/^net\.minecraft\.client\.Minecraft::getFps$/, "Minecraft.getFps");
+  const fVer = one(/^net\.minecraft\.client\.Minecraft::getLaunchedVersion$/, "Minecraft.getLaunchedVersion");
+  const fTitle = one(/^net\.minecraft\.client\.gui\.Gui::renderTitle$/, "Gui.renderTitle");
+  const fPut = one(/^weave\.LM::put$/, "LM.put");
+  const fGet = one(/^weave\.LM::get$/, "LM.get");
+  const fEnter = one(/enter/, "LM.enter");
+  const fRetI = one(/retI/, "LM.retI");
+  const fRetS = one(/retS/, "LM.retS");
+  // Inlining census of the vanilla build: which game methods survive as functions
+  R.gameFunctions = [...m.names.values()].filter((n) => n.startsWith("net.minecraft.")).sort();
   const found = { fFps, fVer, fTitle, fPut, fGet, fEnter, fRetI, fRetS };
   R.found = found;
   check("the functions to weave and the generic natives are all in the module by name", Object.values(found).every((x) => x >= 0), found);

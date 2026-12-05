@@ -177,21 +177,28 @@ export class WasmModule {
     void n;
   }
 
+  /** "module.field" of each imported function, by function index. */
+  readonly importNames = new Map<number, string>();
+
   private parseImports(): void {
     const sec = this.section(2);
     if (!sec) return;
     const b = this.bytes;
+    const dec = new TextDecoder();
     let [n, p] = readU(b, sec.start);
     for (let i = 0; i < n; i++) {
       let l: number;
       [l, p] = readU(b, p);
+      const mod = dec.decode(b.subarray(p, p + l));
       p += l;
       [l, p] = readU(b, p);
+      const field = dec.decode(b.subarray(p, p + l));
       p += l;
       const kind = b[p++];
       if (kind === 0) {
         let t: number;
         [t, p] = readU(b, p);
+        this.importNames.set(this.importedFuncs, `${mod}.${field}`);
         this.funcTypeOf.push(t);
         this.importedFuncs++;
       } else if (kind === 1) {
@@ -263,7 +270,8 @@ export class WasmModule {
 
   /** Function indices whose name matches. */
   find(re: RegExp): number[] {
-    return [...this.names].filter(([, n]) => re.test(n)).map(([i]) => i);
+    const all = new Map<number, string>([...this.importNames, ...this.names]);
+    return [...all].filter(([, n]) => re.test(n)).map(([i]) => i);
   }
 
   typeOfFunc(f: number): FuncType {

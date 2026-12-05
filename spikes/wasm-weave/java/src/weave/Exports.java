@@ -7,6 +7,7 @@ public final class Exports {
     private Exports() {}
 
     public static void main(String[] args) {
+        Keep.init();
         LM.keep();
     }
 

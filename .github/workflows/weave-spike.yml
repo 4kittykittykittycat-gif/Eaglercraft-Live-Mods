@@ -27,13 +27,13 @@ jobs:
         id: build
         continue-on-error: true
         working-directory: spikes/wasm-weave/java
-        run: gradle generateWasmGC --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+        run: gradle buildWasmGC --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
       - name: Weave and run
         id: run
         if: steps.build.outcome == 'success'
         continue-on-error: true
         run: |
-          d=$(dirname "$(find spikes/wasm-weave/java/build -name '*.wasm' | head -1)")
+          d=$(dirname "$(find spikes/wasm-weave/java/build -name 'game.wasm' | head -1)"); find spikes/wasm-weave/java/build -name '*.js' -o -name '*.mjs' | head
           echo "wasm dir: $d"; ls -la "$d"
           npx tsx spikes/wasm-weave/run.ts "$d" weave-out 2>&1 | tee run.log
           grep -q "weave spike: OK" run.log

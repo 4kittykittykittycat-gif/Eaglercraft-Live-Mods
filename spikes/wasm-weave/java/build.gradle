@@ -4,7 +4,7 @@ plugins {
     id "org.teavm" version "0.17.0"
 }
 repositories { mavenCentral() }
-sourceSets { main { java { srcDirs = ["../../wasm-hooks/game/src", "src"] } } }
+sourceSets { main { java { srcDirs = ["../game/src", "src"] } } }
 dependencies { implementation teavm.libs.jso }
 java {
     sourceCompatibility = JavaVersion.VERSION_21
