@@ -11,7 +11,7 @@
  */
 import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
 import { JParamType } from "./reflect.ts";
-import { isRenderStateData } from "./fabric.ts";
+import { fabricOnGameObject, isRenderStateData, NOT_FABRIC } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
@@ -1087,6 +1087,10 @@ export class Interp implements lib.VM {
       const e = this.gameEnumMethod(owner, name, desc, self, args);
       if (e !== NO) return e;
       if (isRenderStateData(name, desc)) return this.renderStateData(self, name, args);
+      if (owner.startsWith("net/fabricmc/")) {
+        const f = fabricOnGameObject(owner, name, desc);
+        if (f !== NOT_FABRIC) return f;
+      }
       const om = this.gameObjectMethod(owner, name, desc, self, args);
       if (om !== NO) return om;
       return this.bridgeInvoke(owner, name, desc, self, args);

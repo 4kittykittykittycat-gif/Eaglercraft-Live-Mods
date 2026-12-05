@@ -179,6 +179,28 @@ What changed (all unit-tested; 138 tests):
   (yacl, Xaero's maps, FancyMenu...; 18 mods, 4 only by that). They could load with exec failing at run
   time (no process ever starts), but that changes a SAFETY rule's scan verdict — ask first.
 
+### 0.7 Session 3, part 3 — the world works with mods
+
+- **Run 47433261755 (`1b15496`, full build with the recursion fix):** 37/85 real mods running, 8/8 settings
+  screens, 11/11 features, client commands; then a render-frame `NullPointerException` before the world.
+- **Bisect:** `hook_off=384,385` (Shatterbyte Lib) still crashed (run 47445107728). `hook_off=358,359,361,362`
+  (Puzzle's `LoadingOverlay` hooks), **run 47446899180: PASS** — a singleplayer world loads, AppleSkin's
+  hooks run in it, the game keeps running in the world with the mods loaded (in-game test PASS, 660 s).
+  **This is the first verified in-world run with real mods.**
+- **Root cause (from the trace):** Puzzle's `@Accessor` `getGUI_TEXTURED_SNIPPET` was inferred as
+  `gUI_TEXTURED_SNIPPET` (Mixin keeps all-upper-case names as written: `AccessorInfo`), so Puzzle's splash
+  setup failed half way; its `@WrapOperation` on the logo `blit` then called the original with the
+  pipeline it never made (null), and the game failed later while drawing. Fixed in `cd186d6` two ways: the
+  name rule, and a guard: a wrapped call never gets a null object where the game gave one (game's value
+  used, logged once).
+- Same commit, from that run's strikes: accessor calls on a mod subclass of the target go to its game
+  part (TRender's `CottonClientScreen` read `Screen.children` of a null object — Entity Culling's config
+  screen; the routing from `a49de27` was unreachable for mixin owners); methods a mixin adds to a game
+  class answer on its subclasses (Entity Culling's `Cullable` on players); `Gson.toJson(obj, type,
+  JsonWriter)` with mod objects writes through the JsonWriter (Prickle configs: AttributeFix); assets of
+  jars nested in a mod are served (TRender's textures).
+- **Verification run:** real-client **47451603696** on `cd186d6`, no `hook_off`. Result: _pending_.
+
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all

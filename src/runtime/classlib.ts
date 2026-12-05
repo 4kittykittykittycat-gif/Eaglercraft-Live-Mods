@@ -235,6 +235,8 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/IllegalStateException": RE,
   "java/lang/UnsupportedOperationException": RE,
   "java/awt/HeadlessException": "java/lang/UnsupportedOperationException",
+  // Fabric Loader's checked exception for version strings (Version.parse never throws it here).
+  "net/fabricmc/loader/api/VersionParsingException": "java/lang/Exception",
   "java/nio/BufferUnderflowException": RE,
   "java/nio/BufferOverflowException": RE,
   "java/security/GeneralSecurityException": "java/lang/Exception",
@@ -1780,6 +1782,10 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     if (r !== jtext.NOT_TEXT) return r;
   }
   checkBlocked(owner, "<init>");
+  if (isFabricOwner(owner)) {
+    const r = fabric.fabricConstruct(owner, desc, args, vm);
+    if (r !== fabric.NOT_FABRIC) return r;
+  }
   {
     const r = jextra.extraConstruct(owner, desc, args, vm);
     if (r !== jextra.NOT_EXTRA) return r;

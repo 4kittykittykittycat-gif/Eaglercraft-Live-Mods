@@ -415,6 +415,7 @@ const EXTRA_OWNERS = [
  * registrations that have no effect (client content: renderers, colors, models...). null otherwise.
  */
 export function fabricMemberLimit(owner: string): string | null {
+  if (owner === BLOCK_GETTER) return "reads biomes through Fabric's block-getter interface; it answers \"no biome data\" here";
   if (owner === CLIENT_TAGS) return "reads client-side tags, which are empty here (no local tag files are loaded)";
   if (owner.startsWith(RENDERER_API) || owner.startsWith("net/fabricmc/fabric/impl/client/indigo/")) return "draws custom block/item models through Fabric's renderer API, which has no effect here (those models render as vanilla)";
   if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p)) && !owner.startsWith("net/fabricmc/fabric/api/client/command/")) return "uses Fabric events that never fire here (the integrated server runs separately, or the event isn't wired yet)";
@@ -425,6 +426,14 @@ export function fabricMemberLimit(owner: string): string | null {
 /** Members the scanner accepts (everything else under net/fabricmc/fabric/api is "not live yet"). */
 export function fabricMemberSupported(owner: string, name: string): boolean {
   if (owner === "net/fabricmc/loader/api/FabricLoader") return LOADER_METHODS.includes(name);
+  // The pre-0.4 loader class (deprecated, still in Fabric Loader): INSTANCE is the same loader
+  // (SuperMartijn642's Core Lib).
+  if (owner === OLD_LOADER) return name === "INSTANCE" || name === "getInstance" || LOADER_METHODS.includes(name);
+  if (owner === BLOCK_GETTER) return name === "hasBiomes" || name === "getBiomeFabric" || name === "getBlockEntityRenderData";
+  // Version.parse never fails here; mods still name the exception in their catch blocks (Carpet).
+  if (owner === VERSION_PARSE_EX) return true;
+  // The loader's error/status window (Kiwi builds one for its config errors): no window here, no effect.
+  if (owner === STATUS_TREE || owner.startsWith(`${STATUS_TREE}$`)) return true;
   if (owner === "net/fabricmc/loader/api/ModContainer") return ["getMetadata", "findPath", "getRootPath", "getRootPaths", "getRoot", "getPath", "getOrigin", "getContainingMod", "getContainedMods"].includes(name);
   if (EXTRA_OWNERS.some((p) => owner === p || owner.startsWith(`${p}$`))) return true;
   if (owner === "net/fabricmc/loader/api/MappingResolver") return true;
@@ -474,6 +483,9 @@ export function fabricMemberSupported(owner: string, name: string): boolean {
   return false;
 }
 
+const OLD_LOADER = "net/fabricmc/loader/FabricLoader";
+const VERSION_PARSE_EX = "net/fabricmc/loader/api/VersionParsingException";
+const STATUS_TREE = "net/fabricmc/loader/impl/gui/FabricStatusTree";
 const LOADER_METHODS = ["getRawGameVersion", "invokeEntrypoints", "getInstance", "isModLoaded", "getModContainer", "getAllMods", "getEnvironmentType", "isDevelopmentEnvironment", "getEntrypointContainers", "getEntrypoints", "getConfigDir", "getGameDir", "getConfigDirectory", "getGameDirectory", "getMappingResolver", "getObjectShare", "getLaunchArguments"];
 const META_METHODS = ["getContact", "getId", "getName", "getVersion", "getDescription", "getAuthors", "getContributors", "getType", "getEnvironment", "containsCustomValue", "getCustomValue", "getCustomValues", "getProvides", "getLicense", "getIconPath", "getDependencies"];
 const LOADER = new JFabricLoader();
@@ -492,7 +504,8 @@ export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JClientCommandSource) return cls === COMMAND_SOURCE || cls === "net/minecraft/commands/SharedSuggestionProvider";
   if (v instanceof JMappingResolver) return cls === "net/fabricmc/loader/api/MappingResolver";
   if (extra.isExtraObject(v)) return extra.extraInstanceOf(v, cls);
-  if (v instanceof JFabricLoader) return cls === `${L}FabricLoader`;
+  if (v instanceof JFabricLoader) return cls === `${L}FabricLoader` || cls === OLD_LOADER;
+  if (v instanceof JFabricStub && v.what.startsWith(STATUS_TREE)) return cls === STATUS_TREE || cls.startsWith(`${STATUS_TREE}$`);
   if (v instanceof JModContainer) return cls === `${L}ModContainer`;
   if (v instanceof JModMetadata) return cls === `${L}metadata/ModMetadata`;
   if (v instanceof JFabricVersion) return cls === `${L}Version` || cls === `${L}SemanticVersion` || cls === "java/lang/Comparable";
@@ -538,12 +551,37 @@ export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
   if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return new JFabricStub("Event.DEFAULT_PHASE");
   if (owner === "net/fabricmc/fabric/impl/gametest/FabricGameTestRunner" && name === "ENABLED") return 0;
   if (owner === "net/fabricmc/loader/impl/FabricLoaderImpl" && name === "INSTANCE") return LOADER;
+  if (owner === OLD_LOADER && name === "INSTANCE") return LOADER;
+  if (owner.startsWith(STATUS_TREE) && /^[A-Z_]+$/.test(name)) return new JFabricStub(`${owner}.${name}`);
   if (owner === LANG_ADAPTER && name === "INSTANCE") return ADAPTER;
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return new JFabricStub(`${owner}.${name}`);
   const key = `${owner}.${name}`;
   const builtin = BUILTIN_EVENTS[key];
   if (builtin) return eventFor(vm, key, builtin);
   if (SILENT_EVENT_OWNERS.some((p) => owner.startsWith(p))) return eventFor(vm, key, null);
+  return NOT_FABRIC;
+}
+
+const BLOCK_GETTER = "net/fabricmc/fabric/api/blockgetter/v2/FabricBlockGetter";
+
+/**
+ * Methods Fabric API adds to game classes through its interfaces, called on a game object, that the
+ * page answers. FabricBlockGetter: its default answers (no biome data, Fabric's documented default for
+ * getters that don't provide it): mods check hasBiomes() first (Fusion's connected textures).
+ */
+export function fabricOnGameObject(owner: string, name: string, desc: string): unknown {
+  if (owner === BLOCK_GETTER) {
+    if (name === "hasBiomes" && desc === "()Z") return 0;
+    if (name === "getBiomeFabric") return null;
+    // Callers must check the value (Fabric's docs); null here: their fallback path runs.
+    if (name === "getBlockEntityRenderData") return null;
+  }
+  return NOT_FABRIC;
+}
+
+/** `new` of a Fabric class the runtime stands in for (the loader's status window: no window here). */
+export function fabricConstruct(owner: string, _desc: string, _args: unknown[], _vm: VM): unknown {
+  if (owner === STATUS_TREE || owner.startsWith(`${STATUS_TREE}$`)) return new JFabricStub(owner);
   return NOT_FABRIC;
 }
 
@@ -556,6 +594,7 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
       return new JFabricEvent(`custom#${++customEvents}`, { fn: factory, vm, type: args[0] }, null);
     }
     case "net/fabricmc/loader/api/FabricLoader":
+    case OLD_LOADER:
       if (name === "getInstance") return LOADER;
       break;
     case "net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry":

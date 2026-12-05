@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { ModRuntime } from "../src/runtime/runtime.ts";
 import { HandleRefs, handleBridge } from "../src/runtime/handles.ts";
-import { FABRIC_PROVIDED, fabricGetStatic, fabricInvokeStatic, fabricMemberLimit, fabricMemberSupported } from "../src/runtime/fabric.ts";
+import { FABRIC_PROVIDED, NOT_FABRIC, fabricConstruct, fabricGetStatic, fabricInstanceOf, fabricInvokeStatic, fabricMemberLimit, fabricMemberSupported, fabricOnGameObject } from "../src/runtime/fabric.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { javaAvailable } from "./helpers.ts";
 
@@ -76,7 +76,20 @@ test("Fabric census gaps: members the scanner accepts and what they give", () =>
   ok("loader/impl/FabricLoaderImpl", "INSTANCE");
   ok("loader/impl/util/DefaultLanguageAdapter", "create"); // SuperMartijn642's Core Lib
   ok("fabric/api/event/client/player/ClientHotbarScrollEvents", "ALLOW"); // Puzzles Lib
+  ok("loader/FabricLoader", "INSTANCE"); // SuperMartijn642's Core Lib (the pre-0.4 loader class)
+  ok("loader/FabricLoader", "isModLoaded");
+  ok("loader/api/VersionParsingException", "getMessage"); // Carpet
+  ok("loader/impl/gui/FabricStatusTree", "<init>"); // Kiwi
+  ok("fabric/api/blockgetter/v2/FabricBlockGetter", "getBiomeFabric"); // Fusion
+  assert.match(fabricMemberLimit("net/fabricmc/fabric/api/blockgetter/v2/FabricBlockGetter") ?? "", /no biome data/);
+  assert.equal(fabricOnGameObject("net/fabricmc/fabric/api/blockgetter/v2/FabricBlockGetter", "hasBiomes", "()Z"), 0);
+  assert.equal(fabricOnGameObject("net/fabricmc/fabric/api/blockgetter/v2/FabricBlockGetter", "getBiomeFabric", "(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;"), null);
+  assert.equal(fabricOnGameObject("net/fabricmc/fabric/api/other/Thing", "x", "()V"), NOT_FABRIC);
+  assert.ok(!fabricMemberSupported("net/fabricmc/loader/impl/gui/FabricGuiEntry", "displayError"));
   const vm = {} as never;
+  assert.equal(fabricGetStatic("net/fabricmc/loader/FabricLoader", "INSTANCE", vm), fabricInvokeStatic("net/fabricmc/loader/api/FabricLoader", "getInstance", "()Lnet/fabricmc/loader/api/FabricLoader;", [], vm));
+  const tree = fabricConstruct("net/fabricmc/loader/impl/gui/FabricStatusTree", "(Ljava/lang/String;Ljava/lang/String;)V", ["t", "m"], vm);
+  assert.equal(fabricInstanceOf(tree, "net/fabricmc/loader/impl/gui/FabricStatusTree"), true);
   assert.equal(fabricGetStatic("net/fabricmc/fabric/impl/gametest/FabricGameTestRunner", "ENABLED", vm), 0);
   assert.equal(fabricGetStatic("net/fabricmc/loader/impl/FabricLoaderImpl", "INSTANCE", vm), fabricInvokeStatic("net/fabricmc/loader/api/FabricLoader", "getInstance", "()Lnet/fabricmc/loader/api/FabricLoader;", [], vm));
 });
