@@ -1,0 +1,62 @@
+{
+  "status": "active",
+  "strikes": 0,
+  "hooks": [
+    0,
+    8,
+    260,
+    267,
+    268,
+    269,
+    270,
+    271
+  ],
+  "reason": "bound to 8 hook(s)",
+  "errors": [],
+  "log": [
+    "[features] ok plugin",
+    "[features] ok plugin-extra",
+    "[features] ok field",
+    "[features] ok assign",
+    "[features] ok store",
+    "[features] ok local",
+    "[features] expect plugin,plugin-extra,reflection,object,command,field,local,assign,store,extendable",
+    "[features] bonus new",
+    "[features] world world-tooltip",
+    "[features] ok reflection",
+    "[features] ok object",
+    "[features] ok extendable",
+    "[features] ok command",
+    "[features] ok command-ran"
+  ],
+  "want": [
+    "plugin",
+    "plugin-extra",
+    "reflection",
+    "object",
+    "command",
+    "field",
+    "local",
+    "assign",
+    "store",
+    "extendable",
+    "command-ran"
+  ],
+  "bonus": [
+    "new"
+  ],
+  "done": [
+    "plugin",
+    "plugin-extra",
+    "field",
+    "assign",
+    "store",
+    "local",
+    "reflection",
+    "object",
+    "extendable",
+    "command",
+    "command-ran"
+  ],
+  "missing": []
+}

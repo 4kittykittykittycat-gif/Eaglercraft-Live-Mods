@@ -1,0 +1,1323 @@
+[
+  {
+    "jar": "3dskinlayers.jar",
+    "key": "a78a3964e3f6baa87c52cc2dec5d10cca13f3fdca2fd677eb769fcf3eb3684d6",
+    "id": "skinlayers3d",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "advancement-plaques.jar",
+    "key": "45809fa4952d36cb61d6986e843f32757e15ebdd6a9cc15ae52f9d7983ccc9e4",
+    "id": "advancementplaques",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "disabled",
+    "reason": "turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety",
+    "strikes": 1,
+    "errors": [
+      "SECURITY entrypoint com.anthonyhilyard.advancementplaques.fabric.AdvancementPlaquesFabric: SECURITY: blocked: java.lang.ThreadGroup.<init> (at com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init>)"
+    ],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "appleskin.jar",
+    "key": "e92f4d28973aec7ba9dbbfa74d163a1fadab0288fb3482247eb443cf03aa2178",
+    "id": "appleskin",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 9 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "skipped net/minecraft/server/level/ServerPlayer.tick: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)",
+      "skipped mezz/jei/fabric/platform/RenderHelper.renderTooltip: another mod's class (not loaded here)"
+    ],
+    "hooks": [
+      0,
+      3,
+      25,
+      26,
+      27,
+      28,
+      29,
+      119,
+      260
+    ]
+  },
+  {
+    "jar": "attributefix.jar",
+    "key": "a8b70729ac025ed03b25d4aea35b10df463f09525c60d79c1eba9093d15d811f",
+    "id": "attributefix",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 1,
+    "errors": [
+      "UNSUPPORTED Fabric event listener: UNSUPPORTED: game field java/lang/Object.maxValue:D is not writable in this build (at net.darkhax.attributefix.common.impl.config.RangeConfig.apply < net.darkhax.attributefix.common.impl.AttributeFixMod.init < net.darkhax.attributefix.fabric.AttributeFixFabricClient.lambda$onInitializeClient$0)"
+    ],
+    "log": [
+      "WARN A backup of your invalid config file was created in '/config/attributefix/minecraft/air_drag_modifier.json.1bb918eb18.bak'.",
+      "limit: registerTypeAdapter for net.darkhax.pricklemc.common.api.config.comment.WrappedComment, an adapter not registered; mod objects use Gson's default field rules here",
+      "ERROR Encountered syntax errors while loading config file '/config/attributefix/minecraft/armor.json'. This means an invalid change was made to the file, or it was corrupted. New changes will not be loaded and the config file will be reset. (java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object))",
+      "WARN A backup of your invalid config file was created in '/config/attributefix/minecraft/armor.json.1bba1154d8.bak'.",
+      "INFO Changing maximum value for minecraft:armor from 30.0 to 1000000.0."
+    ],
+    "hooks": []
+  },
+  {
+    "jar": "badoptimizations.jar",
+    "key": "6dd8ef00b63328f73865a507c90cc99eb4c0963b372e57f9830739981b08abf5",
+    "id": "badoptimizations",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.debug.DebugScreenDisplayer, net.minecraft.client.core.registries.ClientRegistries)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "better-advancements.jar",
+    "key": "8ee10020f65d409aca1bb400b24de93604e47c22002ea0cb004d6771c94e0805",
+    "id": "betteradvancements",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 2 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "INFO Loaded"
+    ],
+    "hooks": [
+      46,
+      320
+    ]
+  },
+  {
+    "jar": "better-mount-hud.jar",
+    "key": "3d4f56c46e61e86ecd5f411809a01af7c40b25aead6791b716befcf33e1e3336",
+    "id": "bettermounthud",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "bound to 5 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": [
+      47,
+      48,
+      49,
+      50,
+      51
+    ]
+  },
+  {
+    "jar": "betterf3.jar",
+    "key": "18f3a65029d4fcbffa3acae357f233af808ca602106a3213b27d956d60f5436e",
+    "id": "betterf3",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList, net.minecraft.client.Minecraft)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "bisect-mod.jar",
+    "key": "fe8f052e4526f95e1a3f3d30b81fae282415f06df3f55fd97ac4bf1719223203",
+    "id": "bhmenu",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.multiplayer.ServerStatusPinger)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "boat-item-view.jar",
+    "key": "b2c777e180110182663cb98b3f561845271716f0eff0ec57fb2e735051894c63",
+    "id": "boatiview",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDispatcher)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "bookshelf-lib.jar",
+    "key": "22c767ca847e4cb5fe9c110b662beda726d466ea5079d6209ba23b752dc12f56",
+    "id": "bookshelf",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, net.minecraft.world.level.storage.loot.BuiltInLootTables)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "capes.jar",
+    "key": "f3fc5927f1001a7f3629af7361716e4bed29894f7ffc910bd82039a3b3f70c91",
+    "id": "capes",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 5 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "INFO Trying to read config file...",
+      "INFO No config file found, creating a new one...",
+      "INFO Successfully created default config file."
+    ],
+    "hooks": [
+      59,
+      60,
+      61,
+      62,
+      63
+    ]
+  },
+  {
+    "jar": "chat-heads.jar",
+    "key": "7b4a0a46dd20aa4681dbd6affa35ad6ddd575386f4badecd487481b137437d8e",
+    "id": "chat_heads",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "chatanimation.jar",
+    "key": "ac1463d199292bf536a1bb129beae8fb78e7126df23c622f5b3b83290b95eaf8",
+    "id": "chatanimation",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V in this build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "cherished-worlds.jar",
+    "key": "645b07d5c4d22242dcea2fcac16dee560c6e9636a8e4eed97208baab7b36738b",
+    "id": "cherishedworlds",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, net.minecraft.client.multiplayer.ServerList)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "cicada.jar",
+    "key": "23989bdd3502f14b973ea4264c2399e2a46428d80acc32eb71e8ba27ac0b1990",
+    "id": "cicada",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P6)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "cloth-config.jar",
+    "key": "def4be7639cd66704f7e304d658ea0f6bf490fb4a6eaa2dbf18ec2c3999d6349",
+    "id": "cloth-config",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "controlling.jar",
+    "key": "e1dbf453e977a45c07f87382ac798b1de1ba054db4b525f85e2aec26f3f588a0",
+    "id": "controlling",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 2 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": [
+      46,
+      320
+    ]
+  },
+  {
+    "jar": "creativecore.jar",
+    "key": "8bf79bc2940c4272aa954a561831a36cfc70dfe7c26db16f8daf222e39b9ce77",
+    "id": "creativecore",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.CompoundTag)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "cristel-lib.jar",
+    "key": "0fd562e8f3c081013d20c4c06bb4f410bcb1d9d2708168f2be17cc66d3c596c4",
+    "id": "cristellib",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P1)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "durability-tooltip.jar",
+    "key": "68cf4693135dd711892196dc651f3bad0317f9cc2e305460cda5ca44a3715bf6",
+    "id": "durabilitytooltip",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "dynamiccrosshair.jar",
+    "key": "839f7f47ad1b84ddfb6c1a64467fdc82f0130bdddeb920d372493008a273f496",
+    "id": "dynamiccrosshair",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "easy-anvils.jar",
+    "key": "9122866b0fdcd5b4fe76586723dd665dad9f71cea777aa85f9f69201855cf685",
+    "id": "easyanvils",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "easy-magic.jar",
+    "key": "4a71bae0c5665ebcca1228aa2945a8bbcdd9ad819e6e708b24be4250ac26f0b3",
+    "id": "easymagic",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "enchantment-descriptions.jar",
+    "key": "4a53b9a5f6510f9cf779875ca4d7877ee624ebc76b50dca8bc03794ba0ee8511",
+    "id": "enchdesc",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "bound to 5 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "limit: registerTypeAdapter for net.darkhax.pricklemc.common.api.config.comment.WrappedComment, an adapter not registered; mod objects use Gson's default field rules here",
+      "ERROR Encountered syntax errors while loading config file '/config/enchdesc.json'. This means an invalid change was made to the file, or it was corrupted. New changes will not be loaded and the config file will be reset. (java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object))",
+      "WARN A backup of your invalid config file was created in '/config/enchdesc.json.1bbc298678.bak'."
+    ],
+    "hooks": [
+      3,
+      118,
+      119,
+      120,
+      121
+    ]
+  },
+  {
+    "jar": "enhancedvisuals.jar",
+    "key": "afdae9174bf955c06eab153ad71e181a42e3a1af9e53a1135de7390fd81b183c",
+    "id": "enhancedvisuals",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.world.damagesource.DamageTypes)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "entityculling.jar",
+    "key": "875c587445568ee389c5db717ff145002a663f3661b6ee77e209e52e9d8d1819",
+    "id": "entityculling",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 11 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "[TRender] Initializing Client..."
+    ],
+    "hooks": [
+      10,
+      11,
+      12,
+      19,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128
+    ]
+  },
+  {
+    "jar": "explorers-compass.jar",
+    "key": "17bd0478290f3c38853b105029aa61fa3094338234b34f08b516331e73115f74",
+    "id": "explorerscompass",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "disabled",
+    "reason": "turned off: it adds items or blocks, which live mods can't add to a running game yet",
+    "strikes": 1,
+    "errors": [
+      "UNCAUGHT entrypoint com.chaosthedude.explorerscompass.ExplorersCompass: UNCAUGHT: uncaught java.lang.IllegalStateException: This registry can't create intrusive holders (at (game) java.lang.IllegalStateException in new net.minecraft.world.item.Item (for com.chaosthedude.explorerscompass.item.ExplorersCompassItem) < com.chaosthedude.explorerscompass.item.ExplorersCompassItem.<init> < com.chaosthedude.explorerscompass.ExplorersCompass.<clinit>)"
+    ],
+    "log": [
+      "skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer()V: integrated-server code (not loaded here)"
+    ],
+    "hooks": [
+      9,
+      129,
+      130,
+      131
+    ]
+  },
+  {
+    "jar": "fabric-language-kotlin.jar",
+    "key": "d26682a52384a51f63d5e052e62d18629c4465edaa39a6d2d094046a3add277b",
+    "id": "fabric-language-kotlin",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "fabrishot.jar",
+    "key": "8c4c98b704faea67c932a3025a087f038ba5c74f21e0f61fc169e141b8338851",
+    "id": "fabrishot",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 3 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "skipped dev/zelo/renderscale/RenderScale.setShouldScale: another mod's class (not loaded here)"
+    ],
+    "hooks": [
+      132,
+      133,
+      134
+    ]
+  },
+  {
+    "jar": "fallingleaves.jar",
+    "key": "db941c6c53a0353d8b7d07f1755315d8fe39d08a75cbd3b1516b258c130d0177",
+    "id": "fallingleaves",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "fastquit.jar",
+    "key": "f18490dfd6c52f9abf4cbf06e0228269425acb42a8b75dd29cd26c574aac47a4",
+    "id": "fastquit",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "first-person-model.jar",
+    "key": "4f0631f9f91308e2b255a1325875da60918750a260829add2703d5d8461483b1",
+    "id": "firstperson",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "forge-config-api-port.jar",
+    "key": "1b4b17fc4150481447201152604688c74726d6631c9a626dd21f2c5e2b3df1ac",
+    "id": "forgeconfigapiport",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 1,
+    "errors": [
+      "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+    ],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "fzzy-config.jar",
+    "key": "05a26670aab40fa301841873288e7a0521d605cdf2a9c4f06b6a13feda477918",
+    "id": "fzzy_config",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "gamma-utils.jar",
+    "key": "929af5c2f958cbcbad7e0f41e386a728290fc6fcf568cb75b50e74f3630ee1ca",
+    "id": "gammautils",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 13 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": [
+      185,
+      186,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197
+    ]
+  },
+  {
+    "jar": "globalpacks.jar",
+    "key": "405e25ccd4e0184fd7228f4a9904d27e8ec0c25f3b0046e6489a2a7c1072c0f8",
+    "id": "globalpacks",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/util/function/Function;Lnet/minecraft/client/gui/screens/worldselection/WorldCreationContextMapper;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/gui/screens/worldselection/CreateWorldCallback;)V is not in the base build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "iceberg.jar",
+    "key": "97ab52228563d32a6fe74b6a8bd10d29bd8dc4b156cd0860ec599d68a74e5df6",
+    "id": "iceberg",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 19 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "skipped net/minecraft/server/PlayerAdvancements.award: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.createLevels: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)"
+    ],
+    "hooks": [
+      135,
+      149,
+      198,
+      199,
+      200,
+      201,
+      202,
+      203,
+      204,
+      205,
+      206,
+      207,
+      208,
+      209,
+      210,
+      211,
+      212,
+      213,
+      214
+    ]
+  },
+  {
+    "jar": "invmove.jar",
+    "key": "59551e508763f82f6cfd42fee6cc2cf3c81194da453e1353dec04a85db78f444",
+    "id": "invmove",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 5 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object)"
+    ],
+    "hooks": [
+      215,
+      216,
+      217,
+      218,
+      219
+    ]
+  },
+  {
+    "jar": "item-highlighter.jar",
+    "key": "0b004fa749c28da4123f398b4d379fda64a43c1637b36d448971600a7ae8bba0",
+    "id": "highlighter",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft.world.entity.player.Player)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "jade.jar",
+    "key": "ffe5d2e83a531c3fbe75ad54095e6a9eafc73a38d5827b4c90bedb4b03618b87",
+    "id": "jade",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.item.Items, net.minecraft.network.codec.ByteBufCodecs)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "jamlib.jar",
+    "key": "92fd489a3691c681c8990d18c070ba1fa00508e6b5391f51a59f85432f66d8d1",
+    "id": "jamlib",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 11 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/players/PlayerList.remove: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/level/ServerPlayerGameMode.useItemOn: integrated-server code (not loaded here)",
+      "INFO Initializing JamLib on Fabric"
+    ],
+    "hooks": [
+      6,
+      34,
+      220,
+      221,
+      222,
+      223,
+      224,
+      225,
+      226,
+      227,
+      228
+    ]
+  },
+  {
+    "jar": "justenoughcharacters.jar",
+    "key": "b25ca068587107375c0f4494f72508d08a4b7d1ce30bf64939c96d2d08266b7b",
+    "id": "jecharacters",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "disabled",
+    "reason": "turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety",
+    "strikes": 1,
+    "errors": [
+      "SECURITY entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: SECURITY: blocked: java.lang.invoke.MethodHandles.publicLookup (at me.towdium.jecharacters.ModernMessageSender.createGetChat < me.towdium.jecharacters.ModernMessageSender.<clinit> < me.towdium.jecharacters.JustEnoughCharacters.<clinit> < me.towdium.jecharacters.JustEnoughCharactersFabric.onInitializeClient)"
+    ],
+    "log": [
+      "mixin plugin me.towdium.jecharacters.mixin.JechMixinPlugin didn't load (UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NoSuchFieldException: delegate); its config's mixins apply as listed"
+    ],
+    "hooks": [
+      229
+    ]
+  },
+  {
+    "jar": "konkrete.jar",
+    "key": "b610cf9d1175fbbf0f1092a067f6d87e514f41fb0a3e5ae61fb53e3a8d1e4692",
+    "id": "konkrete",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 6 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed",
+      "INFO [KONKRETE] Loading v1.11.1 in client-side mode on FABRIC!",
+      "INFO [KONKRETE] Server-side modules initialized and ready to use!"
+    ],
+    "hooks": [
+      230,
+      231,
+      232,
+      233,
+      234,
+      278
+    ]
+  },
+  {
+    "jar": "language-reload.jar",
+    "key": "ae62d909be1a526499a7caa1ee208caf30d89747cc761abc8679a070753875c4",
+    "id": "languagereload",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "libipn.jar",
+    "key": "5297e5a028843103fb89a77ca8bfb27aeeb792e1e987b5b2a64ab57c2aa6a9f2",
+    "id": "libipn",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 12 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": [
+      0,
+      257,
+      258,
+      259,
+      260,
+      261,
+      262,
+      263,
+      264,
+      265,
+      266,
+      391
+    ]
+  },
+  {
+    "jar": "livemods-features.jar",
+    "key": "85895729f2046a963b805421f5c7744bfc13d19caa4f415195d74d195674d175",
+    "id": "livemods_features",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 8 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "[features] bonus new",
+      "[features] world world-tooltip",
+      "[features] ok reflection",
+      "[features] ok object",
+      "[features] ok extendable"
+    ],
+    "hooks": [
+      0,
+      8,
+      260,
+      267,
+      268,
+      269,
+      270,
+      271
+    ]
+  },
+  {
+    "jar": "main-menu-credits.jar",
+    "key": "56964c1535bd9ae883637d6afa96b8afc30dc5df120de3fed5d0d4a2ad1e92f7",
+    "id": "main_menu_credits",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "target class net/minecraft/client/gui/screens/PauseScreen is not in the base build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "make_bubbles_pop.jar",
+    "key": "00beaad4e7e0b8265f8177dc8e581906cd2fd65beab65d991bd1707f6d84235a",
+    "id": "make_bubbles_pop",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.client.multiplayer.ClientLevel)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "melody.jar",
+    "key": "7f0c85662630afbce940d1afae87414b3b355aaf6f2cee0602f1fc78323d0c60",
+    "id": "melody",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 2 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed",
+      "INFO [MELODY] Loading v1.0.17 on FABRIC..."
+    ],
+    "hooks": [
+      272,
+      273
+    ]
+  },
+  {
+    "jar": "midnightlib.jar",
+    "key": "65a23077da0ef707b590a46d37e1642210ca20f21cdf06b05c479deca3ae495b",
+    "id": "midnightlib",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 2 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "limit: registerTypeAdapter for net.minecraft.resources.Identifier, an adapter not registered; mod objects use Gson's default field rules here"
+    ],
+    "hooks": [
+      274,
+      275
+    ]
+  },
+  {
+    "jar": "mouse-tweaks.jar",
+    "key": "4592eff38a2e7af3487688e888a637a8cbd4767b46662df94d993a889102effe",
+    "id": "mousetweaks",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "bound to 1 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "[Mouse Tweaks] Main.initialize()",
+      "[Mouse Tweaks] Generating the config file at: //config/MouseTweaks.cfg",
+      "[Mouse Tweaks] Created the config file.",
+      "[Mouse Tweaks] Initialized."
+    ],
+    "hooks": [
+      276
+    ]
+  },
+  {
+    "jar": "mru.jar",
+    "key": "8f24c2d3e3ad48b4704a30884a847e4bf9baf2c4f92e31bb1a0de8cf5df41264",
+    "id": "mru",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.ResourceKey)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "natures-compass.jar",
+    "key": "f7cdaffdbd2904f5e59d53b1f3631193b6f800e1e78722612c0de1eed8821965",
+    "id": "naturescompass",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "disabled",
+    "reason": "turned off: it adds items or blocks, which live mods can't add to a running game yet",
+    "strikes": 1,
+    "errors": [
+      "UNCAUGHT entrypoint com.chaosthedude.naturescompass.NaturesCompass: UNCAUGHT: uncaught java.lang.IllegalStateException: This registry can't create intrusive holders (at (game) java.lang.IllegalStateException in new net.minecraft.world.item.Item (for com.chaosthedude.naturescompass.item.NaturesCompassItem) < com.chaosthedude.naturescompass.item.NaturesCompassItem.<init> < com.chaosthedude.naturescompass.NaturesCompass.<clinit>)"
+    ],
+    "log": [
+      "skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer()V: integrated-server code (not loaded here)"
+    ],
+    "hooks": [
+      9,
+      129,
+      130,
+      131
+    ]
+  },
+  {
+    "jar": "no-chat-reports.jar",
+    "key": "6eaa1e41ccfbb5ef6acbb5baae40376be76c8c318fcdb574e1ef2077492a9b0a",
+    "id": "nochatreports",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.screens.options.OptionsScreen)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "not-enough-animations.jar",
+    "key": "993a98ab6a02f7545a7bc3f0f8b10bdddf60ce559d9d69f4867dcdc574a28856",
+    "id": "notenoughanimations",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToBody()F in this build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "notenoughcrashes.jar",
+    "key": "5c5ff6bd5a72fe63ed8c7b53d0ccc388f83231007098c266ed3e6c1e25b8c505",
+    "id": "notenoughcrashes",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "nuit.jar",
+    "key": "819a1337f9a91b4f0eac9de4c3bf13eee64980f3de3799eaf33a20811655c1cc",
+    "id": "nuit",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.RecordCodecBuilder$Instance)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "paginatedadvancements.jar",
+    "key": "cdc5b78a08b7317266de54647ba5dbb9f3f3eae81f77d5a87b16123325aefb49",
+    "id": "paginatedadvancements",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "particle-core.jar",
+    "key": "63faafcec078ea567a410f75fe449ae6895d29028686a144c18e5121c9552a6b",
+    "id": "particle_core",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "requires mod \"fzzy_config\" which this client does not provide",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "particle-rain.jar",
+    "key": "cdcbb9e26dd66110b810d6c7a446edb28991dccd57217c17d11c9b04fe29cdfc",
+    "id": "particlerain",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "pick-up-notifier.jar",
+    "key": "fb427e5917c7bdca071c18fed50a48d4bb7b734697f72c21ccc0dc225a858cb7",
+    "id": "pickupnotifier",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.entity.item.ItemEntity)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "ping-wheel.jar",
+    "key": "52bb96b39106e234cde596adaa2e5e39d014b1224482134747bec6db7bb36760",
+    "id": "pingwheel",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 2 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "INFO Init",
+      "INFO Saved ServerConfig(defaultChannelMode=auto, playerTrackingEnabled=true, msToRegenerate=1000, rateLimit=5)",
+      "INFO Saved ClientConfig(pingVolume=100, pingDuration=7, pingDistance=2048, correctionPeriod=1.0, itemIconVisible=true, directionIndicatorVisible=true, playerInfoMode=hold, teamColorMode=full, pingSize=100, channel=, serverChannels={}, removeRadius=10, raycastDistance=1024, safeZoneLeft=5, safeZoneRight=5, safeZoneTop=5, safeZoneBottom=60)",
+      "WARN Unable to find game options for migration routine",
+      "registry entry not registered (the game's registries are frozen)"
+    ],
+    "hooks": [
+      348,
+      349
+    ]
+  },
+  {
+    "jar": "placeholder-api.jar",
+    "key": "c2ca2b5c397a0c198a32e7af68d2d0a011bc2c7baeae5cffd3996efd65c5069e",
+    "id": "placeholder-api",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "presence-footsteps.jar",
+    "key": "925725b0665e4dd078b7f17a2c167ff806c6839bf2026eb36254aca6d654f002",
+    "id": "presencefootsteps",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P3)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "prickle.jar",
+    "key": "adb871854e5596a6d10593b13634622801b202b18d0eae694ff3a5a50951dc85",
+    "id": "prickle",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "WARN Version checker is not available. (java.io.IOException: network access is not available to mods (https://updates.blamejared.com/get?n=prickle&gv=26.2&ml=fabric))"
+    ],
+    "hooks": []
+  },
+  {
+    "jar": "prism-lib.jar",
+    "key": "0ab6fd6056a89cdf0cfea2dca6cb741ebb80f65a393e49ae9967668cc968472d",
+    "id": "prism",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 4 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": [
+      211,
+      212,
+      213,
+      357
+    ]
+  },
+  {
+    "jar": "puzzle.jar",
+    "key": "e2d95285872c4761b796515019958d8febcc0db8ccf8c96fe1d2e3421229c437",
+    "id": "puzzle",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 9 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "limit: registerTypeAdapter for net.minecraft.resources.Identifier, an adapter not registered; mod objects use Gson's default field rules here"
+    ],
+    "hooks": [
+      274,
+      275,
+      358,
+      359,
+      360,
+      361,
+      362,
+      363,
+      364
+    ]
+  },
+  {
+    "jar": "puzzles-lib.jar",
+    "key": "59f65ef188c263d7856b587bf3ad75c37bd52295ffadb1ab80ababc571469c03",
+    "id": "puzzleslib",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registries.Registries, net.minecraft.data.BlockFamily$Builder)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "resourceful-config.jar",
+    "key": "3e9801c8c2f5f788b03256c29f6c9f7c9c7404cd22879ba3e9c35b2e35660856",
+    "id": "resourcefulconfig",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P2)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "resourceful-lib.jar",
+    "key": "466028131622b7fc3dc1c5ae0315d85365aa312ae90bb836b48f1838e8580566",
+    "id": "resourcefullib",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P1)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "searchables.jar",
+    "key": "8fd20cce10353108d0d9d512df0736d8802c1abb79c74e750d013dfa3a6760ea",
+    "id": "searchables",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "shatterbyte-lib.jar",
+    "key": "57149fccb81a1bc59230f57cadefad924ffbee17a528d0e0c38466eb73c70c8b",
+    "id": "shatterlib",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 20 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "INFO Loading client configs",
+      "INFO Loading common configs",
+      "INFO Loading server configs"
+    ],
+    "hooks": [
+      348,
+      372,
+      373,
+      374,
+      375,
+      376,
+      377,
+      378,
+      379,
+      380,
+      381,
+      382,
+      383,
+      384,
+      385,
+      386,
+      387,
+      388,
+      389,
+      390
+    ]
+  },
+  {
+    "jar": "shulkerboxtooltip.jar",
+    "key": "d27f00e2fd4ba5c8bbe408807e003821e849f910cafa3928d00cc0f49778cc0c",
+    "id": "shulkerboxtooltip",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "skyboxify.jar",
+    "key": "09b8e54fce2ce801ece623e8fe785f5981e129ee3403ad5654fbbe1625f40bbe",
+    "id": "skyboxify",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.Products$P5)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "smooth-scroll.jar",
+    "key": "30abe0cbcc99116765de1b75a11fbbb2ffe7ffe781d186cd46ec2990d85a4f19",
+    "id": "smoothscroll",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V at STORE in this build",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "sound-physics-remastered.jar",
+    "key": "2e9c7e83893431bc0abf7ceae43ddef3d3a3acf8c5d4aaecd953460f2e1c6165",
+    "id": "sound_physics_remastered",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstance, net.minecraft.sounds.SoundEvents)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "supermartijn642s-config-lib.jar",
+    "key": "d6bd5555c1ce734f4f0ad27338d2c309bae406f54c1dac79ba8f192bfa1c84a5",
+    "id": "supermartijn642configlib",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "veinminer.jar",
+    "key": "15ddd6e9dbcd7e0a8035f1ed190f880980eed876a1779a28c711fafe691408b9",
+    "id": "veinminer",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "INFO Veinminer Version: 2.12.1 (fabric)",
+      "INFO Created settings.json default config",
+      "WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/OhduvhIc/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)",
+      "WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/dxa0Bm8m/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)"
+    ],
+    "hooks": []
+  },
+  {
+    "jar": "visual-workbench.jar",
+    "key": "550932bc8bcceb9f88daf1e7e57ec7af39a7571da7b6b88120977090eae6c72b",
+    "id": "visualworkbench",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "visuality.jar",
+    "key": "9810f96dc433719eb0c6e02229930308e708b5698c12c596e44c7d563b789f63",
+    "id": "visuality",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "status": "rejected",
+    "reason": "calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, net.minecraft.tags.BlockTags)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "wavey-capes.jar",
+    "key": "3c4a881f262d4c36b30b83396e5f8ca52399e0674a0c00293da6ccaa75517ba8",
+    "id": "waveycapes",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "active",
+    "reason": "bound to 7 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [
+      "[TRender] Initializing Client..."
+    ],
+    "hooks": [
+      10,
+      11,
+      12,
+      19,
+      314,
+      458,
+      459
+    ]
+  },
+  {
+    "jar": "yacl.jar",
+    "key": "69ab51b2475332d1d26ef4f3b3a2b7e5c47dfc904a76730462f83a9c38780e39",
+    "id": "yet_another_config_lib_v3",
+    "verdict": "WORKS_WITH_LIMITS",
+    "status": "rejected",
+    "reason": "failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  },
+  {
+    "jar": "yeetus-experimentus.jar",
+    "key": "a5b1f408e4ad5b90bbb54b8a41e2e51af4b14a788081cad74dd36b279a929856",
+    "id": "yeetusexperimentus",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "bound to 3 hook(s)",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": [
+      464,
+      465,
+      466
+    ]
+  },
+  {
+    "jar": "yosbr.jar",
+    "key": "db4c744fd71f5617639cb0fdff72378b08d2852004f4045c62090de1bf53afcb",
+    "id": "yosbr",
+    "verdict": "WORKS",
+    "status": "active",
+    "reason": "no hooks used",
+    "strikes": 0,
+    "errors": [],
+    "log": [],
+    "hooks": []
+  }
+]

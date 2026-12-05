@@ -1,0 +1,1177 @@
+[2s] log: [modlab] page runtime installed (436 hooks, 4016 bridge methods)
+[4s] log: ClientMain: [INFO] eaglercraftx is starting...
+[4s] log: ClientMain: [INFO] configuration was successful
+[4s] log: ClientMain: [INFO] registering crash handlers
+[4s] log: ClientMain: [INFO] initializing eaglercraftx runtime
+[4s] log: [08:31:49+416][main/INFO][EagRuntime]: Version: EagRuntimeX 1.0
+[4s] log: [08:31:49+418][main/INFO][TeaVMBlobURLManager]: Note: Blob urls have been disabled, client will use data: urls instead
+[4s] log: [08:31:49+419][main/INFO][BrowserRuntime]: Creating main game canvas
+[4s] log: [08:31:49+430][main/INFO][BrowserRuntime]: Endianness: this CPU is little endian
+[4s] log: [08:31:49+442][main/INFO][BrowserRuntime]: Downloading: assets.epk?v=8880ca53f132e6d6
+[4s] log: [08:31:49+481][main/INFO][BrowserRuntime]: Decompressing: assets.epk?v=8880ca53f132e6d6
+[4s] log: [08:31:49+975][main/INFO][BrowserRuntime]: Downloading: sounds.epk?v=8880ca53f132e6d6
+[4s] log: [08:31:50+069][main/INFO][BrowserRuntime]: Decompressing: sounds.epk?v=8880ca53f132e6d6
+[5s] log: [08:31:50+729][main/INFO][BrowserRuntime]: Loaded 24288 resources from EPKs
+[5s] log: [08:31:50+730][main/INFO][BrowserRuntime]: Initializing filesystem...
+[5s] log: [08:31:50+736][main/INFO][BrowserRuntime]: Game directory filesystem mounted: indexeddb:_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_1_8_8_worlds
+[5s] log: [08:31:50+736][main/INFO][BrowserRuntime]: Platform initialization complete
+[5s] log: [08:31:50+737][main/INFO][ClientMain]: eagler: web boot OK
+[5s] log: [08:31:50+737][main/INFO][ClientMain]: eagler: 24288 resources loaded from EPK
+[5s] log: eagler: web boot OK (24288 assets)
+[5s] log: eagler-gzip-selftest: OK (48 bytes compressed, round-trip verified)
+[5s] log: [MeshWorkerPool] bridge installed (meshWorkers enabled)
+[5s] log: ClientMain: [INFO] handing off to net.minecraft.client.main.Main
+[10s] log: [modlab] peers: 194 game types mods can extend or implement
+[10s] log: [modlab] game ready: 12414 functions, 436 hooks
+[10s] log: [20:31:56][Render thread/INFO][com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[10s] info: Loading the image 'https://csp-canary.invalid/x.png' violates the following Content Security Policy directive: "img-src 'self' data: blob:". The policy is report-only, so the violation has been logged but no further action has been taken.
+[10s] log: [20:31:56][Render thread/INFO][Minecraft]: Setting user: YiggEagler7986
+[11s] error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+[11s] log: [20:31:56][Render thread/INFO][Minecraft]: Backend library: LWJGL version 3.4.1 eagler-web-stub
+[11s] log: [08:31:56+384][main/INFO][BrowserRuntime]: Loading keyboard layout data
+[11s] log: [20:31:56][Render thread/INFO][Minecraft]: Using graphics backend WebGL2, using drivers: WebGL 2.0 (OpenGL ES 3.0 Chromium)
+[11s] log: [20:31:56][Render thread/INFO][Minecraft]: Using graphics device: WebKit WebGL (WebKit)
+[11s] log: [20:31:56][Render thread/INFO][Minecraft]: Using graphics device extensions: EXT_color_buffer_float, EXT_texture_filter_anisotropic
+[11s] log: [20:31:56][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla
+[12s] log: [20:31:57][Render thread/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled
+[13s] log: [20:31:58][Render thread/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading
+[13s] log: [20:31:59][Render thread/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading
+[14s] log: [20:31:59][Render thread/INFO][Minecraft]: Found eagler_server_symbols.hex, loading
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: OpenAL initialized on device WebAudio
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: Sound engine started
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[18s] log: [20:32:03][Render thread/INFO][Minecraft]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[18s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[18s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[18s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[18s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[18s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[18s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[19s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[19s] log: [20:32:04][Render thread/INFO][Minecraft]: Created: 1024x1024x2 minecraft:textures/atlas/blocks.png-atlas
+[19s] log: [20:32:05][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[20s] warning: [.WebGL-0x33441a10b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions
+[20s] warning: [.WebGL-0x33441a10b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions
+[20s] warning: [.WebGL-0x33441a10b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions
+[20s] warning: [.WebGL-0x33441a10b400]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions (this message will no longer repeat)
+[20s] log: [20:32:05][Render thread/INFO][Minecraft]: [STDERR]: eagler-present: fullscreen-quad present pipeline ready
+[20s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)
+[20s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized
+[20s] log: [modlab] active hooks: 0,260
+[20s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,260]
+[22s] log: [modlab] livemods_hello_title: loaded bound to 1 hook(s)
+[22s] log: [modlab] active hooks: 0,260,1
+[22s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]
+[24s] error: [20:32:10][Render thread/WARN][Minecraft]: Unable to play empty soundEvent: minecraft:music.menu
+[38s] log: [mod livemods_hello_title] [hello-title] drew on the title screen
+[41s] log: [modlab] active hooks: 0,260
+[41s] log: [modlab] hello-title.jar: disabled
+[43s] log: [modlab] active hooks: 0,260,1
+[43s] log: [modlab] hello-title.jar: enabled
+[49s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)
+[49s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting
+[49s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]
+[49s] log: [modlab] assets: 1 files from saved mods
+[49s] log: [modlab] assets changed: reloading resources
+[49s] log: [20:32:35][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla, livemods
+[50s] log: [20:32:35][Eagler resource reload/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled
+[51s] log: [20:32:37][Eagler resource reload/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading
+[51s] log: [20:32:37][Eagler resource reload/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading
+[52s] log: [20:32:37][Eagler resource reload/INFO][Minecraft]: Found eagler_server_symbols.hex, loading
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: OpenAL initialized on device WebAudio
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: Sound engine started
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[56s] log: [20:32:41][Render thread/INFO][Minecraft]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[56s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[56s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[56s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[56s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[56s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[56s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[57s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[57s] log: [20:32:42][Render thread/INFO][Minecraft]: Created: 1024x1024x2 minecraft:textures/atlas/blocks.png-atlas
+[57s] log: [20:32:43][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[59s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works
+[72s] log: [modlab] skinlayers3d: rejected target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build
+[72s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [mod appleskin] skipped net/minecraft/server/level/ServerPlayer.tick: integrated-server code (not loaded here)
+[72s] log: [mod appleskin] skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)
+[72s] log: [mod appleskin] skipped mezz/jei/fabric/platform/RenderHelper.renderTooltip: another mod's class (not loaded here)
+[72s] log: [modlab] appleskin: loaded bound to 9 hook(s)
+[72s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29
+[72s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [modlab] badoptimizations: rejected calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.debug.DebugScreenDisplayer, net.minecraft.client.core.registries.ClientRegistries)
+[72s] log: [modlab] betteradvancements: loaded bound to 2 hook(s)
+[72s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320
+[72s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [modlab] bettermounthud: loaded bound to 5 hook(s)
+[72s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47
+[72s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[72s] log: [modlab] betterf3: rejected calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList, net.minecraft.client.Minecraft)
+[72s] log: [modlab] bhmenu: rejected calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.multiplayer.ServerStatusPinger)
+[73s] log: [modlab] boatiview: rejected calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDispatcher)
+[73s] log: [modlab] bookshelf: rejected calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, net.minecraft.world.level.storage.loot.BuiltInLootTables)
+[73s] log: [modlab] capes: rejected requires mod "fabric-language-kotlin" which this client does not provide (it loads by itself once that mod is added)
+[73s] log: [modlab] chat_heads: rejected calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft)
+[73s] log: [modlab] chatanimation: rejected no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V in this build
+[74s] log: [modlab] cherishedworlds: rejected calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, net.minecraft.client.multiplayer.ServerList)
+[74s] log: [modlab] cicada: rejected calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P6)
+[75s] log: [modlab] cloth-config: loaded no hooks used
+[75s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[75s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[75s] log: [modlab] capes: rejected requires mod "fabric-language-kotlin" which this client does not provide (it loads by itself once that mod is added)
+[75s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[76s] log: [modlab] creativecore: rejected calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.CompoundTag)
+[77s] log: [modlab] cristellib: rejected calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P1)
+[77s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[77s] log: [modlab] dynamiccrosshair: rejected calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)
+[77s] log: [modlab] easyanvils: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[77s] log: [modlab] easymagic: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[77s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[78s] log: [modlab] enhancedvisuals: rejected calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.world.damagesource.DamageTypes)
+[79s] log: [modlab] entityculling: loaded bound to 11 hook(s)
+[79s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12
+[79s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[79s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[79s] log: [modlab] capes: rejected requires mod "fabric-language-kotlin" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] easyanvils: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] easymagic: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [mod explorerscompass] skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+[80s] log: [mod explorerscompass] skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+[80s] log: [mod explorerscompass] skipped net/minecraft/server/MinecraftServer.stopServer()V: integrated-server code (not loaded here)
+[80s] log: [modlab] explorerscompass: loaded bound to 4 hook(s)
+[80s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131
+[80s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] capes: rejected requires mod "fabric-language-kotlin" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] easyanvils: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] easymagic: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[80s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[81s] error: [20:33:07][Render thread/WARN][Minecraft]: Unable to play empty soundEvent: minecraft:music.menu
+[91s] log: [modlab] fabric-language-kotlin: loaded no hooks used
+[91s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] capes: loaded bound to 5 hook(s)
+[91s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59
+[91s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] easyanvils: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] easymagic: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[91s] log: [modlab] easyanvils: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] easymagic: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [mod fabrishot] skipped dev/zelo/renderscale/RenderScale.setShouldScale: another mod's class (not loaded here)
+[92s] log: [modlab] fabrishot: loaded bound to 3 hook(s)
+[92s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133
+[92s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] easyanvils: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] easymagic: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[92s] log: [modlab] fallingleaves: rejected target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build
+[92s] log: [modlab] fastquit: rejected no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build
+[93s] log: [modlab] firstperson: rejected target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build
+[94s] log: [modlab] forgeconfigapiport: loaded no hooks used
+[94s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[94s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[94s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[94s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[94s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[94s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[94s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[95s] log: [modlab] fzzy_config: rejected calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)
+[95s] log: [modlab] gammautils: loaded bound to 13 hook(s)
+[95s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188
+[95s] log: [modlab] advancementplaques: rejected requires mod "iceberg" which this client does not provide (it loads by itself once that mod is added)
+[95s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[95s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[95s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[96s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[96s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[96s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[97s] log: [modlab] globalpacks: rejected target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/util/function/Function;Lnet/minecraft/client/gui/screens/worldselection/WorldCreationContextMapper;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/gui/screens/worldselection/CreateWorldCallback;)V is not in the base build
+[97s] log: [mod iceberg] skipped net/minecraft/server/PlayerAdvancements.award: integrated-server code (not loaded here)
+[97s] log: [mod iceberg] skipped net/minecraft/server/MinecraftServer.createLevels: integrated-server code (not loaded here)
+[97s] log: [mod iceberg] skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)
+[97s] log: [modlab] iceberg: loaded bound to 19 hook(s)
+[97s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204
+[97s] log: [modlab] advancementplaques: loaded no hooks used
+[97s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[97s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[97s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[97s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[97s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[97s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] invmove: loaded bound to 5 hook(s)
+[98s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215
+[98s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[98s] log: [modlab] highlighter: rejected calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft.world.entity.player.Player)
+[99s] log: [modlab] jade: rejected calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.item.Items, net.minecraft.network.codec.ByteBufCodecs)
+[100s] log: [mod jamlib] skipped net/minecraft/server/MinecraftServer.runServer: integrated-server code (not loaded here)
+[100s] log: [mod jamlib] skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)
+[100s] log: [mod jamlib] skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)
+[100s] log: [mod jamlib] skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)
+[100s] log: [mod jamlib] skipped net/minecraft/server/players/PlayerList.remove: integrated-server code (not loaded here)
+[100s] log: [mod jamlib] skipped net/minecraft/server/level/ServerPlayerGameMode.useItemOn: integrated-server code (not loaded here)
+[100s] log: [modlab] jamlib: loaded bound to 11 hook(s)
+[100s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226
+[100s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [mod jecharacters] mixin plugin me.towdium.jecharacters.mixin.JechMixinPlugin didn't load (UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NoSuchFieldException: delegate); its config's mixins apply as listed
+[100s] log: [modlab] jecharacters: loaded bound to 1 hook(s)
+[100s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229
+[100s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[100s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[101s] log: [mod konkrete] mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed
+[101s] log: [modlab] konkrete: loaded bound to 6 hook(s)
+[101s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233
+[101s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[102s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[102s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[102s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[102s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[102s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[102s] log: [modlab] languagereload: rejected target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build
+[102s] log: [modlab] libipn: loaded bound to 12 hook(s)
+[102s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266
+[102s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [mod livemods_features] [features] ok plugin
+[103s] log: [mod livemods_features] mixin livemods.features.mixin.BrokenMixin not applied (its config plugin said no)
+[103s] log: [modlab] livemods_features: loaded bound to 8 hook(s)
+[103s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8
+[103s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [mod livemods_features] [features] ok plugin-extra
+[103s] log: [mod livemods_features] [features] ok field
+[103s] log: [mod livemods_features] [features] ok assign
+[103s] log: [mod livemods_features] [features] ok store
+[103s] log: [mod livemods_features] [features] ok local
+[103s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] main_menu_credits: rejected target class net/minecraft/client/gui/screens/PauseScreen is not in the base build
+[103s] log: [modlab] make_bubbles_pop: rejected calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.client.multiplayer.ClientLevel)
+[103s] log: [mod melody] mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed
+[103s] log: [modlab] melody: loaded bound to 2 hook(s)
+[103s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272
+[103s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[103s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] midnightlib: loaded bound to 2 hook(s)
+[104s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275
+[104s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] mousetweaks: loaded bound to 1 hook(s)
+[104s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276
+[104s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[104s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] mru: rejected calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.ResourceKey)
+[105s] log: [mod naturescompass] skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+[105s] log: [mod naturescompass] skipped net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: integrated-server code (not loaded here)
+[105s] log: [mod naturescompass] skipped net/minecraft/server/MinecraftServer.stopServer()V: integrated-server code (not loaded here)
+[105s] log: [modlab] naturescompass: loaded bound to 4 hook(s)
+[105s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[105s] log: [modlab] nochatreports: rejected calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.screens.options.OptionsScreen)
+[106s] log: [modlab] notenoughanimations: rejected no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToBody()F in this build
+[106s] log: [modlab] notenoughcrashes: rejected uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient)
+[106s] log: [modlab] nuit: rejected calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.RecordCodecBuilder$Instance)
+[107s] log: [modlab] paginatedadvancements: rejected calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2)
+[107s] log: [modlab] particle_core: rejected requires mod "fzzy_config" which this client does not provide
+[107s] log: [modlab] particlerain: rejected no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build
+[107s] log: [modlab] pickupnotifier: rejected calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.entity.item.ItemEntity)
+[107s] log: [modlab] pingwheel: loaded bound to 2 hook(s)
+[107s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348
+[107s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[107s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[107s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[107s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[107s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[107s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[107s] log: [modlab] placeholder-api: loaded no hooks used
+[107s] log: [modlab] attributefix: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] enchdesc: rejected requires mod "prickle" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] presencefootsteps: rejected calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P3)
+[108s] log: [modlab] prickle: loaded no hooks used
+[108s] log: [modlab] attributefix: loaded no hooks used
+[108s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] enchdesc: loaded bound to 5 hook(s)
+[108s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118
+[108s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[108s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] prism: loaded bound to 4 hook(s)
+[109s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357
+[109s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] puzzle: loaded bound to 9 hook(s)
+[109s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359
+[109s] log: [modlab] controlling: rejected requires mod "searchables" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[109s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[110s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[110s] log: [modlab] puzzleslib: rejected calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registries.Registries, net.minecraft.data.BlockFamily$Builder)
+[111s] log: [modlab] resourcefulconfig: rejected calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P2)
+[111s] log: [modlab] resourcefullib: rejected calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P1)
+[111s] log: [modlab] searchables: loaded no hooks used
+[111s] log: [modlab] controlling: loaded bound to 2 hook(s)
+[111s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[111s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[111s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[112s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[112s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[112s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[112s] log: [modlab] shatterlib: loaded bound to 20 hook(s)
+[112s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383
+[112s] log: [modlab] durabilitytooltip: rejected requires mod "supermartijn642configlib" which this client does not provide (it loads by itself once that mod is added)
+[112s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[112s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[113s] log: [modlab] shulkerboxtooltip: rejected calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15)
+[113s] log: [modlab] skyboxify: rejected calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.Products$P5)
+[113s] log: [modlab] smoothscroll: rejected no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V at STORE in this build
+[113s] log: [modlab] sound_physics_remastered: rejected calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstance, net.minecraft.sounds.SoundEvents)
+[113s] log: [modlab] supermartijn642configlib: loaded no hooks used
+[113s] log: [modlab] durabilitytooltip: loaded no hooks used
+[113s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[113s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[113s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[113s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[114s] log: [modlab] veinminer: loaded no hooks used
+[114s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[114s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[114s] log: [modlab] visualworkbench: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[115s] log: [modlab] visuality: rejected calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, net.minecraft.tags.BlockTags)
+[117s] log: [modlab] waveycapes: loaded bound to 7 hook(s)
+[117s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314
+[117s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[117s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[117s] log: [modlab] visualworkbench: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] yet_another_config_lib_v3: rejected failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point
+[119s] log: [modlab] yeetusexperimentus: loaded bound to 3 hook(s)
+[119s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,9,129,130,131,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314,464,465,466
+[119s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] visualworkbench: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] yosbr: loaded no hooks used
+[119s] log: [modlab] easyanvils: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] easymagic: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] visualworkbench: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[119s] log: [modlab] explorerscompass: strike UNCAUGHT in entrypoint com.chaosthedude.explorerscompass.ExplorersCompass: UNCAUGHT: uncaught java.lang.IllegalStateException: This registry can't create intrusive holders (at (game) java.lang.IllegalStateException in new net.minecraft.world.item.Item (for com.chaosthedude.explorerscompass.item.ExplorersCompassItem) < com.chaosthedude.explorerscompass.item.ExplorersCompassItem.<init> < com.chaosthedude.explorerscompass.ExplorersCompass.<clinit>)
+[120s] log: [modlab] explorerscompass: disabled turned off: it adds items or blocks, which live mods can't add to a running game yet
+[120s] log: [modlab] forgeconfigapiport: strike UNCAUGHT in entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)
+[120s] log: [modlab] advancementplaques: strike SECURITY in entrypoint com.anthonyhilyard.advancementplaques.fabric.AdvancementPlaquesFabric: SECURITY: blocked: java.lang.ThreadGroup.<init> (at com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init>)
+[120s] log: [modlab] advancementplaques: disabled turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety
+[120s] log: [mod jamlib] INFO Initializing JamLib on Fabric
+[120s] log: [mod konkrete] INFO [KONKRETE] Loading v1.11.1 in client-side mode on FABRIC!
+[120s] log: [mod konkrete] INFO [KONKRETE] Server-side modules initialized and ready to use!
+[120s] log: [mod melody] INFO [MELODY] Loading v1.0.17 on FABRIC...
+[120s] log: [modlab] naturescompass: strike UNCAUGHT in entrypoint com.chaosthedude.naturescompass.NaturesCompass: UNCAUGHT: uncaught java.lang.IllegalStateException: This registry can't create intrusive holders (at (game) java.lang.IllegalStateException in new net.minecraft.world.item.Item (for com.chaosthedude.naturescompass.item.NaturesCompassItem) < com.chaosthedude.naturescompass.item.NaturesCompassItem.<init> < com.chaosthedude.naturescompass.NaturesCompass.<clinit>)
+[120s] log: [modlab] naturescompass: disabled turned off: it adds items or blocks, which live mods can't add to a running game yet
+[120s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314,464,465,466
+[120s] log: [mod pingwheel] INFO Init
+[120s] log: [mod pingwheel] INFO Saved ServerConfig(defaultChannelMode=auto, playerTrackingEnabled=true, msToRegenerate=1000, rateLimit=5)
+[120s] log: [mod prickle] WARN Version checker is not available. (java.io.IOException: network access is not available to mods (https://updates.blamejared.com/get?n=prickle&gv=26.2&ml=fabric))
+[120s] log: [mod shatterlib] INFO Loading client configs
+[120s] log: [mod shatterlib] INFO Loading common configs
+[120s] log: [mod shatterlib] INFO Loading server configs
+[120s] log: [mod veinminer] INFO Veinminer Version: 2.12.1 (fabric)
+[120s] log: [mod veinminer] INFO Created settings.json default config
+[120s] log: [mod veinminer] WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/OhduvhIc/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)
+[120s] log: [mod veinminer] WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/dxa0Bm8m/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)
+[120s] log: [mod betteradvancements] INFO Loaded
+[120s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314,464,465,466,5,351
+[120s] log: [mod entityculling] [TRender] Initializing Client...
+[120s] log: [mod capes] INFO Trying to read config file...
+[120s] log: [mod capes] INFO No config file found, creating a new one...
+[120s] log: [mod capes] INFO Successfully created default config file.
+[120s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,229,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314,464,465,466,2,5,351
+[120s] log: [mod invmove] java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object)
+[120s] log: [modlab] jecharacters: strike SECURITY in entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: SECURITY: blocked: java.lang.invoke.MethodHandles.publicLookup (at me.towdium.jecharacters.ModernMessageSender.createGetChat < me.towdium.jecharacters.ModernMessageSender.<clinit> < me.towdium.jecharacters.JustEnoughCharacters.<clinit> < me.towdium.jecharacters.JustEnoughCharactersFabric.onInitializeClient)
+[120s] log: [modlab] jecharacters: disabled turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety
+[120s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314,464,465,466,2,5,351
+[120s] log: [mod livemods_features] [features] expect plugin,plugin-extra,reflection,object,command,field,local,assign,store,extendable
+[120s] log: [mod livemods_features] [features] bonus new
+[120s] log: [mod livemods_features] [features] world world-tooltip
+[120s] log: [mod livemods_features] [features] ok reflection
+[120s] log: [mod livemods_features] [features] ok object
+[120s] log: [mod livemods_features] [features] ok extendable
+[120s] log: [mod midnightlib] limit: registerTypeAdapter for net.minecraft.resources.Identifier, an adapter not registered; mod objects use Gson's default field rules here
+[120s] log: [mod mousetweaks] [Mouse Tweaks] Main.initialize()
+[120s] log: [mod mousetweaks] [Mouse Tweaks] Generating the config file at: //config/MouseTweaks.cfg
+[120s] log: [mod mousetweaks] [Mouse Tweaks] Created the config file.
+[120s] log: [mod mousetweaks] [Mouse Tweaks] Initialized.
+[120s] log: [modlab] active hooks: 0,260,1,25,26,27,3,119,28,29,46,320,49,48,50,51,47,123,124,125,122,127,128,126,19,10,11,12,63,62,60,61,59,134,132,133,192,191,196,193,189,190,194,195,185,197,186,187,188,214,206,207,205,210,212,211,213,198,208,209,135,149,202,200,199,201,203,204,218,217,216,219,215,224,6,225,34,227,228,220,222,223,221,226,234,230,278,231,232,233,257,391,259,258,261,265,264,262,263,266,267,268,269,271,270,8,273,272,274,275,276,349,348,120,121,118,357,364,363,360,361,362,358,359,381,377,376,380,378,379,382,390,384,385,375,389,373,374,388,386,387,372,383,458,459,314,464,465,466,2,4,5,351
+[120s] log: [mod pingwheel] INFO Saved ClientConfig(pingVolume=100, pingDuration=7, pingDistance=2048, correctionPeriod=1.0, itemIconVisible=true, directionIndicatorVisible=true, playerInfoMode=hold, teamColorMode=full, pingSize=100, channel=, serverChannels={}, removeRadius=10, raycastDistance=1024, safeZoneLeft=5, safeZoneRight=5, safeZoneTop=5, safeZoneBottom=60)
+[120s] log: [mod pingwheel] WARN Unable to find game options for migration routine
+[121s] log: [mod pingwheel] registry entry not registered (the game's registries are frozen)
+[121s] log: [mod attributefix] limit: registerTypeAdapter for net.darkhax.pricklemc.common.api.config.comment.WrappedComment, an adapter not registered; mod objects use Gson's default field rules here
+[121s] log: [mod attributefix] ERROR Encountered syntax errors while loading config file '/config/attributefix/minecraft/air_drag_modifier.json'. This means an invalid change was made to the file, or it was corrupted. New changes will not be loaded and the config file will be reset. (java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object))
+[121s] log: [mod attributefix] WARN A backup of your invalid config file was created in '/config/attributefix/minecraft/air_drag_modifier.json.1bb918eb18.bak'.
+[121s] log: [mod attributefix] limit: registerTypeAdapter for net.darkhax.pricklemc.common.api.config.comment.WrappedComment, an adapter not registered; mod objects use Gson's default field rules here
+[121s] log: [mod attributefix] ERROR Encountered syntax errors while loading config file '/config/attributefix/minecraft/armor.json'. This means an invalid change was made to the file, or it was corrupted. New changes will not be loaded and the config file will be reset. (java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object))
+[121s] log: [mod attributefix] WARN A backup of your invalid config file was created in '/config/attributefix/minecraft/armor.json.1bba1154d8.bak'.
+[121s] log: [mod attributefix] INFO Changing maximum value for minecraft:armor from 30.0 to 1000000.0.
+[121s] log: [modlab] attributefix: strike UNSUPPORTED in Fabric event listener: UNSUPPORTED: game field java/lang/Object.maxValue:D is not writable in this build (at net.darkhax.attributefix.common.impl.config.RangeConfig.apply < net.darkhax.attributefix.common.impl.AttributeFixMod.init < net.darkhax.attributefix.fabric.AttributeFixFabricClient.lambda$onInitializeClient$0)
+[121s] log: [mod enchdesc] limit: registerTypeAdapter for net.darkhax.pricklemc.common.api.config.comment.WrappedComment, an adapter not registered; mod objects use Gson's default field rules here
+[121s] log: [mod enchdesc] ERROR Encountered syntax errors while loading config file '/config/enchdesc.json'. This means an invalid change was made to the file, or it was corrupted. New changes will not be loaded and the config file will be reset. (java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.google.gson.Gson; arg 0 (Lcom/google/gson/stream/JsonReader;): game com.google.gson.stream.JsonReader; arg 1 (Ljava/lang/reflect/Type;): object))
+[121s] log: [mod enchdesc] WARN A backup of your invalid config file was created in '/config/enchdesc.json.1bbc298678.bak'.
+[121s] log: [mod puzzle] limit: registerTypeAdapter for net.minecraft.resources.Identifier, an adapter not registered; mod objects use Gson's default field rules here
+[121s] log: [mod waveycapes] [TRender] Initializing Client...
+[121s] log: [modlab] 3dskinlayers.jar: skinlayers3d NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build) hooks=[]
+[121s] log: [modlab] advancement-plaques.jar: advancementplaques WORKS_WITH_LIMITS disabled (turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety) hooks=[]
+[121s] log: [modlab] appleskin.jar: appleskin WORKS_WITH_LIMITS active (bound to 9 hook(s)) hooks=[0,3,25,26,27,28,29,119,260]
+[121s] log: [modlab] attributefix.jar: attributefix WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[121s] log: [modlab] badoptimizations.jar: badoptimizations NEEDS_CATALOG_BUILD rejected (calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.debug.DebugScreenDisplayer, net.minecraft.client.core.registries.ClientRegistries)) hooks=[]
+[121s] log: [modlab] better-advancements.jar: betteradvancements WORKS_WITH_LIMITS active (bound to 2 hook(s)) hooks=[46,320]
+[121s] log: [modlab] better-mount-hud.jar: bettermounthud WORKS active (bound to 5 hook(s)) hooks=[47,48,49,50,51]
+[121s] log: [modlab] betterf3.jar: betterf3 NEEDS_CATALOG_BUILD rejected (calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList, net.minecraft.client.Minecraft)) hooks=[]
+[121s] log: [modlab] bisect-mod.jar: bhmenu NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.multiplayer.ServerStatusPinger)) hooks=[]
+[121s] log: [modlab] boat-item-view.jar: boatiview NEEDS_CATALOG_BUILD rejected (calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDispatcher)) hooks=[]
+[121s] log: [modlab] bookshelf-lib.jar: bookshelf NEEDS_CATALOG_BUILD rejected (calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, net.minecraft.world.level.storage.loot.BuiltInLootTables)) hooks=[]
+[121s] log: [modlab] capes.jar: capes WORKS_WITH_LIMITS active (bound to 5 hook(s)) hooks=[59,60,61,62,63]
+[121s] log: [modlab] chat-heads.jar: chat_heads NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft)) hooks=[]
+[121s] log: [modlab] chatanimation.jar: chatanimation NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V in this build) hooks=[]
+[121s] log: [modlab] cherished-worlds.jar: cherishedworlds NEEDS_CATALOG_BUILD rejected (calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, net.minecraft.client.multiplayer.ServerList)) hooks=[]
+[121s] log: [modlab] cicada.jar: cicada NEEDS_CATALOG_BUILD rejected (calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P6)) hooks=[]
+[121s] log: [modlab] cloth-config.jar: cloth-config WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[121s] log: [modlab] controlling.jar: controlling WORKS_WITH_LIMITS active (bound to 2 hook(s)) hooks=[46,320]
+[121s] log: [modlab] creativecore.jar: creativecore NEEDS_CATALOG_BUILD rejected (calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.CompoundTag)) hooks=[]
+[121s] log: [modlab] cristel-lib.jar: cristellib NEEDS_CATALOG_BUILD rejected (calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P1)) hooks=[]
+[121s] log: [modlab] durability-tooltip.jar: durabilitytooltip WORKS active (no hooks used) hooks=[]
+[121s] log: [modlab] dynamiccrosshair.jar: dynamiccrosshair NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)) hooks=[]
+[121s] log: [modlab] easy-anvils.jar: easyanvils NEEDS_CATALOG_BUILD rejected (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)) hooks=[]
+[121s] log: [modlab] easy-magic.jar: easymagic NEEDS_CATALOG_BUILD rejected (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)) hooks=[]
+[121s] log: [modlab] enchantment-descriptions.jar: enchdesc WORKS active (bound to 5 hook(s)) hooks=[3,118,119,120,121]
+[121s] log: [modlab] enhancedvisuals.jar: enhancedvisuals NEEDS_CATALOG_BUILD rejected (calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.world.damagesource.DamageTypes)) hooks=[]
+[121s] log: [modlab] entityculling.jar: entityculling WORKS_WITH_LIMITS active (bound to 11 hook(s)) hooks=[10,11,12,19,122,123,124,125,126,127,128]
+[121s] log: [modlab] explorers-compass.jar: explorerscompass WORKS_WITH_LIMITS disabled (turned off: it adds items or blocks, which live mods can't add to a running game yet) hooks=[9,129,130,131]
+[122s] log: [modlab] fabric-language-kotlin.jar: fabric-language-kotlin WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[122s] log: [modlab] fabrishot.jar: fabrishot WORKS_WITH_LIMITS active (bound to 3 hook(s)) hooks=[132,133,134]
+[122s] log: [modlab] fallingleaves.jar: fallingleaves NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build) hooks=[]
+[122s] log: [modlab] fastquit.jar: fastquit NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build) hooks=[]
+[122s] log: [modlab] first-person-model.jar: firstperson NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build) hooks=[]
+[122s] log: [modlab] forge-config-api-port.jar: forgeconfigapiport WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[122s] log: [modlab] fzzy-config.jar: fzzy_config NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)) hooks=[]
+[122s] log: [modlab] gamma-utils.jar: gammautils WORKS_WITH_LIMITS active (bound to 13 hook(s)) hooks=[185,186,187,188,189,190,191,192,193,194,195,196,197]
+[122s] log: [modlab] globalpacks.jar: globalpacks NEEDS_CATALOG_BUILD rejected (target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/util/function/Function;Lnet/minecraft/client/gui/screens/worldselection/WorldCreationContextMapper;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/gui/screens/worldselection/CreateWorldCallback;)V is not in the base build) hooks=[]
+[122s] log: [modlab] iceberg.jar: iceberg WORKS_WITH_LIMITS active (bound to 19 hook(s)) hooks=[135,149,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214]
+[122s] log: [modlab] invmove.jar: invmove WORKS_WITH_LIMITS active (bound to 5 hook(s)) hooks=[215,216,217,218,219]
+[122s] log: [modlab] item-highlighter.jar: highlighter NEEDS_CATALOG_BUILD rejected (calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft.world.entity.player.Player)) hooks=[]
+[122s] log: [modlab] jade.jar: jade NEEDS_CATALOG_BUILD rejected (calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.item.Items, net.minecraft.network.codec.ByteBufCodecs)) hooks=[]
+[122s] log: [modlab] jamlib.jar: jamlib WORKS_WITH_LIMITS active (bound to 11 hook(s)) hooks=[6,34,220,221,222,223,224,225,226,227,228]
+[122s] log: [modlab] justenoughcharacters.jar: jecharacters WORKS_WITH_LIMITS disabled (turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety) hooks=[229]
+[122s] log: [modlab] konkrete.jar: konkrete WORKS_WITH_LIMITS active (bound to 6 hook(s)) hooks=[230,231,232,233,234,278]
+[122s] log: [modlab] language-reload.jar: languagereload NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build) hooks=[]
+[122s] log: [modlab] libipn.jar: libipn WORKS_WITH_LIMITS active (bound to 12 hook(s)) hooks=[0,257,258,259,260,261,262,263,264,265,266,391]
+[122s] log: [modlab] livemods-features.jar: livemods_features WORKS_WITH_LIMITS active (bound to 8 hook(s)) hooks=[0,8,260,267,268,269,270,271]
+[122s] log: [modlab] main-menu-credits.jar: main_menu_credits NEEDS_CATALOG_BUILD rejected (target class net/minecraft/client/gui/screens/PauseScreen is not in the base build) hooks=[]
+[122s] log: [modlab] make_bubbles_pop.jar: make_bubbles_pop NEEDS_CATALOG_BUILD rejected (calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.client.multiplayer.ClientLevel)) hooks=[]
+[122s] log: [modlab] melody.jar: melody WORKS_WITH_LIMITS active (bound to 2 hook(s)) hooks=[272,273]
+[122s] log: [modlab] midnightlib.jar: midnightlib WORKS_WITH_LIMITS active (bound to 2 hook(s)) hooks=[274,275]
+[122s] log: [modlab] mouse-tweaks.jar: mousetweaks WORKS active (bound to 1 hook(s)) hooks=[276]
+[122s] log: [modlab] mru.jar: mru NEEDS_CATALOG_BUILD rejected (calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.ResourceKey)) hooks=[]
+[122s] log: [modlab] natures-compass.jar: naturescompass WORKS_WITH_LIMITS disabled (turned off: it adds items or blocks, which live mods can't add to a running game yet) hooks=[9,129,130,131]
+[122s] log: [modlab] no-chat-reports.jar: nochatreports NEEDS_CATALOG_BUILD rejected (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.screens.options.OptionsScreen)) hooks=[]
+[122s] log: [modlab] not-enough-animations.jar: notenoughanimations NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToBody()F in this build) hooks=[]
+[122s] log: [modlab] notenoughcrashes.jar: notenoughcrashes NEEDS_CATALOG_BUILD rejected (uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient)) hooks=[]
+[122s] log: [modlab] nuit.jar: nuit NEEDS_CATALOG_BUILD rejected (calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.RecordCodecBuilder$Instance)) hooks=[]
+[122s] log: [modlab] paginatedadvancements.jar: paginatedadvancements NEEDS_CATALOG_BUILD rejected (calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2)) hooks=[]
+[122s] log: [modlab] particle-core.jar: particle_core NEEDS_CATALOG_BUILD rejected (requires mod "fzzy_config" which this client does not provide) hooks=[]
+[122s] log: [modlab] particle-rain.jar: particlerain NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build) hooks=[]
+[122s] log: [modlab] pick-up-notifier.jar: pickupnotifier NEEDS_CATALOG_BUILD rejected (calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.entity.item.ItemEntity)) hooks=[]
+[122s] log: [modlab] ping-wheel.jar: pingwheel WORKS_WITH_LIMITS active (bound to 2 hook(s)) hooks=[348,349]
+[122s] log: [modlab] placeholder-api.jar: placeholder-api WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[122s] log: [modlab] presence-footsteps.jar: presencefootsteps NEEDS_CATALOG_BUILD rejected (calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P3)) hooks=[]
+[122s] log: [modlab] prickle.jar: prickle WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[122s] log: [modlab] prism-lib.jar: prism WORKS_WITH_LIMITS active (bound to 4 hook(s)) hooks=[211,212,213,357]
+[122s] log: [modlab] puzzle.jar: puzzle WORKS_WITH_LIMITS active (bound to 9 hook(s)) hooks=[274,275,358,359,360,361,362,363,364]
+[122s] log: [modlab] puzzles-lib.jar: puzzleslib NEEDS_CATALOG_BUILD rejected (calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registries.Registries, net.minecraft.data.BlockFamily$Builder)) hooks=[]
+[123s] log: [modlab] resourceful-config.jar: resourcefulconfig NEEDS_CATALOG_BUILD rejected (calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P2)) hooks=[]
+[123s] log: [modlab] resourceful-lib.jar: resourcefullib NEEDS_CATALOG_BUILD rejected (calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P1)) hooks=[]
+[123s] log: [modlab] searchables.jar: searchables WORKS active (no hooks used) hooks=[]
+[123s] log: [modlab] shatterbyte-lib.jar: shatterlib WORKS_WITH_LIMITS active (bound to 20 hook(s)) hooks=[348,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390]
+[123s] log: [modlab] shulkerboxtooltip.jar: shulkerboxtooltip NEEDS_CATALOG_BUILD rejected (calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15)) hooks=[]
+[123s] log: [modlab] skyboxify.jar: skyboxify NEEDS_CATALOG_BUILD rejected (calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.Products$P5)) hooks=[]
+[123s] log: [modlab] smooth-scroll.jar: smoothscroll NEEDS_CATALOG_BUILD rejected (no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V at STORE in this build) hooks=[]
+[123s] log: [modlab] sound-physics-remastered.jar: sound_physics_remastered NEEDS_CATALOG_BUILD rejected (calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstance, net.minecraft.sounds.SoundEvents)) hooks=[]
+[123s] log: [modlab] supermartijn642s-config-lib.jar: supermartijn642configlib WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[123s] log: [modlab] veinminer.jar: veinminer WORKS_WITH_LIMITS active (no hooks used) hooks=[]
+[123s] log: [modlab] visual-workbench.jar: visualworkbench NEEDS_CATALOG_BUILD rejected (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)) hooks=[]
+[123s] log: [modlab] visuality.jar: visuality NEEDS_CATALOG_BUILD rejected (calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, net.minecraft.tags.BlockTags)) hooks=[]
+[123s] log: [modlab] wavey-capes.jar: waveycapes WORKS_WITH_LIMITS active (bound to 7 hook(s)) hooks=[10,11,12,19,314,458,459]
+[123s] log: [modlab] yacl.jar: yet_another_config_lib_v3 WORKS_WITH_LIMITS rejected (failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point) hooks=[]
+[123s] log: [modlab] yeetus-experimentus.jar: yeetusexperimentus WORKS active (bound to 3 hook(s)) hooks=[464,465,466]
+[123s] log: [modlab] yosbr.jar: yosbr WORKS active (no hooks used) hooks=[]
+[141s] log: [modlab] assets: 2708 files from saved mods
+[141s] log: [modlab] assets changed: reloading resources
+[141s] log: [20:34:07][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla, livemods
+[143s] log: [20:34:08][Eagler resource reload/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled
+[146s] log: [20:34:11][Eagler resource reload/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading
+[146s] log: [20:34:11][Eagler resource reload/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading
+[146s] log: [20:34:11][Eagler resource reload/INFO][Minecraft]: Found eagler_server_symbols.hex, loading
+[146s] log: [20:34:11][Eagler resource reload/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading
+[146s] log: [20:34:11][Eagler resource reload/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading
+[146s] log: [20:34:12][Eagler resource reload/INFO][Minecraft]: Found eagler_server_symbols.hex, loading
+[149s] error: [20:34:14][Eagler resource reload/ERROR][Minecraft]: Couldn't parse item model 'explorerscompass:explorerscompass' from pack 'livemods': Unknown element id: explorerscompass:angle
+[149s] error: [20:34:14][Eagler resource reload/ERROR][Minecraft]: Couldn't parse item model 'naturescompass:naturescompass' from pack 'livemods': Unknown element id: naturescompass:angle
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: [EaglerShaderPack] activated WebGL2-compatible core shader overrides from: livemods
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: OpenAL initialized on device WebAudio
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: Sound engine started
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 1024x1024x0 minecraft:textures/atlas/particles.png-atlas
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[152s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[153s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[153s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[153s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[153s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 2048x1024x0 minecraft:textures/atlas/gui.png-atlas
+[153s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[153s] log: [20:34:18][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[153s] log: [20:34:19][Render thread/INFO][Minecraft]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[153s] log: [20:34:19][Render thread/INFO][Minecraft]: Created: 1024x1024x2 minecraft:textures/atlas/blocks.png-atlas
+[154s] log: [20:34:19][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[154s] error: [20:34:20][Render thread/ERROR][Minecraft]: Unreported exception thrown!
+[154s] error: [modlab] last 120 game/mod calls before the first game crash report:
+  t=152679.3 fireVoid 458 -> number
+  t=152679.5 fireVoid 458 -> number
+  t=152679.6 fireVoid 458 -> number
+  t=152679.8 fireVoid 458 -> number
+  t=152679.8 fireVoid 458 -> number
+  t=152679.9 fireVoid 458 -> number
+  t=152679.9 fireVoid 458 -> number
+  t=152679.9 fireVoid 458 -> number
+  t=152680.0 fireVoid 458 -> number
+  t=152680.2 fireVoid 458 -> number
+  t=152680.2 fireVoid 458 -> number
+  t=152680.5 fireVoid 458 -> number
+  t=152680.6 fireVoid 458 -> number
+  t=152680.6 fireVoid 458 -> number
+  t=152680.6 fireVoid 458 -> number
+  t=152680.8 fireVoid 458 -> number
+  t=152681.0 fireVoid 458 -> number
+  t=152681.1 fireVoid 458 -> number
+  t=152681.1 fireVoid 458 -> number
+  t=152681.2 fireVoid 458 -> number
+  t=152681.2 fireVoid 458 -> number
+  t=152681.3 fireVoid 458 -> number
+  t=152681.3 fireVoid 458 -> number
+  t=152681.3 fireVoid 458 -> number
+  t=152681.4 fireVoid 458 -> number
+  t=152681.5 fireVoid 458 -> number
+  t=152681.5 fireVoid 458 -> number
+  t=152681.5 fireVoid 458 -> number
+  t=152681.5 fireVoid 458 -> number
+  t=152681.7 fireVoid 458 -> number
+  t=152681.7 fireVoid 458 -> number
+  t=152681.8 fireVoid 458 -> number
+  t=152681.9 fireVoid 458 -> number
+  t=152681.9 fireVoid 458 -> number
+  t=152681.9 fireVoid 458 -> number
+  t=152682.3 fireVoid 458 -> number
+  t=152682.4 fireVoid 458 -> number
+  t=152682.7 fireVoid 458 -> number
+  t=152682.7 fireVoid 458 -> number
+  t=152682.8 fireVoid 458 -> number
+  t=152682.8 fireVoid 458 -> number
+  t=152683.2 fireVoid 458 -> number
+  t=152683.2 fireVoid 458 -> number
+  t=152683.2 fireVoid 458 -> number
+  t=152683.3 fireVoid 458 -> number
+  t=152683.3 fireVoid 458 -> number
+  t=152683.4 fireVoid 458 -> number
+  t=152683.5 fireVoid 458 -> number
+  t=152683.8 fireVoid 458 -> number
+  t=152683.8 fireVoid 458 -> number
+  t=152683.8 fireVoid 458 -> number
+  t=152683.8 fireVoid 458 -> number
+  t=152683.9 fireVoid 458 -> number
+  t=152684.0 fireVoid 458 -> number
+  t=152684.1 fireVoid 458 -> number
+  t=152684.2 fireVoid 458 -> number
+  t=152684.2 fireVoid 458 -> number
+  t=152684.4 fireVoid 458 -> number
+  t=152684.4 fireVoid 458 -> number
+  t=152684.6 fireVoid 458 -> number
+  t=152684.7 fireVoid 458 -> number
+  t=152684.8 fireVoid 458 -> number
+  t=152684.8 fireVoid 458 -> number
+  t=152684.8 fireVoid 458 -> number
+  t=152685.0 fireVoid 458 -> number
+  t=152685.1 fireVoid 458 -> number
+  t=152685.1 fireVoid 458 -> number
+  t=152685.1 fireVoid 458 -> number
+  t=152685.1 fireVoid 458 -> number
+  t=152685.2 fireVoid 458 -> number
+  t=152685.3 fireVoid 458 -> number
+  t=152685.3 fireVoid 458 -> number
+  t=152685.3 fireVoid 458 -> number
+  t=152685.5 fireVoid 458 -> number
+  t=152685.5 fireVoid 458 -> number
+  t=152685.6 fireVoid 458 -> number
+  t=152685.7 fireVoid 458 -> number
+  t=152685.7 fireVoid 458 -> number
+  t=152686.0 fireVoid 458 -> number
+  t=152686.0 fireVoid 458 -> number
+  t=152686.0 fireVoid 458 -> number
+  t=152686.3 fireVoid 458 -> number
+  t=152686.3 fireVoid 458 -> number
+  t=152686.3 fireVoid 458 -> number
+  t=152686.6 fireVoid 458 -> number
+  t=152686.7 fireVoid 458 -> number
+  t=152686.8 fireVoid 458 -> number
+  t=152686.8 fireVoid 458 -> number
+  t=152687.0 fireVoid 458 -> number
+  t=152687.3 fireVoid 458 -> number
+  t=152687.3 fireVoid 458 -> number
+  t=152687.3 fireVoid 458 -> number
+  t=152687.4 fireVoid 458 -> number
+  t=152687.4 fireVoid 458 -> threw
+  t=152689.4 fireVoid 0 -> number
+  t=152689.4 bridge net/minecraft/client/KeyMapping.isDown()Z -> number
+  t=152689.5 bridge net/minecraft/client/KeyMapping.isDown()Z -> number
+  t=152689.5 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=152689.6 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=152689.7 bridge net/minecraft/client/KeyMapping.same(Lnet/minecraft/client/KeyMapping;)Z -> number
+  t=152689.7 bridge net/minecraft/client/KeyMapping.consumeClick()Z -> number
+  t=152689.7 bridge net/minecraft/client/KeyMapping.consumeClick()Z -> number
+  t=152689.8 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=152689.9 fireVoid 260 -> number
+  t=152689.9 bridge net/minecraft/client/KeyMapping.isDown()Z -> number
+  t=152689.9 bridge net/minecraft/client/KeyMapping.isDown()Z -> number
+  t=152689.9 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=152690.0 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=152690.0 bridge net/minecraft/client/KeyMapping.same(Lnet/minecraft/client/KeyMapping;)Z -> number
+  t=152690.0 bridge net/minecraft/client/KeyMapping.consumeClick()Z -> number
+  t=152690.0 bridge net/minecraft/client/KeyMapping.consumeClick()Z -> number
+  t=152690.1 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=152690.1 fireCallPre 267 -> number
+  t=152690.1 fireCallPost 267 -> bigint
+  t=152690.1 fireCallPre 269 -> number
+  t=152690.1 fireCallPost 269 -> number
+  t=152690.2 fireConst 271 -> number
+  t=152690.2 fireCallPre 268 -> number
+  t=152690.2 fireCallPost 268 -> number
+  t=152690.2 fireCallPre 374 -> number
+[154s] error: java.util.concurrent.CompletionException: java.lang.IllegalArgumentException: Failed to create avatar models
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:8144577)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46122008)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21987397)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17413477)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:48628037)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:23383079)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:48671649)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:48407247)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47688586)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47241268)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:18338741)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47244315)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46774391)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46149466)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:22023242)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:28964082)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:94360075)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93982081)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93170307)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:91243759)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:84329772)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356368)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356385)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17371591)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21863137)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:9034130)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21713861)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:31306672)
+[154s] error: Caused by: java.lang.IllegalArgumentException: Failed to create avatar models
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:25507309)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251087)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251156)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100470)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100657)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60772564)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60774046)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484820)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484902)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874618)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874758)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:23970526)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234259)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234406)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:11795151)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47241053)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:18333917)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47244315)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46774391)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46149466)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:22023242)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:28964082)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:94360075)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93982081)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93170307)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:91243759)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:84329772)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356368)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356385)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17371591)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21863137)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:9034130)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21713861)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:31306672)
+[154s] error: Caused by: org.teavm.jso.impl.wasmgc.WasmGCExceptionWrapper: (JavaScript) Error: java exception java/lang/NullPointerException
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:7731857)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:131204770)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:8189440)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:16788809)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:25507114)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251087)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251156)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100470)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100657)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60772564)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60774046)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484820)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484902)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874618)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874758)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:23970526)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234259)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234406)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:11795151)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47241053)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:18333917)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47244315)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46774391)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46149466)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:22023242)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:28964082)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:94360075)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93982081)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93170307)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:91243759)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:84329772)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356368)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356385)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17371591)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21863137)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:9034130)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21713861)
+[154s] error: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:31306672)
+[154s] error: [20:34:20][Render thread/ERROR][Minecraft]: [EAGDBG] Unreported JS stack:
+[154s] error: java.util.concurrent.CompletionException: java.lang.IllegalArgumentException: Failed to create avatar models
+[154s] error:     at Error
+[154s] error:     at decorateException (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:2938)
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[668]:0x7c46cb
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[36550]:0x2bfc418
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[12017]:0x14f8045
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8600]:0x109b565
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[49470]:0x2e60145
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[13276]:0x164cc27
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[49482]:0x2e6aba1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[49347]:0x2e2a2cf
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[39090]:0x2d7ab8a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38746]:0x2d0d834
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[9337]:0x117d3b5
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38751]:0x2d0e41b
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38316]:0x2c9b877
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[36605]:0x2c02f5a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[12040]:0x1500c4a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[17320]:0x1b9f4f2
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[183010]:0x59fd20b
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182800]:0x59a0d81
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182327]:0x58daa83
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[180814]:0x57044ef
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[176413]:0x506c52c
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54402]:0x3006090
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54403]:0x30060a1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8578]:0x10911c7
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11838]:0x14d9ae1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[1358]:0x89d992
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11646]:0x14b53c5
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[18254]:0x1ddb3b0
+[154s] error:     at PlatformInput$armRequestAnimationFrame$lambda$_61_0.eval [as onAnimationFrame] (eval at defineMethod (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:6384), <anonymous>:5:16)
+[154s] error:     at r (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:7372)
+[154s] error: Caused by: java.lang.IllegalArgumentException: Failed to create avatar models
+[154s] error:     at Error
+[154s] error:     at decorateException (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:2938)
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[15707]:0x18535f7
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[53808]:0x2fec54f
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[53809]:0x2fec594
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[184524]:0x5ba6076
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[184525]:0x5ba6131
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[85464]:0x39f50d4
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[85465]:0x39f569e
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[127512]:0x442c594
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[127513]:0x442c5e6
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[137323]:0x4673cba
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[137324]:0x4673d46
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[13902]:0x16dc2de
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[50387]:0x2ef4153
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[50388]:0x2ef41e6
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[4056]:0xb3facf
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38745]:0x2d0d75d
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[9337]:0x117c0dd
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38751]:0x2d0e41b
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38316]:0x2c9b877
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[36605]:0x2c02f5a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[12040]:0x1500c4a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[17320]:0x1b9f4f2
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[183010]:0x59fd20b
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182800]:0x59a0d81
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182327]:0x58daa83
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[180814]:0x57044ef
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[176413]:0x506c52c
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54402]:0x3006090
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54403]:0x30060a1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8578]:0x10911c7
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11838]:0x14d9ae1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[1358]:0x89d992
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11646]:0x14b53c5
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[18254]:0x1ddb3b0
+[154s] error:     at PlatformInput$armRequestAnimationFrame$lambda$_61_0.eval [as onAnimationFrame] (eval at defineMethod (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:6384), <anonymous>:5:16)
+[154s] error:     at r (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:7372)
+[154s] error: Caused by: org.teavm.jso.impl.wasmgc.WasmGCExceptionWrapper: (JavaScript) Error: java exception java/lang/NullPointerException
+[154s] error:     at Error
+[154s] error:     at decorateException (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:2938)
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[193]:0x75fa99
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[237470]:0x7d206a2
+[154s] error:     at v (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:4704)
+[154s] error:     at x (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:4760)
+[154s] error:     at eval (eval at d (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:9401), <anonymous>:6:5)
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[744]:0x7cf600
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8281]:0x1002d49
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[15707]:0x185352a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[53808]:0x2fec54f
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[53809]:0x2fec594
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[184524]:0x5ba6076
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[184525]:0x5ba6131
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[85464]:0x39f50d4
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[85465]:0x39f569e
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[127512]:0x442c594
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[127513]:0x442c5e6
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[137323]:0x4673cba
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[137324]:0x4673d46
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[13902]:0x16dc2de
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[50387]:0x2ef4153
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[50388]:0x2ef41e6
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[4056]:0xb3facf
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38745]:0x2d0d75d
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[9337]:0x117c0dd
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38751]:0x2d0e41b
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[38316]:0x2c9b877
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[36605]:0x2c02f5a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[12040]:0x1500c4a
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[17320]:0x1b9f4f2
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[183010]:0x59fd20b
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182800]:0x59a0d81
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182327]:0x58daa83
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[180814]:0x57044ef
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[176413]:0x506c52c
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54402]:0x3006090
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54403]:0x30060a1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8578]:0x10911c7
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11838]:0x14d9ae1
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[1358]:0x89d992
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11646]:0x14b53c5
+[154s] error:     at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[18254]:0x1ddb3b0
+[154s] error:     at PlatformInput$armRequestAnimationFrame$lambda$_61_0.eval [as onAnimationFrame] (eval at defineMethod (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:6384), <anonymous>:5:16)
+[154s] error:     at r (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:7372)
+[154s] log: ---- Minecraft Crash Report ----
+[154s] log: // I bet Cylons wouldn't have this problem.
+[154s] log: 
+[154s] log: Time: 2026-12-05 20:34:20
+[154s] log: Description: Unexpected error
+[154s] log: 
+[154s] log: java.util.concurrent.CompletionException: java.lang.IllegalArgumentException: Failed to create avatar models
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:8144577)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46122008)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21987397)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17413477)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:48628037)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:23383079)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:48671649)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:48407247)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47688586)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47241268)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:18338741)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47244315)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46774391)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46149466)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:22023242)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:28964082)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:94360075)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93982081)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93170307)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:91243759)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:84329772)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356368)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356385)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17371591)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21863137)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:9034130)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21713861)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:31306672)
+[154s] log: Caused by: java.lang.IllegalArgumentException: Failed to create avatar models
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:25507309)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251087)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251156)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100470)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100657)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60772564)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60774046)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484820)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484902)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874618)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874758)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:23970526)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234259)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234406)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:11795151)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47241053)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:18333917)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47244315)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46774391)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46149466)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:22023242)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:28964082)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:94360075)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93982081)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93170307)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:91243759)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:84329772)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356368)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356385)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17371591)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21863137)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:9034130)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21713861)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:31306672)
+[154s] log: Caused by: org.teavm.jso.impl.wasmgc.WasmGCExceptionWrapper: (JavaScript) Error: java exception java/lang/NullPointerException
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:7731857)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:131204770)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:8189440)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:16788809)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:25507114)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251087)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50251156)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100470)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:96100657)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60772564)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:60774046)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484820)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:71484902)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874618)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:73874758)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:23970526)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234259)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:49234406)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:11795151)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47241053)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:18333917)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:47244315)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46774391)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:46149466)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:22023242)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:28964082)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:94360075)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93982081)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:93170307)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:91243759)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:84329772)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356368)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:50356385)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:17371591)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21863137)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:9034130)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:21713861)
+[154s] log: 	at java.lang.Throwable$FakeClass.fakeMethod(Throwable.java:31306672)
+[154s] log: 
+[154s] log: 
+[154s] log: A detailed walkthrough of the error, its code path and all known details is as follows:
+[154s] log: ---------------------------------------------------------------------------------------
+[154s] log: 
+[154s] log: -- Uptime --
+[154s] log: Details:
+[154s] log: 	JVM uptime: 0.000s
+[154s] log: 	Wall uptime: 143.833s
+[154s] log: 	High-res time: 152.733s
+[154s] log: 	Client ticks: 2589 ticks / 129.450s
+[154s] log: 
+[154s] log: -- Last reload --
+[154s] log: Details:
+[154s] log: 	Reload number: 3
+[154s] log: 	Reload reason: manual
+[154s] log: 	Finished: No
+[154s] log: 	Packs: vanilla, livemods
+[154s] log: 
+[154s] log: -- System Details --
+[154s] log: Details:
+[154s] log: 	Minecraft Version: 26.2
+[154s] log: 	Minecraft Version ID: 26.2
+[154s] log: 	Operating System: TeaVM (null) version null
+[154s] log: 	Java Version: 21, null
+[154s] log: 	Java VM Version: null (null), null
+[154s] log: 	Memory: 2147483647 bytes (2047 MiB) / 2147483647 bytes (2047 MiB) up to 536870912 bytes (512 MiB)
+[154s] log: 	Memory (heap): init: 000MiB, used: 000MiB, committed: 2047MiB, max: 2047MiB
+[154s] log: 	Memory (non-head): init: 000MiB, used: 000MiB, committed: 000MiB, max: 000MiB
+[154s] log: 	CPUs: 4
+[154s] log: 	JVM Flags: 0 total; 
+[154s] log: 	Debug Flags: 0 total; 
+[154s] log: 	Launched Version: 26.2-eagler
+[154s] log: 	Backend library: LWJGL version 3.4.1 eagler-web-stub
+[154s] log: 	Window size: 1280x720
+[154s] log: 	Surface Info: FIFO, 1280 x 720
+[154s] log: 	GFLW Platform: null
+[154s] log: 	Graphics Device: WebKit WebGL
+[154s] log: 	Graphics Backend: WebGL2
+[154s] log: 	Graphics Vendor: WebKit
+[154s] log: 	Graphics Drivers: WebGL 2.0 (OpenGL ES 3.0 Chromium)
+[154s] log: 	Graphics Device Extensions: EXT_color_buffer_float, EXT_texture_filter_anisotropic
+[154s] log: 	Graphics Device Type: OTHER
+[154s] log: 	Graphics Device Features: DeviceFeatures[shaderDrawParameters=false, multiDrawDirectInterleaved=false, multiDrawDirectSeparate=false, multiDrawIndirect=false, drawIndirect=false, nonZeroFirstInstance=false, persistentMapping=false]
+[154s] log: 	Backend failure message: Vulkan is not supported in the browser
+[154s] log: 	Backend failure reason: other
+[154s] log: 	Backend failure missing capabilities: 
+[154s] log: 	GL debug messages: <debugging unavailable>
+[154s] log: 	Is Modded: Definitely; Client brand changed to 'eagler'
+[154s] log: 	Universe: 400921fb54442d18
+[154s] log: 	Type: Client
+[154s] log: 	Transparency: regular
+[154s] log: 	Render Distance: 4/4 chunks
+[154s] log: 	Narrator config: OFF
+[154s] log: 	Narrator status: false
+[154s] log: 	Resource Packs: vanilla
+[154s] log: 	Sound Cache: 0 bytes in 0 buffers
+[154s] log: 	Current Language: en_us
+[154s] log: 	Locale: en_GB
+[154s] log: 	System encoding: <not set>
+[154s] log: 	File encoding: <not set>
+[154s] log: 	CPU: 4x browser logical threads
+[154s] log: #@!@# Game crashed! Crash report saved to: #@!@# /./crash-reports/crash-2026-12-05_20.34.20-client.txt
+[154s] log: [20:34:20][Render thread/INFO][Minecraft]: [MeshWorkerLifecycle] pre-connect reset without a world: retaining prewarmed isolates
+[154s] log: [MeshWorkerPool] world release: terminated all mesh workers and cleared retained tables/jobs
+[154s] error: ClientMain: [ERROR] Minecraft client crashed out of Main.main!
+[154s] log: [20:34:20][Render thread/INFO][Minecraft]: [STDERR]: net.minecraft.client.Minecraft$EaglerWebCrashUnwindError: Eagler: game crashed, the crash report is on the crash screen (System.exit is a no-op on TeaVM)
+[154s] error: T: Eagler: game crashed, the crash report is on the crash screen (System.exit is a no-op on TeaVM)
+    at decorateException (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:2938)
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[193]:0x75fa99
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[6147]:0xdada91
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[17320]:0x1b9fe7e
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[183010]:0x59fd20b
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182800]:0x59a0d81
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182327]:0x58daa83
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[180814]:0x57044ef
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[176413]:0x506c52c
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54402]:0x3006090
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54403]:0x30060a1
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8578]:0x10911c7
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11838]:0x14d9ae1
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[1358]:0x89d992
+    at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[18332]:0x1de2aa5
+    at IndexedDBFilesystem$AsyncHandlers$19.eval [as handleEvent] (eval at defineMethod (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:6384), <anonymous>:5:16)
+[154s] error: 
+[154s] error: An additional crash report was supressed:
+[154s] error:   Minecraft client crashed out of Main.main!
+[154s] error:   net.minecraft.client.Minecraft$EaglerWebCrashUnwindError: Eagler: game crashed, the crash report is on the crash screen (System.exit is a no-op on TeaVM)
+[154s] error:       at Error
+[154s] error:       at decorateException (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:2938)
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[193]:0x75fa99
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[6147]:0xdada91
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[17320]:0x1b9fe7e
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[183010]:0x59fd20b
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182800]:0x59a0d81
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[182327]:0x58daa83
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[180814]:0x57044ef
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[176413]:0x506c52c
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54402]:0x3006090
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[54403]:0x30060a1
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[8578]:0x10911c7
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[11838]:0x14d9ae1
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[1358]:0x89d992
+[154s] error:       at http://127.0.0.1:41785/classes.wasm?v=8880ca53f132e6d6:wasm-function[18332]:0x1de2aa5
+[154s] error:       at IndexedDBFilesystem$AsyncHandlers$19.eval [as handleEvent] (eval at defineMethod (http://127.0.0.1:41785/classes.wasm-runtime.js?v=8880ca53f132e6d6:1:6384), <anonymous>:5:16)
+[154s] error: ClientMain: [INFO] eaglercraftx main thread has exited
+[163s] log: [modlab] capes: strike UNCAUGHT in client commands: uncaught java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8 (at kotlin.jvm.internal.Intrinsics.createParameterIsNullExceptionMessage < kotlin.jvm.internal.Intrinsics.throwParameterIsNullNPE < kotlin.jvm.internal.Intrinsics.checkNotNullParameter < me.cael.capes.Capes.onInitializeClient$lambda$0)
+[163s] log: [modlab] forgeconfigapiport: strike UNCAUGHT in client commands: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.<init> < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.enumArgument < fuzs.forgeconfigapiport.fabric.impl.client.commands.ClientConfigCommand.register)
+[163s] log: [mod livemods_features] [features] ok command
+[163s] log: [mod livemods_features] [features] ok command-ran
+[190s] log: [modlab] forgeconfigapiport: strike UNSUPPORTED in config screen: UNSUPPORTED: com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory; is not available (at fuzs.forgeconfigapiport.fabric.impl.integration.modmenu.ModMenuApiImpl.getModConfigScreenFactory)
+[190s] log: [modlab] forgeconfigapiport: disabled disabled after 3 strikes (last: UNSUPPORTED)
+[201s] log: [modlab] invmove: strike UNCAUGHT in config screen: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (this: game net.minecraft.client.KeyMapping) (at (game) java.lang.ClassCastException in java.lang.Enum.ordinal < me.pieking1215.invmove.InvMoveConfig.setupCloth)

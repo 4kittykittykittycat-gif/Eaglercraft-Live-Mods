@@ -1,0 +1,130 @@
+▲ [WARNING] This case clause will never be evaluated because it duplicates an earlier case clause [duplicate-case]
+
+    src/runtime/classlib.ts:2001:9:
+      2001 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  The earlier case clause is here:
+
+    src/runtime/classlib.ts:1995:9:
+      1995 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+web-inject: added scripts to work/web-built/index.html
+web-inject: 436 hooks, 4016 bridge methods, 1755 bridge fields
+  ok   [2s] client page loads
+  ok   [3s] page runtime installed before the game
+  ok   [10s] game registered with the page runtime (first hooked call ran)
+  ok   [20s] hello.jar loads live: WORKS, active
+  ok   [21s] tick mod runs inside Minecraft.tick
+  ok   [22s] hello-title.jar loads live: active
+  ok   [39s] title mod runs inside TitleScreen.extractRenderState
+  ok   [47s] the mod's yellow text is on screen, and goes away when the mod is switched off
+  ok   [49s] hello-assets.jar loads live: active
+  ok   [59s] mod assets load: the game translates the mod's key from its lang file (built-in resource pack)
+  real mod 3dskinlayers.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build)
+  real mod advancement-plaques.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[] (turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety)
+  real mod appleskin.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,3,25,26,27,28,29,119,260] (bound to 9 hook(s))
+  real mod attributefix.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod badoptimizations.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.debug.DebugScreenDisplayer, net.minecraft.client.core.registries.ClientRegistries))
+  real mod better-advancements.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[46,320] (bound to 2 hook(s))
+  real mod better-mount-hud.jar: WORKS active strikes=0 hooks=[47,48,49,50,51] (bound to 5 hook(s))
+  real mod betterf3.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList, net.minecraft.client.Minecraft))
+  real mod bisect-mod.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.multiplayer.ServerStatusPinger))
+  real mod boat-item-view.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDispatcher))
+  real mod bookshelf-lib.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, net.minecraft.world.level.storage.loot.BuiltInLootTables))
+  real mod capes.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[59,60,61,62,63] (bound to 5 hook(s))
+  real mod chat-heads.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft))
+  real mod chatanimation.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V in this build)
+  real mod cherished-worlds.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, net.minecraft.client.multiplayer.ServerList))
+  real mod cicada.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P6))
+  real mod cloth-config.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod controlling.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[46,320] (bound to 2 hook(s))
+  real mod creativecore.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.CompoundTag))
+  real mod cristel-lib.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P1))
+  real mod durability-tooltip.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  real mod dynamiccrosshair.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey))
+  real mod easy-anvils.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+  real mod easy-magic.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+  real mod enchantment-descriptions.jar: WORKS active strikes=0 hooks=[3,118,119,120,121] (bound to 5 hook(s))
+  real mod enhancedvisuals.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.world.damagesource.DamageTypes))
+  real mod entityculling.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[10,11,12,19,122,123,124,125,126,127,128] (bound to 11 hook(s))
+  real mod explorers-compass.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[9,129,130,131] (turned off: it adds items or blocks, which live mods can't add to a running game yet)
+  real mod fabric-language-kotlin.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod fabrishot.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[132,133,134] (bound to 3 hook(s))
+  real mod fallingleaves.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build)
+  real mod fastquit.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build)
+  real mod first-person-model.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build)
+  real mod forge-config-api-port.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod fzzy-config.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey))
+  real mod gamma-utils.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[185,186,187,188,189,190,191,192,193,194,195,196,197] (bound to 13 hook(s))
+  real mod globalpacks.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/util/function/Function;Lnet/minecraft/client/gui/screens/worldselection/WorldCreationContextMapper;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/gui/screens/worldselection/CreateWorldCallback;)V is not in the base build)
+  real mod iceberg.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[135,149,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214] (bound to 19 hook(s))
+  real mod invmove.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[215,216,217,218,219] (bound to 5 hook(s))
+  real mod item-highlighter.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft.world.entity.player.Player))
+  real mod jade.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.item.Items, net.minecraft.network.codec.ByteBufCodecs))
+  real mod jamlib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[6,34,220,221,222,223,224,225,226,227,228] (bound to 11 hook(s))
+  real mod justenoughcharacters.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[229] (turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety)
+  real mod konkrete.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[230,231,232,233,234,278] (bound to 6 hook(s))
+  real mod language-reload.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build)
+  real mod libipn.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,257,258,259,260,261,262,263,264,265,266,391] (bound to 12 hook(s))
+  real mod livemods-features.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,8,260,267,268,269,270,271] (bound to 8 hook(s))
+  real mod main-menu-credits.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (target class net/minecraft/client/gui/screens/PauseScreen is not in the base build)
+  real mod make_bubbles_pop.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.client.multiplayer.ClientLevel))
+  real mod melody.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[272,273] (bound to 2 hook(s))
+  real mod midnightlib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[274,275] (bound to 2 hook(s))
+  real mod mouse-tweaks.jar: WORKS active strikes=0 hooks=[276] (bound to 1 hook(s))
+  real mod mru.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.ResourceKey))
+  real mod natures-compass.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[9,129,130,131] (turned off: it adds items or blocks, which live mods can't add to a running game yet)
+  real mod no-chat-reports.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.screens.options.OptionsScreen))
+  real mod not-enough-animations.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToBody()F in this build)
+  real mod notenoughcrashes.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient))
+  real mod nuit.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.RecordCodecBuilder$Instance))
+  real mod paginatedadvancements.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2))
+  real mod particle-core.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "fzzy_config" which this client does not provide)
+  real mod particle-rain.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build)
+  real mod pick-up-notifier.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.entity.item.ItemEntity))
+  real mod ping-wheel.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[348,349] (bound to 2 hook(s))
+  real mod placeholder-api.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod presence-footsteps.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P3))
+  real mod prickle.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod prism-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[211,212,213,357] (bound to 4 hook(s))
+  real mod puzzle.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[274,275,358,359,360,361,362,363,364] (bound to 9 hook(s))
+  real mod puzzles-lib.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registries.Registries, net.minecraft.data.BlockFamily$Builder))
+  real mod resourceful-config.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P2))
+  real mod resourceful-lib.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P1))
+  real mod searchables.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  real mod shatterbyte-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[348,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390] (bound to 20 hook(s))
+  real mod shulkerboxtooltip.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15))
+  real mod skyboxify.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.Products$P5))
+  real mod smooth-scroll.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V at STORE in this build)
+  real mod sound-physics-remastered.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstance, net.minecraft.sounds.SoundEvents))
+  real mod supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod veinminer.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod visual-workbench.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+  real mod visuality.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, net.minecraft.tags.BlockTags))
+  real mod wavey-capes.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[10,11,12,19,314,458,459] (bound to 7 hook(s))
+  real mod yacl.jar: WORKS_WITH_LIMITS rejected strikes=0 hooks=[] (failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point)
+  real mod yeetus-experimentus.jar: WORKS active strikes=0 hooks=[464,465,466] (bound to 3 hook(s))
+  real mod yosbr.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  ok   [152s] real mods imported live (35/85 running); the game keeps ticking
+  ok   [154s] built-in Mods menu is in the game (title screen hook ran)
+  ok   [162s] Mods screens open and close without errors
+  client commands: {"has":true,"names":"gamma,nightvision,livemods,pingwheel,shatterlib-client","first":"livemods","handled":true,"unknown":false}
+  ok   [163s] client commands register and run (gamma,nightvision,livemods,pingwheel,shatterlib-client)
+  config screen appleskin: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen betteradvancements: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen cloth-config: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen entityculling: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen fabrishot: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen forgeconfigapiport: modscreen {"status":"disabled","strikes":3,"errors":["UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)","UNCAUGHT client commands: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.<init> < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.enumArgument < fuzs.forgeconfigapiport.fabric.impl.client.commands.ClientConfigCommand.register)","UNSUPPORTED config screen: UNSUPPORTED: com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory; is not available (at fuzs.forgeconfigapiport.fabric.impl.integration.modmenu.ModMenuApiImpl.getModConfigScreenFactory)"]}
+  config screen gammautils: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen invmove: modscreen {"status":"active","strikes":1,"errors":["UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (this: game net.minecraft.client.KeyMapping) (at (game) java.lang.ClassCastException in java.lang.Enum.ordinal < me.pieking1215.invmove.InvMoveConfig.setupCloth)"]}
+  ok   [207s] mods' own settings screens open live (8/8 shown)
+  features: active strikes=0 done=[plugin,plugin-extra,field,assign,store,local,reflection,object,extendable,command,command-ran] missing=[] bonus=[]
+  ok   [209s] feature test mod: 11/11 beta features work live (plugin, plugin-extra, reflection, object, command, field, local, assign, store, extendable, command-ran)
+  FAIL [209s] a singleplayer world loads (clicked through the menus) -- modscreen
+  final: 37 active of 88
+  ok   [209s] no strikes on our test mods
+  ok   [223s] sandbox phase 1: a jar handed over by the launcher's origin runs in the framed game (postMessage)
+in-game test: FAIL (223s)

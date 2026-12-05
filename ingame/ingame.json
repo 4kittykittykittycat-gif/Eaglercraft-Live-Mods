@@ -1,0 +1,126 @@
+{
+  "ok": false,
+  "seconds": 223,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:41785/index.html",
+      "at": 2
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 3
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[2s] log: [modlab] page runtime installed (436 hooks, 4016 bridge methods)\n[10s] log: [modlab] peers: 194 game types mods can extend or implement\n[10s] log: [modlab] game ready: 12414 functions, 436 hooks",
+      "at": 10
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,260]}",
+      "at": 20
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[20s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[20s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,260]\n[20s] log: [mod livemods_hello] [hello] client ticks: 20\n[21s] log: [mod livemods_hello] [hello] client ticks: 40\n[21s] log: [mod livemods_hello] [hello] client ticks: 60",
+      "at": 21
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 22
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[22s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[38s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 39
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 47
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 49
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[49s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[49s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[49s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[49s] log: [modlab] assets: 1 files from saved mods\n[49s] log: [modlab] assets changed: reloading resources\n[59s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 59
+    },
+    {
+      "name": "real mods imported live (35/85 running); the game keeps ticking",
+      "ok": true,
+      "detail": "3dskinlayers.jar: NEEDS_CATALOG_BUILD/rejected, advancement-plaques.jar: WORKS_WITH_LIMITS/disabled, appleskin.jar: WORKS_WITH_LIMITS/active, attributefix.jar: WORKS_WITH_LIMITS/active, badoptimizations.jar: NEEDS_CATALOG_BUILD/rejected, better-advancements.jar: WORKS_WITH_LIMITS/active, better-mount-hud.jar: WORKS/active, betterf3.jar: NEEDS_CATALOG_BUILD/rejected, bisect-mod.jar: NEEDS_CATALOG_BUILD/rejected, boat-item-view.jar: NEEDS_CATALOG_BUILD/rejected, bookshelf-lib.jar: NEEDS_CATALOG_BUILD/rejected, capes.jar: WORKS_WITH_LIMITS/active, chat-heads.jar: NEEDS_CATALOG_BUILD/rejected, chatanimation.jar: NEEDS_CATALOG_BUILD/rejected, cherished-worlds.jar: NEEDS_CATALOG_BUILD/rejected, cicada.jar: NEEDS_CATALOG_BUILD/rejected, cloth-config.jar: WORKS_WITH_LIMITS/active, controlling.jar: WORKS_WITH_LIMITS/active, creativecore.jar: NEEDS_CATALOG_BUILD/rejected, cristel-lib.jar: NEEDS_CATALOG_BUILD/rejected, durability-tooltip.jar: WORKS/active, dynamiccrosshair.jar: NEEDS_CATALOG_BUILD/rejected, easy-anvils.jar: NEEDS_CATALOG_BUILD/rejected, easy-magic.jar: NEEDS_CATALOG_BUILD/rejected, enchantment-descriptions.jar: WORKS/active, enhancedvisuals.jar: NEEDS_CATALOG_BUILD/rejected, entityculling.jar: WORKS_WITH_LIMITS/active, explorers-compass.jar: WORKS_WITH_LIMITS/disabled, fabric-language-kotlin.jar: WORKS_WITH_LIMITS/active, fabrishot.jar: WORKS_WITH_LIMITS/active, fallingleaves.jar: NEEDS_CATALOG_BUILD/rejected, fastquit.jar: NEEDS_CATALOG_BUILD/rejected, first-person-model.jar: NEEDS_CATALOG_BUILD/rejected, forge-config-api-port.jar: WORKS_WITH_LIMITS/active, fzzy-config.jar: NEEDS_CATALOG_BUILD/rejected, gamma-utils.jar: WORKS_WITH_LIMITS/active, globalpacks.jar: NEEDS_CATALOG_BUILD/rejected, iceberg.jar: WORKS_WITH_LIMITS/active, invmove.jar: WORKS_WITH_LIMITS/active, item-highlighter.jar: NEEDS_CATALOG_BUILD/rejected, jade.jar: NEEDS_CATALOG_BUILD/rejected, jamlib.jar: WORKS_WITH_LIMITS/active, justenoughcharacters.jar: WORKS_WITH_LIMITS/disabled, konkrete.j",
+      "at": 152
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[152s] log: [mod livemods_hello] [hello] client ticks: 5100\n[152s] log: [mod livemods_hello] [hello] client ticks: 5120\n[152s] log: [20:34:18][Render thread/INFO][Minecraft]: [EaglerShaderPack] activated WebGL2-compatible core shader overrides from: livemods\n[154s] log: [mod livemods_hello] [hello] client ticks: 5140\n[154s] log: \tPacks: vanilla, livemods",
+      "at": 154
+    },
+    {
+      "name": "Mods screens open and close without errors",
+      "ok": true,
+      "detail": "[119s] log: [modlab] yet_another_config_lib_v3: rejected failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point\n[123s] log: [modlab] yacl.jar: yet_another_config_lib_v3 WORKS_WITH_LIMITS rejected (failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point) hooks=[]",
+      "at": 162
+    },
+    {
+      "name": "client commands register and run (gamma,nightvision,livemods,pingwheel,shatterlib-client)",
+      "ok": true,
+      "detail": "{\"has\":true,\"names\":\"gamma,nightvision,livemods,pingwheel,shatterlib-client\",\"first\":\"livemods\",\"handled\":true,\"unknown\":false}",
+      "at": 163
+    },
+    {
+      "name": "mods' own settings screens open live (8/8 shown)",
+      "ok": true,
+      "detail": "[{\"id\":\"appleskin\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-appleskin.png\"},{\"id\":\"betteradvancements\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-betteradvancements.png\"},{\"id\":\"cloth-config\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-cloth-config.png\"},{\"id\":\"entityculling\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-entityculling.png\"},{\"id\":\"fabrishot\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-fabrishot.png\"},{\"id\":\"forgeconfigapiport\",\"state\":\"modscreen\",\"status\":\"disabled\",\"strikes\":3,\"errors\":[\"UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)\",\"UNCAUGHT client commands: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.E",
+      "at": 207
+    },
+    {
+      "name": "feature test mod: 11/11 beta features work live (plugin, plugin-extra, reflection, object, command, field, local, assign, store, extendable, command-ran)",
+      "ok": true,
+      "detail": "{\"missing\":[],\"errors\":[],\"reason\":\"bound to 8 hook(s)\"}",
+      "at": 209
+    },
+    {
+      "name": "a singleplayer world loads (clicked through the menus)",
+      "ok": false,
+      "detail": "modscreen",
+      "at": 209
+    },
+    {
+      "name": "no strikes on our test mods",
+      "ok": true,
+      "detail": "livemods_hello:active:0:5152 livemods_hello_title:active:0:2081 livemods_hello_assets:active:0:1815 skinlayers3d:rejected:0:0 appleskin:active:0:3186 badoptimizations:rejected:0:0 betteradvancements:active:0:50 bettermounthud:active:0:0 betterf3:rejected:0:0 bhmenu:rejected:0:0 boatiview:rejected:0:0 bookshelf:rejected:0:0 chat_heads:rejected:0:0 chatanimation:rejected:0:0 cherishedworlds:rejected:0:0 cicada:rejected:0:0 cloth-config:active:0:6 creativecore:rejected:0:0 cristellib:rejected:0:0 dynamiccrosshair:rejected:0:0 enhancedvisuals:rejected:0:0 entityculling:active:0:1498 explorerscompass:disabled:1:0 fabric-language-kotlin:active:0:0 capes:active:1:1 fabrishot:active:0:1232 fallingleaves:rejected:0:0 fastquit:rejected:0:0 firstperson:rejected:0:0 forgeconfigapiport:disabled:3:3 fzzy_config:rejected:0:0 gammautils:active:0:41188 globalpacks:rejected:0:0 iceberg:active:0:1295 advancementplaques:disabled:1:0 invmove:active:1:45 highlighter:rejected:0:0 jade:rejected:0:0 jamlib:active:0:38 jecharacters:disabled:1:0 konkrete:active:0:11 languagereload:rejected:0:0 libipn:active:0:3044 livemods_features:active:0:5834 main_menu_credits:rejected:0:0 make_bubbles_pop:rejected:0:0 melody:active:0:1 midnightlib:active:0:1 mousetweaks:active:0:11 mru:rejected:0:0 naturescompass:disabled:1:0 nochatreports:rejected:0:0 notenoughanimations:rejected:0:0 notenoughcrashes:rejected:0:0 nuit:rejected:0:0 paginatedadvancements:rejected:0:0 particle_core:rejected:0:0 particlerain:rejected:0:0 pickupnotifier:rejected:0:0 pingwheel:active:0:1279 placeholder-api:active:0:0 presencefootsteps:rejected:0:0 prickle:active:0:0 attributefix:active:1:1 enchdesc:active:0:0 prism:active:0:1029 puzzle:active:0:3158 puzzleslib:rejected:0:0 resourcefulconfig:rejected:0:0 resourcefullib:rejected:0:0 searchables:active:0:0 controlling:active:0:22 shatterlib:active:0:55801 shulkerboxtooltip:rejected:0:0 skyboxify:rejected:0:0 smoothscroll:rejected:0:0 sound_physics_remastered:rejected:0:0 supermar",
+      "at": 209
+    },
+    {
+      "name": "sandbox phase 1: a jar handed over by the launcher's origin runs in the framed game (postMessage)",
+      "ok": true,
+      "detail": "{\"lm\":{\"ready\":true,\"sent\":true,\"states\":[{\"type\":\"lm-state\",\"mods\":[{\"id\":\"livemods_hello\",\"status\":\"active\",\"verdict\":\"WORKS\",\"strikes\":0}]}],\"dropped\":0},\"tail\":[\"[218s] log: [modlab] active hooks: 0,260\",\"[218s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,260]\",\"[218s] log: [20:35:23][Render thread/INFO][Minecraft]: Backend library: LWJGL version 3.4.1 eagler-web-stub\",\"[218s] log: [08:35:23+431][main/INFO][BrowserRuntime]: Loading keyboard layout data\",\"[218s] log: [20:35:23][Render thread/INFO][Minecraft]: Using graphics backend WebGL2, using drivers: WebGL 2.0 (OpenGL ES 3.0 Chromium)\",\"[218s] log: [20:35:23][Render thread/INFO][Minecraft]: Using graphics device: WebKit WebGL (WebKit)\",\"[218s] log: [20:35:23][Render thread/INFO][Minecraft]: Using graphics device extensions: EXT_color_buffer_float, EXT_texture_filter_anisotropic\",\"[218s] log: [20:35:23][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla\",\"[219s] log: [20:35:24][Render thread/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled\",\"[220s] log: [20:35:25][Render thread/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading\",\"[220s] log: [20:35:25][Render thread/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading\",\"[220s] log: [20:35:26][Render thread/INFO][Minecraft]: Found eagler_server_symbols.hex, loading\"]}",
+      "at": 223
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-with-mods.png"
+  ]
+}

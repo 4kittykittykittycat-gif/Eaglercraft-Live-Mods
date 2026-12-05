@@ -1,0 +1,75 @@
+{
+  "configurable": 14,
+  "opened": [
+    {
+      "id": "appleskin",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-appleskin.png"
+    },
+    {
+      "id": "betteradvancements",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-betteradvancements.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "entityculling",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-entityculling.png"
+    },
+    {
+      "id": "fabrishot",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-fabrishot.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "modscreen",
+      "status": "disabled",
+      "strikes": 3,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)",
+        "UNCAUGHT client commands: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.<init> < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.enumArgument < fuzs.forgeconfigapiport.fabric.impl.client.commands.ClientConfigCommand.register)",
+        "UNSUPPORTED config screen: UNSUPPORTED: com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory; is not available (at fuzs.forgeconfigapiport.fabric.impl.integration.modmenu.ModMenuApiImpl.getModConfigScreenFactory)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    },
+    {
+      "id": "gammautils",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-gammautils.png"
+    },
+    {
+      "id": "invmove",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (this: game net.minecraft.client.KeyMapping) (at (game) java.lang.ClassCastException in java.lang.Enum.ordinal < me.pieking1215.invmove.InvMoveConfig.setupCloth)"
+      ],
+      "file": "config-invmove.png"
+    }
+  ]
+}

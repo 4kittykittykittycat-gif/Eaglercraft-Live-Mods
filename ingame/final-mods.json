@@ -1,0 +1,812 @@
+[
+  {
+    "id": "livemods_hello",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 5152,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_title",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 2081,
+    "reason": "re-enabled",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_assets",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 1815,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "skinlayers3d",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "target class net/minecraft/client/model/object/skull/SkullModelBase$State is not in the base build",
+    "errors": []
+  },
+  {
+    "id": "appleskin",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 3186,
+    "reason": "bound to 9 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "badoptimizations",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 4 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.components.debug.DebugGroups, net.minecraft.client.gui.components.debug.DebugScreenDisplayer, net.minecraft.client.core.registries.ClientRegistries)",
+    "errors": []
+  },
+  {
+    "id": "betteradvancements",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 50,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "bettermounthud",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "bound to 5 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "betterf3",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 50 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Options, net.minecraft.client.gui.components.debug.DebugScreenEntryList, net.minecraft.client.Minecraft)",
+    "errors": []
+  },
+  {
+    "id": "bhmenu",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.multiplayer.ServerStatusPinger)",
+    "errors": []
+  },
+  {
+    "id": "boatiview",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 2 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.player.LocalPlayer, net.minecraft.client.renderer.entity.EntityRenderDispatcher)",
+    "errors": []
+  },
+  {
+    "id": "bookshelf",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 92 game or library class(es) this build doesn't expose (e.g. net.minecraft.core.registries.BuiltInRegistries, net.minecraft.core.registries.Registries, net.minecraft.world.level.storage.loot.BuiltInLootTables)",
+    "errors": []
+  },
+  {
+    "id": "chat_heads",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.Minecraft)",
+    "errors": []
+  },
+  {
+    "id": "chatanimation",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState at INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V in this build",
+    "errors": []
+  },
+  {
+    "id": "cherishedworlds",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 19 game or library class(es) this build doesn't expose (e.g. net.minecraft.nbt.ListTag, net.minecraft.client.gui.screens.multiplayer.ServerSelectionList, net.minecraft.client.multiplayer.ServerList)",
+    "errors": []
+  },
+  {
+    "id": "cicada",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P6)",
+    "errors": []
+  },
+  {
+    "id": "cloth-config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 6,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "creativecore",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 118 game or library class(es) this build doesn't expose (e.g. net.minecraft.network.RegistryFriendlyByteBuf, net.minecraft.nbt.ListTag, net.minecraft.nbt.CompoundTag)",
+    "errors": []
+  },
+  {
+    "id": "cristellib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 18 game or library class(es) this build doesn't expose (e.g. com.google.common.collect.ImmutableMap, com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P1)",
+    "errors": []
+  },
+  {
+    "id": "dynamiccrosshair",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)",
+    "errors": []
+  },
+  {
+    "id": "enhancedvisuals",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 24 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.item.Items, net.minecraft.world.damagesource.DamageSource, net.minecraft.world.damagesource.DamageTypes)",
+    "errors": []
+  },
+  {
+    "id": "entityculling",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1498,
+    "reason": "bound to 11 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "explorerscompass",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: it adds items or blocks, which live mods can't add to a running game yet",
+    "errors": [
+      "UNCAUGHT entrypoint com.chaosthedude.explorerscompass.ExplorersCompass: UNCAUGHT: uncaught java.lang.IllegalStateException: This registry can't create intrusive holders (at (game) java.lang.IllegalStateException in new net.minecraft.world.item.Item (for com.chaosthedude.explorerscompass.item.ExplorersCompassItem) < com.chaosthedude.explorerscompass.item.ExplorersCompassItem.<init> < com.chaosthedude.explorerscompass.ExplorersCompass.<clinit>)"
+    ]
+  },
+  {
+    "id": "fabric-language-kotlin",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "capes",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1,
+    "reason": "bound to 5 hook(s)",
+    "errors": [
+      "UNCAUGHT client commands: uncaught java.lang.ArrayIndexOutOfBoundsException: Index 8 out of bounds for length 8 (at kotlin.jvm.internal.Intrinsics.createParameterIsNullExceptionMessage < kotlin.jvm.internal.Intrinsics.throwParameterIsNullNPE < kotlin.jvm.internal.Intrinsics.checkNotNullParameter < me.cael.capes.Capes.onInitializeClient$lambda$0)"
+    ]
+  },
+  {
+    "id": "fabrishot",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1232,
+    "reason": "bound to 3 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "fallingleaves",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "target class net/minecraft/client/particle/ParticleResources$MutableSpriteSet is not in the base build",
+    "errors": []
+  },
+  {
+    "id": "fastquit",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 at HEAD in this build",
+    "errors": []
+  },
+  {
+    "id": "firstperson",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "target class net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer is not in the base build",
+    "errors": []
+  },
+  {
+    "id": "forgeconfigapiport",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 3,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)",
+      "UNCAUGHT client commands: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.<init> < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.enumArgument < fuzs.forgeconfigapiport.fabric.impl.client.commands.ClientConfigCommand.register)",
+      "UNSUPPORTED config screen: UNSUPPORTED: com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom/terraformersmc/modmenu/api/ConfigScreenFactory; is not available (at fuzs.forgeconfigapiport.fabric.impl.integration.modmenu.ModMenuApiImpl.getModConfigScreenFactory)"
+    ]
+  },
+  {
+    "id": "fzzy_config",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagKey)",
+    "errors": []
+  },
+  {
+    "id": "gammautils",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 41188,
+    "reason": "bound to 13 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "globalpacks",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "target method net/minecraft/client/gui/screens/worldselection/CreateWorldScreen.openCreateWorldScreen(Lnet/minecraft/client/Minecraft;Ljava/lang/Runnable;Ljava/util/function/Function;Lnet/minecraft/client/gui/screens/worldselection/WorldCreationContextMapper;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/gui/screens/worldselection/CreateWorldCallback;)V is not in the base build",
+    "errors": []
+  },
+  {
+    "id": "iceberg",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1295,
+    "reason": "bound to 19 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "advancementplaques",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety",
+    "errors": [
+      "SECURITY entrypoint com.anthonyhilyard.advancementplaques.fabric.AdvancementPlaquesFabric: SECURITY: blocked: java.lang.ThreadGroup.<init> (at com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init>)"
+    ]
+  },
+  {
+    "id": "invmove",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 45,
+    "reason": "bound to 5 hook(s)",
+    "errors": [
+      "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (this: game net.minecraft.client.KeyMapping) (at (game) java.lang.ClassCastException in java.lang.Enum.ordinal < me.pieking1215.invmove.InvMoveConfig.setupCloth)"
+    ]
+  },
+  {
+    "id": "highlighter",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 5 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.entity.player.Inventory, net.minecraft.world.inventory.Slot, net.minecraft.world.entity.player.Player)",
+    "errors": []
+  },
+  {
+    "id": "jade",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 300 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.properties.BlockStateProperties, net.minecraft.world.item.Items, net.minecraft.network.codec.ByteBufCodecs)",
+    "errors": []
+  },
+  {
+    "id": "jamlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 38,
+    "reason": "bound to 11 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "jecharacters",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety",
+    "errors": [
+      "SECURITY entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: SECURITY: blocked: java.lang.invoke.MethodHandles.publicLookup (at me.towdium.jecharacters.ModernMessageSender.createGetChat < me.towdium.jecharacters.ModernMessageSender.<clinit> < me.towdium.jecharacters.JustEnoughCharacters.<clinit> < me.towdium.jecharacters.JustEnoughCharactersFabric.onInitializeClient)"
+    ]
+  },
+  {
+    "id": "konkrete",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 11,
+    "reason": "bound to 6 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "languagereload",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "target class net/minecraft/client/gui/screens/options/LanguageSelectScreen$LanguageSelectionList is not in the base build",
+    "errors": []
+  },
+  {
+    "id": "libipn",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 3044,
+    "reason": "bound to 12 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_features",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 5834,
+    "reason": "bound to 8 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "main_menu_credits",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "target class net/minecraft/client/gui/screens/PauseScreen is not in the base build",
+    "errors": []
+  },
+  {
+    "id": "make_bubbles_pop",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 14 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.Level, net.minecraft.core.particles.ParticleTypes, net.minecraft.client.multiplayer.ClientLevel)",
+    "errors": []
+  },
+  {
+    "id": "melody",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "midnightlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "mousetweaks",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 11,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "mru",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 17 game or library class(es) this build doesn't expose (e.g. net.minecraft.tags.TagBuilder, net.minecraft.tags.BlockItemTagId, net.minecraft.resources.ResourceKey)",
+    "errors": []
+  },
+  {
+    "id": "naturescompass",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: it adds items or blocks, which live mods can't add to a running game yet",
+    "errors": [
+      "UNCAUGHT entrypoint com.chaosthedude.naturescompass.NaturesCompass: UNCAUGHT: uncaught java.lang.IllegalStateException: This registry can't create intrusive holders (at (game) java.lang.IllegalStateException in new net.minecraft.world.item.Item (for com.chaosthedude.naturescompass.item.NaturesCompassItem) < com.chaosthedude.naturescompass.item.NaturesCompassItem.<init> < com.chaosthedude.naturescompass.NaturesCompass.<clinit>)"
+    ]
+  },
+  {
+    "id": "nochatreports",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 1 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.gui.screens.options.OptionsScreen)",
+    "errors": []
+  },
+  {
+    "id": "notenoughanimations",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hook for net/minecraft/world/entity/player/Player.getMaxHeadRotationRelativeToBody at INVOKE Lnet/minecraft/world/entity/Avatar;getMaxHeadRotationRelativeToBody()F in this build",
+    "errors": []
+  },
+  {
+    "id": "notenoughcrashes",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient)",
+    "errors": []
+  },
+  {
+    "id": "nuit",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 63 game or library class(es) this build doesn't expose (e.g. org.joml.Quaternionf, com.mojang.datafixers.Products$P2, com.mojang.serialization.codecs.RecordCodecBuilder$Instance)",
+    "errors": []
+  },
+  {
+    "id": "paginatedadvancements",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P3, com.mojang.datafixers.Products$P2)",
+    "errors": []
+  },
+  {
+    "id": "particle_core",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"fzzy_config\" which this client does not provide",
+    "errors": []
+  },
+  {
+    "id": "particlerain",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hook for net/minecraft/client/renderer/texture/SpriteLoader.stitch at NEW in this build",
+    "errors": []
+  },
+  {
+    "id": "pickupnotifier",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 15 game or library class(es) this build doesn't expose (e.g. net.minecraft.util.ARGB, it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap, net.minecraft.world.entity.item.ItemEntity)",
+    "errors": []
+  },
+  {
+    "id": "pingwheel",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1279,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "placeholder-api",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "presencefootsteps",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P3)",
+    "errors": []
+  },
+  {
+    "id": "prickle",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "attributefix",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED Fabric event listener: UNSUPPORTED: game field java/lang/Object.maxValue:D is not writable in this build (at net.darkhax.attributefix.common.impl.config.RangeConfig.apply < net.darkhax.attributefix.common.impl.AttributeFixMod.init < net.darkhax.attributefix.fabric.AttributeFixFabricClient.lambda$onInitializeClient$0)"
+    ]
+  },
+  {
+    "id": "enchdesc",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "bound to 5 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "prism",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1029,
+    "reason": "bound to 4 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "puzzle",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 3158,
+    "reason": "bound to 9 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "puzzleslib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 395 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.state.BlockBehaviour$Properties, net.minecraft.core.registries.Registries, net.minecraft.data.BlockFamily$Builder)",
+    "errors": []
+  },
+  {
+    "id": "resourcefulconfig",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 4 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P1, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P2)",
+    "errors": []
+  },
+  {
+    "id": "resourcefullib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 6 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P4, com.mojang.datafixers.Products$P1)",
+    "errors": []
+  },
+  {
+    "id": "searchables",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "controlling",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 22,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "shatterlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 55801,
+    "reason": "bound to 20 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "shulkerboxtooltip",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 2 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P15)",
+    "errors": []
+  },
+  {
+    "id": "skyboxify",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 3 game or library class(es) this build doesn't expose (e.g. com.mojang.datafixers.Products$P2, com.mojang.datafixers.Products$P12, com.mojang.datafixers.Products$P5)",
+    "errors": []
+  },
+  {
+    "id": "smoothscroll",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V at STORE in this build",
+    "errors": []
+  },
+  {
+    "id": "sound_physics_remastered",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 28 game or library class(es) this build doesn't expose (e.g. net.minecraft.world.level.block.SoundType, net.minecraft.client.resources.sounds.SoundInstance, net.minecraft.sounds.SoundEvents)",
+    "errors": []
+  },
+  {
+    "id": "supermartijn642configlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "durabilitytooltip",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "veinminer",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "visuality",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "calls 22 game or library class(es) this build doesn't expose (e.g. net.minecraft.client.particle.SpriteSet, net.minecraft.client.player.AbstractClientPlayer, net.minecraft.tags.BlockTags)",
+    "errors": []
+  },
+  {
+    "id": "waveycapes",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 135,
+    "reason": "bound to 7 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "yet_another_config_lib_v3",
+    "status": "rejected",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "failed to load: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point",
+    "errors": []
+  },
+  {
+    "id": "yeetusexperimentus",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "bound to 3 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "yosbr",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "easyanvils",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "easymagic",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "visualworkbench",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  }
+]
