@@ -1,0 +1,53 @@
+name: weave-spike
+# Load-time weaving spike (spikes/wasm-weave): TeaVM Wasm-GC build of the VANILLA toy game, then hooks
+# and bridge functions woven into the bytes at load, no hook compiled in. Results -> weave-results.
+on:
+  push:
+    branches: [weave-spike]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: weave-spike
+  cancel-in-progress: true
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.14.3" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: TeaVM build (vanilla, no hooks)
+        id: build
+        continue-on-error: true
+        working-directory: spikes/wasm-weave/java
+        run: gradle generateWasmGC --no-daemon --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+      - name: Weave and run
+        id: run
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: |
+          d=$(dirname "$(find spikes/wasm-weave/java/build -name '*.wasm' | head -1)")
+          echo "wasm dir: $d"; ls -la "$d"
+          npx tsx spikes/wasm-weave/run.ts "$d" weave-out 2>&1 | tee run.log
+          grep -q "weave spike: OK" run.log
+      - name: Publish results
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p publish
+          cp -f weave-out/results.json run.log publish/ 2>/dev/null || true
+          tail -n 300 build.log > publish/build.log 2>/dev/null || true
+          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; echo "build: ${{ steps.build.outcome }}"; echo "run: ${{ steps.run.outcome }}"; } > publish/STATUS.txt
+          cd publish && git init -q && git checkout -q -b weave-results && git add -A
+          git -c user.name="spike-ci" -c user.email="spike-ci@users.noreply.github.com" commit -q -m "weave spike results for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" weave-results
+      - if: steps.build.outcome != 'success' || steps.run.outcome != 'success'
+        run: exit 1
