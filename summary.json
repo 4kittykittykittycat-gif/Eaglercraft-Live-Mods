@@ -1,0 +1,694 @@
+{
+  "minecraftVersion": "26.2",
+  "searched": 400,
+  "scanned": 200,
+  "skipped": {
+    "too large (N bytes)": 4,
+    "server-only": 9
+  },
+  "totalDownloads": 8521248023,
+  "assumptions": [
+    "Fabric API and every mod id found in this census are treated as available",
+    "no base index or hook table: target existence and hook availability are what the set cover estimates"
+  ],
+  "needsFabricApi": 113,
+  "withMixins": 175,
+  "verdictsStage1": {
+    "WORKS": 5,
+    "NOT_SUPPORTED": 27,
+    "NEEDS_CATALOG_BUILD": 138,
+    "WORKS_WITH_LIMITS": 30
+  },
+  "verdictsAllKinds": {
+    "WORKS": 15,
+    "NOT_SUPPORTED": 27,
+    "WORKS_WITH_LIMITS": 142,
+    "NEEDS_CATALOG_BUILD": 16
+  },
+  "rules": {
+    "FILE_IO": {
+      "severity": "info",
+      "mods": 165,
+      "downloadsPct": 85.7
+    },
+    "RESOURCES": {
+      "severity": "info",
+      "mods": 159,
+      "downloadsPct": 75.7
+    },
+    "GAME_SUBCLASS": {
+      "severity": "limit",
+      "mods": 148,
+      "downloadsPct": 75.2
+    },
+    "MIXIN_KIND": {
+      "severity": "catalog",
+      "mods": 135,
+      "downloadsPct": 67.8
+    },
+    "REFLECTION": {
+      "severity": "limit",
+      "mods": 129,
+      "downloadsPct": 69.3
+    },
+    "INJECT_POINT": {
+      "severity": "catalog",
+      "mods": 120,
+      "downloadsPct": 59.9
+    },
+    "FABRIC_LIMITED": {
+      "severity": "limit",
+      "mods": 105,
+      "downloadsPct": 52.5
+    },
+    "MIXIN_PLUGIN": {
+      "severity": "catalog",
+      "mods": 75,
+      "downloadsPct": 45.1
+    },
+    "SERVICE_FILE": {
+      "severity": "info",
+      "mods": 75,
+      "downloadsPct": 42.3
+    },
+    "NETWORK": {
+      "severity": "limit",
+      "mods": 70,
+      "downloadsPct": 38.8
+    },
+    "SERVICE_LOADER": {
+      "severity": "info",
+      "mods": 69,
+      "downloadsPct": 41.3
+    },
+    "ACCESS_WIDENER": {
+      "severity": "info",
+      "mods": 67,
+      "downloadsPct": 34.4
+    },
+    "MIXIN_FOREIGN_TARGET": {
+      "severity": "limit",
+      "mods": 61,
+      "downloadsPct": 35.1
+    },
+    "DIRECT_LWJGL": {
+      "severity": "limit",
+      "mods": 53,
+      "downloadsPct": 31.4
+    },
+    "THREADS": {
+      "severity": "limit",
+      "mods": 51,
+      "downloadsPct": 29.7
+    },
+    "ACCESS_WIDENER_EXTENDABLE": {
+      "severity": "limit",
+      "mods": 32,
+      "downloadsPct": 16.7
+    },
+    "DESKTOP_UI": {
+      "severity": "limit",
+      "mods": 24,
+      "downloadsPct": 15.8
+    },
+    "UNSAFE": {
+      "severity": "limit",
+      "mods": 21,
+      "downloadsPct": 12.4
+    },
+    "PROCESS_EXEC": {
+      "severity": "limit",
+      "mods": 18,
+      "downloadsPct": 12.1
+    },
+    "SYSTEM_EXIT": {
+      "severity": "limit",
+      "mods": 17,
+      "downloadsPct": 12.7
+    },
+    "MIXIN_FEATURE": {
+      "severity": "limit",
+      "mods": 14,
+      "downloadsPct": 6.1
+    },
+    "MISSING_DEPENDENCY": {
+      "severity": "catalog",
+      "mods": 14,
+      "downloadsPct": 3.9
+    },
+    "NATIVE_BRIDGE": {
+      "severity": "unsupported",
+      "mods": 13,
+      "downloadsPct": 7.5
+    },
+    "NATIVE_METHOD": {
+      "severity": "unsupported",
+      "mods": 13,
+      "downloadsPct": 6.5
+    },
+    "NATIVE_LOAD": {
+      "severity": "unsupported",
+      "mods": 12,
+      "downloadsPct": 5
+    },
+    "FABRIC_API_MEMBER": {
+      "severity": "catalog",
+      "mods": 11,
+      "downloadsPct": 2.9
+    },
+    "NATIVE_RESOURCE": {
+      "severity": "limit",
+      "mods": 10,
+      "downloadsPct": 3.8
+    },
+    "DEPENDENCY_VERSION": {
+      "severity": "limit",
+      "mods": 9,
+      "downloadsPct": 6.2
+    },
+    "CLASS_DEFINITION": {
+      "severity": "unsupported",
+      "mods": 7,
+      "downloadsPct": 5.2
+    },
+    "LANGUAGE_ADAPTER": {
+      "severity": "catalog",
+      "mods": 6,
+      "downloadsPct": 2.4
+    },
+    "VULKAN": {
+      "severity": "unsupported",
+      "mods": 5,
+      "downloadsPct": 5.5
+    },
+    "INSTRUMENTATION": {
+      "severity": "limit",
+      "mods": 2,
+      "downloadsPct": 1.9
+    },
+    "INDY_BOOTSTRAP": {
+      "severity": "limit",
+      "mods": 2,
+      "downloadsPct": 0.5
+    },
+    "MIXIN_WILDCARD": {
+      "severity": "info",
+      "mods": 2,
+      "downloadsPct": 0.5
+    },
+    "MIXIN_UNKNOWN_ANNOTATION": {
+      "severity": "limit",
+      "mods": 1,
+      "downloadsPct": 0.3
+    },
+    "JAR_PROBLEM": {
+      "severity": "limit",
+      "mods": 1,
+      "downloadsPct": 0.2
+    }
+  },
+  "injectorKinds": {
+    "inject": {
+      "mods": 157,
+      "injectors": 4079
+    },
+    "accessor": {
+      "mods": 99,
+      "injectors": 1078
+    },
+    "wrapOperation": {
+      "mods": 81,
+      "injectors": 587
+    },
+    "invoker": {
+      "mods": 64,
+      "injectors": 256
+    },
+    "modifyVariable": {
+      "mods": 63,
+      "injectors": 217
+    },
+    "modifyArg": {
+      "mods": 54,
+      "injectors": 223
+    },
+    "redirect": {
+      "mods": 42,
+      "injectors": 404
+    },
+    "modifyExpressionValue": {
+      "mods": 40,
+      "injectors": 295
+    },
+    "wrapWithCondition": {
+      "mods": 34,
+      "injectors": 134
+    },
+    "modifyReturnValue": {
+      "mods": 32,
+      "injectors": 140
+    },
+    "wrapMethod": {
+      "mods": 28,
+      "injectors": 101
+    },
+    "overwrite": {
+      "mods": 15,
+      "injectors": 254
+    },
+    "modifyArgs": {
+      "mods": 13,
+      "injectors": 22
+    },
+    "modifyConstant": {
+      "mods": 13,
+      "injectors": 55
+    },
+    "modifyReceiver": {
+      "mods": 3,
+      "injectors": 4
+    }
+  },
+  "topTargets": [
+    {
+      "target": "net/minecraft/client/Minecraft.<init>",
+      "mods": 28
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.tick",
+      "mods": 22
+    },
+    {
+      "target": "net/minecraft/client/gui/Gui.setScreen",
+      "mods": 21
+    },
+    {
+      "target": "net/minecraft/client/multiplayer/ClientPacketListener.handleLogin",
+      "mods": 19
+    },
+    {
+      "target": "net/minecraft/client/renderer/GameRenderer.render",
+      "mods": 17
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.setLevel",
+      "mods": 17
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.runTick",
+      "mods": 17
+    },
+    {
+      "target": "net/minecraft/client/gui/Gui.extractRenderState",
+      "mods": 16
+    },
+    {
+      "target": "net/minecraft/client/renderer/LevelRenderer.render",
+      "mods": 15
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.disconnect",
+      "mods": 15
+    },
+    {
+      "target": "net/minecraft/world/entity/player/Player.tick",
+      "mods": 13
+    },
+    {
+      "target": "net/minecraft/server/players/PlayerList.placeNewPlayer",
+      "mods": 13
+    },
+    {
+      "target": "net/minecraft/client/gui/Hud.extractCrosshair",
+      "mods": 13
+    },
+    {
+      "target": "net/minecraft/client/MouseHandler.onScroll",
+      "mods": 13
+    },
+    {
+      "target": "net/minecraft/client/renderer/fog/FogRenderer.setupFog",
+      "mods": 12
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.renderFrame",
+      "mods": 12
+    },
+    {
+      "target": "net/minecraft/client/renderer/GameRenderer.renderLevel",
+      "mods": 11
+    },
+    {
+      "target": "net/minecraft/client/KeyboardHandler.keyPress",
+      "mods": 11
+    },
+    {
+      "target": "net/minecraft/client/MouseHandler.onButton",
+      "mods": 11
+    },
+    {
+      "target": "net/minecraft/client/gui/screens/Screen.init",
+      "mods": 10
+    },
+    {
+      "target": "net/minecraft/server/MinecraftServer.stopServer",
+      "mods": 10
+    },
+    {
+      "target": "net/minecraft/client/gui/Hud.extractRenderState",
+      "mods": 9
+    },
+    {
+      "target": "net/minecraft/client/renderer/entity/EntityRenderer.extractRenderState",
+      "mods": 9
+    },
+    {
+      "target": "net/minecraft/client/multiplayer/ClientPacketListener.handleRespawn",
+      "mods": 9
+    },
+    {
+      "target": "net/minecraft/client/Options.load",
+      "mods": 9
+    },
+    {
+      "target": "net/minecraft/client/KeyMapping.key",
+      "mods": 9
+    },
+    {
+      "target": "net/minecraft/client/multiplayer/ClientLevel.<init>",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/gui/components/DebugScreenOverlay.extractRenderState",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/gui/screens/TitleScreen.init",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/gui/screens/Screen.children",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.startUseItem",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/renderer/entity/EntityRenderer.createRenderState",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.run",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/Minecraft.close",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.leftPos",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.topPos",
+      "mods": 8
+    },
+    {
+      "target": "net/minecraft/client/renderer/entity/EntityRenderDispatcher.submit",
+      "mods": 7
+    },
+    {
+      "target": "net/minecraft/client/renderer/ItemInHandRenderer.submitArmWithItem",
+      "mods": 7
+    },
+    {
+      "target": "net/minecraft/client/renderer/extract/LevelExtractor.extractVisibleEntities",
+      "mods": 7
+    },
+    {
+      "target": "net/minecraft/client/gui/screens/Screen.defaultHandleGameClickEvent",
+      "mods": 7
+    }
+  ],
+  "roadmap": [
+    {
+      "level": "v0.2: @Inject HEAD/RETURN/TAIL, @ModifyReturnValue, accessors, invokers, duck interfaces, records",
+      "mods": 35,
+      "downloadsPct": 20.5,
+      "hooksForAll": 36
+    },
+    {
+      "level": "v0.4 beta (now): + call sites, @ModifyConstant, @WrapMethod, @Overwrite, mixin config plugins, @At FIELD/NEW/INVOKE_ASSIGN, @ModifyVariable STORE/LOAD, @Local and locals capture, Kotlin, client commands, extendable wideners",
+      "mods": 154,
+      "downloadsPct": 76,
+      "hooksForAll": 2920
+    },
+    {
+      "level": "+ (check) mixin config plugins",
+      "mods": 154,
+      "downloadsPct": 76,
+      "hooksForAll": 2920
+    },
+    {
+      "level": "+ every remaining mixin feature (@Slice, @Share, JUMP, ...)",
+      "mods": 159,
+      "downloadsPct": 81.3,
+      "hooksForAll": 3329
+    }
+  ],
+  "remainingBlockers": {
+    "MISSING_DEPENDENCY": {
+      "mods": 14,
+      "sole": 8,
+      "downloads": 331167475,
+      "downloadsPct": 3.9
+    },
+    "NATIVE_BRIDGE": {
+      "mods": 13,
+      "sole": 4,
+      "downloads": 638926124,
+      "downloadsPct": 7.5
+    },
+    "NATIVE_METHOD": {
+      "mods": 13,
+      "sole": 1,
+      "downloads": 556900284,
+      "downloadsPct": 6.5
+    },
+    "NATIVE_LOAD": {
+      "mods": 12,
+      "sole": 0,
+      "downloads": 428476745,
+      "downloadsPct": 5
+    },
+    "FABRIC_API_MEMBER": {
+      "mods": 11,
+      "sole": 6,
+      "downloads": 247377379,
+      "downloadsPct": 2.9
+    },
+    "CLASS_DEFINITION": {
+      "mods": 7,
+      "sole": 1,
+      "downloads": 442757036,
+      "downloadsPct": 5.2
+    },
+    "VULKAN": {
+      "mods": 5,
+      "sole": 3,
+      "downloads": 471365751,
+      "downloadsPct": 5.5
+    }
+  },
+  "setCover": {
+    "live": {
+      "candidates": 154,
+      "hooksForAll": 2920,
+      "milestones": [
+        {
+          "hooks": 0,
+          "mods": 26,
+          "downloadsPct": 16.1
+        },
+        {
+          "hooks": 10,
+          "mods": 36,
+          "downloadsPct": 21
+        },
+        {
+          "hooks": 25,
+          "mods": 43,
+          "downloadsPct": 23.1
+        },
+        {
+          "hooks": 50,
+          "mods": 52,
+          "downloadsPct": 25.2
+        },
+        {
+          "hooks": 100,
+          "mods": 64,
+          "downloadsPct": 30.4
+        },
+        {
+          "hooks": 200,
+          "mods": 80,
+          "downloadsPct": 37.9
+        },
+        {
+          "hooks": 400,
+          "mods": 97,
+          "downloadsPct": 46.6
+        },
+        {
+          "hooks": 800,
+          "mods": 119,
+          "downloadsPct": 59.4
+        }
+      ]
+    },
+    "plugins": {
+      "candidates": 154,
+      "hooksForAll": 2920,
+      "milestones": [
+        {
+          "hooks": 0,
+          "mods": 26,
+          "downloadsPct": 16.1
+        },
+        {
+          "hooks": 10,
+          "mods": 36,
+          "downloadsPct": 21
+        },
+        {
+          "hooks": 25,
+          "mods": 43,
+          "downloadsPct": 23.1
+        },
+        {
+          "hooks": 50,
+          "mods": 52,
+          "downloadsPct": 25.2
+        },
+        {
+          "hooks": 100,
+          "mods": 64,
+          "downloadsPct": 30.4
+        },
+        {
+          "hooks": 200,
+          "mods": 80,
+          "downloadsPct": 37.9
+        },
+        {
+          "hooks": 400,
+          "mods": 97,
+          "downloadsPct": 46.6
+        },
+        {
+          "hooks": 800,
+          "mods": 119,
+          "downloadsPct": 59.4
+        }
+      ]
+    },
+    "stage1": {
+      "candidates": 35,
+      "hooksForAll": 36,
+      "milestones": [
+        {
+          "hooks": 0,
+          "mods": 24,
+          "downloadsPct": 15.3
+        },
+        {
+          "hooks": 10,
+          "mods": 29,
+          "downloadsPct": 18.1
+        },
+        {
+          "hooks": 25,
+          "mods": 32,
+          "downloadsPct": 18.8
+        },
+        {
+          "hooks": 50,
+          "mods": 35,
+          "downloadsPct": 20.5
+        },
+        {
+          "hooks": 100,
+          "mods": 35,
+          "downloadsPct": 20.5
+        },
+        {
+          "hooks": 200,
+          "mods": 35,
+          "downloadsPct": 20.5
+        },
+        {
+          "hooks": 400,
+          "mods": 35,
+          "downloadsPct": 20.5
+        },
+        {
+          "hooks": 800,
+          "mods": 35,
+          "downloadsPct": 20.5
+        }
+      ]
+    },
+    "allKinds": {
+      "candidates": 159,
+      "hooksForAll": 3329,
+      "milestones": [
+        {
+          "hooks": 0,
+          "mods": 26,
+          "downloadsPct": 16.1
+        },
+        {
+          "hooks": 10,
+          "mods": 36,
+          "downloadsPct": 21
+        },
+        {
+          "hooks": 25,
+          "mods": 43,
+          "downloadsPct": 23.1
+        },
+        {
+          "hooks": 50,
+          "mods": 52,
+          "downloadsPct": 25.2
+        },
+        {
+          "hooks": 100,
+          "mods": 64,
+          "downloadsPct": 30.4
+        },
+        {
+          "hooks": 200,
+          "mods": 80,
+          "downloadsPct": 39.6
+        },
+        {
+          "hooks": 400,
+          "mods": 98,
+          "downloadsPct": 48.5
+        },
+        {
+          "hooks": 800,
+          "mods": 120,
+          "downloadsPct": 61.4
+        }
+      ]
+    }
+  },
+  "scanTimeMs": {
+    "total": 19896,
+    "max": 1533
+  }
+}
