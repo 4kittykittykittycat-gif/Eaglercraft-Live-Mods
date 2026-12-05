@@ -185,8 +185,17 @@ try {
     }
     return state();
   };
+  // A screenshot that times out (the page stalled for 27-38 s at a time in the world on the CI runner,
+  // run 47573483174) is noted and skipped: it must not end the test before the remaining checks.
   const shot = async (file) => {
-    const png = await page.screenshot();
+    try {
+      await shotOnce(file);
+    } catch (e) {
+      console.log(`  (screenshot ${file} skipped: ${String(e).split("\n")[0]})`);
+    }
+  };
+  const shotOnce = async (file) => {
+    const png = await page.screenshot({ timeout: 90_000 });
     const t = await ctx.newPage();
     await t.setContent(`<img id=i style="width:640px;display:block" src="data:image/png;base64,${png.toString("base64")}">`);
     await t.waitForFunction(() => document.getElementById("i").complete);

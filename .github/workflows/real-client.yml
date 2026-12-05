@@ -149,6 +149,21 @@ jobs:
             work/web-built
           key: ${{ steps.built.outputs.cache-primary-key }}
 
+      # Load-time weaving (docs/HANDOFF.md §0.9): the weaver on this real client's classes.wasm. Text only
+      # (names, counts, timings) goes to the report; never the module itself.
+      - name: Weaving probe on the real client
+        id: weave
+        if: steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          mkdir -p report
+          wasm=$(find work/web-built work/out -name classes.wasm -size +1M 2>/dev/null | head -1)
+          echo "classes.wasm: $wasm"
+          git fetch -q --depth 1 origin census-results 2>/dev/null && git show FETCH_HEAD:census.csv > work/census.csv 2>/dev/null || true
+          node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/probe-real.ts "$wasm" report/weave-probe.json work/census.csv 2>&1 | tail -60 | tee weave.log
+
       - name: Build our test mods against the official 26.2 jar
         id: mods
         if: steps.inputs.outcome == 'success'
@@ -180,7 +195,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p report/hooked
-          for f in inputs probe inspect project realmods hookgame mods ingame; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          for f in inputs probe inspect project realmods hookgame mods ingame weave; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json work/hooked/javac-all.log work/hooked/excluded-bridge.txt report/hooked/ 2>/dev/null || true
           cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true

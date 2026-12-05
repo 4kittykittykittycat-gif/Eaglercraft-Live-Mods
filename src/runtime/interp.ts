@@ -1296,20 +1296,22 @@ export class Interp implements lib.VM {
     // (Object, from a generic collection) keeps that type on the page, so its class only counts when it
     // is one of the targets (AttributeFix set "java/lang/Object.maxValue" on a RangedAttribute through its
     // accessor, run 47565209156). With several targets, the one the object is an instance of.
-    const target =
+    const fieldOwner =
       self instanceof HostRef && mv.targets.includes(self.cls)
         ? self.cls
         : self instanceof HostRef && mv.targets.length > 1
           ? (mv.targets.find((t) => this.bridge.isInstance?.(self, t)) ?? mv.targets[0])
           : mv.targets[0];
+    // Methods keep the object's own class (the bridge finds an inherited method's declaring class).
+    const target = self instanceof HostRef ? self.cls : mv.targets[0];
     const host = self instanceof HostRef ? self : null;
     if (mv.shadowMethods.has(key)) return this.bridgeInvoke(target, name, desc, host, args);
     const acc = mv.accessors.get(key);
     if (acc) {
       const sig = parseMethodDesc(desc);
-      if (acc.kind === "get") return this.fromHost(sig.ret, this.bridge.getField(target, acc.member, sig.ret, host));
+      if (acc.kind === "get") return this.fromHost(sig.ret, this.bridge.getField(fieldOwner, acc.member, sig.ret, host));
       if (acc.kind === "set") {
-        this.bridge.setField(target, acc.member, sig.params[0], host, args[0], this);
+        this.bridge.setField(fieldOwner, acc.member, sig.params[0], host, args[0], this);
         return undefined;
       }
       return this.bridgeInvoke(target, acc.member, desc, host, args);

@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { ModRuntime, setupStopReason } from "../src/runtime/runtime.ts";
 class GameThrowLike extends Error {}
 import { HandleRefs, handleBridge, hookGlue, unwrapValue, wrapValue } from "../src/runtime/handles.ts";
-import { JBox, JClassRef, JOptional } from "../src/runtime/values.ts";
+import { HostRef, JBox, JClassRef, JOptional } from "../src/runtime/values.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { ENV, javaAvailable } from "./helpers.ts";
 
@@ -302,6 +302,20 @@ test("the game's Gson with a mod's Type: serialized by the value's own class, sc
   assert.ok(b instanceof JBox && b.cls === "java/lang/Boolean" && b.v === 1, String(b));
   // a game Type (a HostRef) goes to the game unchanged
   assert.throws(() => bridge.invoke(G, "toJson", "(Ljava/lang/Object;Ljava/lang/reflect/Type;Lcom/google/gson/stream/JsonWriter;)V", gson, [null, g.refs.ref("java/lang/reflect/Type", g.of({ t: 1 })), writer], undefined as never), /ClassCastException|game would throw/);
+});
+
+test("an inherited game method is found under the class that declares it (WaveyCapes' this.addLayer on an AvatarRenderer, run 47573483174)", () => {
+  const g = fakeGame();
+  const called: number[] = [];
+  const L = "net/minecraft/client/renderer/entity/LivingEntityRenderer";
+  g.refs.values = { ...g.refs.values!, isA: (h, c) => (c === L && h === 7 ? 1 : 0) };
+  const bridge = handleBridge({ methods: { [`${L}.addLayer(Lnet/minecraft/RenderLayer;)Z`]: (self) => (called.push(self), 1) } }, g.refs);
+  const avatar = new HostRef("net/minecraft/client/renderer/entity/player/AvatarRenderer", 7, 7);
+  assert.equal(bridge.invoke("net/minecraft/client/renderer/entity/player/AvatarRenderer", "addLayer", "(Lnet/minecraft/RenderLayer;)Z", avatar, [null], undefined as never), 1);
+  assert.deepEqual(called, [7]);
+  // not an instance of the declaring class: still not exposed
+  const other = new HostRef("net/minecraft/Other", 8, 8);
+  assert.throws(() => bridge.invoke("net/minecraft/Other", "addLayer", "(Lnet/minecraft/RenderLayer;)Z", other, [null], undefined as never), /not exposed/);
 });
 
 test("a game ClassCastException with no message names what the page handed over (TeaVM keeps none)", () => {

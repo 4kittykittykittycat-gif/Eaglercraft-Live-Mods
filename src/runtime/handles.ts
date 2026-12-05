@@ -408,8 +408,19 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
           if (r) return r.v;
         }
       }
-      const key = `${owner}.${name}${desc}`;
-      const fn = spec.methods[key];
+      let key = `${owner}.${name}${desc}`;
+      let fn = spec.methods[key];
+      // Inherited: exposed under the class that declares it (WaveyCapes' this.addLayer(...) on an
+      // AvatarRenderer is LivingEntityRenderer.addLayer, run 47573483174). The receiver must be an
+      // instance of that class; the game's virtual call then picks the right override.
+      if (!fn && self && refs.values?.isA) {
+        const tail = `.${name}${desc}`;
+        const decl = Object.keys(spec.methods).find((k) => k.endsWith(tail) && refs.values!.isA!(self.handle as number, k.slice(0, -tail.length)) === 1);
+        if (decl) {
+          key = decl;
+          fn = spec.methods[decl];
+        }
+      }
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
       const sig = parseMethodDesc(desc);
       const deferKind = refs.defer && Object.hasOwn(DEFERRED, key) ? DEFERRED[key] : undefined;

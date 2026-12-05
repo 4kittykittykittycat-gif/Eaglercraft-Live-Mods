@@ -272,6 +272,14 @@ What changed (all unit-tested; 138 tests):
   its accessor set `java/lang/Object.maxValue` (a game object typed Object in mod code); accessors and shadows
   now use the mixin target (`interp.ts invokeMixinMember`). api-check's publish step failed on a push race
   (two runs publishing at once); its checks passed.
+- **Run 47573483174 (`711d8b1`, fast): a singleplayer world loads with all hooks on and 35 real mods
+  active** (first time since `hook_off` was needed); AppleSkin's HUD hooks run in the world; the feature
+  mod's in-world tooltip ran ("[features] ok world-tooltip"). Then the page stalled 27-38 s at a time
+  (the kit's shell logged and recovered each; no mod over its frame budget) and a screenshot timeout ended
+  the test before the tooltip/sandbox checks — screenshots are now non-fatal with a 90 s timeout. My accessor
+  change had also sent WaveyCapes' shadow `addLayer` call to `AvatarRenderer` (exposed under
+  `LivingEntityRenderer`): shadows keep the object's class again, and the bridge now finds an inherited
+  method under its declaring class when the receiver is an instance of it (`lmIsA`).
 - **Load-time weaving spike** (`spikes/wasm-weave`, branch `weave-spike`, run 47562537975, 9/9): see §0.9.
 - 160+ tests pass (`npx tsx --test test/*.test.ts`).
 
