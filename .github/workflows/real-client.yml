@@ -163,6 +163,10 @@ jobs:
           echo "classes.wasm: $wasm"
           git fetch -q --depth 1 origin census-results 2>/dev/null && git show FETCH_HEAD:census.csv > work/census.csv 2>/dev/null || true
           node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/probe-real.ts "$wasm" report/weave-probe.json work/census.csv 2>&1 | tail -60 | tee weave.log
+          # Where the kit's toolchain decides obfuscation and the name section (for a names-on build):
+          # file:line and the line itself, from the toolchain only.
+          { grep -rnI --include='*.js' --include='*.mjs' --include='*.java' --include='*.gradle' --include='*.json' -E "obfuscat|nameSection|debugInformation|setDebugInformation|stripName|name section" work/project/wasm-toolchain 2>/dev/null | cut -c1-300 | head -80; } > report/weave-toolchain.txt || true
+          wc -l report/weave-toolchain.txt
 
       - name: Build our test mods against the official 26.2 jar
         id: mods
