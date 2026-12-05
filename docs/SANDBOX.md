@@ -1,6 +1,6 @@
 # Sandbox, origin split and CSP — design (v1, 2026-12-04)
 
-Status: **design + first evidence step only.** No user jar may ship in a public build until phases 1–3
+Status: **phase 0 done; phase 1 harness in the real-client test (pending its first run, see below).** No user jar may ship in a public build until phases 1–3
 below are done and their tests pass (rule from the project brief). Everything marked UNVERIFIED is a
 plan, not a result.
 
@@ -81,6 +81,14 @@ needs `connect-src` for the servers the player chooses (`wss:` at most, never `*
 3. Enforce (header, not report-only) in the test server; the in-game test must still pass.
 4. If `'unsafe-eval'` remains, look at TeaVM options that avoid it (UNVERIFIED that any exist).
 
+**Phase 2 candidate (in the test since `3a598be`, still report-only):** `script-src 'self'
+'wasm-unsafe-eval' 'unsafe-eval'` plus a sha256 hash per inline script, computed by the test server for
+each HTML file it serves (the two "Executing inline script" reports of run 47451603696 were the page's own
+inline scripts: `--inline` builds embed modlab-config.js and modlab-page.js); `frame-ancestors 'self'
+<launcher origin>`; the rest unchanged. `'unsafe-eval'` stays until TeaVM can avoid it (6,194 reports in
+run 47451603696, all TeaVM's runtime). The next run's `csp.json` should hold only the canary; anything else
+is new evidence. Then step 3 (enforce).
+
 ## 4. Whitelist: what mods can reach
 
 Already structural: mods reach the game only through the build's bridge (members generated from the
@@ -91,6 +99,23 @@ hook list, `hooks.decl.json` + the build's mods), and Java only through the clas
   human-readable summary and a diff against the previous build to the real-results report);
 - the deny-list (`hookgen` safety list, `BLOCKED_PREFIXES`/`BLOCKED_MEMBERS`) with a test that each
   entry still refuses (exists: evil-mod tests, `hookgen never bridges the safety deny-list`).
+
+## 4b. Phase 1 harness (`tools/real/ingame-test.mjs`, `3a598be`)
+
+- The launcher origin is a **build-time** value (`web-inject.mjs --launcher-origin=<origin>`, validated);
+  the game never reads it from its URL, since any site could frame the game with a URL of its choosing.
+- The test serves a launcher page on a second port (another origin). It frames the game with
+  `sandbox="allow-scripts allow-same-origin allow-pointer-lock"` and `allow="cross-origin-isolated"`; both
+  sides are cross-origin isolated (COOP/COEP), the game's responses carry `Cross-Origin-Resource-Policy:
+  cross-origin` so the launcher may embed them.
+- Flow: game posts `lm-ready` to the launcher origin only → launcher fetches `hello.jar` from its own
+  origin and posts `lm-jars` with the `ArrayBuffer` transferred → the game validates it
+  (`src/web/messages.ts`: origin, type list, size caps) and loads it → `lm-state` back. Messages from any
+  other origin or frame are dropped on both sides (tests: `test/messages.test.ts`).
+- A fresh browser context (no saved mods from the main run), main page closed first. Check: "sandbox phase
+  1: a jar handed over by the launcher's origin runs in the framed game". Evidence: `launcher-harness.json`.
+- Still open for phase 1's "done when": the world step through the iframe, and the launcher owning the
+  jar library (IndexedDB) instead of the game origin.
 
 ## 5. Phases and tests
 

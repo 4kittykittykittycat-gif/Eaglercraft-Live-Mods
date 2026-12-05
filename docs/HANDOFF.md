@@ -209,6 +209,49 @@ What changed (all unit-tested; 138 tests):
   descriptors (hookgen + runtime); `509eb72` Gson: Identifier fields, game enums, compact output.
   147 tests pass.
 
+### 0.8 Session 3, part 4 — run 47451603696 read; "all 7 in one build"
+
+- **Run 47451603696 (`cd186d6`, no `hook_off`): FAIL at the resource reload after import (222 s).**
+  37/85 real mods active, 11/11 features, 8/8 settings screens, client commands all passed first. Then
+  Render Frame `NullPointerException`; the last calls were Puzzle's `LoadingOverlay` hooks 361/358/359.
+  Cause: Puzzle's entrypoint had struck first — a `ClassCastException` in
+  `RenderPipeline$Builder.withDepthStencilState` (a page `Optional` reached the game as a peer, not a
+  `java.util.Optional`); its splash setup stopped half way and its wrappers then drew with objects never
+  made. The `cd186d6` null-argument guard didn't cover this (the arguments weren't null).
+- **Built for the next run (merged into modlab-v0.1 together, one build):**
+  1. `2d0d549` Optionals cross both ways (javagen `lmOpt`/`lmOptGet`, `handles.ts`); a mod whose
+     entrypoint strikes is `setupFailed`: its redirect/wrap/modify hooks are off, the game makes its own
+     calls (logged as a limit). Plain injects still run.
+  2. The four ui-dev commits listed in §0.7 (Fabric gaps, Process blocking + YACL, `name*`, Gson).
+  3. `3b46686` Setup stopped by a safety block (Advancement Plaques: Iceberg's `Unsafe`; Just Enough
+     Characters: `MethodHandles.publicLookup`) or by content the closed registries refuse (Explorer's and
+     Nature's Compass) turns the mod **off** with a plain reason instead of leaving it half set up (Plaques
+     logged an NPE every frame). Game `ClassCastException`s (TeaVM keeps no message) now name the
+     receiver/argument classes the page handed over — the next run says what Prickle's config save
+     (AttributeFix) and Resourceful Config's codec actually passed.
+  4. `b7354a3` hookgen: compiler bridge methods (`ListTag.add(Object)`) called with the real method's
+     argument types; generic methods with an ambiguous same-arity overload (`CycleButton.builder(Function,
+     Supplier)` vs `(Function, T)`) get `<Object>` witnesses, generic casts and method references. These were
+     2 of the 31 `excluded` bridge members; the results branch now carries `hooked/javac-all.log` and
+     `excluded-bridge.txt` so the other exclusions come with javac's reasons.
+  5. `2206412` Locals capture: a for-each loop's unnamed iterator this client doesn't keep at the site comes
+     as null (Enchantment Descriptions' `unsortedEnchantment`, hook 121).
+  6. `34c4695` + follow-up: **in-world tooltip check** — the feature test mod's `WorldMixin` asks the HUD for
+     a diamond sword's tooltip; the in-game test checks it ran without strikes and that Iceberg's tooltip
+     hooks ran in the world (`in-world-tooltip.png`).
+  7. `3a598be` **Sandbox phase 1 in the real-client test** (docs/SANDBOX.md §5): a launcher on another port
+     frames the game (sandboxed, cross-origin isolated iframe), hands over `hello.jar` by `postMessage` and
+     reads back `lm-state` (`launcher-harness.json`). `web-inject --launcher-origin` sets the one allowed
+     origin at build time. CSP (still report-only) is now the phase 2 candidate: `'unsafe-eval'`, inline
+     scripts by sha256 hash (the "Executing inline script" reports), launcher origin in `frame-ancestors`.
+  8. `7095760` Player-facing words (`src/runtime/words.ts`): badges and one plain sentence instead of verdict
+     codes and class names; details line kept; list rows narrate name, status and sentence.
+- **Not fixable without weakening a safety rule (left off, honestly):** Iceberg's `Unsafe` use, JECH's
+  method-handle lookup, Resourceful Config's web server (a network server). Compasses need content
+  registration (a content build). Rejected-for-hooks mods that need call-site hooks on `invokespecial`
+  (Chat Animation, Not Enough Animations) need a split-only hook form for super calls — not done.
+- 160+ tests pass (`npx tsx --test test/*.test.ts`). Real-client run for this merge: see §1 and README.
+
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all
