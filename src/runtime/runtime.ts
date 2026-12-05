@@ -64,6 +64,12 @@ interface MixinPlugin {
 }
 
 interface ModState extends ModInfo {
+  /**
+   * Its entrypoint failed (a strike there): the mod's setup stopped half way, so objects it hands the
+   * game in place of the game's own (a render pipeline, a texture) may never have been made. Its hooks
+   * that replace or change a game call are switched off (REPLACING_ROLES); the game makes its own calls.
+   */
+  setupFailed?: boolean;
   vm: Interp;
   report: VerdictReport;
   frameMs: number;
@@ -613,6 +619,7 @@ export class ModRuntime {
           this.runEntrypoint(mod, ep, method);
         } catch (err) {
           this.strike(mod, err, `entrypoint ${ep.value}`);
+          this.setupFailed(mod);
         }
       }
     }
@@ -670,7 +677,28 @@ export class ModRuntime {
 
   private bindingsFor(id: number): Binding[] {
     const list = this.byHook.get(id);
-    return list ? list.filter((b) => b.mod.status === "active") : [];
+    return list ? list.filter((b) => this.live(b)) : [];
+  }
+
+  /** A binding that runs: its mod is active, and it doesn't replace a game call after the mod's setup failed. */
+  private live(b: Binding): boolean {
+    return b.mod.status === "active" && !(b.mod.setupFailed && REPLACING_ROLES.has(b.role));
+  }
+
+  /**
+   * A mod whose entrypoint failed (run 47451603696: Puzzle's splash setup threw half way; its
+   * @WrapOperation on the loading screen's logo blit then drew with objects that were never made and
+   * the game died in Render Frame). Its call replacements and changes are switched off, once, logged.
+   */
+  private setupFailed(mod: ModState): void {
+    if (mod.setupFailed) return;
+    mod.setupFailed = true;
+    const off = [...this.byHook.values()].flat().filter((b) => b.mod === mod && REPLACING_ROLES.has(b.role));
+    if (off.length) {
+      const names = [...new Set(off.map((b) => b.handler.name))];
+      this.log(mod, `limit: its setup failed, so ${off.length} hook(s) that replace or change game calls are off and the game makes its own calls (${names.slice(0, 4).join(", ")}${names.length > 4 ? ", ..." : ""})`);
+    }
+    this.refreshActive();
   }
 
   /** Run mod code outside a mixin binding (event listeners) with the same accounting and strikes. */
@@ -1206,7 +1234,7 @@ export class ModRuntime {
 
   private refreshActive(): void {
     const next = new Set<number>();
-    for (const [id, list] of this.byHook) if (list.some((b) => b.mod.status === "active")) next.add(id);
+    for (const [id, list] of this.byHook) if (list.some((b) => this.live(b))) next.add(id);
     for (const [id, evs] of this.eventHooks) {
       const live = evs.some(({ key }) => this.fabricEvents.get(key)?.listeners.some((l) => this.mods.some((m) => m.id === l.modId && m.status === "active")));
       if (live) next.add(id);
@@ -1217,7 +1245,7 @@ export class ModRuntime {
     for (const id of next) {
       const hook = this.hooks.get(id);
       if (!hook || !hook.target || !(hook.at === "INVOKE" || hook.at === "FIELD" || hook.at === "NEW")) continue;
-      const live = (this.byHook.get(id) ?? []).filter((b) => b.mod.status === "active");
+      const live = (this.byHook.get(id) ?? []).filter((b) => this.live(b));
       if (live.length && live.every((b) => SPLIT_ROLES.has(b.role))) split.add(id);
     }
     const same = (a: Set<number>, b: Set<number>) => a.size === b.size && [...a].every((x) => b.has(x));
@@ -1267,6 +1295,8 @@ export class ModRuntime {
 
 /** Roles a split call site can run (none of them needs the original call inside the page). */
 const SPLIT_ROLES: ReadonlySet<Role> = new Set<Role>(["injectBefore", "injectAfter", "modifyExpressionValue"]);
+/** Roles that replace a game call or change what it gets or gives (off when the mod's setup failed). */
+const REPLACING_ROLES: ReadonlySet<Role> = new Set<Role>(["redirect", "wrapOperation", "wrapMethod", "overwrite", "modifyArg", "modifyArgs", "modifyReceiver", "wrapWithCondition", "modifyExpressionValue", "modifyReturnValue", "modifyVariable", "modifyConstant"]);
 
 // ---------------------------------------------------------------------------------------------
 // Binding helpers

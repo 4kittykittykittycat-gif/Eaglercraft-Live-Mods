@@ -9,7 +9,7 @@ import type { Bridge, Interp } from "./interp.ts";
 import type { HookTable } from "./hooktable.ts";
 import type { ModRuntime } from "./runtime.ts";
 import type { PeerHost } from "./peers.ts";
-import { GameThrow, HostError, HostRef, JArray, JBox, JLambda, JObject, JavaThrow, parseMethodDesc } from "./values.ts";
+import { GameThrow, HostError, HostRef, JArray, JBox, JLambda, JObject, JOptional, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
 import { JIterator, JList, JMap, mapEntries } from "./classlib.ts";
 import { JListIter, JSet, items } from "./jutil.ts";
@@ -87,7 +87,14 @@ export interface GameValues {
   isA?(h: number, cls: string): number;
   /** A game object's runtime class, dotted (javagen lmClassOf); absent in older builds. */
   classOf?(h: number): string | null;
+  /** java.util.Optional.ofNullable(value handle, 0 = empty) as a game Optional (javagen lmOpt); absent in older builds. */
+  newOpt?(v: number): number;
+  /** A game Optional's value handle, 0 when empty (javagen lmOptGet); absent in older builds. */
+  optGet?(h: number): number;
 }
+
+/** Types a mod Optional can be handed to the game as (a game Optional is made). */
+const AS_OPTIONAL = new Set(["Ljava/util/Optional;", "Ljava/lang/Object;"]);
 
 /**
  * A mod iterator where the game takes an Iterator (Guava's Iterators.size...): what's left of it, as a
@@ -244,6 +251,15 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
     const h = toGameIterator(refs, v, vm);
     if (h) return h;
   }
+  // A mod Optional where the game takes an Optional (RenderPipeline.Builder.withDepthStencilState(Optional)):
+  // a game Optional around the converted value. Without the helper the game would get a peer that isn't
+  // an Optional and throw a ClassCastException inside its own code (Puzzle, run 47451603696).
+  if (v instanceof JOptional && desc && AS_OPTIONAL.has(desc)) {
+    const g = refs.values;
+    if (!g?.newOpt) throw new HostError("UNSUPPORTED", "an Optional can't be passed to the game in this build");
+    const inner = v.v === null || v.v === undefined ? 0 : toGameObject(refs, v.v, "Ljava/lang/Object;", vm);
+    return g.newOpt(inner);
+  }
   if ((v instanceof JList || v instanceof JSet || v instanceof JMap) && desc) {
     const h = toGameCollection(refs, v, desc, vm);
     if (h) return h;
@@ -277,6 +293,13 @@ export function wrapValue(refs: HandleRefs, desc: string, v: unknown): unknown {
   // mods never reach the device's files (vfs.ts).
   if ((desc === "Ljava/io/File;" || desc === "Ljava/nio/file/Path;") && Number(v)) return desc === "Ljava/io/File;" ? new JFile("/") : new JPath("/");
   if (desc.startsWith("[")) return fromGameArray(refs, desc, Number(v));
+  // A game Optional comes back as a mod Optional (isPresent/get/map... run in the class library).
+  if (desc === "Ljava/util/Optional;" && refs.values?.optGet) {
+    const h = Number(v);
+    if (!h) return null;
+    const inner = refs.values.optGet(h);
+    return new JOptional(inner ? fromGameObject(refs, "Ljava/lang/Object;", inner) : null);
+  }
   if (desc.startsWith("L") && desc !== STRING) return fromGameObject(refs, desc, Number(v));
   return v;
 }

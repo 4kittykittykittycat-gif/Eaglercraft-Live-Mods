@@ -15,7 +15,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ModRuntime } from "../src/runtime/runtime.ts";
-import { HandleRefs, handleBridge, hookGlue, unwrapValue } from "../src/runtime/handles.ts";
+import { HandleRefs, handleBridge, hookGlue, unwrapValue, wrapValue } from "../src/runtime/handles.ts";
+import { JOptional } from "../src/runtime/values.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { ENV, javaAvailable } from "./helpers.ts";
 
@@ -25,7 +26,7 @@ const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) =
 const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
 const GAME = "net/minecraft/client/gui/Tips";
 
-function buildJar(dir: string, mixinSrc: string): Uint8Array {
+function buildJar(dir: string, mixinSrc: string, entry?: string): Uint8Array {
   put(join(dir, "src/net/minecraft/client/gui/Tips.java"), `package net.minecraft.client.gui;
 public class Tips {
   public void tooltip(String title, java.util.List<Object> lines) {}
@@ -38,11 +39,12 @@ public class Tips {
   public int seven() { return 7; }
 }`);
   put(join(dir, "src/lm/TipsMixin.java"), mixinSrc);
+  if (entry) put(join(dir, "src/lm/Boot.java"), entry);
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
   execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
   const jarDir = join(dir, "jar");
   for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
-  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "tips", version: "1.0.0", environment: "client", mixins: ["tips.mixins.json"] }));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "tips", version: "1.0.0", environment: "client", mixins: ["tips.mixins.json"], ...(entry ? { entrypoints: { client: ["lm.Boot"] } } : {}) }));
   put(join(jarDir, "tips.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["TipsMixin"] }));
   execFileSync("jar", ["--create", "--file", join(dir, "tips.jar"), "-C", jarDir, "."], { stdio: "ignore" });
   return new Uint8Array(readFileSync(join(dir, "tips.jar")));
@@ -96,6 +98,8 @@ function fakeGame() {
     collAdd: (c, v) => void (heap[c] as { items: number[] }).items.push(v),
     mapPut: (m, k, v) => void (heap[m] as { items: number[] }).items.push(k, v),
     iterOf: (c) => of({ iter: (heap[c] as { items: number[] }).items, i: 0 }),
+    newOpt: (v) => of({ opt: v }),
+    optGet: (h) => (heap[h] as { opt: number }).opt,
   };
   const spec = {
     methods: {
@@ -114,9 +118,9 @@ function fakeGame() {
   return { heap, of, refs, spec };
 }
 
-async function setup(mixinSrc: string) {
+async function setup(mixinSrc: string, entry?: string) {
   const dir = mkdtempSync(join(tmpdir(), "hook-values-"));
-  const jar = buildJar(dir, mixinSrc);
+  const jar = buildJar(dir, mixinSrc, entry);
   const g = fakeGame();
   const rt = new ModRuntime({ table, bridge: handleBridge(g.spec, g.refs), minecraftVersion: "26.2", providedMods: ENV.providedMods });
   const calls = { bump: 0 };
@@ -233,6 +237,31 @@ test("hook values: a game object of the wrong type is refused before the game ca
   assert.equal(bridge.classNameOf!(five), "net.minecraft.A$Sub");
 });
 
+test("hook values: a mod Optional reaches the game as a game Optional, and a game Optional comes back as the mod's (Puzzle's RenderPipeline.Builder.withDepthStencilState(Optional))", () => {
+  const g = fakeGame();
+  const refs = g.refs;
+  // Optional.empty() and Optional.of(x): game Optionals made by lmOpt, never a peer or a raw page object
+  const empty = unwrapValue(refs, new JOptional(null), "Ljava/util/Optional;");
+  assert.equal(typeof empty, "number");
+  assert.deepEqual(g.heap[empty as number], { opt: 0 });
+  const thing = refs.ref("net/minecraft/Thing", g.of({ thing: 1 }))!;
+  const full = unwrapValue(refs, new JOptional(thing), "Ljava/util/Optional;");
+  assert.deepEqual(g.heap[full as number], { opt: thing.handle });
+  // a string inside: converted like any Object value
+  const s = unwrapValue(refs, new JOptional("depth"), "Ljava/lang/Object;");
+  assert.deepEqual(g.heap[(g.heap[s as number] as { opt: number }).opt], { str: "depth" });
+  // back from the game: the mod gets a JOptional it can call isPresent/get on
+  const back = wrapValue(refs, "Ljava/util/Optional;", full);
+  assert.ok(back instanceof JOptional, `got ${String(back)}`);
+  assert.equal(((back as JOptional).v as { handle: number }).handle, thing.handle, "the same game object (typed Object: generics are erased)");
+  const none = wrapValue(refs, "Ljava/util/Optional;", empty);
+  assert.ok(none instanceof JOptional && (none.v === null || none.v === undefined));
+  // an older build without the helpers: refused with a clear error rather than handing the game a non-Optional
+  const old = new HandleRefs();
+  old.values = { ...g.refs.values!, newOpt: undefined, optGet: undefined };
+  assert.throws(() => unwrapValue(old, new JOptional(null), "Ljava/util/Optional;"), /Optional can't be passed to the game/);
+});
+
 test("a wrapper that ran the original and then failed: the game gets that result, the original never runs twice", { skip: !java && "no java on PATH" }, async () => {
   const { of, glue, rt, calls } = await setup(MIXIN);
   const self = of({ tips: true });
@@ -240,6 +269,29 @@ test("a wrapper that ran the original and then failed: the game gets that result
   assert.equal(calls.bump, 1, "the original ran once");
   assert.equal(r, 1, "the game got the original's result");
   assert.match(rt.list().find((x) => x.id === "tips")!.errors.map((e) => e.message).join("\n"), /after the original/);
+});
+
+test("a mod whose setup failed: its call replacements are off and the game makes its own calls (Puzzle's splash, run 47451603696)", { skip: !java && "no java on PATH" }, async () => {
+  const BOOT = `package lm;
+public class Boot implements net.fabricmc.api.ClientModInitializer {
+  public void onInitializeClient() { throw new IllegalStateException("setup half way"); }
+}`;
+  const { of, glue, rt, calls } = await setup(MIXIN, BOOT);
+  const m = rt.list().find((x) => x.id === "tips")!;
+  assert.equal(m.status, "active", "one strike: still running");
+  assert.match(m.errors.map((e) => e.message).join("\n"), /setup half way/);
+  // Hook 3 is lm$wrap (@WrapOperation that throws after the original): off, so the game's call is split
+  const self = of({ tips: true });
+  const r = glue.fireCall(3, self, self, [], []);
+  assert.equal(r, 1, "the original's result");
+  assert.equal(calls.bump, 1);
+  const after = rt.list().find((x) => x.id === "tips")!;
+  assert.ok(!after.errors.some((e) => /after the original/.test(e.message)), "the wrapper never ran");
+  assert.ok(after.log.some((l) => /its setup failed, so \d+ hook\(s\) that replace or change game calls are off/.test(l)), JSON.stringify(after.log));
+  // Plain injects still run (they don't hand the game anything): the constructor head counter
+  glue.fireVoid(6, of({ tips: true }));
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/TipsMixin", "ctorHeads"), 1);
 });
 
 test("split call sites: inject-only hooks let the game make the call itself (no JS frame under a suspending call)", { skip: !java && "no java on PATH" }, async () => {
