@@ -9,6 +9,7 @@
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 
@@ -17,11 +18,31 @@ const [webDir, hookedDir, modsDir, outDir, htmlName = "index.html"] = process.ar
 mkdirSync(outDir, { recursive: true });
 const T0 = Date.now();
 const secs = () => Math.round((Date.now() - T0) / 1000);
-execFileSync("node", [new URL("../web-inject.mjs", import.meta.url).pathname, webDir, hookedDir, htmlName, ...(inline ? ["--inline"] : [])], { stdio: "inherit" });
+// Sandbox phase 1 (docs/SANDBOX.md §2): a launcher on its own origin (another port) frames the game
+// and hands it a jar by postMessage. Its server starts first: the game build needs its origin.
+const launcherDir = join(outDir, "..", "launcher-harness");
+mkdirSync(launcherDir, { recursive: true });
+const launcherServer = createServer((req, res) => {
+  const path = new URL(req.url, "http://x").pathname;
+  // The launcher page and the one jar it hands over (our hello test mod); nothing else.
+  if (path === "/launcher.html") return res.writeHead(200, { "content-type": "text/html", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" }).end(readFileSync(join(launcherDir, "launcher.html")));
+  if (path === "/jar/hello.jar" && existsSync(join(modsDir, "hello.jar"))) return res.writeHead(200, { "content-type": "application/java-archive" }).end(readFileSync(join(modsDir, "hello.jar")));
+  res.writeHead(404).end();
+}).listen(0);
+const launcherOrigin = `http://127.0.0.1:${launcherServer.address().port}`;
+execFileSync("node", [new URL("../web-inject.mjs", import.meta.url).pathname, webDir, hookedDir, htmlName, ...(inline ? ["--inline"] : []), `--launcher-origin=${launcherOrigin}`], { stdio: "inherit" });
 
 // Candidate CSP for the game's own origin (docs/SANDBOX.md), report-only: it never blocks anything
 // here; the console's "[Report Only]" lines (summed up in csp.json) show what the client still needs.
-const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+// Phase 2 candidate: phase 0's policy plus what runs 47328598759 and 47451603696 showed the client needs
+// ('unsafe-eval': TeaVM's runtime evaluates strings; the page's own inline scripts by hash, computed
+// per HTML file below) and the launcher origin as the only other frame ancestor. What is still reported
+// is new evidence.
+const CSP_BASE = `default-src 'self'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' ${launcherOrigin}`;
+const CSP = `script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' <inline script hashes>; ${CSP_BASE}`;
+/** sha256 hashes of an HTML file's inline scripts, as CSP sources. */
+const inlineHashes = (html) => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => `'sha256-${createHash("sha256").update(m[1], "utf8").digest("base64")}'`);
+const cspFor = (file, body) => `script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'${extname(file) === ".html" ? ` ${[...new Set(inlineHashes(body.toString("utf8")))].join(" ")}` : ""}; ${CSP_BASE}`;
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".css": "text/css", ".png": "image/png" };
 const root = resolve(webDir);
 const server = createServer((req, res) => {
@@ -29,8 +50,10 @@ const server = createServer((req, res) => {
   const file = p.startsWith(root) && existsSync(p) && statSync(p).isDirectory() ? join(p, "index.html") : p;
   if (!file.startsWith(root) || !existsSync(file)) return res.writeHead(404).end();
   // Cross-origin isolation, in case the client uses SharedArrayBuffer / workers.
-  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "content-security-policy-report-only": CSP });
-  res.end(readFileSync(file));
+  const body = readFileSync(file);
+  // CORP cross-origin: the launcher (another origin, cross-origin isolated) may frame the game.
+  res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "cross-origin", "content-security-policy-report-only": cspFor(file, body) });
+  res.end(body);
 }).listen(0);
 const url = `http://127.0.0.1:${server.address().port}/${htmlName}`;
 
@@ -489,6 +512,57 @@ try {
   // Our own test mods must never be struck; real mods' strikes are reported (they are disabled safely).
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
   check("no strikes on our test mods", strikes.filter((s) => s.startsWith("livemods_")).every((s) => s.split(":")[2] === "0"), strikes.join(" "));
+
+  // Sandbox phase 1 (docs/SANDBOX.md §2): the launcher on its own origin frames the game, waits for
+  // "lm-ready", hands it hello.jar as a transferred ArrayBuffer, and reads back "lm-state". A fresh
+  // browser context: the game origin's saved mods from the run above stay out of it. The main page is
+  // closed first (two clients at once would compete for the runner).
+  await page.close().catch(() => {});
+  const lctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const lpage = await lctx.newPage();
+  const llines = [];
+  lpage.on("console", (m) => llines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
+  lpage.on("pageerror", (e) => llines.push(`[${secs()}s] pageerror: ${e.message}`));
+  writeFileSync(
+    join(launcherDir, "launcher.html"),
+    `<!doctype html><meta charset="utf-8"><title>Launcher harness (sandbox phase 1)</title>
+<iframe id="g" allow="cross-origin-isolated; fullscreen; pointer-lock" sandbox="allow-scripts allow-same-origin allow-pointer-lock" style="width:1280px;height:720px;border:0"></iframe>
+<script>
+const GAME = new URL(location.href).searchParams.get("game");
+const gameOrigin = new URL(GAME).origin;
+const frame = document.getElementById("g");
+window.__lm = { ready: false, sent: false, states: [], dropped: 0 };
+addEventListener("message", async (e) => {
+  if (e.origin !== gameOrigin || e.source !== frame.contentWindow) { __lm.dropped++; return; }
+  const d = e.data;
+  if (d && d.type === "lm-ready" && !__lm.sent) {
+    __lm.ready = true;
+    __lm.sent = true;
+    const buf = await (await fetch("/jar/hello.jar")).arrayBuffer();
+    frame.contentWindow.postMessage({ type: "lm-jars", jars: [{ name: "hello.jar", bytes: buf }] }, gameOrigin, [buf]);
+  } else if (d && d.type === "lm-state") __lm.states.push(d);
+});
+frame.src = GAME;
+</script>
+`,
+  );
+  const gameUrl = url; // another port: another origin than the launcher's
+  let lm = null;
+  try {
+    await lpage.goto(`${launcherOrigin}/launcher.html?game=${encodeURIComponent(gameUrl)}`, { waitUntil: "domcontentloaded" });
+    const until = Date.now() + 300_000;
+    while (Date.now() < until) {
+      lm = await lpage.evaluate(() => window.__lm).catch(() => null);
+      if (lm?.states.some((st) => st.mods.some((x) => x.id === "livemods_hello"))) break;
+      await lpage.waitForTimeout(3000);
+    }
+  } catch (e) {
+    llines.push(`[${secs()}s] (test) ${e}`);
+  }
+  const hello2 = lm?.states.flatMap((st) => st.mods).find((x) => x.id === "livemods_hello");
+  check("sandbox phase 1: a jar handed over by the launcher's origin runs in the framed game (postMessage)", lm?.ready && hello2?.status === "active", JSON.stringify({ lm, tail: llines.slice(-12) }));
+  writeFileSync(join(outDir, "launcher-harness.json"), JSON.stringify({ launcherOrigin, game: gameUrl, lm, console: llines.slice(-300) }, null, 2));
+  await lctx.close().catch(() => {});
   ok = checks.every((c) => c.ok);
 } catch (e) {
   if (e instanceof WorldFirstDone) ok = checks.every((c) => c.ok);
@@ -520,6 +594,7 @@ try {
   writeFileSync(join(outDir, "csp.json"), JSON.stringify({ policy: CSP, reportOnly: true, canarySeen, violations: csp }, null, 2));
   await browser.close();
   server.close();
+  launcherServer.close();
 }
 console.log(`in-game test: ${ok ? "PASS" : "FAIL"} (${secs()}s)`);
 process.exit(ok ? 0 : 1);
