@@ -1,0 +1,152 @@
+== Setup manifest
+Manifest-Version: 1.0
+Main-Class: com.eaglercraft.patcher.SingleFileLauncher
+Eagler-Distribution: release-packaging
+Eagler-Content-Profile: Normal
+Eagler-Official-Client-JAR: excluded
+Eagler-Notices: bundled
+Created-By: 25.0.3 (Ubuntu)
+
+
+== Setup entries (dirs to depth 3, files > 200 KB)
+.
+./META-INF
+./com
+./com/eaglercraft
+./com/eaglercraft/patcher
+  77776493 ./portable-kit.zip
+
+== Nested archives
+  77776493 portable-kit.zip
+
+-- portable-kit.zip:  93339245                     52 files
+GUI.md
+PORTABLE.md
+RELEASE-NOTICES.md
+SHA256SUMS
+START-HERE.md
+bootstrap/README.md
+bootstrap/bootstrap-linux-x86_64.sh
+bootstrap/launch-gui-linux-x86_64.sh
+bootstrap/macos/README.md
+bootstrap/macos/bootstrap-macos.sh
+bootstrap/macos/launch-gui-macos.command
+bootstrap/macos/launch-gui-macos.sh
+bootstrap/windows/README.md
+bootstrap/windows/bootstrap-windows-x86_64.ps1
+bootstrap/windows/eagler-patcher-windows-x86_64.cmd
+bootstrap/windows/launch-gui-windows-x86_64.ps1
+bootstrap/windows/test-bootstrap-windows.ps1
+eagler-patcher
+eagler-patcher-gui
+eagler-patcher-gui.cmd
+eagler-patcher.cmd
+eaglercraft-26.2-java-cli.jar
+eaglercraft-26.2-u1-patcher-gui.jar
+inputs/Vineflower-LICENSE.md
+inputs/Vineflower-NOTICE.md
+inputs/music.epk
+inputs/music.epk.sha256
+inputs/resource-overlay-normal.zip
+inputs/sounds.epk
+inputs/sounds.epk.sha256
+inputs/vineflower-1.12.0.jar
+inputs/zh-cn-delta-26.2.json
+iwa/README.md
+local-media-verify.sh
+project-skeleton-u1-nettyfix.zip
+source-patch-bundle.zip
+tools/audio/audio-epk-metadata-26.2.json
+tools/audio/audio_matrix.py
+tools/audio/epk_rebuild.py
+tools/audio/fetch_audio_objects.py
+
+== Nested zip hashes (inspection only; nothing in the kit is executed here)
+2f10f9e77993af50beee4e409d6fb57d62a57e1ae3b40a912909c31ac99da6ae  portable-kit.zip
+
+== Skeleton Gradle layout
+
+== Kit source (Radicle) README command lines
+9575b46c5aa19051e72e142c295548844e08b61f Tue Oct 20 10:37:26 2026 +0200
+./GUIDE.md
+./README.md
+76:./gradlew :game:compileJava --console=plain --no-daemon
+79:On Windows, use `gradlew.bat :game:compileJava --console=plain --no-daemon`.
+89:The CLI equivalent is `build-standalone ... --output <this-folder> --reuse-project`
+91:`java -jar eaglercraft-26.2-java-cli.jar --help` for the argument list.
+106:node wasm-toolchain/build-single-html.js --skip-build --fast-package --output fast-client.html
+111:Do not use `--skip-build` after source edits: it packages the old build.
+122:python3 -m http.server 8000 --directory target_teavm_wasm_gc/build/web
+195:npm install --save-dev wrangler
+18:1. Source project runs `create-dev`. Without a resource overlay and external
+21:2. Standalone HTML runs `build-standalone`. The packaged kit finds adjacent
+97:    ./eagler-patcher-gui --self-test
+18:`--local-media` opt-in below adds local-test-only media and six unresolved
+23:using `--local-vineflower` below, with its Apache 2.0 license and exact JAR hash
+33:`create-dev` reconstructs the authenticated Gradle workspace. `build-standalone`
+34:accepts the same inputs plus `--java25`, `--node`, `--npm`, `--sounds-epk`,
+35:`--expected-sounds-epk-sha256`, `--music-epk`, `--expected-music-epk-sha256`,
+36:and `--standalone-output`. It runs the selected npm CLI through the selected Node
+37:executable using `npm ci --ignore-scripts --no-audit --no-fund`, with a bounded
+47:`build-standalone` creates patched source before producing HTML; running
+48:`create-dev` first is optional. Add `--reuse-project` when `--output` names an
+62:  --local-bundle /path/to/source-patch-bundle.zip \
+64:  --local-vineflower /path/to/vineflower-1.12.0.jar
+85:  --objects inputs/audio-cache/objects \
+86:  --save-index inputs/audio-cache/indexes/32.json \
+87:  --output inputs/audio-cache/fetch-receipt
+89:  --metadata tools/audio/audio-epk-metadata-26.2.json \
+90:  --index inputs/audio-cache/indexes/32.json \
+91:  --objects inputs/audio-cache/objects \
+92:  --ffmpeg /absolute/path/to/ffmpeg-6.1.1 \
+93:  --output inputs/audio-cache/epk-rebuild \
+94:  --group both
+106:also pass `--local-media`:
+110:  --local-bundle /path/to/source-patch-bundle.zip \
+112:  --local-vineflower /path/to/vineflower-1.12.0.jar \
+113:  --local-media
+116:`--local-media` reads the fixed local files from this checkout. Before staging,
+129:client JAR and is included only in a `--local-media` package; the client JAR
+133:game. Do not share or redistribute a `--local-media` package or its outputs.
+8:This is the Java source-reconstruction part of the 26.2 patcher. `create-dev`
+15:`create-dev` reconstructs Java source and can make a local Gradle workspace
+16:when given the authenticated skeleton and resource overlay. `build-standalone`
+18:through the selected Node executable as `npm ci --ignore-scripts --no-audit
+19:--no-fund`, records the tool and lock hashes, and then invokes the standalone
+33:`build-standalone` creates the patched project before building its HTML, so a
+34:separate `create-dev` run is not required. To reuse an earlier project, add
+35:`--reuse-project` and keep `--output` pointed at that project. Reuse is limited
+61:the explicit `build-standalone --reuse-project` option. Failed new-output runs
+68:./run.sh create-dev \
+69:  --jar /path/to/minecraft-26.2-client.jar \
+70:  --output /tmp/eagler-26.2-dev \
+71:  --vineflower /path/to/vineflower-1.12.0.jar \
+72:  --java17 /path/to/java17 \
+73:  --patch-bundle /path/to/source-patch-bundle.zip \
+74:  --expected-bundle-sha256 a8433093e9967ab1894ab55c9ffc967d548c23a93921be5aa18b4d539ca595af
+83:The portable directory supports `create-dev` and `build-standalone`.
+90:java -cp eaglercraft-26.2-java-cli.jar \
+111:  --objects inputs/audio-cache/objects \
+112:  --save-index inputs/audio-cache/indexes/32.json \
+113:  --output inputs/audio-cache/fetch-receipt
+115:  --metadata tools/audio/audio-epk-metadata-26.2.json \
+116:  --index inputs/audio-cache/indexes/32.json \
+117:  --objects inputs/audio-cache/objects \
+118:  --ffmpeg /absolute/path/to/ffmpeg-6.1.1 \
+119:  --output inputs/audio-cache/epk-rebuild \
+120:  --group both
+130:`build-standalone` takes these additional inputs:
+133:  --java25 /path/to/java-25 \
+134:  --node /path/to/node \
+135:  --npm /path/to/npm-cli.js-or-npm-launcher \
+136:  --sounds-epk /path/to/locally-authorized-sounds.epk \
+137:  --expected-sounds-epk-sha256 <sha256> \
+138:  --music-epk /path/to/locally-authorized-music.epk \
+139:  --expected-music-epk-sha256 <sha256> \
+140:  --standalone-output /path/to/eaglercraft-26.2-u2.html \
+141:  --music-pack-output /path/to/eaglercraft-26.2-u2-music-resource-pack.zip
+146:Use `--with-music` in place of `--music-pack-output` for a larger HTML with
+147:music embedded. Optional `--wispcraft-script /path/to/dist/index.js` injects
+150:When building from an existing project, include `--reuse-project` in the same
+154:./run.sh build-standalone \
+155:  --jar /path/to/minecraft-26.2-client.jar \

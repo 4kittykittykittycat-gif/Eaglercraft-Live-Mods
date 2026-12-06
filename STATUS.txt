@@ -1,0 +1,9 @@
+commit: 771b6231afeca26e409148128f627ee795dc4c79
+run: https://github.com/4kittykittykittycat-gif/Eaglercraft-Live-Mods/actions/runs/47681550229
+inputs: success
+project: success
+hookgame: failure
+client: skipped (cache hit: )
+mods: success
+ingame: skipped
+cpus: 4  mem: 15 GB  disk: 93G free

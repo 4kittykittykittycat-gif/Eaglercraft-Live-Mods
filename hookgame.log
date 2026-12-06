@@ -1,0 +1,49 @@
+hook-game: jdk /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/25.0.5-2/x64, jso stand-ins
+== gradle.properties
+org.gradle.jvmargs=-Xmx8192m -Xss8m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC
+org.gradle.caching=true
+org.gradle.parallel=false
+org.gradle.workers.max=1
+== ./gradlew :game:compileJava (17:56:29)
+Downloading https://services.gradle.org/distributions/gradle-9.6.1-bin.zip
+.............10%.............20%..............30%.............40%..............50%.............60%.............70%..............80%.............90%..............100%
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/home/runner/.gradle/wrapper/dists/gradle-9.6.1-bin/4ticwg1pgcbps2hj28r8so764/gradle-9.6.1/lib/native-platform-0.22-milestone-29.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+Welcome to Gradle 9.6.1!
+Here are the highlights of this release:
+ - Improved Configuration Cache hit rates
+ - Additional CLI rendering options
+ - Important project hierarchy lookup deprecations
+For more details see https://docs.gradle.org/9.6.1/release-notes.html
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+FAILURE: Build failed with an exception.
+* What went wrong:
+A problem occurred configuring project ':target_teavm'.
+> Could not resolve all artifacts for configuration 'classpath'.
+   > Could not resolve org.teavm:teavm-core:0.13.0.
+     Required by:
+         buildscript of project ':target_teavm' > org.teavm:org.teavm.gradle.plugin:0.13.0 > org.teavm:teavm-gradle-plugin:0.13.0
+      > Could not resolve org.teavm:teavm-core:0.13.0.
+         > Could not get resource 'https://plugins.gradle.org/m2/org/teavm/teavm-core/0.13.0/teavm-core-0.13.0.pom'.
+            > Could not GET 'https://repo.maven.apache.org/maven2/org/teavm/teavm-core/0.13.0/teavm-core-0.13.0.pom'. Received status code 429 from server: Too Many Requests
+   > Could not resolve org.teavm:teavm-tooling:0.13.0.
+     Required by:
+         buildscript of project ':target_teavm' > org.teavm:org.teavm.gradle.plugin:0.13.0 > org.teavm:teavm-gradle-plugin:0.13.0
+      > Could not resolve org.teavm:teavm-tooling:0.13.0.
+         > Could not get resource 'https://plugins.gradle.org/m2/org/teavm/teavm-tooling/0.13.0/teavm-tooling-0.13.0.pom'.
+            > Could not GET 'https://repo.maven.apache.org/maven2/org/teavm/teavm-tooling/0.13.0/teavm-tooling-0.13.0.pom'. Received status code 429 from server: Too Many Requests
+   > Could not resolve org.teavm:teavm-wasm-gc-deobfuscator:0.13.0.
+     Required by:
+         buildscript of project ':target_teavm' > org.teavm:org.teavm.gradle.plugin:0.13.0 > org.teavm:teavm-gradle-plugin:0.13.0
+      > Could not resolve org.teavm:teavm-wasm-gc-deobfuscator:0.13.0.
+         > Could not get resource 'https://plugins.gradle.org/m2/org/teavm/teavm-wasm-gc-deobfuscator/0.13.0/teavm-wasm-gc-deobfuscator-0.13.0.pom'.
+            > Could not GET 'https://repo.maven.apache.org/maven2/org/teavm/teavm-wasm-gc-deobfuscator/0.13.0/teavm-wasm-gc-deobfuscator-0.13.0.pom'. Received status code 429 from server: Too Many Requests
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+BUILD FAILED in 27s
