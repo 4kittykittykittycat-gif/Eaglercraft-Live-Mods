@@ -54,7 +54,7 @@ jobs:
           ls ~/.gradle/init.d 2>/dev/null && { echo "FATAL: a Gradle init script is installed"; exit 1; } || true
           out=$PWD/enc; mkdir -p "$out"
           # Sources and project files; no build outputs or Gradle caches.
-          ( cd work && tar --exclude='*/build' --exclude='*/.gradle' --exclude='*/target_teavm*' -cf - project | xz -T0 -6 > "$out/src.tar.xz" )
+          ( cd work && tar --exclude='project/build' --exclude='project/*/build' --exclude='*/.gradle' -cf - project | xz -T0 -6 > "$out/src.tar.xz" )
           ls -la "$out/src.tar.xz"
           key=$(openssl rand -hex 32)
           openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "pass:$key" -in "$out/src.tar.xz" -out "$out/src.tar.xz.enc"
