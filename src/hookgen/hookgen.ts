@@ -13,7 +13,7 @@
  */
 import { FormatError } from "../errors.ts";
 import { parseMethodDesc, isWide } from "../runtime/values.ts";
-import { callShape, parseTarget, type HookDecl, type HookLocal, type HookTable } from "../runtime/hooktable.ts";
+import { callShape, isCallSite, parseTarget, type HookDecl, type HookLocal, type HookTable } from "../runtime/hooktable.ts";
 import { frameLocals, frameOffsets, instructions, insnLength, loadLocal, localAccess, storeLocal, localVariables, readCode, rewriteCode, slotsOf, writeCode, type CodeAttr, type Edits, type LocalVar } from "./code.ts";
 import { ByteWriter, RawClass, type RawMember } from "./rawclass.ts";
 import { analyzePeers, BASE_PEERS, hasSameArityOverload, genericParamCasts, signatureOf, typeVarParams, unboundedTypeParams, type GenPeer } from "./peers.ts";
@@ -110,6 +110,60 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     if (!input.has(name)) throw new FormatError("HOOKGEN", `class ${name} is not in the input${libs.has(name) ? " (it's a library class: those are never rewritten)" : ""}`);
     return cls(name);
   };
+  // Desktop code the browser build doesn't have (Eaglercraft replaces OpenGL): a bridged or peer
+  // method whose code reaches it would fail the client build (run 47053636002: GlStateManager -> GL33C).
+  const MISSING_IN_BROWSER = /^org\/lwjgl\/opengl\//;
+  // Only the method's own code (no calls followed): for hooks, where a wider walk could drop hooks the
+  // game reaches anyway (Minecraft.tick...), which link fine.
+  const directlyMissing = (owner: string, name: string, desc: string): boolean => {
+    try {
+      if (!input.has(owner)) return false;
+      const c = cls(owner);
+      const codeAttr = c.findMethod(name, desc)?.attrs.find((a) => a.name === "Code");
+      if (!codeAttr) return false;
+      const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
+      for (const pc of instructions(code.code)) {
+        const op = code.code[pc];
+        const idx = (code.code[pc + 1] << 8) | code.code[pc + 2];
+        if ((op === 0xbb || op === 0xc0 || op === 0xc1) && MISSING_IN_BROWSER.test(c.cp.className(idx))) return true;
+        if (op >= 0xb2 && op <= 0xb9 && MISSING_IN_BROWSER.test(c.cp.memberRef(idx).owner)) return true;
+      }
+    } catch {}
+    return false;
+  };
+  const reachMemo = new Map<string, boolean>();
+  const reachesMissing = (owner: string, name: string, desc: string, depth = 0): boolean => {
+    const key = `${owner}.${name}${desc}`;
+    const memo = reachMemo.get(key);
+    if (memo !== undefined) return memo;
+    reachMemo.set(key, false); // cycles: assume fine until shown otherwise
+    let bad = false;
+    try {
+      if (input.has(owner)) {
+        const c = cls(owner);
+        const m = c.findMethod(name, desc);
+        const codeAttr = m?.attrs.find((a) => a.name === "Code");
+        if (codeAttr) {
+          const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
+          for (const pc of instructions(code.code)) {
+            const op = code.code[pc];
+            if (op === 0xbb || op === 0xc0 || op === 0xc1) {
+              if (MISSING_IN_BROWSER.test(c.cp.className((code.code[pc + 1] << 8) | code.code[pc + 2]))) bad = true;
+            } else if (op >= 0xb2 && op <= 0xb9) {
+              const ref = c.cp.memberRef((code.code[pc + 1] << 8) | code.code[pc + 2]);
+              if (MISSING_IN_BROWSER.test(ref.owner)) bad = true;
+              else if (op >= 0xb6 && depth < 4 && input.has(ref.owner) && !ref.owner.startsWith("java/")) bad = reachesMissing(ref.owner, ref.name, ref.desc, depth + 1);
+            }
+            if (bad) break;
+          }
+        }
+      }
+    } catch {
+      bad = false;
+    }
+    reachMemo.set(key, bad);
+    return bad;
+  };
   const touched = new Set<string>();
   const ids = new Set<number>();
   for (const h of decl.hooks) {
@@ -174,6 +228,19 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
     return { owner: r.owner, method: r.method, at: j.at, call: j.call, modifyReturn: j.modifyReturn, cancel: j.cancel };
   });
 
+  // A hook whose original (the hooked method, or the call it wraps) reaches desktop-only code gets
+  // exported to the page, so the browser link would pull that code in and fail (run 47633581462:
+  // GlStateManager._glBindFramebuffer -> GL33C via a call-site hook's original). Left out.
+  decl = {
+    ...decl,
+    hooks: decl.hooks.filter((h) => {
+      const m = h.method.includes("(") ? h.method : null;
+      const site = isCallSite(h.at) && h.target ? (() => { try { return callShape(h); } catch { return null; } })() : null;
+      const bad = (m && directlyMissing(h.owner, m.slice(0, m.indexOf("(")), m.slice(m.indexOf("(")))) || (site && h.at === "INVOKE" && directlyMissing(site.owner, site.name, site.desc));
+      if (bad) report.push(`hook ${h.id} (${h.owner}.${h.method} @${h.at}${h.target ? ` ${h.target}` : ""}): left out (reaches desktop-only code the browser build doesn't have)`);
+      return !bad;
+    }),
+  };
   // Group hooks by method.
   const byMethod = new Map<string, HookDecl[]>();
   for (const h of decl.hooks) {
@@ -513,42 +580,6 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       if (mem) return { c, mem };
     }
     return null;
-  };
-  // Desktop code the browser build doesn't have (Eaglercraft replaces OpenGL): a bridged or peer
-  // method whose code reaches it would fail the client build (run 47053636002: GlStateManager -> GL33C).
-  const MISSING_IN_BROWSER = /^org\/lwjgl\/opengl\//;
-  const reachMemo = new Map<string, boolean>();
-  const reachesMissing = (owner: string, name: string, desc: string, depth = 0): boolean => {
-    const key = `${owner}.${name}${desc}`;
-    const memo = reachMemo.get(key);
-    if (memo !== undefined) return memo;
-    reachMemo.set(key, false); // cycles: assume fine until shown otherwise
-    let bad = false;
-    try {
-      if (input.has(owner)) {
-        const c = cls(owner);
-        const m = c.findMethod(name, desc);
-        const codeAttr = m?.attrs.find((a) => a.name === "Code");
-        if (codeAttr) {
-          const code = readCode(codeAttr.data, (r) => c.readAttrs(r));
-          for (const pc of instructions(code.code)) {
-            const op = code.code[pc];
-            if (op === 0xbb || op === 0xc0 || op === 0xc1) {
-              if (MISSING_IN_BROWSER.test(c.cp.className((code.code[pc + 1] << 8) | code.code[pc + 2]))) bad = true;
-            } else if (op >= 0xb2 && op <= 0xb9) {
-              const ref = c.cp.memberRef((code.code[pc + 1] << 8) | code.code[pc + 2]);
-              if (MISSING_IN_BROWSER.test(ref.owner)) bad = true;
-              else if (op >= 0xb6 && depth < 4 && input.has(ref.owner) && !ref.owner.startsWith("java/")) bad = reachesMissing(ref.owner, ref.name, ref.desc, depth + 1);
-            }
-            if (bad) break;
-          }
-        }
-      }
-    } catch {
-      bad = false;
-    }
-    reachMemo.set(key, bad);
-    return bad;
   };
   const excluded = opts.excludeBridge ?? new Set<string>();
   const bridgedKeys = new Map<string, string[]>();
