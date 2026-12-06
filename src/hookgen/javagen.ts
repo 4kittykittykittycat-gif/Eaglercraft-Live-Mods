@@ -452,7 +452,13 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     }
   }
   exports.push(...isAMethods);
-  exports.push(`  /** 1 if o is an instance of the game type (internal name), 0 if not, -1 if this build can't tell. */`, `  public static int isA(Object o, String c) {`, `    if (o == null) return 0;`, `    switch (c) {`, ...[...isATypes].map(([t, n]) => `      case "${t}": return ${n}(o);`), `      default: return -1;`, `    }`, `  }`, ``);
+  // The type switch in parts of 300 cases (one method's code is capped at 64 KB: "code too large"
+  // with all 200 mods' types, run 47633578926).
+  const isAList = [...isATypes];
+  const isAParts = Math.max(1, Math.ceil(isAList.length / 300));
+  for (let k = 0; k < isAParts; k++)
+    exports.push(`  static int isA${k}(Object o, String c) {`, `    switch (c) {`, ...isAList.slice(k * 300, (k + 1) * 300).map(([t, n]) => `      case "${t}": return ${n}(o);`), `      default: return -2;`, `    }`, `  }`, ``);
+  exports.push(`  /** 1 if o is an instance of the game type (internal name), 0 if not, -1 if this build can't tell. */`, `  public static int isA(Object o, String c) {`, `    if (o == null) return 0;`, `    int r;`, ...Array.from({ length: isAParts }, (_, k) => `    if ((r = isA${k}(o, c)) != -2) return r;`), `    return -1;`, `  }`, ``);
   exports.push(...exportFn(backend, "lmIsA", "I", ["int h", "String c"], "isA(H.get(h), c)"));
   // The runtime class of a game object (dotted, as Class.getName gives it): Object.getClass() for mods.
   exports.push(...exportFn(backend, "lmClassOf", "Ljava/lang/String;", ["int h"], "H.get(h) == null ? null : H.get(h).getClass().getName()"));
