@@ -243,9 +243,9 @@ jobs:
             if [ "$k" -gt 0 ]; then export LM_REAL_ONLY=1 LM_WOVEN_WASM=; fi
             export REAL_MODS_DIR=work/shards/$k
             if [ -f "$web/index.html" ]; then
-              timeout 40m nice -n 15 node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log
+              timeout 40m nice -n 15 node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log || echo "shard $k: in-game test failed (exit $?); the next shard still runs" | tee -a shards.log
             else
-              timeout 40m nice -n 15 node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log
+              timeout 40m nice -n 15 node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log || echo "shard $k: in-game test failed (exit $?); the next shard still runs" | tee -a shards.log
             fi
             node tools/real/world-count.mjs ingame*.log | tee world-count.txt
           done

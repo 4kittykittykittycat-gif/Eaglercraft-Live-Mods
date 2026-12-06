@@ -920,16 +920,17 @@ function nativesSource(natives: Native[], backend: "teavm" | "jvm"): string {
     ["cvJ", "long"],
     ["cvS", "String"],
   ];
+  const wide = widePushers();
   if (backend === "teavm") {
     lines.push(`  @org.teavm.jso.JSBody(script = "return globalThis.modlab.takeCancel();")`, `  static native int takeCancel();`, ``);
     for (const [n, t] of cv) lines.push(`  @org.teavm.jso.JSBody(script = "return globalThis.modlab.cancelValue();")`, `  static native ${t} ${n}();`, ``);
     for (const nat of natives) {
-      const names = nat.params.map((p) => p[1]);
       const args = [...nat.plain, ...nat.arrays.map((a) => `[${a.join(", ")}]`)].join(", ");
       const call = `globalThis.modlab.${nat.op}(${args})`;
       const script = nat.voidCall ? `${call}; return 0;` : `return ${call};`;
-      lines.push(`  @org.teavm.jso.JSBody(params = {${names.map((n) => `"${n}"`).join(", ")}}, script = "${script}")`, `  static native ${nat.ret} ${nat.name}(${nat.params.map(([t, n]) => `${t} ${n}`).join(", ")});`, ``);
+      lines.push(...jsBody(nat.name, nat.ret, nat.params, script, wide));
     }
+    lines.push(...wide.pushers());
   } else {
     const D = "JvmDispatch.Holder.d";
     const conv = (t: string, e: string) => (t === "int" ? `((Number) ${e}).intValue()` : t === "float" ? `((Number) ${e}).floatValue()` : t === "double" ? `((Number) ${e}).doubleValue()` : t === "long" ? `((Number) ${e}).longValue()` : `(String) ${e}`);
@@ -1018,15 +1019,52 @@ export function peerClassSource(p: GenPeer): string {
   return L.join("\n") + "\n";
 }
 
+/**
+ * A @JSBody native, or for more than WIDE_JS parameters (TeaVM's Wasm GC JS calls take at most 32: "Index 33
+ * out of bounds for length 32", run 47678286698) a Java method that pushes each argument to a page-side
+ * list through typed one-argument natives, then calls a no-argument native running the same script with
+ * the arguments spread back into their names.
+ */
+const WIDE_JS = Number(process.env.LM_WIDE_JS) || 24; // LM_WIDE_JS: tests only
+function widePushers() {
+  const types = new Set<string>();
+  return {
+    use(t: string): string {
+      types.add(t);
+      return `lmPush_${t.replace(/[^A-Za-z0-9]/g, "_")}`;
+    },
+    pushers(): string[] {
+      return [...types].flatMap((t) => [`  @org.teavm.jso.JSBody(params = {"v"}, script = "var m = globalThis.modlab; (m.$wide || (m.$wide = [])).push(v);")`, `  static native void lmPush_${t.replace(/[^A-Za-z0-9]/g, "_")}(${t} v);`, ``]);
+    },
+  };
+}
+function jsBody(name: string, ret: string, params: [string, string][], script: string, wide: ReturnType<typeof widePushers>): string[] {
+  const names = params.map((p) => p[1]);
+  if (params.length <= WIDE_JS)
+    return [`  @org.teavm.jso.JSBody(params = {${names.map((n) => `"${n}"`).join(", ")}}, script = "${script}")`, `  static native ${ret} ${name}(${params.map(([t, n]) => `${t} ${n}`).join(", ")});`, ``];
+  const spread = `var m = globalThis.modlab; var a = m.$wide || []; m.$wide = []; return (function(${names.join(", ")}) { ${script} })(...a);`;
+  return [
+    `  static ${ret} ${name}(${params.map(([t, n]) => `${t} ${n}`).join(", ")}) {`,
+    ...params.map(([t, n]) => `    ${wide.use(t)}(${n});`),
+    `    ${ret === "void" ? "" : "return "}${name}$w();`,
+    `  }`,
+    `  @org.teavm.jso.JSBody(script = "${spread}")`,
+    `  static native ${ret} ${name}$w();`,
+    ``,
+  ];
+}
+
 function peerNativesSource(natives: { name: string; k: number; ret: string; params: string[] }[], backend: "teavm" | "jvm"): string {
   const L: string[] = ["/** Peers' calls into the page (see peers.ts). */", "final class PN {", "  private PN() {}", ""];
+  const wide = widePushers();
   if (backend === "teavm") {
     L.push(`  @org.teavm.jso.JSBody(params = {"o"}, script = "return globalThis.modlab.peerMask(o);")`, `  static native String mask(int o);`, ``);
     for (const n of natives) {
       const names = n.params.map((_, i) => `a${i}`);
       const call = `globalThis.modlab.peerCall(o, ${n.k}, [${names.join(", ")}])`;
-      L.push(`  @org.teavm.jso.JSBody(params = {${["o", ...names].map((x) => `"${x}"`).join(", ")}}, script = "return ${call};")`, `  static native ${n.ret} ${n.name}(${["int o", ...n.params.map((t, i) => `${t} a${i}`)].join(", ")});`, ``);
+      L.push(...jsBody(n.name, n.ret, [["int", "o"], ...n.params.map((t, i) => [t, `a${i}`] as [string, string])], `return ${call};`, wide));
     }
+    L.push(...wide.pushers());
   } else {
     const D = "JvmDispatch.Holder.d";
     const conv = (t: string, e: string) => (t === "int" ? `((Number) ${e}).intValue()` : t === "float" ? `((Number) ${e}).floatValue()` : t === "double" ? `((Number) ${e}).doubleValue()` : t === "long" ? `((Number) ${e}).longValue()` : `(String) ${e}`);
