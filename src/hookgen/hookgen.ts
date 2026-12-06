@@ -30,6 +30,16 @@ const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLI
 export { BRIDGE_DENY } from "../owners.ts";
 import { BRIDGE_DENY } from "../owners.ts";
 
+/** Arguments a generated JS call may carry beyond its own (TeaVM Wasm GC: 32 in all). */
+const MAX_JS_ARGS = 29;
+const argCount = (desc: string): number => {
+  try {
+    return parseMethodDesc(desc).params.length;
+  } catch {
+    return 0;
+  }
+};
+
 /** Anonymous and local classes (Foo$1, Foo$1Local): generated Java can't name them. */
 export const unnamable = (s: string): boolean => /\$\d/.test(s);
 
@@ -238,7 +248,11 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const site = isCallSite(h.at) && h.target ? (() => { try { return callShape(h); } catch { return null; } })() : null;
       const bad = (m && directlyMissing(h.owner, m.slice(0, m.indexOf("(")), m.slice(m.indexOf("(")))) || (site && h.at === "INVOKE" && directlyMissing(site.owner, site.name, site.desc));
       if (bad) report.push(`hook ${h.id} (${h.owner}.${h.method} @${h.at}${h.target ? ` ${h.target}` : ""}): left out (reaches desktop-only code the browser build doesn't have)`);
-      return !bad;
+      // TeaVM's Wasm GC JS calls take at most 32 arguments (run 47642008630: "Index 33 out of bounds for
+      // length 32" in WasmGCJSFunctions); a hook passes the id, the receiver and the arguments (plus locals).
+      const wide = (m ? argCount(m.slice(m.indexOf("("))) : 0) + (site ? argCount(site.desc) : 0) + (Array.isArray(h.locals) ? h.locals.length : 0) > MAX_JS_ARGS;
+      if (wide && !bad) report.push(`hook ${h.id} (${h.owner}.${h.method} @${h.at}): left out (too many arguments for a JS call)`);
+      return !bad && !wide;
     }),
   };
   // Group hooks by method.
@@ -643,6 +657,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
       const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
       if (name === "<clinit>") continue;
+      if (isMethod && argCount(desc) > MAX_JS_ARGS) {
+        report.push(`bridge ${owner}.${key}: too many arguments for a JS call (skipped)`);
+        continue;
+      }
       if (unnamable(desc)) {
         report.push(`bridge ${owner}.${key}: uses an anonymous/local class Java can't name (skipped)`);
         continue;
