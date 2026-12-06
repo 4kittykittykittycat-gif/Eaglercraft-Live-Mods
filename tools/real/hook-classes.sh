@@ -43,7 +43,7 @@ members = dict(l.split(" ", 1) for l in (out / "bridge-members.txt").read_text()
 cache = {}
 bad = set()
 # Bridge exports (b/g/s/n<id>) map to members; peer code carries /*@peer key#member*/ markers.
-for m in re.finditer(r"modlab/gen/(Exports|Hooks|P\d+)\.java:(\d+): error", (out / "javac.log").read_text()):
+for m in re.finditer(r"modlab/gen/(Exports|E\d+|Hooks|P\d+)\.java:(\d+): error", (out / "javac.log").read_text()):
     f = m.group(1)
     lines = cache.setdefault(f, (gen / f"{f}.java").read_text().splitlines())
     i = int(m.group(2)) - 1
@@ -56,7 +56,7 @@ for m in re.finditer(r"modlab/gen/(Exports|Hooks|P\d+)\.java:(\d+): error", (out
         if pm:
             bad.add("peer:" + pm.group(1))
             break
-        bm = re.search(r"public static \S+ ([bgsn]\d+)(?:\$isA\d+)?\(", lines[i]) if f == "Exports" else None
+        bm = re.search(r"public static \S+ ([bgsn]\d+)(?:\$isA\d+)?\(", lines[i]) if f == "Exports" or re.fullmatch(r"E\d+", f) else None
         if bm:
             if bm.group(1) in members: bad.add(members[bm.group(1)])
             break

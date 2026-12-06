@@ -567,7 +567,6 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
             : ""
     }${slots.map((x) => `\n${x.iface}\n`).join("")}\n${hooks.join("\n")}\n}\n`,
   );
-  if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed));
   if (backend === "teavm") out.set("modlab/gen/W.java", wovenSource(header));
   out.set("modlab/gen/N.java", `${header}\n${nativesSource(natives, backend)}`);
   out.set("modlab/gen/PN.java", `${header}\n${peerNativesSource(peerNatives, backend)}`);
@@ -591,7 +590,36 @@ public final class JavaHookError {
 }
 `,
   );
-  out.set("modlab/gen/Exports.java", `${header}\npublic final class Exports {\n  private Exports() {}\n\n${exports.join("\n")}\n}\n`);
+  // Real clients (no @JSExport): the generated game functions (o/b/g/s/n/p*) spill into classes E0..En,
+  // so no class goes past the class file's 65,535 constants (javac "too many constants": all 200 mods'
+  // hooks and members in one Exports, run 47631516708). Install calls each where it lives.
+  const home = new Map<string, string>();
+  let mainLines = exports;
+  if (exportBackend === "plain") {
+    mainLines = [];
+    const spills: string[][] = [];
+    let n = 0;
+    let block: string[] = [];
+    const flush = () => {
+      const text = block.join("\n");
+      const m = /public static \S+ ((?:o|b|g|s|n|pn|ps|pg|pf)\d+)\(/.exec(text);
+      const defs = block.filter((l) => /^\s*(?:public )?static [^=;]*\(.*\)\s*\{\s*$/.test(l)).length;
+      if (m && defs === 1) {
+        const k = Math.floor(n++ / SPILL_PER_CLASS);
+        (spills[k] ??= []).push(...block.map((l) => l.replace(/^(\s*)lastError = /, "$1Exports.lastError = ")));
+        home.set(m[1], `E${k}`);
+      } else mainLines.push(...block);
+      block = [];
+    };
+    for (const line of exports) {
+      block.push(line);
+      if (line === "") flush();
+    }
+    mainLines.push(...block);
+    spills.forEach((lines, k) => out.set(`modlab/gen/E${k}.java`, `${header}\n/** Generated game functions (part ${k + 1} of ${spills.length}); Install calls them. */\nfinal class E${k} {\n  private E${k}() {}\n\n${lines.join("\n")}\n}\n`));
+  }
+  out.set("modlab/gen/Exports.java", `${header}\npublic final class Exports {\n  private Exports() {}\n\n${mainLines.join("\n")}\n}\n`);
+  if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed, home));
   out.set(
     "modlab/gen/H.java",
     `${header}
@@ -698,7 +726,10 @@ public interface JvmDispatch {
  * call its shape's dispatcher with its id. (One functor class per function made a build with ~18k
  * functions take hours to compile.)
  */
-function installSource(header: string, fns: { name: string; ret: string; params: string[] }[]): string {
+/** Generated game functions per spill class (E0, E1, ...): small enough for the class file's constant pool. */
+const SPILL_PER_CLASS = 1200;
+
+function installSource(header: string, fns: { name: string; ret: string; params: string[] }[], home: ReadonlyMap<string, string> = new Map()): string {
   const shapes = new Map<string, { n: number; ret: string; params: string[]; names: string[] }>();
   const skipped: string[] = [];
   for (const f of fns) {
@@ -730,7 +761,10 @@ function installSource(header: string, fns: { name: string; ret: string; params:
     for (let c = 0; c < parts; c++) {
       const names = sh.names.slice(c * CASES, (c + 1) * CASES);
       lines.push(`  static ${ret} d${n}_${c}(${all}) {`, `    switch (id) {`);
-      names.forEach((name, i) => lines.push(ret === "void" ? `      case ${c * CASES + i}: Exports.${name}(${args}); return;` : `      case ${c * CASES + i}: return ${call(`Exports.${name}(${args})`)};`));
+      names.forEach((name, i) => {
+        const cls = home.get(name) ?? "Exports";
+        lines.push(ret === "void" ? `      case ${c * CASES + i}: ${cls}.${name}(${args}); return;` : `      case ${c * CASES + i}: return ${call(`${cls}.${name}(${args})`)};`);
+      });
       lines.push(`      default: throw new IllegalArgumentException("no game function " + id);`, `    }`, `  }`, ``);
     }
     const body = Array.from({ length: parts }, (_, c) => (c < parts - 1 ? `    if (id < ${(c + 1) * CASES}) ${ret === "void" ? `{ d${n}_${c}(${pass}); return; }` : `return d${n}_${c}(${pass});`}` : `    ${ret === "void" ? "" : "return "}d${n}_${c}(${pass});`));
