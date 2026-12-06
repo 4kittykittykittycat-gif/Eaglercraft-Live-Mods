@@ -65,6 +65,8 @@ export interface UiRow {
   summary: string;
   /** The mod's icon as base64 PNG ("" = the letter tile). */
   icon: string;
+  /** Features switched off while the rest runs (partial loading), "; "-separated; "" = none. */
+  partsOff?: string;
   enabled: boolean;
   builtin: boolean;
   fileName: string;
@@ -97,7 +99,7 @@ export interface ModlabUi {
   // Client commands (Fabric): the game asks before sending a typed command to the server.
   hasClientCommands?(): boolean;
   /** The game made a dispatcher (handle): mods register their client commands into it. */
-  registerClientCommands?(dispatcher: number): void;
+  registerClientCommands?(dispatcher: number, buildContext?: number): void;
   /** Handle of the FabricClientCommandSource commands run with (0 if none). */
   commandSource?(): number;
   /** Set by the game: adds a chat line (a Component handle), red if `error`. */
@@ -289,7 +291,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         const verdict = info?.verdict ?? s.verdict ?? "";
         const status = busy.has(s.key) ? "loading" : info ? (s.enabled ? info.status : "off") : s.enabled ? (s.verdict ? "rejected" : "loading") : "off";
         const reason = info?.reason ?? s.reason ?? "";
-        const words = playerWords(verdict, status, reason);
+        const off = status === "active" ? (info?.partsOff ?? []) : [];
+        const words = playerWords(verdict, status, reason, off.length);
         return {
           key: s.key,
           id: s.id ?? "",
@@ -303,6 +306,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           badge: words.badge,
           summary: words.summary,
           icon: s.icon ?? "",
+          partsOff: off.join("; "),
           enabled: s.enabled,
           builtin: false,
           fileName: s.fileName,
@@ -402,9 +406,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         }
       },
       hasClientCommands: () => !!m.runtime?.hasClientCommands(),
-      registerClientCommands: (handle) => {
+      registerClientCommands: (handle, ctx) => {
         const d = peers?.refs.ref("com/mojang/brigadier/CommandDispatcher", handle);
-        if (m.runtime && d) m.runtime.registerClientCommands(d);
+        // The world's CommandBuildContext (registry access): Kotlin mods check it is not null.
+        const c = ctx ? peers?.refs.ref("net/minecraft/commands/CommandBuildContext", ctx) : null;
+        if (m.runtime && d) m.runtime.registerClientCommands(d, c ?? null);
       },
       commandSource: () => {
         if (!m.runtime || !peers) return 0;
@@ -734,7 +740,7 @@ function panel(m: Modlab): { refresh(): void } {
       ...mods.map((x) => {
         const row = document.createElement("div");
         row.style.cssText = "border-top:1px solid #333;padding:3px 0;";
-        const w = playerWords(x.verdict, x.status, x.reason);
+        const w = playerWords(x.verdict, x.status, x.reason, x.status === "active" ? (x.partsOff?.length ?? 0) : 0);
         row.textContent = `${x.name}: ${w.badge}${w.summary ? ` — ${w.summary}` : ""}`;
         row.title = `${x.id}: ${x.verdict}, ${x.status}${x.reason ? ` — ${x.reason}` : ""}`; // details on hover
         return row;

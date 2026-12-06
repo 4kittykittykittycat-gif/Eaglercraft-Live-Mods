@@ -52,6 +52,11 @@ export interface ModInfo {
   totalMs: number;
   hooks: number[];
   log: string[];
+  /**
+   * Parts of the mod switched off while the rest runs (partial loading): changes with no hook in this
+   * build, and handlers or listeners that reached a game member the build doesn't expose.
+   */
+  partsOff?: string[];
 }
 
 /** Jar resources a mod can read through its class loader (text-like; images and sounds stay out). */
@@ -101,6 +106,8 @@ interface Binding {
   handler: { name: string; desc: string };
   isStatic: boolean;
   cancellable: boolean;
+  /** Switched off by itself (partial loading: it reached a game member this build doesn't expose). */
+  off?: boolean;
   priority: number;
   order: number;
   /** How many of the enclosing method's parameters the handler captures after its required ones. */
@@ -126,6 +133,12 @@ export interface RuntimeOptions {
   caps?: EngineCaps;
   limits?: InterpLimits;
   strikeLimit?: number;
+  /**
+   * Partial loading (default on): a mod whose missing pieces are per feature (a change with no hook
+   * here, a call to a game member this build doesn't expose) runs without those features instead of
+   * being refused. A part that reaches a missing member is switched off by itself, with no strike.
+   */
+  partial?: boolean;
   frameBudgetMs?: number;
   slowFramesToStrike?: number;
   safeMode?: boolean;
@@ -286,6 +299,7 @@ export class ModRuntime {
       caps,
       base,
       hooks: table.hooks,
+      partial: this.opts.partial !== false,
     });
     const id = report.mod?.id ?? fileName;
     const mod: ModState = {
@@ -356,6 +370,11 @@ export class ModRuntime {
       for (const vm of new Set(this.shared.values())) mod.vm.importFrom(vm);
       bindings = await this.load(mod, await openJar(bytes, fileName));
       this.checkConflicts(bindings);
+      // Partial loading that left nothing: every change it makes is off and it has no setup of its own.
+      if (mod.partsOff?.length && !bindings.length && !Object.values(this.entrypoints.get(mod) ?? {}).some((l) => l.length)) {
+        mod.reason = `none of its changes can hook into this build (${mod.partsOff.slice(0, 2).join("; ")})`;
+        return this.reject(mod);
+      }
     } catch (err) {
       mod.reason = `failed to load: ${(err as Error).message}`;
       return this.reject(mod);
@@ -531,7 +550,11 @@ export class ModRuntime {
                     this.log(mod, `skipped ${target}.${sel.raw}: ${target.startsWith("net/minecraft/server/") ? "integrated-server code" : "another mod's class"} (not loaded here)`);
                     continue;
                   }
-                  throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
+                  if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
+                  // Partial loading: this change stays off; the rest of the mod runs.
+                  partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: no hook in this build)`);
+                  this.log(mod, `part off: no hook for ${target}.${sel.raw} (${inj.kind})`);
+                  continue;
                 }
                 for (const hook of hooks) {
                   const role = roleOf(inj, hook, at);
@@ -688,9 +711,9 @@ export class ModRuntime {
     return list ? list.filter((b) => this.live(b)) : [];
   }
 
-  /** A binding that runs: its mod is active, and it doesn't replace a game call after the mod's setup failed. */
+  /** A binding that runs: its mod is active, it wasn't switched off, and it doesn't replace a game call after the mod's setup failed. */
   private live(b: Binding): boolean {
-    return b.mod.status === "active" && !(b.mod.setupFailed && REPLACING_ROLES.has(b.role));
+    return b.mod.status === "active" && !b.off && !(b.mod.setupFailed && REPLACING_ROLES.has(b.role));
   }
 
   /**
@@ -711,7 +734,7 @@ export class ModRuntime {
 
   /** Run mod code outside a mixin binding (event listeners) with the same accounting and strikes. */
   private guardMod(mod: ModState, where: string, run: () => unknown): void {
-    if (mod.status !== "active") return;
+    if (mod.status !== "active" || this.offWhere.get(mod)?.has(where)) return;
     const t0 = this.now();
     try {
       run();
@@ -738,7 +761,7 @@ export class ModRuntime {
   }
 
   /** The game made its client command dispatcher: each mod registers its commands into it. */
-  registerClientCommands(dispatcher: HostRef): void {
+  registerClientCommands(dispatcher: HostRef, buildContext: HostRef | null = null): void {
     this.commandDispatcher = dispatcher;
     const key = `${CLIENT_COMMANDS_CB}.EVENT`;
     const e = this.fabricEvents.get(key);
@@ -746,8 +769,8 @@ export class ModRuntime {
     for (const l of e.listeners) {
       const m = this.mods.find((x) => x.id === l.modId);
       if (!m || m.status !== "active") continue;
-      // registryAccess (CommandBuildContext): not available on the client here; item/block arguments need it.
-      this.guardMod(m, "client commands", () => callListener(l.vm, l.fn, e.builtin!, [dispatcher, null]));
+      // registryAccess: the world's CommandBuildContext when the game passed one (item/block arguments need it).
+      this.guardMod(m, "client commands", () => callListener(l.vm, l.fn, e.builtin!, [dispatcher, buildContext]));
     }
   }
 
@@ -825,7 +848,7 @@ export class ModRuntime {
   runFor<T>(vm: unknown, where: string, run: () => T, fallback: () => T): T {
     const mod = this.mods.find((m) => m.vm === vm);
     if (!mod) return fallback();
-    if (mod.status !== "active") return fallback();
+    if (mod.status !== "active" || this.offWhere.get(mod)?.has(where)) return fallback();
     const t0 = this.now();
     let ok = false;
     let out: T | undefined;
@@ -849,6 +872,8 @@ export class ModRuntime {
    * converting a mod collection or object needs it (handles.ts unwrapValue).
    */
   private valueVm: Interp | null = null;
+  /** Listeners and peer callbacks switched off by partial loading, per mod. */
+  private readonly offWhere = new WeakMap<ModState, Set<string>>();
 
   /**
    * Turns a handler's value into a game value (convert gets the interpreter that made it). A value
@@ -878,7 +903,13 @@ export class ModRuntime {
       out = run();
       ok = true;
     } catch (err) {
-      this.strike(b.mod, err, `${b.mixin}.${b.handler.name}`);
+      const where = `${b.mixin}.${b.handler.name}`;
+      if (this.missingMember(err)) {
+        // Partial loading: this handler alone goes off (the game's own behaviour there), no strike.
+        b.off = true;
+        this.partOffAt(b.mod, err, where);
+        this.refreshActive();
+      } else this.strike(b.mod, err, where);
     } finally {
       this.valueVm = b.mod.vm; // a nested handler (a wrapped operation) may have run in another mod
       const dt = this.now() - t0;
@@ -1221,7 +1252,27 @@ export class ModRuntime {
     return true;
   }
 
+  /** A call to a game member this build doesn't expose, with partial loading on. */
+  private missingMember(err: unknown): boolean {
+    return this.opts.partial !== false && err instanceof HostError && err.code === "UNSUPPORTED" && /is not (exposed by|readable in|writable in|available in) this build|is not available$/.test(err.message);
+  }
+
+  /** Records a part switched off at run time (once per place), without a strike. */
+  private partOffAt(mod: ModState, err: unknown, where: string): void {
+    const what = err instanceof HostError ? (err.symbol ?? err.message) : String(err);
+    const label = `${shortName(where)} (needs ${String(what).replace(/\//g, ".")})`;
+    if (mod.partsOff?.includes(label)) return;
+    partOff(mod, label);
+    this.event(mod, "log", `part off: ${where}: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
   private strike(mod: ModState, err: unknown, where: string): void {
+    if (this.missingMember(err) && !where.startsWith("entrypoint ")) {
+      // Listeners and peer callbacks: the part is off; it stays off for the session (offWhere).
+      this.partOffAt(mod, err, where);
+      (this.offWhere.get(mod) ?? this.offWhere.set(mod, new Set()).get(mod)!).add(where);
+      return;
+    }
     // A Java exception that got here without passing a top-level call is the mod's own, uncaught.
     const code = err instanceof HostError ? err.code : err instanceof JavaThrow ? "UNCAUGHT" : "INTERNAL";
     const trace = err instanceof HostError || err instanceof JavaThrow ? err.trace : [];
@@ -1541,4 +1592,15 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
       if (inj.handler.desc !== descOf(hook.method)) fail("@Overwrite signature doesn't match the target");
       return { enclosing: 0 };
   }
+}
+
+/** "net/minecraft/client/gui/Gui" -> "Gui", "a.b.C.method" -> "C.method". */
+function shortName(s: string): string {
+  const parts = s.split(/[/.]/);
+  return parts.length >= 2 && /^[a-z]/.test(parts[parts.length - 1]) && parts.length > 2 ? `${parts[parts.length - 2]}.${parts[parts.length - 1]}` : parts[parts.length - 1];
+}
+
+function partOff(mod: ModInfo, label: string): void {
+  const list = (mod.partsOff ??= []);
+  if (!list.includes(label) && list.length < 50) list.push(label);
 }

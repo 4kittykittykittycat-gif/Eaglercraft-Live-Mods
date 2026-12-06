@@ -73,15 +73,31 @@ test("duplicate mod ids are rejected", async () => {
   assert.match(again.reason, /already loaded/);
 });
 
-test("scanner and binder agree: a missing hook is NO_HOOK at scan time", async () => {
+test("scanner and binder agree: a missing hook is NO_HOOK at scan time (strict loading refuses the mod)", async () => {
   const noTail: HookTable = { ...table, hooks: table.hooks.filter((h) => h.at !== "TAIL") };
   const r = await scanBytes(fixture("good"), "good.jar", { ...ENV, base: baseIndexOf(noTail), hooks: noTail.hooks });
   assert.equal(r.verdict, "NEEDS_CATALOG_BUILD");
   assert.ok(r.findings.some((f) => f.rule === "NO_HOOK"));
   assert.ok(r.missingSymbols.some((s) => s.startsWith("hook:net/minecraft/client/gui/Gui.render")));
-  const { runtime } = setup({ table: noTail });
+  const { runtime } = setup({ table: noTail, partial: false });
   const info = await runtime.addJar(fixture("good"), "good.jar");
   assert.equal(info.status, "rejected");
+});
+
+test("partial loading: a change with no hook stays off and the rest of the mod runs", async () => {
+  const noTail: HookTable = { ...table, hooks: table.hooks.filter((h) => h.at !== "TAIL") };
+  const r = await scanBytes(fixture("good"), "good.jar", { ...ENV, base: baseIndexOf(noTail), hooks: noTail.hooks, partial: true });
+  const f = r.findings.find((x) => x.rule === "NO_HOOK")!;
+  assert.equal(f.severity, "limit");
+  assert.match(f.message, /that part stays off/);
+  assert.ok(r.missingSymbols.some((s) => s.startsWith("hook:net/minecraft/client/gui/Gui.render")), "still listed for the next build");
+  const { runtime } = setup({ table: noTail });
+  const info = await runtime.addJar(fixture("good"), "good.jar");
+  if (info.status === "rejected") assert.match(info.reason, /none of its changes can hook/);
+  else {
+    assert.equal(info.status, "active");
+    assert.ok(info.partsOff?.some((p) => p.startsWith("Gui.render")), String(info.partsOff));
+  }
 });
 
 test("log rate limit: a mod repeating a line every frame is held back and summed up (HANDOFF §8.5)", async () => {
@@ -101,4 +117,29 @@ test("log rate limit: a mod repeating a line every frame is held back and summed
   internals.log(mod, "Failed to load service IPlatformHelper");
   assert.match(events.at(-2)!, /^\(1446 more log line\(s\) held back/);
   assert.equal(events.at(-1), "Failed to load service IPlatformHelper");
+});
+
+test("partial loading: a handler reaching a game member the build lacks goes off by itself, no strike", async () => {
+  const game = new JsToyGame();
+  const refs = new HandleRefs();
+  const spec = { ...game.bridgeSpec, methods: Object.fromEntries(Object.entries(game.bridgeSpec.methods).filter(([k]) => !k.includes("drawString"))) };
+  const runtime = new ModRuntime({
+    table,
+    bridge: handleBridge(spec, refs),
+    minecraftVersion: "26.2",
+    providedMods: ENV.providedMods,
+    onHooksChanged: (a) => table.hooks.forEach((h) => game.setHook(h.id, a.has(h.id))),
+  });
+  game.attach(hookGlue(runtime, table, refs, game.originals));
+  await runtime.addJar(fixture("good"), "good.jar");
+  for (let i = 0; i < 5; i++) {
+    runtime.beginFrame?.();
+    game.frame(0);
+    runtime.endFrame();
+  }
+  const m = runtime.list().find((x) => x.id === "goodmod")!;
+  assert.equal(m.status, "active");
+  assert.equal(m.strikes, 0);
+  assert.ok(m.partsOff?.some((p) => p.includes("onRenderTail")), String(m.partsOff));
+  assert.equal(m.partsOff?.filter((p) => p.includes("onRenderTail")).length, 1, "recorded once");
 });

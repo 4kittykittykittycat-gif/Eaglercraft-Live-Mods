@@ -5,7 +5,7 @@ import java.util.List;
 
 /** One row of the Mods screens, copied from the page runtime. */
 final class Mod {
-  String key, id, name, version, description, authors, verdict, status, reason, badgeText, summary, fileName, icon;
+  String key, id, name, version, description, authors, verdict, status, reason, badgeText, summary, fileName, icon, partsOff;
   boolean enabled, builtin;
 
   static List<Mod> all() {
@@ -27,6 +27,7 @@ final class Mod {
       m.summary = Js.get(i, "summary");
       m.fileName = Js.get(i, "fileName");
       m.icon = Js.get(i, "icon");
+      m.partsOff = Js.get(i, "partsOff");
       m.enabled = "true".equals(Js.get(i, "enabled"));
       m.builtin = "true".equals(Js.get(i, "builtin"));
       out.add(m);

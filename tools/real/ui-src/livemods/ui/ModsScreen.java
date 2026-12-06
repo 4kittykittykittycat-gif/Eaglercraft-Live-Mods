@@ -145,6 +145,11 @@ public final class ModsScreen extends Screen {
       g.textWithWordWrap(this.font, details, x, y, w, 0xFF9A9A9A);
       y += this.font.wordWrapHeight(details, w) + 6;
     }
+    if (selected.partsOff != null && !selected.partsOff.isEmpty() && "active".equals(selected.status)) {
+      Component off = Component.literal("Switched off: " + selected.partsOff);
+      g.textWithWordWrap(this.font, off, x, y, w, 0xFF9A9A9A);
+      y += Math.min(this.font.wordWrapHeight(off, w), 60) + 6;
+    }
     if (!selected.fileName.isEmpty()) g.text(this.font, this.font.plainSubstrByWidth(selected.fileName, w), x, y, 0xFF8A8A8A);
   }
 

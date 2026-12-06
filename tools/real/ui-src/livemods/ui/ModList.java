@@ -66,7 +66,7 @@ final class ModList extends ObjectSelectionList<ModList.Row> {
   }
 
   private int maxScroll() {
-    return Math.max(0, contentHeight() - getHeight());
+    return Math.max(0, maxScrollAmount());
   }
 
   private int thumbHeight() {

@@ -1734,7 +1734,7 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
       case "setStackTrace([Ljava/lang/StackTraceElement;)V":
         return undefined;
       case "getStackTrace()[Ljava/lang/StackTraceElement;":
-        return threads.stackTrace();
+        return threads.stackTrace(vm);
       case "fillInStackTrace()Ljava/lang/Throwable;":
         return o;
       case "getSuppressed()[Ljava/lang/Throwable;":

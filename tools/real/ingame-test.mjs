@@ -486,10 +486,15 @@ try {
     await shot("in-world.png");
     const t1 = lines.filter((l) => l.includes("[hello] client ticks")).length;
     const mods = await page.evaluate(() =>
-      window.modlab.runtime.list().map((m) => ({ id: m.id, status: m.status, verdict: m.verdict, strikes: m.strikes, calls: m.calls, hooks: m.hooks, reason: m.reason, errors: m.errors.slice(-4).map((e) => `${e.code} ${e.where}: ${e.message}`), log: m.log.slice(-8) })),
+      window.modlab.runtime.list().map((m) => ({ id: m.id, status: m.status, verdict: m.verdict, strikes: m.strikes, calls: m.calls, hooks: m.hooks, reason: m.reason, partsOff: m.partsOff ?? [], errors: m.errors.slice(-4).map((e) => `${e.code} ${e.where}: ${e.message}`), log: m.log.slice(-8) })),
     );
     writeFileSync(join(outDir, "in-world.json"), JSON.stringify(mods, null, 2));
-    for (const m of mods) console.log(`  in world: ${m.id} ${m.status} strikes=${m.strikes} calls=${m.calls}${m.errors.length ? ` errors: ${m.errors.join(" | ")}` : ""}`);
+    for (const m of mods) console.log(`  in world: ${m.id} ${m.status} strikes=${m.strikes} calls=${m.calls} partsOff=${m.partsOff.length}${m.partsOff.length ? ` [${m.partsOff.slice(0, 4).join("; ")}]` : ""}${m.errors.length ? ` errors: ${m.errors.join(" | ")}` : ""}`);
+    // The count the owner asked for: real mods running in the world, all of it vs with parts off.
+    const real = mods.filter((m) => !["livemods_features", "hello"].includes(m.id) && !m.id.startsWith("livemods"));
+    const full = real.filter((m) => m.status === "active" && m.strikes === 0 && !m.partsOff.length);
+    const part = real.filter((m) => m.status === "active" && (m.strikes > 0 || m.partsOff.length));
+    console.log(`  WORLD COUNT: ${full.length + part.length} real mods running in the world (${full.length} fully, ${part.length} with parts off or strikes) of ${real.length} loaded`);
     // In-world features: mods whose hooks only run in a world (AppleSkin's HUD) must have been called.
     const apple = mods.find((m) => m.id === "appleskin");
     if (apple && apple.status === "active") check("AppleSkin's hooks run in the world (HUD)", apple.calls > (callsBefore.appleskin ?? 0), `calls before the world ${callsBefore.appleskin ?? 0}, in the world ${apple.calls}`);

@@ -49,10 +49,16 @@ const LOADER = new JClassLoader();
 
 export const isThreadObject = (v: unknown): boolean => v instanceof JThread || v instanceof JLock || v instanceof JClassLoader || v instanceof JThreadLocal || v instanceof JStackFrame;
 
-/** A few plausible frames (the interpreter doesn't expose its stack to mods). */
-export function stackTrace(): JArray {
-  const frames = ["java.lang.Thread.getStackTrace", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call", "mod.Caller.call"];
-  return new JArray("[Ljava/lang/StackTraceElement;", frames.map((f) => new JStackFrame(f.slice(0, f.lastIndexOf(".")), f.slice(f.lastIndexOf(".") + 1))));
+/**
+ * Thread.getStackTrace: getStackTrace itself, then the interpreted methods running (innermost first), as
+ * Java gives them (Kotlin's null-check messages skip its own Intrinsics frames to name the caller).
+ * Padded with placeholder frames so code that indexes a fixed depth still finds one.
+ */
+export function stackTrace(vm?: unknown): JArray {
+  const live = (vm as { callStack?(): { cls: string; method: string }[] } | undefined)?.callStack?.() ?? [];
+  const frames = [new JStackFrame("java.lang.Thread", "getStackTrace"), ...live.map((f) => new JStackFrame(f.cls, f.method))];
+  while (frames.length < 8) frames.push(new JStackFrame("mod.Caller", "call"));
+  return new JArray("[Ljava/lang/StackTraceElement;", frames);
 }
 
 export function threadInstanceOf(v: unknown, cls: string): boolean | undefined {
@@ -202,7 +208,7 @@ export function threadInvokeVirtual(self: unknown, name: string, desc: string, a
       case "getContextClassLoader":
         return LOADER;
       case "getStackTrace":
-        return stackTrace();
+        return stackTrace(vm);
       case "getThreadGroup":
         return null;
       case "toString":

@@ -31,7 +31,8 @@ final class ModIcons {
     if (LOADED.containsKey(mod.key)) return LOADED.get(mod.key);
     Identifier id = null;
     try {
-      NativeImage image = NativeImage.read(Base64.getDecoder().decode(mod.icon));
+      // The InputStream reader: the one the game's own texture loading uses (kept by every port).
+      NativeImage image = NativeImage.read(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(mod.icon)));
       id = Identifier.fromNamespaceAndPath("livemods", "mod_icon/" + mod.key.toLowerCase().replaceAll("[^a-z0-9_.-]", "_"));
       String label = "Live Mods icon " + mod.key;
       Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> label, image));

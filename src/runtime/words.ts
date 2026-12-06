@@ -36,7 +36,7 @@ function sentence(s: string): string {
 }
 
 /** Badge and summary for one mod row. `status`: active | disabled | rejected | off | loading | builtin. */
-export function playerWords(verdict: string, status: string, reason: string): PlayerWords {
+export function playerWords(verdict: string, status: string, reason: string, partsOff = 0): PlayerWords {
   let summary = "";
   for (const [re, f] of RULES) {
     const m = re.exec(reason);
@@ -59,6 +59,8 @@ export function playerWords(verdict: string, status: string, reason: string): Pl
     case "rejected":
       return { badge: verdict === "NOT_SUPPORTED" ? "Blocked" : "Can't run here yet", summary: summary || "Can't run live in this version yet." };
     default:
+      if (partsOff > 0)
+        return { badge: `Running, ${partsOff} ${partsOff === 1 ? "part" : "parts"} off`, summary: `Running. ${partsOff === 1 ? "One feature uses" : `${partsOff} features use`} parts of Minecraft this version doesn't include yet, so ${partsOff === 1 ? "it is" : "those are"} switched off; everything else works.` };
       if (verdict === "WORKS_WITH_LIMITS") return { badge: "Running, with limits", summary: summary || "Running. A few of its features may not work here." };
       return { badge: "Running", summary };
   }

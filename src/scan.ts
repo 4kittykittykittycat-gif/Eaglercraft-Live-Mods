@@ -137,6 +137,12 @@ export interface ScanEnv {
   limits?: JarLimits;
   /** Classes of other mods loaded live (a library mod's API): calls to them are fine. */
   providedClasses?: ReadonlySet<string>;
+  /**
+   * Partial loading (the runtime's default): gaps that only cost a feature (a change with no hook, a
+   * target class or method not in the build, calls to game members the build doesn't expose) are
+   * limits, not refusals: the mod runs without those parts.
+   */
+  partial?: boolean;
 }
 
 export interface VerdictReport {
@@ -390,8 +396,8 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
     if (gameLib.length)
       ctx.add({
         rule: "HOST_SYMBOL_MISSING",
-        severity: "catalog",
-        message: `calls ${gameLib.length} game or library class(es) this build doesn't expose (e.g. ${top(gameLib)})`,
+        severity: env.partial ? "limit" : "catalog",
+        message: `calls ${gameLib.length} game or library class(es) this build doesn't expose (e.g. ${top(gameLib)})${env.partial ? "; the parts that use them switch off when reached" : ""}`,
         where: { jar: J },
         alternative: "Request this mod: the missing members are listed in the report.",
       });
@@ -441,8 +447,8 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
     if (env.base && !env.base.classes.has(t)) {
       ctx.add({
         rule: "MIXIN_TARGET_MISSING",
-        severity: mx.pseudo ? "info" : "catalog",
-        message: `target class ${t} is not in the base build`,
+        severity: mx.pseudo ? "info" : env.partial ? "limit" : "catalog",
+        message: `target class ${t} is not in the base build${env.partial && !mx.pseudo ? " (that part stays off)" : ""}`,
         where,
       });
       ctx.missing.add(t);
@@ -477,7 +483,7 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
               const pos = at ? `${at.value}${at.target ? ` ${at.target.raw}` : ""}` : inj.kind === "modifyConstant" ? "CONSTANT" : "METHOD";
               // Mixins into the integrated server's classes: that code runs in a worker here (a limit).
               if (t.startsWith("net/minecraft/server/")) ctx.add({ rule: "SERVER_SIDE_CODE", severity: "limit", message: `mixes into integrated-server code (${t}.${sel.raw}); the server runs separately here, so that part doesn't run`, where: { ...where, member } });
-              else ctx.add({ rule: "NO_HOOK", severity: "catalog", message: `no hook for ${t}.${sel.raw} at ${pos} in this build`, where: { ...where, member } });
+              else ctx.add({ rule: "NO_HOOK", severity: env.partial ? "limit" : "catalog", message: `no hook for ${t}.${sel.raw} at ${pos} in this build${env.partial ? " (that part stays off)" : ""}`, where: { ...where, member } });
               ctx.missing.add(`hook:${t}.${sel.raw}@${pos}`);
             }
           }
@@ -494,7 +500,7 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
         // A hooked method exists in the build even when it isn't bridged.
         const hooked = key && env.hooks?.some((h) => h.owner === t && h.method === key);
         if (members && key && !members.has(key) && !hooked) {
-          ctx.add({ rule: "MIXIN_METHOD_MISSING", severity: "catalog", message: `target method ${t}.${key} is not in the base build`, where: { ...where, member } });
+          ctx.add({ rule: "MIXIN_METHOD_MISSING", severity: env.partial ? "limit" : "catalog", message: `target method ${t}.${key} is not in the base build${env.partial ? " (that part stays off)" : ""}`, where: { ...where, member } });
           ctx.missing.add(`${t}.${key}`);
         }
       }

@@ -80,8 +80,8 @@ final class Js {
   @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return !!(u && u.hasClientCommands && u.hasClientCommands());")
   static native boolean hasClientCommands();
 
-  @JSBody(params = {"h"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; if (u && u.registerClientCommands) u.registerClientCommands(h);")
-  static native void registerClientCommands(int dispatcherHandle);
+  @JSBody(params = {"h", "c"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; if (u && u.registerClientCommands) u.registerClientCommands(h, c);")
+  static native void registerClientCommands(int dispatcherHandle, int buildContextHandle);
 
   @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return u && u.commandSource ? (u.commandSource() | 0) : 0;")
   static native int commandSource();

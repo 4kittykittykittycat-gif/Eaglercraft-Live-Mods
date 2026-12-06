@@ -35,9 +35,20 @@ public final class ClientCommands {
     if (!Js.hasClientCommands()) return null;
     if (dispatcher == null) {
       dispatcher = new CommandDispatcher<>();
-      Js.registerClientCommands(modlab.gen.H.of(dispatcher));
+      Js.registerClientCommands(modlab.gen.H.of(dispatcher), buildContext());
     }
     return dispatcher;
+  }
+
+  /** The world's CommandBuildContext (0 = none: no world yet). */
+  private static int buildContext() {
+    try {
+      net.minecraft.client.multiplayer.ClientPacketListener c = net.minecraft.client.Minecraft.getInstance().getConnection();
+      if (c == null) return 0;
+      return modlab.gen.H.of(net.minecraft.commands.CommandBuildContext.simple(c.registryAccess(), c.enabledFeatures()));
+    } catch (Throwable t) {
+      return 0;
+    }
   }
 
   static boolean run(String command) {

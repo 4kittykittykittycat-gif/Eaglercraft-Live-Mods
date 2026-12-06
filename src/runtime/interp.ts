@@ -247,6 +247,9 @@ export class Interp implements lib.VM {
   private hashState = 0x2545f491;
   private budget = 0;
   private depth = 0;
+  /** The running methods, outermost first (class, method pairs), for Thread.getStackTrace. */
+  private readonly frameCls: string[] = [];
+  private readonly frameName: string[] = [];
   private allocated = 0;
   private active = false;
   /** Total instructions executed (for stats). */
@@ -1408,6 +1411,9 @@ export class Interp implements lib.VM {
       this.depth--;
       throw new HostError("DEPTH", `call depth above ${this.limits.maxDepth} in ${dotted(rc.name)}.${m.name}`);
     }
+    const frame = this.frameCls.length;
+    this.frameCls.push(rc.name);
+    this.frameName.push(m.name);
     const b = code.bytes;
     let dv = dvCache.get(b);
     if (!dv) dvCache.set(b, (dv = new DataView(b.buffer, b.byteOffset, b.byteLength)));
@@ -1761,7 +1767,15 @@ export class Interp implements lib.VM {
       }
     } finally {
       this.depth--;
+      this.frameCls.length = this.frameName.length = frame;
     }
+  }
+
+  /** The interpreted methods now running, innermost first, as dotted class and method names. */
+  callStack(): { cls: string; method: string }[] {
+    const out: { cls: string; method: string }[] = [];
+    for (let i = this.frameCls.length - 1; i >= 0; i--) out.push({ cls: dotted(this.frameCls[i]), method: this.frameName[i] });
+    return out;
   }
 
   /**
