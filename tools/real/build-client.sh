@@ -38,7 +38,9 @@ link_client() {
   echo "== link heap settings in $lw:"; grep -n -E "Xmx|Xms|MaxRAM|totalmem|heap" "$lw" | head -20 || true
   if [ -n "${LM_LINK_XMX:-}" ]; then
     sed -i -E "s/-Xmx[0-9]+[gGmM]?/-Xmx${LM_LINK_XMX}/g; s/-XX:MaxRAMPercentage=[0-9.]+/-XX:MaxRAMPercentage=180/g" "$lw"
-    export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Xmx${LM_LINK_XMX}"
+    # The link script passes its own -Xmx and a memory cap to run-memory-capped.js: rewritten there.
+    export LM_LINK_CAP_MIB="${LM_LINK_CAP_MIB:-60000}"
+    export NODE_OPTIONS="${NODE_OPTIONS:-} --require $(cd "$(dirname "$0")" && pwd)/link-override.cjs"
     echo "LM_LINK_XMX=${LM_LINK_XMX}: now:"; grep -n -E "Xmx|MaxRAM" "$lw" | head -10 || true
   fi
   (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)

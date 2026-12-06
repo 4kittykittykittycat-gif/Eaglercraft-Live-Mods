@@ -527,6 +527,9 @@ try {
   const strikes = await page.evaluate(() => window.modlab.list().map((m) => `${m.id}:${m.status}:${m.strikes}:${m.calls}`));
   check("no strikes on our test mods", strikes.filter((s) => s.startsWith("livemods_")).every((s) => s.split(":")[2] === "0"), strikes.join(" "));
 
+  // LM_REAL_ONLY (shards 2.. of the real mods, tools/real/shard-mods.mjs): the sandbox and weaving
+  // experiments ran in shard 1; here only the real mods' world count matters.
+  if (process.env.LM_REAL_ONLY !== "1") {
   // Sandbox phase 1 (docs/SANDBOX.md §2): the launcher on its own origin frames the game, waits for
   // "lm-ready", hands it hello.jar as a transferred ArrayBuffer, and reads back "lm-state". A fresh
   // browser context: the game origin's saved mods from the run above stay out of it. The main page is
@@ -639,6 +642,7 @@ frame.src = GAME;
     writeFileSync(join(outDir, "weave-ingame.json"), JSON.stringify({ seen, requests: [...new Set(wreqs)].slice(0, 80), console: wlines.slice(-200) }, null, 2));
     await wctx.close().catch(() => {});
     wserver.close();
+  }
   }
   ok = checks.every((c) => c.ok);
 } catch (e) {

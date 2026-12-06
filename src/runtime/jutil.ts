@@ -602,7 +602,7 @@ def(S("java/util/concurrent/ConcurrentHashMap", "newKeySet", "(I)Ljava/util/conc
 def(S("java/util/Set", "of", "([Ljava/lang/Object;)Ljava/util/Set;"), ([arr], vm) => setOf(items(arr, vm), vm));
 def(S("java/util/Set", "copyOf", "(Ljava/util/Collection;)Ljava/util/Set;"), ([c], vm) => newSet("linked", items(c, vm), vm, true));
 def(S("java/util/List", "copyOf", "(Ljava/util/Collection;)Ljava/util/List;"), ([c], vm) => list([...items(c, vm)], true));
-for (const n of [1, 2, 3, 4, 5, 6]) {
+for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
   def(S("java/util/List", "of", `(${"Ljava/lang/Object;".repeat(n)})Ljava/util/List;`), (a) => list([...a], true));
   def(S("java/util/Map", "of", `(${"Ljava/lang/Object;".repeat(2 * n)})Ljava/util/Map;`), (a, vm) => mapOf(Array.from({ length: n }, (_, i) => [a[2 * i], a[2 * i + 1]] as [unknown, unknown]), vm, true));
 }
