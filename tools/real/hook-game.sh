@@ -31,5 +31,5 @@ echo "== done ($(date -u +%T))"
 [ -f "$hooked/report.txt" ] || { echo "FATAL: compiled, but the hook step did not run"; exit 1; }
 echo "== hookgen report"; cat "$hooked/report.txt"
 cls=$(find game/build -type d -path '*classes/java/main' | head -1)
-echo "== hooked classes in $cls"; ls "$cls/modlab/gen" | head -20
+echo "== hooked classes in $cls ($(ls "$cls/modlab/gen" | wc -l) generated)"; ls "$cls/modlab/gen" | head -20 || true
 javap -p -cp "$cls" net.minecraft.client.Minecraft 2>/dev/null | grep -E ' tick|vanilla' | head
