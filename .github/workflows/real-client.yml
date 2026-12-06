@@ -179,7 +179,8 @@ jobs:
       # The built client for the project owner to test, ENCRYPTED to tools/real/handoff.pub.pem (only the
       # owner's session holds the private key): the client itself is never published.
       - name: Encrypted build for the owner
-        if: steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true'
+        # Only on request: a commit message with [owner-build] (it pushes ~200 MB of encrypted parts).
+        if: contains(github.event.head_commit.message, '[owner-build]') && (steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true')
         continue-on-error: true
         timeout-minutes: 15
         shell: bash
