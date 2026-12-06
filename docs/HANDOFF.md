@@ -329,6 +329,28 @@ yet: the real client (Eaglercraft's TeaVM 0.13.1 patch, 134 MB module, obfuscate
 through TeaVM's vtables (`call_ref`), locals (keep compiled hooks for those), and a fast byte copier for
 134 MB (the spike copies via number arrays).
 
+### 0.10 Partial loading, 200 mods, the Mods menu (session 3, part 5)
+
+Before: one missing game member anywhere in a jar, or one injector with no hook, refused the whole mod
+(NEEDS_CATALOG_BUILD), even when that code never runs. Run 47603014513: 45 of 85 real mods refused that way.
+
+- **Partial loading** (`RuntimeOptions.partial`, default on; `ScanEnv.partial`): NO_HOOK,
+  MIXIN_METHOD_MISSING, MIXIN_TARGET_MISSING and HOST_SYMBOL_MISSING are limits. Changes with no hook are
+  skipped at load (`ModInfo.partsOff`). A handler that reaches a member the build lacks
+  (`is not exposed by this build` and friends) turns off by itself (`Binding.off`), no strike; listeners
+  and peer callbacks the same (`offWhere`). Entrypoints still strike (setupFailed as before). A mod left with
+  no bindings and no entrypoint is still refused. Missing symbols stay in the report for the next build.
+- **Build size frozen:** `LM_CORE_MODS` (tools/real/core-mods.txt, the 85) are the only mods that add hooks,
+  members and peers; the other 115 of mods.txt (200) run against the build as is. `LM_BRIDGE_MAX` caps
+  members if needed. The link peaked at 12,995 / 13,312 MiB; weaving (§0.9) is how hooks grow past that.
+- **Fixes:** game streams reach mod code as page streams (`lmStreamArr`; AppleSkin, Gamma Utils via Cloth
+  Config, Capes); `genericParamCasts` only rewrites a method's own type variables (Products$P1..P15.apply
+  were excluded, which refused ~8 mods); Thread.getStackTrace lists the running interpreted methods (Kotlin
+  null checks); client commands get the world's CommandBuildContext.
+- **Mods menu:** search, counts, real icons from fabric.mod.json (page `modIcon` → `ModIcons` texture),
+  a scrollbar that drags (ModList draws and handles it; screens forward drags), "Running, N parts off".
+- In-world log prints `WORLD COUNT: N real mods running (F fully, P with parts off or strikes)`.
+
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all
