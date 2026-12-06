@@ -5,7 +5,7 @@ import java.util.List;
 
 /** One row of the Mods screens, copied from the page runtime. */
 final class Mod {
-  String key, id, name, version, description, authors, verdict, status, reason, badgeText, summary, fileName;
+  String key, id, name, version, description, authors, verdict, status, reason, badgeText, summary, fileName, icon;
   boolean enabled, builtin;
 
   static List<Mod> all() {
@@ -26,6 +26,7 @@ final class Mod {
       m.badgeText = Js.get(i, "badge");
       m.summary = Js.get(i, "summary");
       m.fileName = Js.get(i, "fileName");
+      m.icon = Js.get(i, "icon");
       m.enabled = "true".equals(Js.get(i, "enabled"));
       m.builtin = "true".equals(Js.get(i, "builtin"));
       out.add(m);
@@ -76,6 +77,19 @@ final class Mod {
     int g = (int) (80 + 120 * Math.abs(Math.sin(hue * 6.28 + 2.1)));
     int b = (int) (80 + 120 * Math.abs(Math.sin(hue * 6.28 + 4.2)));
     return 0xFF000000 | (r << 16) | (g << 8) | b;
+  }
+
+  /** Running, or running with limits. */
+  boolean running() {
+    return !builtin && enabled && ("WORKS".equals(verdict) || "WORKS_WITH_LIMITS".equals(verdict)) && !"disabled".equals(status) && !"rejected".equals(status) && !"off".equals(status);
+  }
+
+  /** Whether the search text matches (name, id, file name or author; any case). */
+  boolean matches(String query) {
+    if (query == null || query.isBlank()) return true;
+    String q = query.trim().toLowerCase();
+    for (String s : new String[] {name, id, fileName, authors}) if (s != null && s.toLowerCase().contains(q)) return true;
+    return false;
   }
 
   String letter() {

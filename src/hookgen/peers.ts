@@ -312,6 +312,11 @@ export function unboundedTypeParams(sig: string | null): number | null {
 export function genericParamCasts(sig: string | null): (string | null)[] | null {
   if (!sig) return null;
   let i = 0;
+  // The method's own type variables (they become Object, like the <Object> witness). A parameter that
+  // uses any other type variable (the class's: Products.P1<F extends K1>.apply(Applicative<F, ?>, ...))
+  // keeps the usual raw cast: Object may break that variable's bound (run 47593024832).
+  const own = new Set([...(sig[0] === "<" ? sig.slice(1, sig.indexOf(">(") >= 0 ? sig.indexOf(">(") : sig.length) : "").matchAll(/(?:^|;|>)([A-Za-z_$][\w$]*):/g)].map((m) => m[1]));
+  let foreign = false;
   if (sig[0] === "<") {
     let depth = 0;
     for (; i < sig.length; i++) {
@@ -329,6 +334,7 @@ export function genericParamCasts(sig: string | null): (string | null)[] | null 
     const c = sig[i];
     if (c === "T") {
       const e = sig.indexOf(";", i);
+      if (!own.has(sig.slice(i + 1, e))) foreign = true;
       i = e + 1;
       return "Object";
     }
@@ -379,7 +385,11 @@ export function genericParamCasts(sig: string | null): (string | null)[] | null 
     } else if (sig[i] === "[") {
       ref();
       out.push(null);
-    } else out.push(ref());
+    } else {
+      foreign = false;
+      const t = ref();
+      out.push(foreign ? null : t);
+    }
   }
   return ok ? out : null;
 }

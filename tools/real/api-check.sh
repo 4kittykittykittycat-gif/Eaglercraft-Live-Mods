@@ -30,7 +30,9 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   net.minecraft.world.item.ItemStack 'net.minecraft.world.item.Item$TooltipContext' net.minecraft.world.item.TooltipFlag net.minecraft.client.KeyMapping net.minecraft.locale.Language \
   net.minecraft.client.multiplayer.ClientPacketListener net.minecraft.client.gui.screens.ChatScreen net.minecraft.client.gui.components.ChatComponent \
   net.minecraft.client.player.LocalPlayer net.minecraft.client.gui.components.CommandSuggestions net.minecraft.commands.SharedSuggestionProvider \
-  net.minecraft.client.multiplayer.ClientSuggestionProvider net.minecraft.commands.CommandBuildContext net.minecraft.client.multiplayer.chat.ChatListener net.minecraft.client.gui.Hud; do
+  net.minecraft.client.multiplayer.ClientSuggestionProvider net.minecraft.commands.CommandBuildContext net.minecraft.client.multiplayer.chat.ChatListener net.minecraft.client.gui.Hud \
+  net.minecraft.client.gui.components.AbstractScrollArea net.minecraft.client.gui.components.AbstractContainerWidget net.minecraft.client.gui.components.EditBox \
+  com.mojang.blaze3d.platform.NativeImage net.minecraft.client.renderer.texture.DynamicTexture net.minecraft.client.renderer.texture.TextureManager net.minecraft.client.renderer.RenderPipelines; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
 # Game libraries used by client commands (brigadier): signatures only, after the libraries are fetched below.

@@ -517,6 +517,8 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   exports.push(...exportFn(backend, "lmNewColl", "Ljava/lang/Object;", ["int k"], "newColl(k)"));
   exports.push(...exportFn(backend, "lmCollAdd", "V", ["int c", "int v"], "collAdd(H.get(c), H.get(v))"));
   exports.push(...exportFn(backend, "lmMapPut", "V", ["int m", "int k", "int v"], "mapPut(H.get(m), H.get(k), H.get(v))"));
+  // A game stream's elements (consumed) for a page stream (handles.ts fromGameStream).
+  exports.push(...exportFn(backend, "lmStreamArr", "Ljava/lang/Object;", ["int s"], "java.util.stream.StreamSupport.stream(((java.util.stream.BaseStream<?, ?>) H.get(s)).spliterator(), false).toArray()"));
   // Optionals both ways (RenderPipeline.Builder.withDepthStencilState(Optional), Optional returns).
   exports.push(...exportFn(backend, "lmOpt", "Ljava/util/Optional;", ["int v"], "java.util.Optional.ofNullable(H.get(v))"));
   exports.push(...exportFn(backend, "lmOptGet", "Ljava/lang/Object;", ["int o"], "((java.util.Optional<?>) H.get(o)).orElse(null)"));

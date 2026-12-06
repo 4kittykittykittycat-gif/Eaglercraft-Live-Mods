@@ -40,10 +40,16 @@ const hooks: HookDecl[] = base.hooks.map((h) => ({ ...h }));
 const have = new Map<string, HookDecl>(hooks.map((h) => [`${h.owner} ${h.method} ${h.at}${h.target ? ` ${h.target} ${h.ordinal ?? 0} ${h.ldc ?? ""} ${h.fieldOp ?? ""}` : ""}`, h] as const));
 const classes: Record<string, string[]> = Object.fromEntries(Object.entries(base.classes).map(([k, v]) => [k, [...v]]));
 // (net/minecraft/data is not only datagen: Cloth Config uses its registries at run time, run 47091400870.)
+// Which mods use each bridge member ("owner member"), for the budget below.
+const usedBy = new Map<string, Set<string>>();
+let currentMod = "";
+const baseMembers = new Set(Object.entries(classes).flatMap(([o, l]) => l.map((x) => `${o} ${x}`)));
 const add = (owner: string, member: string) => {
   if (!isClientGame(owner)) return;
   const list = (classes[owner] ??= []);
   if (!list.includes(member)) list.push(member);
+  const k = `${owner} ${member}`;
+  if (currentMod) (usedBy.get(k) ?? usedBy.set(k, new Set()).get(k)!).add(currentMod);
 };
 const skipped: string[] = [];
 const extendable = new Set<string>(base.extendable ?? []);
@@ -66,7 +72,18 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/tooltip/TooltipCo
 const LIB_FN = /^(com\/google\/common\/base\/(Predicate|Supplier|Function)|it\/unimi\/dsi\/fastutil\/\w+\/\w+(Consumer|Predicate|Function|Supplier|Comparator|Operator)|com\/mojang\/datafixers\/util\/Function\d+|net\/minecraft\/util\/FormattedCharSink)$/;
 const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t) || LIB_FN.test(t) || t.startsWith("com/google/gson/"));
 
+// LM_CORE_MODS (a file of Fabric mod ids): only these mods add hook points, bridge members and peers. The
+// rest of mods.txt is tested live with what the build already has: the client link peaked at 12,995 of
+// 13,312 MiB (run 47593024832), so the build can't grow; load-time weaving (docs/HANDOFF.md §0.9) is the way past.
+const coreFile = process.env.LM_CORE_MODS;
+const core = coreFile ? new Set(readFileSync(coreFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))) : null;
+const frozenOut: string[] = [];
 for (const m of mods) {
+  currentMod = m.modId ?? "?";
+  if (core && !core.has(currentMod)) {
+    frozenOut.push(currentMod);
+    continue;
+  }
   for (const h of m.hooks) {
     // "owner method[desc] @POSITION [target]"
     const match = /^(\S+) (\S+) @(\S+)(?: (.*))?$/.exec(h);
@@ -248,9 +265,29 @@ for (const m of mods) {
   }
 }
 
+// Budget (LM_BRIDGE_MAX, members over the base table): every bridge member is a function TeaVM links, and
+// the link's memory is what runs out first. Over the budget, the members the most mods use stay; the rest
+// are reported per mod (the runtime then says "uses parts of Minecraft this build doesn't include yet").
+const budget = Number(process.env.LM_BRIDGE_MAX || 0);
+const added = [...usedBy.keys()].filter((k) => !baseMembers.has(k));
+if (budget > 0 && added.length > budget) {
+  const rank = added.sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b));
+  const drop = new Set(rank.slice(budget));
+  const lost = new Map<string, number>();
+  for (const k of drop) {
+    const [o, x] = [k.slice(0, k.indexOf(" ")), k.slice(k.indexOf(" ") + 1)];
+    classes[o] = classes[o].filter((y) => y !== x);
+    if (!classes[o].length) delete classes[o];
+    for (const mod of usedBy.get(k)!) lost.set(mod, (lost.get(mod) ?? 0) + 1);
+  }
+  console.log(`decl-from-refs: bridge budget ${budget}: kept the ${budget} members most mods use, left out ${drop.size}`);
+  for (const [mod, n] of [...lost].sort((a, b) => b[1] - a[1])) console.log(`  over the bridge budget: ${mod} loses ${n} member(s)`);
+}
+
 const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}), ...(extendable.size ? { extendable: [...extendable].sort() } : {}) };
 writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
 if (officialDir) console.log(`decl-from-refs: official locals: ${hooks.filter((h) => h.officialLocals).length} capture sites lined up, ${officialNamed} STORE/LOAD locals named`);
 console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes, ${peers.size} peers`);
 for (const m of leftOutMods) console.log(`  mod left out of the build: ${m}`);
+if (frozenOut.length) console.log(`decl-from-refs: ${frozenOut.length} mods tested with the build's existing hooks and members only (not in LM_CORE_MODS): ${frozenOut.join(", ")}`);
 for (const s of skipped) console.log(`  left out: ${s}`);

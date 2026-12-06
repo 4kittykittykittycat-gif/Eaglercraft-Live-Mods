@@ -47,6 +47,8 @@ public final class ImportModsScreen extends Screen {
     }
     available.setMods(off, "");
     enabled.setMods(on, "");
+    available.setEmptyText(off.isEmpty() && on.isEmpty() ? "" : "Click a mod on the right to turn it off");
+    enabled.setEmptyText(on.isEmpty() && !off.isEmpty() ? "Click a mod on the left to turn it on" : "");
   }
 
   @Override
@@ -59,9 +61,21 @@ public final class ImportModsScreen extends Screen {
     super.extractRenderState(g, mouseX, mouseY, partialTick);
     g.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFFF);
     g.centeredText(this.font, "Drag and drop .jar files into this window to add mods", this.width / 2, 20, 0xFF808080);
-    g.centeredText(this.font, "Available", this.width / 2 - 4 - listWidth / 2, listTop - 12, 0xFFFFFFFF);
-    g.centeredText(this.font, "Enabled", this.width / 2 + 4 + listWidth / 2, listTop - 12, 0xFFFFFFFF);
+    g.centeredText(this.font, "Available (click to turn on)", this.width / 2 - 4 - listWidth / 2, listTop - 12, 0xFFFFFFFF);
+    g.centeredText(this.font, "Enabled (click to turn off)", this.width / 2 + 4 + listWidth / 2, listTop - 12, 0xFFFFFFFF);
     if (Js.count() <= 3) g.centeredText(this.font, "No mods yet: add .jar files (they stay in this browser)", this.width / 2, this.height / 2, 0xFFAAAAAA);
+  }
+
+  @Override
+  public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+    for (ModList l : new ModList[] {available, enabled}) if (l != null && l.isDraggingBar()) return l.mouseDragged(event, dx, dy);
+    return super.mouseDragged(event, dx, dy);
+  }
+
+  @Override
+  public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+    for (ModList l : new ModList[] {available, enabled}) if (l != null && l.isDraggingBar()) l.mouseReleased(event);
+    return super.mouseReleased(event);
   }
 
   @Override

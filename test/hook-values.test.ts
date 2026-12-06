@@ -18,6 +18,7 @@ import { ModRuntime, setupStopReason } from "../src/runtime/runtime.ts";
 class GameThrowLike extends Error {}
 import { HandleRefs, handleBridge, hookGlue, unwrapValue, wrapValue } from "../src/runtime/handles.ts";
 import { HostRef, JBox, JClassRef, JOptional } from "../src/runtime/values.ts";
+import { JStream } from "../src/runtime/jutil.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { ENV, javaAvailable } from "./helpers.ts";
 
@@ -316,6 +317,35 @@ test("an inherited game method is found under the class that declares it (WaveyC
   // not an instance of the declaring class: still not exposed
   const other = new HostRef("net/minecraft/Other", 8, 8);
   assert.throws(() => bridge.invoke("net/minecraft/Other", "addLayer", "(Lnet/minecraft/RenderLayer;)Z", other, [null], undefined as never), /not exposed/);
+});
+
+test("a game stream reaching mod code becomes a page stream over its elements (Cloth Config / AppleSkin / Capes, run 47603014513)", () => {
+  const g = fakeGame();
+  // A game stream of two strings, read once through lmStreamArr into a game Object[]
+  const s1 = g.of({ str: "a" });
+  const s2 = g.of({ str: "b" });
+  const arr = g.of({ arr: [s1, s2] });
+  const stream = g.of({ stream: true });
+  let reads = 0;
+  g.refs.values = {
+    ...g.refs.values!,
+    classOf: (h) => (h === stream ? "java.util.stream.impl.StreamOverSpliterator" : null),
+    streamArr: (h) => (h === stream ? (reads++, arr) : 0),
+    arrLen: (h) => (g.heap[h] as { arr?: number[] }).arr?.length ?? -1,
+    arrGet: (h, i) => (g.heap[h] as { arr: number[] }).arr[i],
+    kind: (h) => ((g.heap[h] as { str?: string }).str !== undefined ? 1 : 0),
+    strOf: (h) => (g.heap[h] as { str: string }).str,
+  };
+  const st = wrapValue(g.refs, "Ljava/util/stream/Stream;", stream) as JStream;
+  assert.ok(st instanceof JStream, String(st));
+  assert.deepEqual(st.items, ["a", "b"]);
+  assert.equal(reads, 1);
+  // typed Object, but the game says it's a stream: the same
+  const st2 = wrapValue(g.refs, "Ljava/lang/Object;", stream);
+  assert.ok(st2 instanceof JStream);
+  // a build without lmStreamArr: the game object as before
+  g.refs.values = { ...g.refs.values!, streamArr: undefined };
+  assert.ok(wrapValue(g.refs, "Ljava/util/stream/Stream;", stream) instanceof HostRef);
 });
 
 test("a game ClassCastException with no message names what the page handed over (TeaVM keeps none)", () => {

@@ -15,6 +15,8 @@ export interface SavedMod {
   version?: string;
   description?: string;
   authors?: string;
+  /** Base64 PNG from the jar's fabric.mod.json icon (the Mods screen). */
+  icon?: string;
   verdict?: string;
   reason?: string;
 }

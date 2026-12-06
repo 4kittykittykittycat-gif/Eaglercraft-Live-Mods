@@ -98,6 +98,9 @@ jobs:
         if: steps.inputs.outcome == 'success'
         continue-on-error: true
         shell: bash
+        env:
+          # Only these mods add hooks/members/peers; the rest of the 200 run on what the build has.
+          LM_CORE_MODS: tools/real/core-mods.txt
         run: bash tools/real/real-mods.sh work/realmods tools/real/hooks.decl.json work/hooks.full.decl.json 2>&1 | tee realmods.log
 
       - name: Compile the real game and generate its hook sites

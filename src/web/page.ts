@@ -63,6 +63,8 @@ export interface UiRow {
   /** Player words (words.ts): the status badge and one plain sentence; reason stays as the details. */
   badge: string;
   summary: string;
+  /** The mod's icon as base64 PNG ("" = the letter tile). */
+  icon: string;
   enabled: boolean;
   builtin: boolean;
   fileName: string;
@@ -212,9 +214,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
 
   const library = config.library ?? new ModLibrary();
   const BUILTIN: UiRow[] = [
-    { key: "builtin:minecraft", id: "minecraft", name: "Minecraft", version: config.minecraftVersion ?? "26.2", description: "The base game.", authors: "Mojang Studios", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", enabled: true, builtin: true, fileName: "" },
-    { key: "builtin:eaglercraft", id: "eaglercraft", name: "Eaglercraft 26.2", version: "u1", description: "Minecraft in the browser. Ported by o_xer.", authors: "o_xer", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", enabled: true, builtin: true, fileName: "" },
-    { key: "builtin:livemods", id: "livemods", name: "Live Mods", version: "0.4", description: "Loads Fabric mods while the game runs, with no rebuild. Mods stay on this device.", authors: "maz_35 and team", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:minecraft", id: "minecraft", name: "Minecraft", version: config.minecraftVersion ?? "26.2", description: "The base game.", authors: "Mojang Studios", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", icon: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:eaglercraft", id: "eaglercraft", name: "Eaglercraft 26.2", version: "u1", description: "Minecraft in the browser. Ported by o_xer.", authors: "o_xer", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", icon: "", enabled: true, builtin: true, fileName: "" },
+    { key: "builtin:livemods", id: "livemods", name: "Live Mods", version: "0.4", description: "Loads Fabric mods while the game runs, with no rebuild. Mods stay on this device.", authors: "maz_35 and team", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", icon: "", enabled: true, builtin: true, fileName: "" },
   ];
   let rows: UiRow[] = [...BUILTIN];
   let revision = 1;
@@ -300,6 +302,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           reason,
           badge: words.badge,
           summary: words.summary,
+          icon: s.icon ?? "",
           enabled: s.enabled,
           builtin: false,
           fileName: s.fileName,
@@ -325,7 +328,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const info = await rt.addJar(bytes, s.fileName);
       loadedId.set(s.key, info.id);
       const meta = await modJsonMeta(bytes);
-      const patch: Partial<SavedMod> = { id: info.id, name: info.name || meta.name, version: m.runtime!.report(info.id)?.mod?.version ?? meta.version, description: meta.description, authors: meta.authors, verdict: info.verdict, reason: info.reason };
+      const patch: Partial<SavedMod> = { id: info.id, name: info.name || meta.name, version: m.runtime!.report(info.id)?.mod?.version ?? meta.version, description: meta.description, authors: meta.authors, icon: meta.icon, verdict: info.verdict, reason: info.reason };
       Object.assign(s, patch);
       await library.update(s.key, patch);
       log(`${s.fileName}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason})` : ""} hooks=[${info.hooks.join(",")}]`);
@@ -557,6 +560,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
             : {}),
           ...(typeof g.lmIsA === "function" ? { isA: (h: number, c: string) => Number(g.lmIsA(h, c)) } : {}),
           ...(typeof g.lmOpt === "function" && typeof g.lmOptGet === "function" ? { newOpt: (v: number) => Number(g.lmOpt(v)), optGet: (h: number) => Number(g.lmOptGet(h)) } : {}),
+          ...(typeof g.lmStreamArr === "function" ? { streamArr: (h: number) => Number(g.lmStreamArr(h)) } : {}),
           ...(typeof g.lmClassOf === "function" ? { classOf: (h: number) => (g.lmClassOf(h) as string | null) ?? null } : {}),
         };
       }
@@ -751,7 +755,7 @@ async function readFiles(files: FileList | null): Promise<{ name: string; bytes:
 }
 
 /** Name, version, description and authors from fabric.mod.json (display only). */
-async function modJsonMeta(bytes: Uint8Array): Promise<{ name?: string; version?: string; description?: string; authors?: string }> {
+export async function modJsonMeta(bytes: Uint8Array): Promise<{ name?: string; version?: string; description?: string; authors?: string; icon?: string }> {
   try {
     const zip = ZipArchive.open(bytes);
     if (!zip.has("fabric.mod.json")) return {};
@@ -762,10 +766,29 @@ async function modJsonMeta(bytes: Uint8Array): Promise<{ name?: string; version?
       version: typeof j.version === "string" ? j.version : undefined,
       description: typeof j.description === "string" ? j.description.slice(0, 400) : undefined,
       authors: people.join(", ") || undefined,
+      icon: await modIcon(zip, j.icon),
     };
   } catch {
     return {};
   }
+}
+
+/**
+ * The mod's icon (fabric.mod.json "icon": a path, or sizes -> paths; the one closest to 64 px), as base64
+ * PNG for the Mods screen. Only PNGs up to 256 KB; anything else shows the letter tile.
+ */
+async function modIcon(zip: ZipArchive, icon: unknown): Promise<string | undefined> {
+  let path: string | undefined;
+  if (typeof icon === "string") path = icon;
+  else if (icon && typeof icon === "object") {
+    const sizes = Object.entries(icon as Record<string, unknown>).filter(([, v]) => typeof v === "string").map(([k, v]) => [Number(k) || 0, v as string] as const);
+    path = sizes.sort((a, b) => Math.abs(a[0] - 64) - Math.abs(b[0] - 64))[0]?.[1];
+  }
+  path = path?.replace(/^\/+/, "");
+  if (!path || !path.toLowerCase().endsWith(".png") || !zip.has(path)) return undefined;
+  const data = await zip.read(path);
+  if (data.length > 256 * 1024 || data[0] !== 0x89 || data[1] !== 0x50) return undefined;
+  return base64(data);
 }
 
 function base64(bytes: Uint8Array): string {

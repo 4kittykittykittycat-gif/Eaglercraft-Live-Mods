@@ -3,6 +3,7 @@ package livemods.ui;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -15,6 +16,9 @@ public final class ModsScreen extends Screen {
   private int revision = -1;
   private Button toggle, remove, config;
   private int panelX;
+  private EditBox search;
+  private String query = "";
+  private int total, running, stopped;
 
   public ModsScreen(Screen parent) {
     super(Component.literal("Mods"));
@@ -24,7 +28,17 @@ public final class ModsScreen extends Screen {
   @Override
   public void init() {
     int listWidth = Math.min(this.width / 2 - 4, 240);
-    list = new ModList(this.minecraft, listWidth, this.height - 64, 32, m -> select(m), true);
+    // Search first (typing filters right away), then the list under it.
+    search = new EditBox(this.font, 5, 30, listWidth - 2, 18, Component.literal("Search mods"));
+    search.setHint(Component.literal("Search mods..."));
+    search.setValue(query);
+    search.setResponder(text -> {
+      query = text;
+      revision = -1;
+      refresh();
+    });
+    addRenderableWidget(search);
+    list = new ModList(this.minecraft, listWidth, this.height - 90, 52, m -> select(m), true);
     list.setX(4);
     addRenderableWidget(list);
     panelX = listWidth + 14;
@@ -68,7 +82,18 @@ public final class ModsScreen extends Screen {
     int now = Js.revision();
     if (now == revision) return;
     revision = now;
-    List<Mod> mods = Mod.all();
+    List<Mod> all = Mod.all();
+    total = running = stopped = 0;
+    List<Mod> mods = new java.util.ArrayList<>();
+    for (Mod m : all) {
+      if (!m.builtin) {
+        total++;
+        if (m.running()) running++;
+        else if (m.enabled && ("disabled".equals(m.status) || "rejected".equals(m.status))) stopped++;
+      }
+      if (m.matches(query)) mods.add(m);
+    }
+    list.setEmptyText(query.isBlank() ? "" : "No mods match \"" + query.trim() + "\"");
     selected = null;
     for (Mod m : mods) if (m.key.equals(selectedKey)) selected = m;
     if (selected == null && !mods.isEmpty()) {
@@ -87,15 +112,17 @@ public final class ModsScreen extends Screen {
   @Override
   public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
     super.extractRenderState(g, mouseX, mouseY, partialTick);
-    g.centeredText(this.font, this.title, this.width / 2, 12, 0xFFFFFFFF);
+    g.centeredText(this.font, this.title, this.width / 2, 6, 0xFFFFFFFF);
+    String counts = total == 0 ? "No mods added yet: press Import Mods, or drop .jar files on this window"
+        : total + (total == 1 ? " mod" : " mods") + "  \u00b7  " + running + " running" + (stopped > 0 ? "  \u00b7  " + stopped + " stopped" : "");
+    g.centeredText(this.font, counts, this.width / 2, 17, 0xFF9A9A9A);
     if (Js.count() == 0) {
       g.centeredText(this.font, "Live Mods is not loaded on this page", this.width / 2, this.height / 2, 0xFFFF5555);
       return;
     }
     if (selected == null) return;
-    int x = panelX, y = 36, w = this.width - panelX - 10;
-    g.fill(x, y, x + 32, y + 32, selected.iconColor());
-    g.centeredText(this.font, selected.letter(), x + 16, y + 12, 0xFFFFFFFF);
+    int x = panelX, y = 32, w = this.width - panelX - 10;
+    ModList.icon(g, this.font, selected, x, y);
     g.text(this.font, this.font.plainSubstrByWidth(selected.name, w - 38), x + 38, y + 2, 0xFFFFFFFF);
     g.text(this.font, this.font.plainSubstrByWidth(selected.version.isEmpty() ? "" : "v" + selected.version, w - 38), x + 38, y + 13, 0xFF808080);
     g.text(this.font, this.font.plainSubstrByWidth(selected.badge(), w - 38), x + 38, y + 24, selected.badgeColor());
@@ -119,6 +146,19 @@ public final class ModsScreen extends Screen {
       y += this.font.wordWrapHeight(details, w) + 6;
     }
     if (!selected.fileName.isEmpty()) g.text(this.font, this.font.plainSubstrByWidth(selected.fileName, w), x, y, 0xFF8A8A8A);
+  }
+
+  // Thumb drags keep going when the mouse leaves the list (the screen forwards them to the list).
+  @Override
+  public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+    if (list != null && list.isDraggingBar()) return list.mouseDragged(event, dx, dy);
+    return super.mouseDragged(event, dx, dy);
+  }
+
+  @Override
+  public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+    if (list != null && list.isDraggingBar()) list.mouseReleased(event);
+    return super.mouseReleased(event);
   }
 
   @Override

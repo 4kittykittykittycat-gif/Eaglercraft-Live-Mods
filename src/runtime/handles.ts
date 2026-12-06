@@ -12,7 +12,7 @@ import type { PeerHost } from "./peers.ts";
 import { GameThrow, HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
 import { JIterator, JList, JMap, box, mapEntries } from "./classlib.ts";
-import { JListIter, JSet, items } from "./jutil.ts";
+import { JListIter, JSet, JStream, items } from "./jutil.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -87,6 +87,8 @@ export interface GameValues {
   isA?(h: number, cls: string): number;
   /** A game object's runtime class, dotted (javagen lmClassOf); absent in older builds. */
   classOf?(h: number): string | null;
+  /** A game stream's elements as a game Object[] (javagen lmStreamArr; consumes the stream); absent in older builds. */
+  streamArr?(h: number): number;
   /** java.util.Optional.ofNullable(value handle, 0 = empty) as a game Optional (javagen lmOpt); absent in older builds. */
   newOpt?(v: number): number;
   /** A game Optional's value handle, 0 when empty (javagen lmOptGet); absent in older builds. */
@@ -201,6 +203,36 @@ function fromGameArray(refs: HandleRefs, desc: string, h: number): unknown {
 }
 
 /** A game object handle where the type allows a String or a boxed number: those come back as mod values. */
+/** Java stream types and the primitive kind of their JStream (null: objects). */
+const STREAMS: Record<string, "I" | "J" | "D" | null> = {
+  "Ljava/util/stream/Stream;": null,
+  "Ljava/util/stream/BaseStream;": null,
+  "Ljava/util/stream/IntStream;": "I",
+  "Ljava/util/stream/LongStream;": "J",
+  "Ljava/util/stream/DoubleStream;": "D",
+};
+
+/**
+ * A game stream reaching mod code becomes a page stream over its elements (read once through lmStreamArr),
+ * so every Stream method runs in the class library instead of needing a bridge member per method:
+ * Cloth Config's tooltip wrapping called Iterable.iterator on a game stream (AppleSkin, Gamma Utils) and
+ * Capes called Stream.findFirst (run 47603014513).
+ */
+function fromGameStream(refs: HandleRefs, prim: "I" | "J" | "D" | null, h: number): unknown | undefined {
+  const g = refs.values;
+  if (!g?.streamArr) return undefined;
+  const arr = g.streamArr(h);
+  const n = arr ? g.arrLen(arr) : -1;
+  if (n < 0) return undefined;
+  const items = Array.from({ length: n }, (_, i) => {
+    const v = fromGameObject(refs, "Ljava/lang/Object;", g.arrGet(arr, i));
+    if (!prim) return v;
+    const x = v instanceof JBox ? v.v : v;
+    return prim === "J" ? BigInt(x as bigint | number) : Number(x);
+  });
+  return new JStream(items, prim);
+}
+
 function fromGameObject(refs: HandleRefs, desc: string, h: number): unknown {
   if (!h) return null;
   if (desc === STRING) return refs.values ? refs.values.strOf(h) : null;
@@ -208,6 +240,13 @@ function fromGameObject(refs: HandleRefs, desc: string, h: number): unknown {
   const t = refs.peerTargets.get(h);
   if (t !== undefined) return t;
   const g = refs.values;
+  if (g?.streamArr) {
+    const prim = Object.hasOwn(STREAMS, desc) ? STREAMS[desc] : OBJECT_LIKE.has(desc) && /^java\.util\.stream\./.test(g.classOf?.(h) ?? "") ? null : undefined;
+    if (prim !== undefined) {
+      const st = fromGameStream(refs, prim, h);
+      if (st !== undefined) return st;
+    }
+  }
   if (g && (OBJECT_LIKE.has(desc) || Object.hasOwn(BOX_KIND, desc.slice(1, -1)))) {
     const k = g.kind(h);
     if (k === 1) return g.strOf(h);
