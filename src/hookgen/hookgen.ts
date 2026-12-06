@@ -30,6 +30,12 @@ const toPublic = (a: number) => (a & ~(ACC_PRIVATE | ACC_PROTECTED)) | ACC_PUBLI
 export { BRIDGE_DENY } from "../owners.ts";
 import { BRIDGE_DENY } from "../owners.ts";
 
+/**
+ * Library members the browser build can't link (run 47658441432: TeaVM "class not found"): the desktop
+ * narrator library, and Guava calls into JDK classes TeaVM's class library lacks.
+ */
+const NOT_IN_BROWSER: readonly RegExp[] = [/com\/mojang\/text2speech\//, /^com\/google\/common\/collect\/Queues\.newPriorityBlockingQueue/];
+
 /** Arguments a generated JS call may carry beyond its own (TeaVM Wasm GC: 32 in all). */
 const MAX_JS_ARGS = 29;
 const argCount = (desc: string): number => {
@@ -651,6 +657,10 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       }
       if (BRIDGE_DENY.some((re) => re.test(`${owner}.${key}`))) {
         report.push(`bridge ${owner}.${key}: denied (safety: never exposed to mods)`);
+        continue;
+      }
+      if (NOT_IN_BROWSER.some((re) => re.test(`${owner}.${key}`))) {
+        report.push(`bridge ${owner}.${key}: left out (desktop-only library code the browser build doesn't have)`);
         continue;
       }
       const isMethod = key.includes("(");
