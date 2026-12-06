@@ -578,16 +578,31 @@ frame.src = GAME;
   // id no build ever had. An experiment: reported in weave-ingame.json and the log, never fails the run.
   const wovenWasm = process.env.LM_WOVEN_WASM;
   if (wovenWasm && existsSync(wovenWasm)) {
-    const wctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    // Served by a second plain HTTP server (run 47593024832: handing 134 MB to the page through
+    // Playwright's route interception closed the page): classes.wasm is the woven copy, its compressed
+    // variants answer 404 so the loader takes the plain file; every requested path is recorded.
     const wbytes = readFileSync(wovenWasm);
-    await wctx.route(/\/classes\.wasm(\.br|\.gz)?(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: "application/wasm", body: wbytes }));
+    const wreqs = [];
+    const wserver = createServer((req, res) => {
+      const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+      wreqs.push(path);
+      if (/\/classes\.wasm\.[a-z0-9.]+$/.test(path)) return res.writeHead(404).end();
+      const p = resolve(root, "." + path);
+      const file = path.endsWith("/classes.wasm") ? null : p.startsWith(root) && existsSync(p) && statSync(p).isDirectory() ? join(p, "index.html") : p;
+      if (file !== null && (!file.startsWith(root) || !existsSync(file))) return res.writeHead(404).end();
+      const body = file === null ? wbytes : readFileSync(file);
+      res.writeHead(200, { "content-type": file === null ? "application/wasm" : (types[extname(file)] ?? "application/octet-stream"), "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp", "cross-origin-resource-policy": "cross-origin" });
+      res.end(body);
+    }).listen(0);
+    const wurl = `http://127.0.0.1:${wserver.address().port}/${htmlName}`;
+    const wctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const wpage = await wctx.newPage();
     const wlines = [];
     wpage.on("console", (m) => wlines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
     wpage.on("pageerror", (e) => wlines.push(`[${secs()}s] pageerror: ${e.message}`));
     let seen = null;
     try {
-      await wpage.goto(url, { waitUntil: "domcontentloaded" });
+      await wpage.goto(wurl, { waitUntil: "domcontentloaded" });
       const until = Date.now() + 240_000;
       while (Date.now() < until) {
         seen = await wpage
@@ -616,8 +631,9 @@ frame.src = GAME;
       wlines.push(`[${secs()}s] (test) ${e}`);
     }
     console.log(`  load-time weaving on the real client: woven hook ${seen?.calls > 0 ? `ran ${seen.calls} times (Minecraft.tick)` : "did not run"} ${JSON.stringify(seen)}`);
-    writeFileSync(join(outDir, "weave-ingame.json"), JSON.stringify({ seen, console: wlines.slice(-200) }, null, 2));
+    writeFileSync(join(outDir, "weave-ingame.json"), JSON.stringify({ seen, requests: [...new Set(wreqs)].slice(0, 80), console: wlines.slice(-200) }, null, 2));
     await wctx.close().catch(() => {});
+    wserver.close();
   }
   ok = checks.every((c) => c.ok);
 } catch (e) {
