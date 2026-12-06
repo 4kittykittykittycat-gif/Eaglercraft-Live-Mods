@@ -1,0 +1,401 @@
+== attempt 1
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/P349.java:35: error: Condition has private access in SurfaceRules
+  public net.minecraft.world.level.levelgen.SurfaceRules.Condition apply(net.minecraft.world.level.levelgen.SurfaceRules.Context a0) {
+                                                        ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:27922: error: InternerImpl has private access in ModelBakery
+  public static void c1672(java.util.Map recv, java.util.function.BiConsumer t0, net.minecraft.client.resources.model.ModelBakery.InternerImpl x0, net.minecraft.client.resources.model.ModelBakery.MissingModels x1, net.minecraft.client.resources.model.ModelBakery.ModelBakerImpl x2, java.util.concurrent.CompletableFuture x3, java.util.concurrent.CompletableFuture x4, java.util.Map x5) throws Throwable {
+                                                                                                                                 ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:27922: error: ModelBakery.ModelBakerImpl has private access in ModelBakery
+  public static void c1672(java.util.Map recv, java.util.function.BiConsumer t0, net.minecraft.client.resources.model.ModelBakery.InternerImpl x0, net.minecraft.client.resources.model.ModelBakery.MissingModels x1, net.minecraft.client.resources.model.ModelBakery.ModelBakerImpl x2, java.util.concurrent.CompletableFuture x3, java.util.concurrent.CompletableFuture x4, java.util.Map x5) throws Throwable {
+                                                                                                                                                                                                                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:27937: error: InternerImpl has private access in ModelBakery
+  public static java.util.concurrent.CompletableFuture c1673(java.util.Map t0, java.util.function.BiFunction t1, java.util.concurrent.Executor t2, net.minecraft.client.resources.model.ModelBakery.InternerImpl x0, net.minecraft.client.resources.model.ModelBakery.MissingModels x1, net.minecraft.client.resources.model.ModelBakery.ModelBakerImpl x2) throws Throwable {
+                                                                                                                                                                                                   ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:27937: error: ModelBakery.ModelBakerImpl has private access in ModelBakery
+  public static java.util.concurrent.CompletableFuture c1673(java.util.Map t0, java.util.function.BiFunction t1, java.util.concurrent.Executor t2, net.minecraft.client.resources.model.ModelBakery.InternerImpl x0, net.minecraft.client.resources.model.ModelBakery.MissingModels x1, net.minecraft.client.resources.model.ModelBakery.ModelBakerImpl x2) throws Throwable {
+                                                                                                                                                                                                                                                                                                                                        ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/P82.java:6: error: P82 is not abstract and does not override abstract method accept(long) in LongConsumer
+public class P82 implements it.unimi.dsi.fastutil.longs.LongConsumer, Peer {
+       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Exports.java:1240: error: package net.fabricmc.fabric.api.attachment.v1 does not exist
+    return o instanceof net.fabricmc.fabric.api.attachment.v1.AttachmentType ? 1 : 0;
+                                                             ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Exports.java:1276: error: package dev.tr7zw.trender.gui.impl.client.style does not exist
+    return o instanceof dev.tr7zw.trender.gui.impl.client.style.GuiStyle ? 1 : 0;
+                                                               ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Exports.java:3088: error: package net.fabricmc.fabric.api.client.renderer.v1.mesh does not exist
+    return o instanceof net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter ? 1 : 0;
+                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E3.java:7550: error: no suitable method found for hasProperty(Property,Comparable)
+      return H.of(((net.minecraft.advancements.predicates.StatePropertiesPredicate.Builder) H.get(self)).hasProperty(((net.minecraft.world.level.block.state.properties.Property) H.get(a0)), ((java.lang.Comparable) H.get(a1))));
+                                                                                                        ^
+    method Builder.hasProperty(Property<?>,String) is not applicable
+      (argument mismatch; Comparable cannot be converted to String)
+    method Builder.hasProperty(Property<Integer>,int) is not applicable
+      (argument mismatch; Comparable cannot be converted to int)
+    method Builder.hasProperty(Property<Boolean>,boolean) is not applicable
+      (argument mismatch; Comparable cannot be converted to boolean)
+    method Builder.<T>hasProperty(Property<T>,T) is not applicable
+      (inference variable T has incompatible bounds
+        upper bounds: Object,Comparable<T>,StringRepresentable
+        lower bounds: Comparable)
+  where T is a type-variable:
+    T extends Comparable<T>,StringRepresentable declared in method <T>hasProperty(Property<T>,T)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E3.java:8722: error: incompatible types: Object cannot be converted to Tag
+      return (((net.minecraft.nbt.ListTag) H.get(self)).add(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                             ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:791: error: loadLevel() has protected access in MinecraftServer
+      ((net.minecraft.client.server.IntegratedServer) H.get(recv)).loadLevel();
+                                                                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:947: error: handlePortal() has protected access in Entity
+      ((net.minecraft.world.entity.item.FallingBlockEntity) H.get(recv)).handlePortal();
+                                                                        ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:2039: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.item.ItemStack) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:2091: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.item.ItemStack) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:2104: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.item.ItemStack) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:2130: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.item.ItemStack) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:2221: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.item.ItemStack) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:2234: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.item.ItemStack) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:4548: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.level.block.state.BlockState) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                              ^
+    method TypedInstance.is(TagKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Block>)
+    method TypedInstance.is(HolderSet<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Block>)
+    method TypedInstance.is(Block) is not applicable
+      (argument mismatch; Object cannot be converted to Block)
+    method TypedInstance.is(Holder<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Block>)
+    method TypedInstance.is(ResourceKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Block>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:7642: error: getVertexBuilder(RenderType) has protected access in RenderTypeFeatureRenderer
+      return H.of(((net.minecraft.client.renderer.feature.NameTagFeatureRenderer) H.get(recv)).getVertexBuilder(((net.minecraft.client.renderer.rendertype.RenderType) H.get(a0))));
+                                                                                              ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:7668: error: getVertexBuilder(RenderType) has protected access in RenderTypeFeatureRenderer
+      return H.of(((net.minecraft.client.renderer.feature.TextFeatureRenderer) H.get(recv)).getVertexBuilder(((net.minecraft.client.renderer.rendertype.RenderType) H.get(a0))));
+                                                                                           ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:8110: error: loadLevel() has protected access in MinecraftServer
+      ((net.minecraft.gametest.framework.GameTestServer) H.get(recv)).loadLevel();
+                                                                     ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:8500: error: useWithoutItem(BlockState,Level,BlockPos,Player,BlockHitResult) has protected access in BlockBehaviour
+      return H.of(((net.minecraft.world.level.block.Block) H.get(recv)).useWithoutItem(((net.minecraft.world.level.block.state.BlockState) H.get(a0)), ((net.minecraft.world.level.Level) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2)), ((net.minecraft.world.entity.player.Player) H.get(a3)), ((net.minecraft.world.phys.BlockHitResult) H.get(a4))));
+                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:11061: error: addParticlesAroundSelf(ParticleOptions) has protected access in AbstractVillager
+      ((net.minecraft.world.entity.npc.villager.Villager) H.get(recv)).addParticlesAroundSelf(((net.minecraft.core.particles.ParticleOptions) H.get(a0)));
+                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E4.java:118: error: package net.fabricmc.fabric.api.client.renderer.v1.mesh does not exist
+      ((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).emitQuads(((net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter) H.get(a0)), ((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2)), ((net.minecraft.world.level.block.state.BlockState) H.get(a3)), ((net.minecraft.util.RandomSource) H.get(a4)), ((java.util.function.Predicate) H.get(a5)));
+                                                                                                                                              ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E4.java:154: error: method particleMaterial in interface BlockStateModel cannot be applied to given types;
+      return H.of(((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).particleMaterial(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a0)), ((net.minecraft.core.BlockPos) H.get(a1)), ((net.minecraft.world.level.block.state.BlockState) H.get(a2))));
+                                                                                              ^
+  required: no arguments
+  found:    BlockAndTintGetter,BlockPos,BlockState
+  reason: actual and formal argument lists differ in length
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E4.java:11258: error: incompatible types: Object cannot be converted to Identifier
+      ((net.minecraft.server.packs.PackResources.ResourceOutput) H.get(self)).accept(((java.lang.Object) H.get(a0)), ((java.lang.Object) H.get(a1)));
+                                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/P251.java:1454: error: incompatible types: AbstractContainerMenu cannot be converted to AnvilMenu
+    super.menu = v;
+                 ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/P349.java:37: error: Condition has private access in SurfaceRules
+      return ((net.minecraft.world.level.levelgen.SurfaceRules.Condition) H.get(PN.k11624(lm$o, H.of(a0))));
+                                                              ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:2269: error: loadLevel() has protected access in MinecraftServer
+    if (!ON[1519] || sp == 0) { recv.loadLevel(); return; }
+                                    ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:2273: error: loadLevel() has protected access in MinecraftServer
+      recv.loadLevel();
+          ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:2769: error: handlePortal() has protected access in Entity
+    if (!ON[2473] || sp == 0) { recv.handlePortal(); return; }
+                                    ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:2773: error: handlePortal() has protected access in Entity
+      recv.handlePortal();
+          ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6548: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6553: error: no suitable method found for is(Object)
+    if (!ON[211] || sp == 0) return recv.is(t0);
+                                        ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6642: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6647: error: no suitable method found for is(Object)
+    if (!ON[212] || sp == 0) return recv.is(t0);
+                                        ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6691: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6696: error: no suitable method found for is(Object)
+    if (!ON[213] || sp == 0) return recv.is(t0);
+                                        ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:6995: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:7000: error: no suitable method found for is(Object)
+    if (!ON[228] || sp == 0) return recv.is(t0);
+                                        ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:7300: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:7305: error: no suitable method found for is(Object)
+    if (!ON[233] || sp == 0) return recv.is(t0);
+                                        ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:7352: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:7357: error: no suitable method found for is(Object)
+    if (!ON[234] || sp == 0) return recv.is(t0);
+                                        ^
+    method TypedInstance.is(TagKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Item>)
+    method TypedInstance.is(HolderSet<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Item>)
+    method TypedInstance.is(Item) is not applicable
+      (argument mismatch; Object cannot be converted to Item)
+    method TypedInstance.is(Holder<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Item>)
+    method TypedInstance.is(ResourceKey<Item>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Item>)
+    method ItemStack.is(Predicate<Holder<Item>>) is not applicable
+      (argument mismatch; Object cannot be converted to Predicate<Holder<Item>>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:17006: error: no suitable method found for is(Object)
+      final boolean r = recv.is(t0);
+                            ^
+    method TypedInstance.is(TagKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Block>)
+    method TypedInstance.is(HolderSet<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Block>)
+    method TypedInstance.is(Block) is not applicable
+      (argument mismatch; Object cannot be converted to Block)
+    method TypedInstance.is(Holder<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Block>)
+    method TypedInstance.is(ResourceKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Block>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/Hooks.java:17011: error: no suitable method found for is(Object)
+    if (!ON[2383] || sp == 0) return recv.is(t0);
+                                         ^
+    method TypedInstance.is(TagKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Block>)
+    method TypedInstance.is(HolderSet<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Block>)
+    method TypedInstance.is(Block) is not applicable
