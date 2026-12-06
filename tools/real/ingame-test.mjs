@@ -572,6 +572,52 @@ frame.src = GAME;
   check("sandbox phase 1: a jar handed over by the launcher's origin runs in the framed game (postMessage)", lm?.ready && hello2?.status === "active", JSON.stringify({ lm, tail: llines.slice(-12) }));
   writeFileSync(join(outDir, "launcher-harness.json"), JSON.stringify({ launcherOrigin, game: gameUrl, lm, console: llines.slice(-300) }, null, 2));
   await lctx.close().catch(() => {});
+
+  // Load-time weaving on the real client (docs/HANDOFF.md §0.9; spikes/wasm-weave/weave-real.ts): the same
+  // game with classes.wasm woven before the browser compiles it — Minecraft::tick calls the page with a hook
+  // id no build ever had. An experiment: reported in weave-ingame.json and the log, never fails the run.
+  const wovenWasm = process.env.LM_WOVEN_WASM;
+  if (wovenWasm && existsSync(wovenWasm)) {
+    const wctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const wbytes = readFileSync(wovenWasm);
+    await wctx.route(/\/classes\.wasm(\.br|\.gz)?(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: "application/wasm", body: wbytes }));
+    const wpage = await wctx.newPage();
+    const wlines = [];
+    wpage.on("console", (m) => wlines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
+    wpage.on("pageerror", (e) => wlines.push(`[${secs()}s] pageerror: ${e.message}`));
+    let seen = null;
+    try {
+      await wpage.goto(url, { waitUntil: "domcontentloaded" });
+      const until = Date.now() + 240_000;
+      while (Date.now() < until) {
+        seen = await wpage
+          .evaluate(() => {
+            const m = window.modlab;
+            if (!m || typeof m.fireVoid !== "function") return { ready: false };
+            if (!m.__woven) {
+              const orig = m.fireVoid;
+              m.__woven = { calls: 0, firstSelf: 0 };
+              m.fireVoid = function (id, self, ...rest) {
+                if (id === 90000) {
+                  m.__woven.calls++;
+                  m.__woven.firstSelf ||= self;
+                }
+                return orig.call(this, id, self, ...rest);
+              };
+            }
+            return { ready: true, ...m.__woven };
+          })
+          .catch((e) => ({ error: String(e) }));
+        if (seen?.calls > 40) break;
+        await wpage.waitForTimeout(3000);
+      }
+    } catch (e) {
+      wlines.push(`[${secs()}s] (test) ${e}`);
+    }
+    console.log(`  load-time weaving on the real client: woven hook ${seen?.calls > 0 ? `ran ${seen.calls} times (Minecraft.tick)` : "did not run"} ${JSON.stringify(seen)}`);
+    writeFileSync(join(outDir, "weave-ingame.json"), JSON.stringify({ seen, console: wlines.slice(-200) }, null, 2));
+    await wctx.close().catch(() => {});
+  }
   ok = checks.every((c) => c.ok);
 } catch (e) {
   if (e instanceof WorldFirstDone) ok = checks.every((c) => c.ok);

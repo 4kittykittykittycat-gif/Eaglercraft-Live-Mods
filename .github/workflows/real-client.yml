@@ -166,6 +166,9 @@ jobs:
           wasm=$(find work/web-built work/out -name classes.wasm -size +1M 2>/dev/null | head -1)
           echo "classes.wasm: $wasm"
           ls -la work/web-built | head -30 | tee report/weave-files.txt
+          # A woven copy for the in-game test's weaving experiment (served instead of classes.wasm there only).
+          node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/weave-real.ts "$wasm" "$(dirname "$wasm")/classes.names.json" work/woven 2>&1 | tail -5
+          cp -f work/woven/weave.json report/weave-real.json 2>/dev/null || true
           git fetch -q --depth 1 origin census-results 2>/dev/null && git show FETCH_HEAD:census.csv > work/census.csv 2>/dev/null || true
           node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/probe-real.ts "$wasm" report/weave-probe.json work/census.csv "$(dirname "$wasm")/classes.names.json" 2>&1 | tail -60 | tee weave.log
           # Where the kit's toolchain decides obfuscation and the name section (for a names-on build):
@@ -190,6 +193,7 @@ jobs:
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
           LM_HOOK_OFF: ${{ inputs.hook_off || '' }}
           LM_JS_STACK: ${{ inputs.js_stack || '0' }}
+          LM_WOVEN_WASM: work/woven/classes.wasm
         run: |
           export REAL_MODS_DIR=work/realmods
           web=work/web-built
