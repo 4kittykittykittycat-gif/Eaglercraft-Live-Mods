@@ -1,0 +1,38 @@
+name: native-census
+# Where the 200 test mods touch native code (JNA/JNR/FFM, System.load), Vulkan, direct OpenGL or runtime
+# class definition, and whether each use is guarded: the data for supporting those mods in the browser.
+# Jars are parsed only, never run.
+on:
+  push:
+    branches: ["lab/native-census"]
+    paths: ["tools/real/native-census.ts", ".github/workflows/native-census.yml", "tools/real/mods.txt"]
+
+concurrency:
+  group: native-census
+  cancel-in-progress: true
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Fetch the mods
+        run: python3 -I tools/real/modrinth-fetch.py work/realmods $(grep -vE '^\s*(#|$)' tools/real/mods.txt) > fetch.log 2>&1 || true; ls work/realmods | wc -l
+      - name: Census
+        run: npx tsx tools/real/native-census.ts work/realmods out > census.log 2>&1; tail -5 census.log; cp fetch.log census.log out/
+      - name: Push results
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out && git init -q && git checkout -q -b native-census-results && git add -A
+          git -c user.name="real-ci" -c user.email="real-ci@users.noreply.github.com" commit -q -m "native census for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" native-census-results

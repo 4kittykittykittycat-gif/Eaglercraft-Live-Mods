@@ -128,7 +128,14 @@ export async function runScenario(game: GameApi, table: HookTable, jars: Record<
   const adv = await add("advanced");
   check("advanced mod (redirect/overwrite/access widener) rejected as NEEDS_CATALOG_BUILD", adv.status === "rejected" && adv.verdict === "NEEDS_CATALOG_BUILD", adv.reason);
   const evil = await add("evil");
-  check("native/exec mod rejected as NOT_SUPPORTED", evil.status === "rejected" && evil.verdict === "NOT_SUPPORTED", evil.reason);
+  // Partial loading: native code still never loads; the mod sees UnsatisfiedLinkError as on a JVM without
+  // its library (its setup stops there: exec, the socket and the thread after it never run).
+  const evilNow = runtime.list().find((m) => m.id === evil.id)!;
+  check(
+    "native/exec mod: its native load fails as UnsatisfiedLinkError, nothing after it runs",
+    evil.verdict !== "WORKS" && evilNow.errors.some((e) => /UnsatisfiedLinkError/.test(e.message)) && !evilNow.errors.some((e) => /exec|Socket|Thread/.test(e.message)),
+    `${evil.status} ${evil.verdict}: ${evilNow.errors.map((e) => e.message).join(" | ") || evil.reason}`,
+  );
 
   // 7. Every other mixin kind, through call-site / constant / argument / whole-method hooks on Gui.renderTitle.
   const titleDraws = (x: number) => {

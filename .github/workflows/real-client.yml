@@ -231,18 +231,21 @@ jobs:
           # only the real mods (LM_REAL_ONLY). tools/real/world-count.mjs adds the shards up.
           # The build's Gradle daemons and TeaVM JVMs hold gigabytes the browser needs.
           pkill -f GradleDaemon || true; pkill -f 'teavm|link-web-target' || true; sleep 2; free -g
-          shards=${LM_SHARDS:-6}
+          shards=${LM_SHARDS:-10}
           node tools/real/shard-mods.mjs work/realmods "$shards" work/shards | tee shards.log
           web=work/web-built
           for k in $(seq 0 $((shards - 1))); do
             sfx=""; [ "$k" -gt 0 ] && sfx="-$k"
-            echo "== shard $k ($(date -u +%T))" | tee -a shards.log
+            # Leftover browsers from the last shard go; the test runs at low priority so the runner's own
+            # process keeps its CPU (run 47683311792: "the hosted runner lost communication").
+            pkill -f chrome || true; pkill -f chromium || true; sleep 1
+            echo "== shard $k ($(date -u +%T)) $(free -m | awk '/Mem:/{print "free " $7 " MiB"}')" | tee -a shards.log
             if [ "$k" -gt 0 ]; then export LM_REAL_ONLY=1 LM_WOVEN_WASM=; fi
             export REAL_MODS_DIR=work/shards/$k
             if [ -f "$web/index.html" ]; then
-              timeout 40m node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log
+              timeout 40m nice -n 15 node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log || echo "shard $k: in-game test failed (exit $?); the next shard still runs" | tee -a shards.log
             else
-              timeout 40m node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log
+              timeout 40m nice -n 15 node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log || echo "shard $k: in-game test failed (exit $?); the next shard still runs" | tee -a shards.log
             fi
             node tools/real/world-count.mjs ingame*.log | tee world-count.txt
           done

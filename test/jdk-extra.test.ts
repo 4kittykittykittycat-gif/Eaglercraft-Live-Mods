@@ -161,6 +161,9 @@ public class Rt {
   public static void pbInherit() throws Exception { new ProcessBuilder(java.util.List.of("sh")).inheritIO().start().waitFor(); }
   public static void pid() { ProcessHandle.current().pid(); }
   public static void execOne() throws Exception { Runtime.getRuntime().exec("sh"); }
+  public static String nativeFallback() { try { System.loadLibrary("velocity-compress"); return "native"; } catch (UnsatisfiedLinkError e) { return "fallback: " + e.getClass().getName(); } }
+  private static native int fast(int x);
+  public static String nativeMethod() { try { return "native " + fast(1); } catch (Throwable t) { return "fallback"; } }
   public static String caught() { try { Runtime.getRuntime().exec(new String[] {"open", "x"}); return "ran"; } catch (Throwable t) { return "caught " + t; } }
 }`,
   );
@@ -168,7 +171,11 @@ public class Rt {
   const vm = new Interp({ invoke: no, getField: no, setField: no });
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Rt", "ok", "()Ljava/lang/String;", undefined, []), "1 true");
-  for (const m of ["exec", "exit", "halt", "load", "pb", "pbInherit", "pid", "execOne"]) assert.throws(() => vm.call("mod/Rt", m, "()V", undefined, []), /SECURITY/, m);
+  for (const m of ["exec", "exit", "halt", "pb", "pbInherit", "pid", "execOne"]) assert.throws(() => vm.call("mod/Rt", m, "()V", undefined, []), /SECURITY/, m);
+  // Native code never loads: the mod sees UnsatisfiedLinkError, as on a JVM without the library.
+  assert.throws(() => vm.call("mod/Rt", "load", "()V", undefined, []), /UnsatisfiedLinkError/);
+  assert.equal(vm.call("mod/Rt", "nativeFallback", "()Ljava/lang/String;", undefined, []), "fallback: java.lang.UnsatisfiedLinkError");
+  assert.equal(vm.call("mod/Rt", "nativeMethod", "()Ljava/lang/String;", undefined, []), "fallback");
   // A blocked call is not a Java exception the mod can catch and carry on from (no process either way).
   assert.throws(() => vm.call("mod/Rt", "caught", "()Ljava/lang/String;", undefined, []), /SECURITY/);
 });
