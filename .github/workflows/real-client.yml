@@ -8,7 +8,7 @@ name: real-client
 # are never committed or published.
 on:
   push:
-    branches: [modlab-v0.1, main]
+    branches: [modlab-v0.1, main, "lab/**"]
     paths:
       - "tools/real/**"
       - "mods/**"
@@ -38,7 +38,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 355
     permissions:
       contents: read
     steps:
@@ -46,12 +46,19 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Lab settings (tools/real/lab.env; lab/* branches try other build shapes in parallel)
+        shell: bash
+        run: |
+          grep -E '^[A-Z_]+=' tools/real/lab.env | tee -a "$GITHUB_ENV"
+          b="${GITHUB_REF_NAME//\//-}"; [ "$GITHUB_REF_NAME" = modlab-v0.1 ] && s="" || s="-$b"
+          echo "LM_RESULTS_SUFFIX=$s" | tee -a "$GITHUB_ENV"
+
       - name: Free disk space and add swap (the kit wants a 10 GiB build budget)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo swapoff -a || true
           where=/swapfile; [ "$(df --output=avail -BG /mnt 2>/dev/null | tail -1 | tr -dc 0-9)" -gt 20 ] 2>/dev/null && where=/mnt/swapfile
-          sudo fallocate -l 14G $where && sudo chmod 600 $where && sudo mkswap $where >/dev/null && sudo swapon $where
+          sudo fallocate -l ${LM_SWAP_GB:-14}G $where && sudo chmod 600 $where && sudo mkswap $where >/dev/null && sudo swapon $where
           free -g; df -h / /mnt | tail -2
 
       - uses: actions/setup-java@v4
@@ -98,9 +105,7 @@ jobs:
         if: steps.inputs.outcome == 'success'
         continue-on-error: true
         shell: bash
-        env:
-          # Only these mods add hooks/members/peers; the rest of the 200 run on what the build has.
-          LM_CORE_MODS: tools/real/core-mods.txt
+        # LM_CORE_MODS / LM_BRIDGE_MAX come from tools/real/lab.env (the Lab settings step).
         run: bash tools/real/real-mods.sh work/realmods tools/real/hooks.decl.json work/hooks.full.decl.json 2>&1 | tee realmods.log
 
       - name: Compile the real game and generate its hook sites
@@ -203,7 +208,7 @@ jobs:
         id: ingame
         if: (steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true') && steps.mods.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 75
+        timeout-minutes: 150
         shell: bash
         env:
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
@@ -211,20 +216,36 @@ jobs:
           LM_JS_STACK: ${{ inputs.js_stack || '0' }}
           LM_WOVEN_WASM: work/woven/classes.wasm
         run: |
-          export REAL_MODS_DIR=work/realmods
+          # The real mods in shards, one fresh browser world each (all 200 in one world ran the runner out
+          # of memory, run 47628093702). Libraries go in every shard. Shard 0 runs every check; the rest
+          # only the real mods (LM_REAL_ONLY). tools/real/world-count.mjs adds the shards up.
+          # The build's Gradle daemons and TeaVM JVMs hold gigabytes the browser needs.
+          pkill -f GradleDaemon || true; pkill -f 'teavm|link-web-target' || true; sleep 2; free -g
+          shards=${LM_SHARDS:-4}
+          node tools/real/shard-mods.mjs work/realmods "$shards" work/shards | tee shards.log
           web=work/web-built
-          if [ -f "$web/index.html" ]; then
-            node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame 2>&1 | tee ingame.log
-          else
-            node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame livemods-test.html --inline 2>&1 | tee ingame.log
-          fi
+          for k in $(seq 0 $((shards - 1))); do
+            sfx=""; [ "$k" -gt 0 ] && sfx="-$k"
+            echo "== shard $k ($(date -u +%T))" | tee -a shards.log
+            if [ "$k" -gt 0 ]; then export LM_REAL_ONLY=1 LM_WOVEN_WASM=; fi
+            export REAL_MODS_DIR=work/shards/$k
+            if [ -f "$web/index.html" ]; then
+              timeout 40m node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log
+            else
+              timeout 40m node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log
+            fi
+            node tools/real/world-count.mjs ingame*.log | tee world-count.txt
+          done
 
       - name: Collect report
         if: always()
         shell: bash
         run: |
           mkdir -p report/hooked
-          for f in inputs probe inspect project realmods hookgame mods ingame weave; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          for f in inputs probe inspect project realmods hookgame mods weave shards; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          # In-game logs in full (one line per mod matters), capped.
+          for f in ingame*.log; do [ -f "$f" ] && tail -n 6000 "$f" > "report/$f"; done
+          [ -f world-count.txt ] && cp world-count.txt report/
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json work/hooked/javac-all.log work/hooked/excluded-bridge.txt report/hooked/ 2>/dev/null || true
           cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true
@@ -263,12 +284,15 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # modlab-v0.1 -> real-results / owner-build; lab/x -> real-results-lab-x / owner-build-lab-x.
+          SUFFIX: ${{ github.ref_name != 'modlab-v0.1' && format('-{0}', github.ref_name) || '' }}
         run: |
+          SUFFIX="${SUFFIX//\//-}"
           # The owner's encrypted build (never the client itself) goes to its own branch, not the report.
           if [ -d publish/owner ] && ls publish/owner/build.tar.xz.enc.part* >/dev/null 2>&1; then
             ( cd publish/owner && git init -q && git checkout -q -b owner-build && git add -A \
               && git -c user.name="real-ci" -c user.email="real-ci@users.noreply.github.com" commit -q -m "encrypted owner build for $GITHUB_SHA" \
-              && git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" owner-build ) || echo "owner build push failed"
+              && git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/owner-build$SUFFIX" ) || echo "owner build push failed"
           fi
           rm -rf publish/owner
           cd publish
@@ -277,4 +301,4 @@ jobs:
           find . -name '*.png' -size +400k -delete
           git init -q && git checkout -q -b real-results && git add -A
           git -c user.name="real-ci" -c user.email="real-ci@users.noreply.github.com" commit -q -m "real-client results for $GITHUB_SHA"
-          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" real-results
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/real-results$SUFFIX"
