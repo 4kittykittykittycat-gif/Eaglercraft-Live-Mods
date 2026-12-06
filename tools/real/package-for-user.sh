@@ -4,7 +4,8 @@
 # published: only the encrypted blob leaves the runner.
 #   bash tools/real/package-for-user.sh <web-built dir> <hooked dir> <out dir>
 set -euo pipefail
-web=$1 hooked=$2 out=$3
+web=$1 hooked=$2
+mkdir -p "$3" && out=$(cd "$3" && pwd)
 pkg=$(mktemp -d)/eaglercraft-live-mods
 mkdir -p "$pkg" "$out"
 cp -rL "$web"/. "$pkg"/
