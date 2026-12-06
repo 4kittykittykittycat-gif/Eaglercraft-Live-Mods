@@ -82,6 +82,8 @@ public class Jdk {
     EnumMap<TimeUnit, String> em = new EnumMap<>(TimeUnit.class); em.put(TimeUnit.SECONDS, "s");
     o.append(' ').append(em.get(TimeUnit.SECONDS)).append(em.containsKey(TimeUnit.DAYS)).append(' ').append(System.setProperty("lm.test", "x")).append(System.getProperty("lm.test")).append(Boolean.getBoolean("lm.test")).append('|');
     o.append(col.getRGB()).append(' ').append(col.getGreen()).append(' ').append(java.awt.Color.RED.getRed()).append(' ').append(new java.awt.Color(0x11223344, true).getAlpha()).append(' ').append(java.awt.Color.HSBtoRGB(0.5f, 1f, 1f));
+    StringBuilder sc = new StringBuilder("abc"); sc.setCharAt(1, 'X');
+    o.append('|').append(sc).append(java.util.List.of(1, 2, 3, 4, 5, 6, 7, 8)).append(java.util.Map.of("a", 1, "b", 2, "c", 3, "d", 4, "e", 5, "f", 6, "g", 7).size());
     return o.toString();
   }
 }`;
