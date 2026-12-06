@@ -338,7 +338,7 @@ test("hookgen: compiler bridge methods and generic overloads Java finds ambiguou
   assert.match(exp, /\(\(g\.ListTag\) H\.get\(self\)\)\.add\(\(\(g\.Tag\) H\.get\(a0\)\)\)/);
 });
 
-test("hookgen: real clients spill generated game functions into E<k> classes; Install calls them there", { skip: !java && "no java on PATH" }, () => {
+test("hookgen: real clients spill generated game functions into E<k> classes, dispatched from Dsp<k>", { skip: !java && "no java on PATH" }, () => {
   const { classes } = compileToy();
   const r = generateHooks(classes, decl, { backend: "teavm", jsExports: false });
   const files = r.sources;
@@ -349,7 +349,8 @@ test("hookgen: real clients spill generated game functions into E<k> classes; In
   assert.ok(moved.length > 0);
   for (const name of moved) {
     assert.ok(!new RegExp(`public static \\S+ ${name}\\(`).test(exp), `${name} also in Exports`);
-    assert.match(files.get("modlab/gen/Install.java")!, new RegExp(`E0\\.${name}\\(`));
+    const dispatch = [...files].filter(([k]) => /\/(Install|Dsp\d+)\.java$/.test(k)).map(([, v]) => v).join("\n");
+    assert.match(dispatch, new RegExp(`E0\\.${name}\\(`));
   }
   assert.ok(!/^\s+lastError = /m.test(e0), "E classes set Exports.lastError");
   assert.match(exp, /static Throwable lastError;/);
