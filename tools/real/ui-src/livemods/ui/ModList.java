@@ -60,8 +60,8 @@ final class ModList extends ObjectSelectionList<ModList.Row> {
     return getRowLeft() + getRowWidth();
   }
 
-  @Override
-  protected int scrollBarX() {
+  // Our own bar position (not an override: the port's AbstractSelectionList differs from vanilla there).
+  private int scrollBarX() {
     return getX() + getWidth() - BAR;
   }
 

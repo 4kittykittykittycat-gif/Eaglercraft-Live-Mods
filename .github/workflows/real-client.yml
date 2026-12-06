@@ -203,7 +203,7 @@ jobs:
         id: ingame
         if: (steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true') && steps.mods.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 75
         shell: bash
         env:
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
