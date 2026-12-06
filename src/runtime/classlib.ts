@@ -1280,6 +1280,10 @@ function sbMethod(sb: JStringBuilder, key: string, a: unknown[], vm: VM): unknow
       strIndex(sb.s, a[0] as number, vm, true);
       sb.s = sb.s.slice(0, a[0] as number) + vm.str(a[1]) + sb.s.slice(a[0] as number);
       return sb;
+    case "setCharAt(IC)V":
+      strIndex(sb.s, a[0] as number, vm);
+      sb.s = sb.s.slice(0, a[0] as number) + String.fromCharCode(a[1] as number) + sb.s.slice((a[0] as number) + 1);
+      return undefined;
     case "deleteCharAt(I)Ljava/lang/StringBuilder;":
       strIndex(sb.s, a[0] as number, vm);
       sb.s = sb.s.slice(0, a[0] as number) + sb.s.slice((a[0] as number) + 1);
