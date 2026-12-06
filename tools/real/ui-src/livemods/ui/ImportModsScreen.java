@@ -47,8 +47,8 @@ public final class ImportModsScreen extends Screen {
     }
     available.setMods(off, "");
     enabled.setMods(on, "");
-    available.setEmptyText(off.isEmpty() && on.isEmpty() ? "" : "Click a mod on the right to turn it off");
-    enabled.setEmptyText(on.isEmpty() && !off.isEmpty() ? "Click a mod on the left to turn it on" : "");
+    available.setEmptyText(off.isEmpty() && !on.isEmpty() ? "Every mod is turned on. Click one on the right to turn it off." : "");
+    enabled.setEmptyText(on.isEmpty() && !off.isEmpty() ? "No mods turned on. Click one on the left to turn it on." : "");
   }
 
   @Override

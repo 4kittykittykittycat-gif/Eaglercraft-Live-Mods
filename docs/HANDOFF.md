@@ -351,6 +351,22 @@ Before: one missing game member anywhere in a jar, or one injector with no hook,
   a scrollbar that drags (ModList draws and handles it; screens forward drags), "Running, N parts off".
 - In-world log prints `WORLD COUNT: N real mods running (F fully, P with parts off or strikes)`.
 
+### 0.11 Result: 121 real mods running in a world (run 47641766619)
+
+All 200 mods of mods.txt (181 downloaded), in 6 shards (tools/real/shard-mods.mjs: the 35 library mods in
+every shard, one fresh browser world each; tools/real/world-count.mjs adds them up). All 6 shards PASS.
+- **121** real mods active in a world (baseline 28, run 47603014513): **41** fully (no strikes, no parts off),
+  **24** with parts off and no strikes, **56** active with 1-2 strikes (mostly setup that stopped halfway on a
+  missing library/JDK member: fastutil, Guava, commons-lang, WorldVersion...). 84 loaded but stopped.
+- One world with all 200 got the runner shut down (runs 47628093702, 47636438662: exit 143, report lost).
+  The owner build is now uploaded right after it's made.
+- Job logs are readable through the API without a token (actions/jobs/<id>/logs); artifact zips are not
+  (blob storage is outside the egress allowlist).
+- lab/* branches (tools/real/lab.env): all-mods builds. Fixed on the way: Exports split into E<k>, dispatch
+  into Dsp<k> ("too many constants"), isA switch in parts ("code too large"), hooks whose original calls
+  desktop GL left out (link: GL33C not found, run 47633581462), heap/cap override for the link
+  (tools/real/link-override.cjs; the toolchain caps the link at 13,312 MiB RSS via run-memory-capped.js).
+
 ## 1. Snapshot (verified facts)
 
 - Repo `4kittykittykittycat-gif/Eaglercraft-Live-Mods`. Heads at handoff: `ui-dev` = `modlab-v0.1` (all
