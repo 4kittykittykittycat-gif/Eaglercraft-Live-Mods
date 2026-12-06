@@ -165,6 +165,7 @@ jobs:
           mkdir -p report
           wasm=$(find work/web-built work/out -name classes.wasm -size +1M 2>/dev/null | head -1)
           echo "classes.wasm: $wasm"
+          ls -la work/web-built | head -30 | tee report/weave-files.txt
           git fetch -q --depth 1 origin census-results 2>/dev/null && git show FETCH_HEAD:census.csv > work/census.csv 2>/dev/null || true
           node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/probe-real.ts "$wasm" report/weave-probe.json work/census.csv "$(dirname "$wasm")/classes.names.json" 2>&1 | tail -60 | tee weave.log
           # Where the kit's toolchain decides obfuscation and the name section (for a names-on build):
