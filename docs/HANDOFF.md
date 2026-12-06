@@ -296,6 +296,18 @@ What changed (all unit-tested; 138 tests):
   `LM_KEEP_NAMES=1` in build-client.sh turns those two off (logged); the workflow then moves the name section
   into `work/web-built/classes.names.json` (`spikes/wasm-weave/names.ts`) so the served classes.wasm is as lean
   as before, and the weaving probe reads the map.
+- **Runs 47588540939 / 47590105967 (names-on build, 22/22 both):** 237,478 function names moved to
+  `classes.names.json` (18.4 MB, not served; classes.wasm unchanged in size); 146,439 game functions named;
+  **1,704 of 2,750 census-targeted methods are still functions (62%)** with no padding; weaving into
+  `Minecraft::tick` / `TitleScreen` methods by name compiles. Names carry suffixes: `_N` (overloads),
+  `$vanillaN` (our renamed originals), `@caller`/`@caller_N` (TeaVM stubs), `@isSupertypes`. The build's hook
+  natives (`modlab.gen.N::v*`) are **not** functions: TeaVM 0.13 compiles `@JSBody` into inline calls through
+  `teavmJso.callFunctionN` (same as 0.17). `H::of` / `H::get` are. So the weavable build adds
+  `modlab.gen.W` (javagen `wovenSource`: padded Java wrappers fire/fireI/takeCancel/cancelInt around generic
+  natives, kept alive from `Install.run`), and next a no-inline list for targeted methods via the kit's own
+  patched `WasmGCTarget` inlining filter (the build now prints it). The in-game test's weaving experiment
+  serves a classes.wasm woven to call `W::fire(90000, H.of(this))` from `Minecraft::tick` and counts the calls.
+  A hook id with no shape is now a no-op in the page glue.
 - **Load-time weaving spike** (`spikes/wasm-weave`, branch `weave-spike`, run 47562537975, 9/9): see §0.9.
 - 160+ tests pass (`npx tsx --test test/*.test.ts`).
 

@@ -601,6 +601,7 @@ frame.src = GAME;
                 if (id === 90000) {
                   m.__woven.calls++;
                   m.__woven.firstSelf ||= self;
+                  return 0;
                 }
                 return orig.call(this, id, self, ...rest);
               };

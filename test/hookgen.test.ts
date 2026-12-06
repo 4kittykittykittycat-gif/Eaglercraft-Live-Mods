@@ -234,7 +234,7 @@ test("hookgen Java hooks on shared classes go through slots: the server build ne
   assert.doesNotMatch(hooksJava, /probe\.Packs/);
   assert.match(hooksJava, /public interface JH0 \{\s+java\.util\.List call\(g\.Repo self, java\.util\.List r\);/);
   assert.match(t.sources.get("modlab/gen/JavaSlots.java")!, /Hooks\.jh0 = \(self, r\) -> probe\.Packs\.add\(self, r\);/);
-  assert.match(t.sources.get("modlab/gen/Install.java")!, /done = true;\s+JavaSlots\.fill\(\);/);
+  assert.match(t.sources.get("modlab/gen/Install.java")!, /done = true;\s+W\.off = W\.never\(\);\s+if \(W\.off\) W\.keep\(\);\s+JavaSlots\.fill\(\);/);
   // JVM (no server build): the slots are filled at class init, and the hook replaces the value.
   const r = generateHooks(classes, d, { backend: "jvm" });
   for (const [n, b] of r.classes) put(join(dir, "hooked", `${n}.class`), b);

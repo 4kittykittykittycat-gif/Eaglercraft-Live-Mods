@@ -22,8 +22,9 @@ try {
   const isI32 = (t: number[]) => t.length === 1 && t[0] === 0x7f;
   const isRef = (t: number[]) => t[0] === 0x63 || t[0] === 0x64 || (t[0] >= 0x69 && t[0] <= 0x74);
   const defined = (f: number) => f >= m.importedFuncs;
-  // A no-argument fireVoid native: (i32 id, i32 self) -> i32
-  const natives = m.find(/^modlab\.gen\.N::v\d+$/).filter((f) => {
+  // The build's generic woven call (modlab.gen.W::fire, javagen wovenSource), else a no-argument
+  // fireVoid native: (i32 id, i32 self) -> i32
+  const natives = [...m.find(/^modlab\.gen\.W::fire$/), ...m.find(/^modlab\.gen\.N::v\d+$/)].filter((f) => {
     const t = m.typeOfFunc(f);
     return t.params.length === 2 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]);
   });

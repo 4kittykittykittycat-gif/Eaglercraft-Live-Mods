@@ -566,6 +566,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     }${slots.map((x) => `\n${x.iface}\n`).join("")}\n${hooks.join("\n")}\n}\n`,
   );
   if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed));
+  if (backend === "teavm") out.set("modlab/gen/W.java", wovenSource(header));
   out.set("modlab/gen/N.java", `${header}\n${nativesSource(natives, backend)}`);
   out.set("modlab/gen/PN.java", `${header}\n${peerNativesSource(peerNatives, backend)}`);
   out.set("modlab/gen/Peer.java", `${header}\n/** Every peer (a game subclass standing in for a mod object): its page-side object id. */\npublic interface Peer {\n  int lm$id();\n}\n`);
@@ -767,10 +768,74 @@ ${lines.join("\n")}
   static void run() {
     if (done) return;
     done = true;
+    W.off = W.never();
+    if (W.off) W.keep();
     JavaSlots.fill();
 ${regs.join("\n")}
 ${chunks.map((c) => `    names("${c}");`).join("\n")}
     ready();
+  }
+}
+`;
+}
+
+/**
+ * Generic calls for hooks woven into the Wasm at load (docs/HANDOFF.md §0.9, spikes/wasm-weave): the same
+ * for every mod set. TeaVM turns each @JSBody native into an inline call through its generic JS-function
+ * imports, so woven code calls these Java wrappers instead; each carries a block that never runs and keeps
+ * it over TeaVM's inlining limits (FULL: 20 instructions; ADVANCED: 100 for a method used once), so it stays
+ * a function the weaver finds by name ("modlab.gen.W::fire").
+ */
+function wovenSource(header: string): string {
+  const pad = `    if (off) { ${Array.from({ length: 40 }, (_, i) => `sink = sink * ${i + 3} + ${i + 1} ^ (sink >>> ${(i % 7) + 1});`).join(" ")} }`;
+  return `${header}
+/** GENERATED: generic calls for woven hooks (see javagen.ts wovenSource). */
+public final class W {
+  private W() {}
+
+  static boolean off;
+  static int sink;
+
+  @org.teavm.jso.JSBody(script = "return false;")
+  static native boolean never();
+
+  @org.teavm.jso.JSBody(params = {"id", "self"}, script = "return globalThis.modlab.fireVoid(id, self);")
+  static native int fireN(int id, int self);
+
+  @org.teavm.jso.JSBody(params = {"id", "self", "a"}, script = "return globalThis.modlab.fireVoid(id, self, a);")
+  static native int fireIN(int id, int self, int a);
+
+  @org.teavm.jso.JSBody(script = "return globalThis.modlab.takeCancel();")
+  static native int takeCancelN();
+
+  @org.teavm.jso.JSBody(script = "return globalThis.modlab.cancelValue();")
+  static native int cancelIntN();
+
+  /** A woven HEAD hook: the page's fireVoid(id, self); 1 = cancelled. */
+  public static int fire(int id, int self) {
+${pad}
+    return fireN(id, self);
+  }
+
+  /** The same with one int-sized argument (a handle or a number). */
+  public static int fireI(int id, int self, int a) {
+${pad}
+    return fireIN(id, self, a);
+  }
+
+  public static int takeCancel() {
+${pad}
+    return takeCancelN();
+  }
+
+  public static int cancelInt() {
+${pad}
+    return cancelIntN();
+  }
+
+  /** Keeps every function above in the module (called on a path TeaVM can't prove dead). */
+  static void keep() {
+    sink += fire(sink, sink) + fireI(sink, sink, sink) + takeCancel() + cancelInt();
   }
 }
 `;

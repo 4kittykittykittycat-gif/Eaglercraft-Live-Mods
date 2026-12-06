@@ -42,6 +42,9 @@ if [ "${LM_KEEP_NAMES:-0}" = 1 ]; then
   sed -i -E 's#^(\s*)obfuscated: !diagnostic,#\1obfuscated: false, // LM_KEEP_NAMES (was: !diagnostic)#; s#^(\s*)obfuscated: true,#\1obfuscated: false, // LM_KEEP_NAMES (was: true)#' "$lw"
   echo "LM_KEEP_NAMES: $(grep -c 'LM_KEEP_NAMES' "$lw") obfuscation setting(s) turned off in $lw"
   grep -n "obfuscated:" "$lw" || true
+  # For the next step (keeping targeted methods out of TeaVM's inliner): the patched target's filter.
+  wt="$proj/wasm-toolchain/teavm-eagler-patch/src/WasmGCTarget.java"
+  [ -f "$wt" ] && { echo "== inlining filter in $wt"; grep -n -B2 -A14 "InliningFilter" "$wt" | head -60; } || true
 fi
 # Big hook lists (thousands of bridge members) run the kit's in-process link out of memory after about an
 # hour (run 47368329688: TeaVM "GC overhead limit exceeded" at its 10 GiB heap). LM_LINK_FIRST=1 links
