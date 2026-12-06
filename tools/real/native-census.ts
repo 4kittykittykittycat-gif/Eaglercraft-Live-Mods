@@ -1,3 +1,4 @@
+// (census v1)
 // Where mods touch native code, Vulkan or runtime class definition, and whether it is guarded.
 //   npx tsx tools/real/native-census.ts <jars dir> <out dir>
 // For every jar (nested jars too) and every method: each instruction that reaches JNA / JNR / FFM,
