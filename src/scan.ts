@@ -167,6 +167,7 @@ export async function scanBytes(bytes: Uint8Array, fileName: string, env: ScanEn
   const t0 = performance.now();
   const sha256 = await sha256Hex(bytes);
   const ctx = new Ctx();
+  ctx.partial = env.partial === true;
   let jar: Jar | null = null;
   try {
     jar = await openJar(bytes, fileName, env.limits ?? DEFAULT_JAR_LIMITS);
@@ -202,6 +203,8 @@ export async function scanBytes(bytes: Uint8Array, fileName: string, env: ScanEn
 }
 
 class Ctx {
+  /** Partial loading (ScanEnv.partial). */
+  partial = false;
   findings: Finding[] = [];
   census: CensusRecord[] = [];
   missing = new Set<string>();
@@ -459,7 +462,7 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
     ctx.byKind[inj.kind] = (ctx.byKind[inj.kind] ?? 0) + 1;
     const member = `${inj.handler.name}${inj.handler.desc}`;
     if (!caps.injectors.has(inj.kind)) {
-      ctx.add({ rule: "MIXIN_KIND", severity: "catalog", message: `uses @${inj.annotation}, not supported live yet`, where: { ...where, member } });
+      ctx.add({ rule: "MIXIN_KIND", severity: env.partial ? "limit" : "catalog", message: `uses @${inj.annotation}, not supported live yet${env.partial ? " (that part stays off)" : ""}`, where: { ...where, member } });
       continue;
     }
     const allowed = inj.kind === "inject" ? caps.injectPoints : caps.kindPoints?.[inj.kind];
@@ -468,7 +471,7 @@ function checkMixin(mx: MixinClass, modId: string, J: string, env: ScanEnv, ctx:
       for (const at of inj.at) {
         if (!allowed.has(at.value)) {
           pointOk = false;
-          ctx.add({ rule: "INJECT_POINT", severity: "catalog", message: `@${inj.annotation} at ${at.value} is not supported live yet`, where: { ...where, member } });
+          ctx.add({ rule: "INJECT_POINT", severity: env.partial ? "limit" : "catalog", message: `@${inj.annotation} at ${at.value} is not supported live yet${env.partial ? " (that part stays off)" : ""}`, where: { ...where, member } });
         }
       }
     }
@@ -614,7 +617,9 @@ function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps, own?: R
     if (rule.cls) for (const c of cf.cpClasses) if (rule.cls(c)) { hit = c; break; }
     if (!hit && rule.member) for (const r of cf.cpMembers) if (!own?.has(r.owner) && !(adapter && rule.rule === "FABRIC_API_MEMBER") && rule.member(r.owner, r.name)) { hit = `${r.owner}.${r.name}`; break; }
     if (hit) {
-      ctx.add({ rule: rule.rule, severity: rule.severity, message: `${rule.message} (${hit})`, where, alternative: rule.alternative });
+      // Partial loading: a Fabric part not provided live only switches off what calls it.
+      const severity = ctx.partial && rule.rule === "FABRIC_API_MEMBER" ? "limit" : rule.severity;
+      ctx.add({ rule: rule.rule, severity, message: `${rule.message} (${hit})${severity !== rule.severity ? "; the parts that use it switch off when reached" : ""}`, where, alternative: rule.alternative });
       if (rule.severity === "unsupported") ctx.missing.add(hit);
     }
   }

@@ -557,8 +557,10 @@ export class ModRuntime {
                   continue;
                 }
                 for (const hook of hooks) {
+                  let shaped: Binding;
+                  try {
                   const role = roleOf(inj, hook, at);
-                  bindings.push({
+                  shaped = {
                     mod,
                     hook,
                     role,
@@ -569,7 +571,16 @@ export class ModRuntime {
                     priority: mx.priority ?? 1000,
                     order: this.order++,
                     ...shapeOf(role, hook, inj, `${cf.name}.${inj.handler.name}${inj.handler.desc}`),
-                  });
+                  };
+                  } catch (err) {
+                    // Partial loading: a handler this runtime can't attach (its shape, an injector kind or
+                    // point not supported live) stays off; the rest of the mod runs.
+                    if (this.opts.partial === false || !(err instanceof HostError)) throw err;
+                    partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: ${err.message.replace(/^.*?: /, "")})`.slice(0, 200));
+                    this.log(mod, `part off: ${err.message}`);
+                    continue;
+                  }
+                  bindings.push(shaped);
                 }
               }
             }
