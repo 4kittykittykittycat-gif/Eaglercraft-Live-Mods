@@ -33,6 +33,29 @@ async function main() {
   R.nameSample = names.filter((_, i) => i % Math.max(1, Math.floor(names.length / 40)) === 0).slice(0, 40);
   R.gameNamed = names.filter((n) => n.startsWith("net.minecraft.")).length;
   R.modlabNamed = names.filter((n) => n.startsWith("modlab.")).length;
+  // What woven code could call: the build's generic hook natives (modlab.gen.N::v<id>), handles
+  // (modlab.gen.H::of/get), with their Wasm types; and the import names (how TeaVM 0.13 binds natives).
+  const sig = (f: number) => {
+    try {
+      const ty = m.typeOfFunc(f);
+      return `(${ty.params.map((p) => p.map((b) => b.toString(16)).join("")).join(",")})->(${ty.results.map((p) => p.map((b) => b.toString(16)).join("")).join(",")})`;
+    } catch {
+      return "?";
+    }
+  };
+  R.hookNatives = m.find(/^modlab\.gen\.N::/).slice(0, 30).map((f) => `${f} ${m.names.get(f)} ${sig(f)}`);
+  R.hookNativeCount = m.find(/^modlab\.gen\.N::/).length;
+  R.handles = m.find(/^modlab\.gen\.H::/).map((f) => `${f} ${m.names.get(f)} ${sig(f)}`).slice(0, 40);
+  R.importNamesSample = [...m.importNames.values()].slice(0, 60);
+  R.suffixes = Object.fromEntries(
+    Object.entries(
+      names.reduce((a: Record<string, number>, n) => {
+        const k = /@\w+|\$vanilla\d*|_\d+$|\$\d+$/.exec(n)?.[0].replace(/\d+/g, "N") ?? "(none)";
+        a[k] = (a[k] ?? 0) + 1;
+        return a;
+      }, {}),
+    ).sort((x, y) => y[1] - x[1]),
+  );
   t = performance.now();
   R.decodeAll = decodeAll(m);
   R.decodeAllMs = ms(t);
