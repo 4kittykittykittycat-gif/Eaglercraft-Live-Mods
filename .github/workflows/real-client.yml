@@ -40,7 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     permissions:
-      contents: read
+      # write: the in-game step pushes each shard's logs as it finishes (a lost runner keeps them).
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -221,6 +222,7 @@ jobs:
         timeout-minutes: 150
         shell: bash
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
           LM_HOOK_OFF: ${{ inputs.hook_off || '' }}
           LM_JS_STACK: ${{ inputs.js_stack || '0' }}
@@ -232,6 +234,10 @@ jobs:
           # The build's Gradle daemons and TeaVM JVMs hold gigabytes the browser needs.
           pkill -f GradleDaemon || true; pkill -f 'teavm|link-web-target' || true; sleep 2; free -g
           shards=${LM_SHARDS:-10}
+          # Memory watchdog: below 1.2 GB available the browser goes (its shard fails) before the runner
+          # itself is starved.
+          ( while sleep 3; do a=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); if [ "$a" -lt 1200 ]; then echo "watchdog $(date -u +%T): ${a} MiB left, stopping the browser" | tee -a shards.log; pkill -9 -f chrome || true; sleep 5; fi; done ) &
+          WD=$!
           node tools/real/shard-mods.mjs work/realmods "$shards" work/shards | tee shards.log
           web=work/web-built
           for k in $(seq 0 $((shards - 1))); do
@@ -248,7 +254,13 @@ jobs:
               timeout 40m nice -n 15 node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log || echo "shard $k: in-game test failed (exit $?); the next shard still runs" | tee -a shards.log
             fi
             node tools/real/world-count.mjs ingame*.log | tee world-count.txt
+            # Pushed after every shard: the runner was lost near the end twice (runs 47683311792,
+            # 47705761797) and took the whole report with it.
+            ( d=$(mktemp -d) && cp ingame*.log shards.log world-count.txt "$d"/ 2>/dev/null; cd "$d" && git init -q && git checkout -q -b x && git add -A \
+              && git -c user.name=real-ci -c user.email=real-ci@users.noreply.github.com commit -q -m "shards so far: $GITHUB_SHA (shard $k)" \
+              && git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/real-shards${LM_RESULTS_SUFFIX}" ) || echo "(shard logs not pushed)"
           done
+          kill $WD 2>/dev/null || true
 
       - name: Collect report
         if: always()
