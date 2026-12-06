@@ -1,0 +1,392 @@
+== axiom.jar (axiom): native-method 4166 hits in 4166 methods/55 classes, 0 guarded; load 3 hits in 3 methods/3 classes, 0 guarded; lwjgl-gl 149 hits in 21 methods/6 classes, 0 guarded; vulkan 9 hits in 2 methods/2 classes, 8 guarded; define 3 hits in 3 methods/3 classes, 0 guarded; unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   native files: axiom.jar!aix/ppc64/libzstd-jni-1.5.7-6.so, axiom.jar!darwin/aarch64/libzstd-jni-1.5.7-6.dylib, axiom.jar!darwin/x86_64/libzstd-jni-1.5.7-6.dylib, axiom.jar!freebsd/amd64/libzstd-jni-1.5.7-6.so, axiom.jar!freebsd/i386/libzstd-jni-1.5.7-6.so, axiom.jar!io/imgui/java/native-bin/imgui-moulberry92-java64.dll, axiom.jar!io/imgui/java/native-bin/libimgui-moulberry92-java64.dylib, axiom.jar!io/imgui/java/native-bin/libimgui-moulberry92-java64.so (+21)
+   com/github/luben/zstd/Zstd: compressUnsafe:native-method native | decompressUnsafe:native-method native | loadDictDecompress:native-method native | loadFastDictDecompress:native-method native | loadDictCompress:native-method native | loadFastDictCompress:native-method native
+   com/github/luben/zstd/ZstdBufferDecompressingStreamNoFinalizer: createDStreamNative:native-method native | freeDStreamNative:native-method native | initDStreamNative:native-method native | decompressStreamNative:native-method native | recommendedDOutSizeNative:native-method native
+   com/github/luben/zstd/ZstdCompressCtx: init:native-method native | free:native-method native | setLevel0:native-method native | setChecksum0:native-method native | setContentSize0:native-method native | setDictID0:native-method native
+   com/github/luben/zstd/ZstdDecompressCtx: init:native-method native | free:native-method native | loadDDictFast0:native-method native | loadDDict0:native-method native | reset0:native-method native | decompressDirectByteBufferStream0:native-method native
+   com/github/luben/zstd/ZstdDictCompress: init:native-method native | initDirect:native-method native | free:native-method native
+   com/github/luben/zstd/ZstdDictDecompress: init:native-method native | initDirect:native-method native | free:native-method native
+   com/github/luben/zstd/ZstdDirectBufferCompressingStreamNoFinalizer: recommendedCOutSize:native-method native | createCStream:native-method native | freeCStream:native-method native | initCStream:native-method native | initCStreamWithDict:native-method native | initCStreamWithFastDict:native-method native
+   com/github/luben/zstd/ZstdDirectBufferDecompressingStreamNoFinalizer: createDStreamNative:native-method native | freeDStreamNative:native-method native | initDStreamNative:native-method native | decompressStreamNative:native-method native | recommendedDOutSizeNative:native-method native
+   com/github/luben/zstd/ZstdInputStreamNoFinalizer: recommendedDInSize:native-method native | recommendedDOutSize:native-method native | createDStream:native-method native | freeDStream:native-method native | initDStream:native-method native | decompressStream:native-method native
+   com/github/luben/zstd/ZstdOutputStreamNoFinalizer: recommendedCOutSize:native-method native | createCStream:native-method native | freeCStream:native-method native | resetCStream:native-method native | compressStream:native-method native | flushStream:native-method native
+   com/github/luben/zstd/util/Native$1: run:load System.loadLibrary
+   com/github/luben/zstd/util/Native$2: run:load System.load
+   com/moulberry/axiom/editor/CustomImGuiImplGl3$1: accept:lwjgl-gl GL32.glClearColor | accept:lwjgl-gl GL32.glClear
+   com/moulberry/axiom/editor/CustomImGuiImplGl3: setSampleNearest:lwjgl-gl GL32.glGetInteger | setSampleNearest:lwjgl-gl GL32.glBindTexture | setSampleNearest:lwjgl-gl GL32.glTexParameteri | setSampleLinear:lwjgl-gl GL32.glGetInteger | setSampleLinear:lwjgl-gl GL32.glBindTexture | setSampleLinear:lwjgl-gl GL32.glTexParameteri
+   com/moulberry/axiom/mixin/pipelinecullface/MixinGlCommandEncoder [mixin]: applyPipelineState_top:lwjgl-gl GL11.glCullFace | applyPipelineState_enableCull:lwjgl-gl GL11.glCullFace | submitRenderPass:lwjgl-gl GL11.glCullFace
+   com/moulberry/axiom/mixin/pipelinecullface/MixinVulkanRenderPipeline [mixin]: compile_frontFace:vulkan VkPipelineRasterizationStateCreateInfo
+   com/moulberry/axiom/render/annotations/Annotations: eraseVisibleAnnotations:vulkan(caught Throwable) VkQueryPoolCreateInfo.calloc | eraseVisibleAnnotations:vulkan(caught Throwable) VkQueryPoolCreateInfo.sType$Default | eraseVisibleAnnotations:vulkan(caught Throwable) VkQueryPoolCreateInfo.queryType | eraseVisibleAnnotations:vulkan(caught Throwable) VkQueryPoolCreateInfo.queryCount | eraseVisibleAnnotations:vulkan(caught Throwable) VK12.vkCreateQueryPool | eraseVisibleAnnotations:vulkan(caught Throwable) VK12.vkCmdBeginQuery
+   com/moulberry/axiom/utils/BoundFramebufferBackup: create:lwjgl-gl GL11.glGetInteger
+   com/moulberry/axiom/utils/FramebufferUtils: clear:lwjgl-gl GL11.glGetInteger
+   imgui/moulberry92/ImDrawData: getCmdListCmdBufferSize:native-method native | getCmdListCmdBufferElemCount:native-method native | getCmdListCmdBufferClipRect:native-method native | getCmdListCmdBufferTextureId:native-method native | getCmdListCmdBufferVtxOffset:native-method native | getCmdListCmdBufferIdxOffset:native-method native
+   imgui/moulberry92/ImDrawList: nGetFlags:native-method native | nSetFlags:native-method native | nGetVtxCurrentIdx:native-method native | nPushClipRect:native-method native | nPushClipRectFullScreen:native-method native | nPopClipRect:native-method native
+   imgui/moulberry92/ImFont: nCreate:native-method native | nGetLegacySize:native-method native | nSetLegacySize:native-method native | nGetEllipsisChar:native-method native | nSetEllipsisChar:native-method native | nGetFallbackChar:native-method native
+   imgui/moulberry92/ImFontAtlas: nInit:native-method native | nCreate:native-method native | nAddFont:native-method native | nAddFontDefault:native-method native | nAddFontDefaultVector:native-method native | nAddFontDefaultBitmap:native-method native
+   imgui/moulberry92/ImFontConfig: nCreate:native-method native | getFontData:native-method native | setFontData:native-method native | nGetFontDataSize:native-method native | nSetFontDataSize:native-method native | nGetFontDataOwnedByAtlas:native-method native
+   imgui/moulberry92/ImFontGlyph: nCreate:native-method native | nGetColored:native-method native | nSetColored:native-method native | nGetVisible:native-method native | nSetVisible:native-method native | nGetCodepoint:native-method native
+   ... 43 more classes
+== better-stats.jar (betterstats): jna 3 hits in 1 methods/1 classes, 2 guarded
+   library names: MachineGuid
+   com/thecsdev/betterstats/resource/dto/BetterStatsRestAPI$RateLimitingInfo: computeMachineGuid:jna Platform.isWindows | computeMachineGuid:jna(caught Throwable) WinReg.HKEY_LOCAL_MACHINE | computeMachineGuid:jna(caught Throwable) Advapi32Util.registryGetStringValue
+== biomes-o-plenty.jar (biomesoplenty): unsafe 7 hits in 3 methods/3 classes, 5 guarded
+   net/jodah/typetools/TypeResolver$1: run:unsafe Unsafe
+   net/jodah/typetools/TypeResolver$3: makeAccessible:unsafe Unsafe.putBoolean
+   net/jodah/typetools/TypeResolver: <clinit>:unsafe(caught Throwable) Unsafe | <clinit>:unsafe(caught Throwable) Unsafe.objectFieldOffset | <clinit>:unsafe(caught Throwable) Unsafe.staticFieldOffset | <clinit>:unsafe(caught Throwable) Unsafe.staticFieldBase | <clinit>:unsafe(caught Throwable) Unsafe.getObject
+== c2me-fabric.jar (c2me): unsafe 181 hits in 153 methods/61 classes, 0 guarded; jna 72 hits in 20 methods/11 classes, 11 guarded; define 1 hits in 1 methods/1 classes, 0 guarded; ffm 656 hits in 25 methods/13 classes, 9 guarded; native-method 2 hits in 2 methods/1 classes, 0 guarded
+   library names: pthread, kernel32
+   native files: META-INF/jars/c2me-fabric-opts-natives-math-mc26.2-0.4.2-alpha.0.73.jar!linux-x86_64-libc2me-opts-natives-math.so, META-INF/jars/c2me-fabric-opts-natives-math-mc26.2-0.4.2-alpha.0.73.jar!windows-x86_64-c2me-opts-natives-math.dll
+   com/ibm/asyncutil/locks/PlatformDependent$AlternativeHolder$UnsafeAlternative: loadFence:unsafe Unsafe.loadFence | storeFence:unsafe Unsafe.storeFence | fullFence:unsafe Unsafe.fullFence | <clinit>:unsafe Unsafe | <clinit>:unsafe Unsafe.arrayIndexScale
+   com/ishland/c2me/base/common/threadpriority/bindings/FreeBsdPthread$Bindings: <clinit>:jna Native.load
+   com/ishland/c2me/base/common/threadpriority/bindings/LinuxLibc$Bindings: <clinit>:jna Native.load
+   com/ishland/c2me/base/common/threadpriority/bindings/LinuxLibc$LinuxSchedAttr: <init>:jna Structure.<init>
+   com/ishland/c2me/base/common/threadpriority/bindings/LinuxLibc$LinuxSchedParam: <init>:jna Structure.<init>
+   com/ishland/c2me/base/common/threadpriority/bindings/LinuxLibc: stringifyLastError:jna Native.getLastError | stringifyLastError:jna(caught UnsatisfiedLinkError) Native.getLastError | SYS_sched_setattr:jna Platform.isIntel | SYS_sched_setattr:jna Platform.is64Bit | SYS_sched_setattr:jna Platform.isARM | SYS_sched_getattr:jna Platform.isIntel
+   com/ishland/c2me/base/common/threadpriority/bindings/MacOsPthread$Bindings: <clinit>:jna Native.load
+   com/ishland/c2me/base/common/threadpriority/bindings/MacOsPthread$sched_param: <init>:jna Structure.<init>
+   com/ishland/c2me/base/common/threadpriority/bindings/MacOsPthread: setCurrentThreadPriority:jna IntByReference | setCurrentThreadPriority:jna IntByReference.<init> | setCurrentThreadPriority:jna(caught UnsatisfiedLinkError) IntByReference.getValue
+   com/ishland/c2me/base/common/threadpriority/bindings/WindowsKernel32Extras$Bindings: <clinit>:jna W32APIOptions.DEFAULT_OPTIONS | <clinit>:jna Native.load
+   com/ishland/c2me/base/common/threadpriority/bindings/WindowsKernel32Extras$THREAD_POWER_THROTTLING_STATE: <init>:jna Structure.<init>
+   com/ishland/c2me/base/common/threadpriority/bindings/WindowsKernel32Extras: setCurrentThreadPriority:jna Kernel32.INSTANCE | setCurrentThreadPriority:jna Kernel32.GetCurrentThread | setCurrentThreadPriority:jna Kernel32.SetThreadPriority | setCurrentThreadPriority:jna Native.getLastError | enableCurrentThreadPowerThrottling:jna Kernel32.INSTANCE | enableCurrentThreadPowerThrottling:jna Kernel32.GetCurrentThread
+   com/ishland/c2me/opts/dfc/common/gen/jvm/BytecodeGen$2: loadClass:define ClassLoader.defineClass
+   com/ishland/c2me/opts/natives_math/common/Bindings: bind:ffm SymbolLookup.find
+   com/ishland/c2me/opts/natives_math/common/BindingsTemplate: double_octave_sampler_data$create:ffm StructLayout.byteSize | double_octave_sampler_data$create:ffm Arena.allocate | double_octave_sampler_data$create:ffm MemorySegment.asSlice | double_octave_sampler_data$create:ffm ValueLayout.JAVA_BOOLEAN | double_octave_sampler_data$create:ffm MemorySegment.set | double_octave_sampler_data$create:ffm ValueLayout.JAVA_DOUBLE
+   com/ishland/c2me/opts/natives_math/common/NativeLoader: load0:ffm(caught Throwable) SymbolLookup.libraryLookup | <clinit>:ffm Arena.ofAuto | <clinit>:ffm Linker.nativeLinker | <clinit>:ffm(caught Throwable) SymbolLookup.find | <clinit>:ffm(caught Throwable) MemorySegment | <clinit>:ffm(caught Throwable) ValueLayout.JAVA_INT
+   com/ishland/c2me/opts/natives_math/mixin/MixinAquiferSamplerImpl: onInit:ffm Arena.ofAuto | onInit:ffm Arena.allocate | onInit:ffm SegmentAllocator.slicingAllocator | onInit:ffm SegmentAllocator.allocate | onInit:ffm MemorySegment.address | onInit:ffm ValueLayout.JAVA_INT
+   com/ishland/c2me/opts/natives_math/mixin/MixinDFTypesEndIslands [mixin]: <init>:ffm Arena.ofAuto | postInit:ffm Arena.allocate | postInit:ffm MemorySegment.ofArray | postInit:ffm MemorySegment.copy | postInit:ffm MemorySegment.address
+   com/ishland/c2me/opts/natives_math/mixin/MixinDoublePerlinNoiseSampler [mixin]: c2me$profileInitPointers:ffm Arena.ofAuto | c2me$profileInitPointers:ffm MemorySegment.address
+   com/ishland/c2me/opts/natives_math/mixin/MixinInterpolatedNoiseSampler [mixin]: <init>:ffm Arena.ofAuto | postInit:ffm MemorySegment.address
+   com/ishland/c2me/opts/natives_math/mixin/MixinMultiNoiseUtilEntries: <init>:ffm Arena.ofAuto | postInit:ffm MemorySegment.address
+   com/ishland/c2me/opts/natives_math/mixin/df/MixinDFTNoise: fillArray:ffm MemorySegment.ofArray
+   com/ishland/c2me/opts/natives_math/mixin/df/MixinDFTShift: fillArray:ffm MemorySegment.ofArray
+   com/ishland/c2me/opts/natives_math/mixin/df/MixinDFTShiftA: fillArray:ffm MemorySegment.ofArray
+   com/ishland/c2me/opts/natives_math/mixin/df/MixinDFTShiftB: fillArray:ffm MemorySegment.ofArray
+   ... 62 more classes
+== cardinal-components-api.jar (cardinal-components): define 3 hits in 1 methods/1 classes, 0 guarded
+   org/ladysnake/cca/internal/base/asm/CcaAsmHelper: generateClass:define MethodHandles$Lookup.defineHiddenClass | generateClass:define MethodHandles$Lookup.defineHiddenClassWithClassData | generateClass:define MethodHandles$Lookup.defineClass
+== comforts.jar (comforts): define 3 hits in 1 methods/1 classes, 0 guarded
+   org/ladysnake/cca/internal/base/asm/CcaAsmHelper: generateClass:define MethodHandles$Lookup.defineHiddenClass | generateClass:define MethodHandles$Lookup.defineHiddenClassWithClassData | generateClass:define MethodHandles$Lookup.defineClass
+== controlify.jar (controlify): ffm 3907 hits in 650 methods/78 classes, 389 guarded; jna 1 hits in 1 methods/1 classes, 0 guarded; load 1 hits in 1 methods/1 classes, 0 guarded
+   library names: dev.isxander.sdl.library, dev.isxander.sdl.libraryName, SDL3
+   native files: controlify.jar!darwin-aarch64/libSDL3.dylib, controlify.jar!darwin-x86-64/libSDL3.dylib, controlify.jar!linux-aarch64/libSDL3.so, controlify.jar!linux-x86-64/libSDL3.so, controlify.jar!win32-aarch64/SDL3.dll, controlify.jar!win32-x86-64/SDL3.dll, META-INF/embeddedJars/controlify-steamworks-1.65-4.jar!linux64/libsteam_api.so, META-INF/embeddedJars/controlify-steamworks-1.65-4.jar!linuxarm64/libsteam_api.so (+2)
+   dev/isxander/controlify/impl/driver/dualsense/DualsenseEffectsState$TriggerEffect: writeTo:ffm MemorySegment.byteSize | writeTo:ffm MemorySegment.asSlice | writeTo:ffm MemorySegment.fill | writeTo:ffm ValueLayout.JAVA_BYTE | writeTo:ffm MemorySegment.set | writeTo:ffm MemorySegment.ofArray
+   dev/isxander/controlify/impl/driver/dualsense/DualsenseEffectsState: writeTo:ffm MemorySegment.byteSize | writeTo:ffm MemorySegment.asSlice | writeTo:ffm MemorySegment.fill | writeTo:ffm ValueLayout.JAVA_BYTE | writeTo:ffm MemorySegment.set | writeTo:ffm MemorySegment.ofArray
+   dev/isxander/controlify/impl/driver/sdl/SDLCommonDriver$HapticSink: write:ffm ValueLayout.JAVA_FLOAT | write:ffm MemorySegment.copy | write:ffm MemorySegment.asSlice | write:ffm MemorySegment.asByteBuffer
+   dev/isxander/controlify/impl/driver/sdl/SDLCommonDriver: <init>:ffm Arena.ofConfined | updateDualSense:ffm Arena.ofConfined | updateDualSense:ffm(caught Throwable) Arena.allocate | updateDualSense:ffm(caught Throwable) MemorySegment.asByteBuffer | updateDualSense:ffm Arena.close | updateDualSense:ffm(caught Throwable) Arena.close
+   dev/isxander/controlify/impl/driver/steam/SteamHapticReports$Feature: <clinit>:ffm MemoryLayout | <clinit>:ffm ValueLayout$OfByte.withName | <clinit>:ffm MemoryLayout.structLayout | <clinit>:ffm ValueLayout$OfShort.withName
+   dev/isxander/controlify/impl/driver/steam/SteamHapticReports$Output: <clinit>:ffm MemoryLayout | <clinit>:ffm ValueLayout$OfByte.withName | <clinit>:ffm ValueLayout$OfShort.withName | <clinit>:ffm MemoryLayout.structLayout
+   dev/isxander/controlify/impl/driver/steam/SteamHapticReports$Report: <init>:ffm StructLayout.byteSize | <init>:ffm MemorySegment.ofArray | <init>:ffm MemoryLayout$PathElement | <init>:ffm MemoryLayout$PathElement.groupElement | <init>:ffm StructLayout.byteOffset | <init>:ffm MemorySegment.set
+   dev/isxander/controlify/impl/driver/steam/SteamHapticReports: <clinit>:ffm ValueLayout.JAVA_BYTE | <clinit>:ffm ValueLayout.JAVA_SHORT_UNALIGNED | <clinit>:ffm ValueLayout$OfShort.withOrder
+   dev/isxander/controlify/impl/utils/DebugDump: dumpClientDebug:jna Platform.RESOURCE_PREFIX
+   dev/isxander/sdl/ffm/SdlCallbackRegistry: <init>:ffm Arena.ofShared | address:ffm MemorySegment.NULL | address:ffm MemorySegment | pointer:ffm MemorySegment.address | cString:ffm MemorySegment.address | cString:ffm MemorySegment.reinterpret
+   dev/isxander/sdl/ffm/SdlEventCodec: read:ffm MemorySegment.byteSize | read:ffm MemorySegment.reinterpret | write:ffm MemorySegment.fill
+   dev/isxander/sdl/ffm/SdlFfmAudio: SDL_BindAudioStreams:ffm(caught Error) Arena.ofConfined | SDL_BindAudioStreams:ffm(caught Error) Arena.close | SDL_BindAudioStreams:ffm(caught Throwable) Arena.close | SDL_ConvertAudioSamples:ffm(caught Error) Arena.ofConfined | SDL_ConvertAudioSamples:ffm(caught Throwable) Arena.allocate | SDL_ConvertAudioSamples:ffm(caught Throwable) MemorySegment.NULL
+   dev/isxander/sdl/ffm/SdlFfmError: <clinit>:ffm MemoryLayout | <clinit>:ffm FunctionDescriptor.of | <clinit>:ffm ValueLayout.JAVA_BOOLEAN
+   dev/isxander/sdl/ffm/SdlFfmEvents: SDL_GetEventFilter:ffm Arena.ofConfined | SDL_GetEventFilter:ffm Arena.close | SDL_GetEventFilter:ffm(caught Throwable) Arena.close | SDL_PeepEvents:ffm Arena.ofConfined | SDL_PeepEvents:ffm Arena.close | SDL_PeepEvents:ffm(caught Throwable) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmGamepad: SDL_AddGamepadMapping:ffm(caught Error) Arena.ofConfined | SDL_AddGamepadMapping:ffm(caught Error) Arena.close | SDL_AddGamepadMapping:ffm(caught Throwable) Arena.close | SDL_AddGamepadMappingsFromFile:ffm(caught Error) Arena.ofConfined | SDL_AddGamepadMappingsFromFile:ffm(caught Error) Arena.close | SDL_AddGamepadMappingsFromFile:ffm(caught Throwable) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmGuidApi: SDL_GUIDToString:ffm Arena.ofConfined | SDL_GUIDToString:ffm Arena.close | SDL_GUIDToString:ffm(caught Throwable) Arena.close | SDL_StringToGUID:ffm(caught Error) Arena.ofConfined | SDL_StringToGUID:ffm(caught Error) Arena.close | SDL_StringToGUID:ffm(caught Throwable) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmHidApi: SDL_hid_enumerate:ffm Arena.ofConfined | SDL_hid_enumerate:ffm Arena.close | SDL_hid_enumerate:ffm(caught Throwable) Arena.close | SDL_hid_get_device_info:ffm(caught Error) Arena.ofConfined | SDL_hid_get_device_info:ffm(caught Error) Arena.close | SDL_hid_get_device_info:ffm(caught Throwable) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmHints: SDL_GetHint:ffm(caught Error) Arena.ofConfined | SDL_GetHint:ffm(caught Error) Arena.close | SDL_GetHint:ffm(caught Throwable) Arena.close | SDL_GetHintBoolean:ffm(caught Error) Arena.ofConfined | SDL_GetHintBoolean:ffm(caught Error) Arena.close | SDL_GetHintBoolean:ffm(caught Throwable) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmInit: <clinit>:ffm ValueLayout.JAVA_BOOLEAN | <clinit>:ffm MemoryLayout | <clinit>:ffm ValueLayout.JAVA_INT | <clinit>:ffm FunctionDescriptor.of | <clinit>:ffm FunctionDescriptor.ofVoid
+   dev/isxander/sdl/ffm/SdlFfmIoStream: SDL_IOFromConstMem:ffm(caught Error) MemorySegment.ofBuffer | SDL_IOFromConstMem:ffm(caught Error) MemorySegment.address | SDL_IOFromDynamicMem:ffm(caught Error) MemorySegment.address | SDL_IOFromFile:ffm(caught Error) Arena.ofConfined | SDL_IOFromFile:ffm(caught Throwable) MemorySegment.address | SDL_IOFromFile:ffm(caught Error) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmJoystick: SDL_AttachVirtualJoystick:ffm(caught Error) Arena.ofConfined | SDL_AttachVirtualJoystick:ffm(caught Error) Arena.close | SDL_AttachVirtualJoystick:ffm(caught Throwable) Arena.close | SDL_GetJoystickAxisInitialState:ffm(caught Error) Arena.ofConfined | SDL_GetJoystickAxisInitialState:ffm(caught Throwable) ValueLayout.JAVA_SHORT | SDL_GetJoystickAxisInitialState:ffm(caught Throwable) Arena.allocate
+   dev/isxander/sdl/ffm/SdlFfmKeyboard: <clinit>:ffm ValueLayout.JAVA_BOOLEAN | <clinit>:ffm MemoryLayout | <clinit>:ffm FunctionDescriptor.of
+   dev/isxander/sdl/ffm/SdlFfmPlatform: <clinit>:ffm MemoryLayout | <clinit>:ffm FunctionDescriptor.of
+   dev/isxander/sdl/ffm/SdlFfmProperties: SDL_ClearProperty:ffm(caught Error) Arena.ofConfined | SDL_ClearProperty:ffm(caught Error) Arena.close | SDL_ClearProperty:ffm(caught Throwable) Arena.close | SDL_GetBooleanProperty:ffm(caught Error) Arena.ofConfined | SDL_GetBooleanProperty:ffm(caught Error) Arena.close | SDL_GetBooleanProperty:ffm(caught Throwable) Arena.close
+   dev/isxander/sdl/ffm/SdlFfmStdinc: SDL_getenv_unsafe:ffm(caught Error) Arena.ofConfined | SDL_getenv_unsafe:ffm(caught Throwable) Arena.allocateFrom | SDL_getenv_unsafe:ffm(caught Throwable) MemorySegment.NULL | SDL_getenv_unsafe:ffm(caught Throwable) MemorySegment.equals | SDL_getenv_unsafe:ffm(caught Error) Arena.close | SDL_getenv_unsafe:ffm(caught Throwable) MemorySegment.reinterpret
+   ... 54 more classes
+== craftpresence.jar (craftpresence): load 3 hits in 3 methods/3 classes, 2 guarded; native-method 53 hits in 53 methods/1 classes, 0 guarded
+   library names: user.home, user.dir, libtmp, org.newsclub.net.unix.library.override, false, true
+   native files: craftpresence.jar!lib/aarch64-MacOSX-clang/jni/libjunixsocket-native-2.10.1.dylib, craftpresence.jar!lib/amd64-Linux-clang/jni/libjunixsocket-native-2.10.1.nodeps.so, craftpresence.jar!lib/amd64-Linux-clang/jni/libjunixsocket-native-2.10.1.so, craftpresence.jar!lib/loongarch64-Linux-clang/jni/libjunixsocket-native-2.10.1.nodeps.so, craftpresence.jar!lib/loongarch64-Linux-clang/jni/libjunixsocket-native-2.10.1.so, craftpresence.jar!lib/x86_64-MacOSX-clang/jni/libjunixsocket-native-2.10.1.dylib
+   org/newsclub/net/unix/NativeLibraryLoader$ClasspathLibraryCandidate: load:load(caught UnsatisfiedLinkError) System.load
+   org/newsclub/net/unix/NativeLibraryLoader$StandardLibraryCandidate: load:load System.loadLibrary
+   org/newsclub/net/unix/NativeLibraryLoader: loadLibraryOverride:load(caught LinkageError) System.load
+   org/newsclub/net/unix/NativeUnixSocket: init:native-method native | destroy:native-method native | noop:native-method native | capabilities:native-method native | sockname:native-method native | bind:native-method native
+== crash-assistant.jar (crash_assistant): lwjgl-gl 1 hits in 1 methods/1 classes, 1 guarded; jna 54 hits in 16 methods/8 classes, 14 guarded
+   library names: kernel32, Kernel32, Ntdll
+   dev/kostromdan/mods/crash_assistant/common/utils/CurrentGPUDetector: writeCurrentGPU:lwjgl-gl(caught Throwable) GL11C.glGetString
+   dev/kostromdan/mods/crash_assistant/common_config/utils/ProcessHandleLinuxImpl: getProcessStartTime:jna(caught Throwable) Native.toString | <clinit>:jna Native.loadLibrary | <clinit>:jna(caught Throwable) Native.toString
+   dev/kostromdan/mods/crash_assistant/common_config/utils/ProcessHandleWinImpl$FILETIMEX: <init>:jna Structure.<init>
+   dev/kostromdan/mods/crash_assistant/common_config/utils/ProcessHandleWinImpl$Kernel32Ext: <clinit>:jna Native.loadLibrary
+   dev/kostromdan/mods/crash_assistant/common_config/utils/ProcessHandleWinImpl$PROCESSENTRY32Fix: <init>:jna Tlhelp32$PROCESSENTRY32$ByReference.<init> | <init>:jna WinDef$DWORD | <init>:jna WinDef$DWORD.<init>
+   dev/kostromdan/mods/crash_assistant/common_config/utils/ProcessHandleWinImpl: openProcess:jna Kernel32.INSTANCE | openProcess:jna Kernel32.OpenProcess | closeHandle:jna WinBase.INVALID_HANDLE_VALUE | closeHandle:jna WinNT$HANDLE.equals | closeHandle:jna Kernel32.INSTANCE | closeHandle:jna Kernel32.CloseHandle
+   dev/kostromdan/mods/crash_assistant/common_config/utils/WindowsSwapHelper$Kernel32: <clinit>:jna Native.loadLibrary
+   dev/kostromdan/mods/crash_assistant/common_config/utils/WindowsSwapHelper$Ntdll: <clinit>:jna Native.loadLibrary
+   dev/kostromdan/mods/crash_assistant/common_config/utils/WindowsSwapHelper: update:jna(caught Throwable) Memory | update:jna(caught Throwable) Memory.<init> | update:jna(caught Throwable) Memory.getInt | update:jna(caught Throwable) IntByReference | update:jna(caught Throwable) IntByReference.<init> | update:jna(caught Throwable) Memory.size
+== creativecore.jar (creativecore): unsafe 4 hits in 3 methods/2 classes, 0 guarded; define 1 hits in 1 methods/1 classes, 0 guarded
+   team/creative/creativecore/common/util/unsafe/CreativeHackery$1: run:unsafe Unsafe
+   team/creative/creativecore/common/util/unsafe/CreativeHackery: getUnsafe:unsafe Unsafe.getUnsafe | getUnsafe:unsafe Unsafe | allocateInstance:unsafe Unsafe.allocateInstance
+   net/neoforged/bus/EventListenerFactory: createWrapper0:define MethodHandles$Lookup.defineHiddenClassWithClassData
+== cubes-without-borders.jar (cwb): jna 7 hits in 3 methods/1 classes, 0 guarded
+   library names: contentView, delegate
+   dev/kirant/cwb/util/MinecraftWindow$MacOS: getNSWindow:jna Pointer | getNSWindow:jna Pointer.<init> | setWantsBestResolutionOpenGLSurface:jna Pointer | setWantsBestResolutionOpenGLSurface:jna Pointer.<init> | registerWindowWillReturnFieldEditorStub:jna Pointer.nativeValue | registerWindowWillReturnFieldEditorStub:jna CallbackReference.getFunctionPointer
+== distanthorizons.jar (distanthorizons): native-method 227 hits in 227 methods/13 classes, 0 guarded; load 8 hits in 7 methods/6 classes, 4 guarded; unsafe 19 hits in 13 methods/1 classes, 0 guarded; lwjgl-gl 258 hits in 154 methods/10 classes, 2 guarded
+   library names: lz4-java, liblz4-java-, .lck, sqlitejdbc, java.vm.vendor
+   native files: distanthorizons.jar!DistantHorizons/libraries/jpountz/util/darwin/aarch64/liblz4-java.dylib, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/darwin/x86_64/liblz4-java.dylib, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/linux/aarch64/liblz4-java.so, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/linux/amd64/liblz4-java.so, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/linux/i386/liblz4-java.so, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/linux/ppc64le/liblz4-java.so, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/linux/s390x/liblz4-java.so, distanthorizons.jar!DistantHorizons/libraries/jpountz/util/win32/amd64/liblz4-java.so (+38)
+   DistantHorizons/libraries/jpountz/lz4/LZ4JNI: init:native-method native | LZ4_compress_limitedOutput:native-method native | LZ4_compressHC:native-method native | LZ4_decompress_fast:native-method native | LZ4_decompress_safe:native-method native | LZ4_compressBound:native-method native
+   DistantHorizons/libraries/jpountz/util/Native: load:load(caught UnsatisfiedLinkError) System.loadLibrary | load:load System.load
+   DistantHorizons/libraries/jpountz/util/UnsafeUtils: readByte:unsafe Unsafe.getByte | writeByte:unsafe Unsafe.putByte | readLong:unsafe Unsafe.getLong | writeLong:unsafe Unsafe.putLong | readInt:unsafe Unsafe.getInt | writeInt:unsafe Unsafe.putInt
+   DistantHorizons/libraries/jpountz/xxhash/XXHashJNI: init:native-method native | XXH32:native-method native | XXH32BB:native-method native | XXH32_init:native-method native | XXH32_update:native-method native | XXH32_digest:native-method native
+   com/seibel/distanthorizons/common/commonMixins/MixinMainCommon: onMainStart:load(caught Throwable) System.load
+   com/seibel/distanthorizons/common/render/openGl/generic/GlGenericObjectRenderer: vertexAttribDivisor:lwjgl-gl ARBInstancedArrays.glVertexAttribDivisorARB
+   com/seibel/distanthorizons/common/render/openGl/glObject/GLProxy: <init>:lwjgl-gl GLUtil.setupDebugMessageCallback
+   com/seibel/distanthorizons/common/render/openGl/glObject/GLState: close:lwjgl-gl GL30.glIsFramebuffer | close:lwjgl-gl GL30.glIsVertexArray | close:lwjgl-gl GL15.glIsBuffer | close:lwjgl-gl GL20.glIsProgram
+   com/seibel/distanthorizons/common/render/openGl/glObject/buffer/GLBuffer: uploadBuffer:lwjgl-gl GL30.glIsVertexArray | uploadBuffer:lwjgl-gl GL15.glIsBuffer
+   com/seibel/distanthorizons/common/render/openGl/postProcessing/fade/GlVanillaFadeRenderer: createFramebuffer:lwjgl-gl GL11.glGenTextures
+   com/seibel/distanthorizons/lwjgl/lwjgl3/LWJGL3DebugSupport: setupDebugCallback:lwjgl-gl GL.getCapabilities | setupDebugCallback:lwjgl-gl GLCapabilities.OpenGL43 | setupDebugCallback:lwjgl-gl GLDebugMessageCallback.create | setupDebugCallback:lwjgl-gl GL43C.glDebugMessageControl | setupDebugCallback:lwjgl-gl GL43C.glDebugMessageCallback | setupDebugCallback:lwjgl-gl GL43C.glGetInteger
+   com/seibel/distanthorizons/lwjgl/lwjgl3/LWJGL3Service$VAOMode$1: gen:lwjgl-gl GL30C.glGenVertexArrays | delete:lwjgl-gl GL30C.glDeleteVertexArrays | bind:lwjgl-gl GL30C.glBindVertexArray
+   com/seibel/distanthorizons/lwjgl/lwjgl3/LWJGL3Service$VAOMode$2: gen:lwjgl-gl ARBVertexArrayObject.glGenVertexArrays | delete:lwjgl-gl ARBVertexArrayObject.glDeleteVertexArrays | bind:lwjgl-gl ARBVertexArrayObject.glBindVertexArray
+   com/seibel/distanthorizons/lwjgl/lwjgl3/LWJGL3Service: isOpenGLVersionSupported:lwjgl-gl GL.getCapabilities | isOpenGLVersionSupported:lwjgl-gl GLCapabilities.OpenGL11 | isOpenGLVersionSupported:lwjgl-gl GLCapabilities.OpenGL12 | isOpenGLVersionSupported:lwjgl-gl GLCapabilities.OpenGL13 | isOpenGLVersionSupported:lwjgl-gl GLCapabilities.OpenGL14 | isOpenGLVersionSupported:lwjgl-gl GLCapabilities.OpenGL15
+   dh_sqlite/SQLiteJDBCLoader: loadNativeLibrary:load(caught UnsatisfiedLinkError) System.load | loadNativeLibraryJdk:load(caught UnsatisfiedLinkError) System.loadLibrary
+   dh_sqlite/core/NativeDB: _open_utf8:native-method native | _close:native-method native | _exec_utf8:native-method native | shared_cache:native-method native | enable_load_extension:native-method native | interrupt:native-method native
+   dhcomgithubluben/zstd/Zstd: compressUnsafe:native-method native | decompressUnsafe:native-method native | loadDictDecompress:native-method native | loadFastDictDecompress:native-method native | loadDictCompress:native-method native | loadFastDictCompress:native-method native
+   dhcomgithubluben/zstd/ZstdBufferDecompressingStreamNoFinalizer: createDStreamNative:native-method native | freeDStreamNative:native-method native | initDStreamNative:native-method native | decompressStreamNative:native-method native | recommendedDOutSizeNative:native-method native
+   dhcomgithubluben/zstd/ZstdCompressCtx: init:native-method native | free:native-method native | setLevel0:native-method native | setChecksum0:native-method native | setContentSize0:native-method native | setDictID0:native-method native
+   dhcomgithubluben/zstd/ZstdDecompressCtx: init:native-method native | free:native-method native | loadDDictFast0:native-method native | loadDDict0:native-method native | reset0:native-method native | decompressDirectByteBufferStream0:native-method native
+   dhcomgithubluben/zstd/ZstdDictCompress: init:native-method native | initDirect:native-method native | free:native-method native
+   dhcomgithubluben/zstd/ZstdDictDecompress: init:native-method native | initDirect:native-method native | free:native-method native
+   dhcomgithubluben/zstd/ZstdDirectBufferCompressingStreamNoFinalizer: recommendedCOutSize:native-method native | createCStream:native-method native | freeCStream:native-method native | initCStream:native-method native | initCStreamWithDict:native-method native | initCStreamWithFastDict:native-method native
+   dhcomgithubluben/zstd/ZstdDirectBufferDecompressingStreamNoFinalizer: createDStreamNative:native-method native | freeDStreamNative:native-method native | initDStreamNative:native-method native | decompressStreamNative:native-method native | recommendedDOutSizeNative:native-method native
+   dhcomgithubluben/zstd/ZstdInputStreamNoFinalizer: recommendedDInSize:native-method native | recommendedDOutSize:native-method native | createDStream:native-method native | freeDStream:native-method native | initDStream:native-method native | decompressStream:native-method native
+   ... 4 more classes
+== drippy-loading-screen.jar (drippyloadingscreen): unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== dynamic-fps.jar (dynamic_fps): native-method 5 hits in 5 methods/2 classes, 0 guarded; load 1 hits in 1 methods/1 classes, 1 guarded
+   net/lostluma/battery/impl/BatteryImpl: update0:native-method native
+   net/lostluma/battery/impl/ManagerImpl: create:native-method native | batteries0:native-method native | drop:native-method native | dropBattery:native-method native
+   net/lostluma/battery/impl/util/Natives: load0:load(caught UnsatisfiedLinkError) System.load
+== e4mc.jar (e4mc): native-method 207 hits in 207 methods/5 classes, 0 guarded; load 2 hits in 2 methods/2 classes, 2 guarded; jna 2 hits in 1 methods/1 classes, 0 guarded
+   library names: netty_quiche, _74, link.e4mc.native_path, user.home, .e4mc_cache, link, e4mc, SHA-256, link.e4mc.native_url, e4mc_temp, iroh_java, link.e4mc.dialtone.native_path, link.e4mc.dialtone.native_url
+   io/netty/incubator/codec/quic/BoringSSL: SSLContext_new:native-method native | SSLContext_new0:native-method native | SSLContext_set_early_data_enabled:native-method native | SSLContext_setSessionCacheSize:native-method native | SSLContext_setSessionCacheTimeout:native-method native | SSLContext_setSessionTicketKeys:native-method native
+   io/netty/incubator/codec/quic/BoringSSLNativeStaticallyReferencedJniMethods: ssl_verify_none:native-method native | ssl_verify_peer:native-method native | ssl_verify_fail_if_no_peer_cert:native-method native | x509_v_ok:native-method native | x509_v_err_cert_has_expired:native-method native | x509_v_err_cert_not_yet_valid:native-method native
+   io/netty/incubator/codec/quic/Quiche: loadNativeLibrary:load(caught UnsatisfiedLinkError) System.load | quiche_version:native-method native | quiche_version_is_supported:native-method native | quiche_negotiate_version:native-method native | quiche_retry:native-method native | quiche_conn_new_with_tls:native-method native
+   io/netty/incubator/codec/quic/QuicheNativeStaticallyReferencedJniMethods: quiche_protocol_version:native-method native | quiche_max_conn_id_len:native-method native | quiche_shutdown_read:native-method native | quiche_shutdown_write:native-method native | quiche_err_done:native-method native | quiche_err_buffer_too_short:native-method native
+   link/e4mc/iroh/Native: loadNativeLibrary:load(caught UnsatisfiedLinkError) System.load | resolveDeferredInitializer:native-method native | initEndpointBundle:native-method native | freeEndpointBundle:native-method native | pollEndpointBundle:native-method native | addrEndpointBundle:native-method native
+   link/e4mc/mixin/DirsUtilMixin [mixin]: useJna:jna Guid$GUID.fromString | useJna:jna Shell32Util.getKnownFolderPath
+== fancymenu.jar (fancymenu): lwjgl-gl 5 hits in 3 methods/2 classes, 0 guarded; vulkan 8 hits in 5 methods/3 classes, 0 guarded; unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   de/keksuccino/fancymenu/customization/background/backgrounds/video/nativevideo/NativeVideoMenuBackground: saveCurrentFrameThumbnailOnRenderThread_FancyMenu:lwjgl-gl GL11.nglGetTexImage
+   de/keksuccino/fancymenu/mixin/mixins/common/client/MixinVulkanRenderPass [mixin]: wrap_imageLayout_FancyMenu:vulkan VkDescriptorImageInfo$Buffer
+   de/keksuccino/fancymenu/util/rendering/RenderingUtils: restoreRawRenderStateDefaults:lwjgl-gl GL33C.glColorMaski | restoreRawRenderStateDefaults:lwjgl-gl GL33C.glDepthMask | restoreRawRenderStateDefaults:lwjgl-gl GL33C.glEnable | blendFuncSeparate:lwjgl-gl GL33C.glBlendFuncSeparate
+   de/keksuccino/fancymenu/util/watermedia/vulkan/WatermediaVulkanContext: <init>:vulkan VkPhysicalDeviceMemoryProperties.calloc | <init>:vulkan VkDevice.getPhysicalDevice | <init>:vulkan VK12.vkGetPhysicalDeviceMemoryProperties | <init>:vulkan VkPhysicalDeviceMemoryProperties.free | finishDeviceClose:vulkan VkPhysicalDeviceMemoryProperties.free | invoke:vulkan VkDevice.getPhysicalDevice
+   de/keksuccino/fancymenu/util/watermedia/vulkan/WatermediaVulkanTextureView: destroy:vulkan VK12.vkDestroyImageView
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== freecam.jar (freecam): unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== glitchcore.jar (glitchcore): unsafe 7 hits in 3 methods/3 classes, 5 guarded
+   net/jodah/typetools/TypeResolver$1: run:unsafe Unsafe
+   net/jodah/typetools/TypeResolver$3: makeAccessible:unsafe Unsafe.putBoolean
+   net/jodah/typetools/TypeResolver: <clinit>:unsafe(caught Throwable) Unsafe | <clinit>:unsafe(caught Throwable) Unsafe.objectFieldOffset | <clinit>:unsafe(caught Throwable) Unsafe.staticFieldOffset | <clinit>:unsafe(caught Throwable) Unsafe.staticFieldBase | <clinit>:unsafe(caught Throwable) Unsafe.getObject
+== iceberg.jar (iceberg): unsafe 9 hits in 7 methods/1 classes, 0 guarded
+   com/anthonyhilyard/iceberg/util/UnsafeUtil: readFloat:unsafe Unsafe.getFloat | readInt:unsafe Unsafe.getInt | readByte:unsafe Unsafe.getByte | newInstance:unsafe Unsafe.allocateInstance | setField:unsafe Unsafe.objectFieldOffset | setField:unsafe Unsafe.putObject
+== imblocker-original.jar (imblocker): jna 83 hits in 36 methods/17 classes, 1 guarded; native-method 12 hits in 12 methods/1 classes, 0 guarded
+   library names: internal.IMBlockerAutoConfigMixin, AbstractCommandBlockScreenMixin, ChatScreenMixin, AbstractWidgetMixin, MinecraftClientMixin, WindowMixin, GuiMixin, UnlockIMEKeyListener, KeyboardHandlerAccessor, TextFieldMixin, AbstractScrollAreaMixin, StringViewAccessor, MultilineTextFieldMixin, MultiLineEditBoxMixin, GuiGraphicsExtractorMixin, TextInputManagerMixin, KeyboardHandlerMixin, WindowsIngameIMEInitializer, AbstractSignEditScreenMixin, SDLIMEHintTweaker
+   io/github/reserveword/imblocker/common/IMBlockerAutoConfig$BasicSettings: <init>:jna Platform.isWindows
+   io/github/reserveword/imblocker/common/IMBlockerAutoConfig: <init>:jna Platform.isWindows | <init>:jna Platform.isLinux | isIngameIMEEnabled:jna Platform.isWindows
+   io/github/reserveword/imblocker/common/IMBlockerConfig: getEnglishStateImpl:jna Platform.isWindows
+   io/github/reserveword/imblocker/common/IMBlockerMixinPlugin: postApply:jna Platform.isLinux | postApply:jna Platform.isWindows | <clinit>:jna Platform.isWindows | <clinit>:jna Platform.isLinux
+   io/github/reserveword/imblocker/common/IMManager: setEnglishState:jna Platform.isWindows | updateCaretPosition:jna Platform.isLinux | hasCompositionWindow:jna Platform.isWindows | <clinit>:jna Platform.isWindows | <clinit>:jna Platform.isMac | <clinit>:jna Platform.isLinux
+   io/github/reserveword/imblocker/common/IMManagerMac$ObjC: <clinit>:jna Native.load
+   io/github/reserveword/imblocker/common/IMManagerMac: lambda$static$0:jna Pointer.nativeValue
+   io/github/reserveword/imblocker/common/IMManagerWindows$COMPOSITIONFORM: <init>:jna Structure.<init> | <init>:jna WinDef$POINT | <init>:jna WinDef$POINT.<init> | <init>:jna WinDef$RECT | <init>:jna WinDef$RECT.<init>
+   io/github/reserveword/imblocker/common/IMManagerWindows$LOGFONTW: <init>:jna W32APITypeMapper.UNICODE | <init>:jna Structure.<init>
+   io/github/reserveword/imblocker/common/IMManagerWindows: ImmGetContext:native-method native | ImmAssociateContext:native-method native | ImmReleaseContext:native-method native | ImmCreateContext:native-method native | ImmDestroyContext:native-method native | ImmGetConversionStatus:native-method native
+   io/github/reserveword/imblocker/common/IMManagerX11$XPoint: <init>:jna Structure.<init>
+   io/github/reserveword/imblocker/common/IMManagerX11$Xlib: <clinit>:jna Native.loadLibrary
+   io/github/reserveword/imblocker/common/IMManagerX11: <init>:jna Pointer | <init>:jna Pointer.<init> | retrieveXIC:jna Pointer | retrieveXIC:jna Pointer.<init> | retrieveXIC:jna Native.POINTER_SIZE | safeReadLong:jna(caught Throwable) Pointer.getLong
+   io/github/reserveword/imblocker/common/InputSystem$1: getHWND:jna WinDef$HWND | getHWND:jna Pointer | getHWND:jna Pointer.<init> | getHWND:jna WinDef$HWND.<init>
+   io/github/reserveword/imblocker/common/InputSystem$2: getHWND:jna WinDef$HWND | getHWND:jna Pointer | getHWND:jna Pointer.<init> | getHWND:jna WinDef$HWND.<init>
+   io/github/reserveword/imblocker/common/RimeAsciiModeManager: setAsciiMode:jna Platform.isMac | <clinit>:jna Platform.isWindows | <clinit>:jna Platform.isMac | <clinit>:jna Platform.isLinux
+   io/github/reserveword/imblocker/common/gui/FocusManager: setWindowFocused:jna Platform.isLinux | <clinit>:jna Platform.isWindows
+== iris.jar (iris): lwjgl-gl 272 hits in 143 methods/22 classes, 2 guarded
+   net/irisshaders/iris/Iris: onRenderSystemInit:lwjgl-gl GL.getCapabilities | onRenderSystemInit:lwjgl-gl GLCapabilities.GL_KHR_parallel_shader_compile | onRenderSystemInit:lwjgl-gl KHRParallelShaderCompile.glMaxShaderCompilerThreadsKHR | onRenderSystemInit:lwjgl-gl GLCapabilities.GL_ARB_parallel_shader_compile | onRenderSystemInit:lwjgl-gl ARBParallelShaderCompile.glMaxShaderCompilerThreadsARB
+   net/irisshaders/iris/compat/dh/DhFrameBufferWrapper: getStatus:lwjgl-gl GL32.glCheckFramebufferStatus
+   net/irisshaders/iris/compat/dh/IrisGenericRenderProgram: <init>:lwjgl-gl GL43C.glCreateProgram | <init>:lwjgl-gl GL32.glBindAttribLocation | <init>:lwjgl-gl GL43C.glAttachShader | <init>:lwjgl-gl GL32.glLinkProgram | <init>:lwjgl-gl GL32.glGetProgrami | <init>:lwjgl-gl GL32.glGetProgramInfoLog
+   net/irisshaders/iris/compat/dh/IrisLodRenderProgram: <init>:lwjgl-gl GL43C.glCreateProgram | <init>:lwjgl-gl GL32.glBindAttribLocation | <init>:lwjgl-gl GL43C.glAttachShader | <init>:lwjgl-gl GL32.glLinkProgram | <init>:lwjgl-gl GL32.glGetProgrami | <init>:lwjgl-gl GL32.glGetProgramInfoLog
+   net/irisshaders/iris/compat/dh/LodRendererEvents$13: beforeRender:lwjgl-gl GL46C.glDisable
+   net/irisshaders/iris/gl/GLDebug$KHRDebugState: nameObject:lwjgl-gl KHRDebug.glObjectLabel | pushGroup:lwjgl-gl KHRDebug.glPushDebugGroup | popGroup:lwjgl-gl KHRDebug.glPopDebugGroup
+   net/irisshaders/iris/gl/GLDebug: setupDebugMessageCallback:lwjgl-gl GL.getCapabilities | setupDebugMessageCallback:lwjgl-gl GL46C.glEnable | setupDebugMessageCallback:lwjgl-gl GLCapabilities.OpenGL43 | setupDebugMessageCallback:lwjgl-gl GLDebugMessageCallback.create | setupDebugMessageCallback:lwjgl-gl GL43C.glDebugMessageControl | setupDebugMessageCallback:lwjgl-gl GL43C.glDebugMessageCallback
+   net/irisshaders/iris/gl/IrisRenderSystem$DSAARB: generateMipmaps:lwjgl-gl ARBDirectStateAccess.glGenerateTextureMipmap | texParameteri:lwjgl-gl ARBDirectStateAccess.glTextureParameteri | texParameterf:lwjgl-gl ARBDirectStateAccess.glTextureParameterf | texParameteriv:lwjgl-gl ARBDirectStateAccess.glTextureParameteriv | readBuffer:lwjgl-gl ARBDirectStateAccess.glNamedFramebufferReadBuffer | drawBuffers:lwjgl-gl ARBDirectStateAccess.glNamedFramebufferDrawBuffers
+   net/irisshaders/iris/gl/IrisRenderSystem$DSAUnsupported: generateMipmaps:lwjgl-gl GL32C.glGenerateMipmap | texParameteri:lwjgl-gl GL32C.glTexParameteri | texParameterf:lwjgl-gl GL32C.glTexParameterf | texParameteriv:lwjgl-gl GL32C.glTexParameteriv | readBuffer:lwjgl-gl GL32C.glReadBuffer | drawBuffers:lwjgl-gl GL32C.glDrawBuffers
+   net/irisshaders/iris/gl/IrisRenderSystem: initRenderer:lwjgl-gl GL.getCapabilities | initRenderer:lwjgl-gl GLCapabilities.OpenGL45 | initRenderer:lwjgl-gl GLCapabilities.GL_ARB_direct_state_access | initRenderer:lwjgl-gl GLCapabilities.GL_ARB_multi_bind | initRenderer:lwjgl-gl GLCapabilities.glDispatchCompute | initRenderer:lwjgl-gl GLCapabilities.GL_ARB_tessellation_shader
+   net/irisshaders/iris/gl/image/GlImage: clear:lwjgl-gl ARBClearTexture.glClearTexImage
+   net/irisshaders/iris/gl/shader/ShaderWorkarounds: safeShaderSource:lwjgl-gl GL20C.nglShaderSource
+   net/irisshaders/iris/gl/texture/DepthCopyStrategy: fastest:lwjgl-gl GL.getCapabilities | fastest:lwjgl-gl GLCapabilities.glCopyImageSubData
+   net/irisshaders/iris/gl/uniform/MatrixFromFloatArrayUniform: update:lwjgl-gl GL46C.glUniformMatrix4fv
+   net/irisshaders/iris/gl/uniform/MatrixUniform: updateValue:lwjgl-gl GL46C.glUniformMatrix4fv
+   net/irisshaders/iris/mixin/MixinBooleanState [mixin]: iris$setUnknownState:lwjgl-gl GL11.glEnable | iris$setUnknownState:lwjgl-gl GL11.glDisable
+   net/irisshaders/iris/mixin/MixinCompiledShaderProgram [mixin]: iris$changeIndex:lwjgl-gl GL31C.glGetUniformBlockIndex
+   net/irisshaders/iris/mixin/MixinGlCommandEncoder [mixin]: iris$skipShadowDrawBuffers:lwjgl-gl GL33C.glDrawBuffers
+   net/irisshaders/iris/mixin/MixinGlStateManager_DepthColorOverride [mixin]: iris$modify:lwjgl-gl GL43C.glDrawElements
+   net/irisshaders/iris/pipeline/FinalPassRenderer: renderFinalPass:lwjgl-gl GL46C.glCopyTexSubImage2D
+   net/irisshaders/iris/pipeline/programs/ExtendedShader: iris$getBlockIndex:lwjgl-gl GL46C.glGetUniformBlockIndex
+   net/irisshaders/iris/pipeline/programs/FallbackShader: <init>:lwjgl-gl GL46C.glUniform1f | iris$getBlockIndex:lwjgl-gl GL31C.glGetUniformBlockIndex | iris$setupState:lwjgl-gl GL46C.glUniform1f | iris$setupState:lwjgl-gl GL46C.glUniform1i
+== ixeris.jar (ixeris): lwjgl-gl 6 hits in 4 methods/2 classes, 0 guarded; define 1 hits in 1 methods/1 classes, 1 guarded; unsafe 4 hits in 1 methods/1 classes, 4 guarded
+   me/decce/ixeris/IxerisMinecraftAccessorImpl: lockContext:lwjgl-gl CGL.CGLLockContext | unlockContext:lwjgl-gl CGL.CGLUnlockContext
+   me/decce/ixeris/mixins/MainMixin [mixin]: ixeris$createRenderThreadRunnable:define(caught Throwable) MethodHandles$Lookup.defineHiddenClass
+   me/decce/ixeris/mixins/macos/MinecraftMixin [mixin]: ixeris$beforeRender:lwjgl-gl CGL.CGLGetCurrentContext | ixeris$beforeRender:lwjgl-gl CGL.CGLLockContext | ixeris$afterRender:lwjgl-gl CGL.CGLGetCurrentContext | ixeris$afterRender:lwjgl-gl CGL.CGLUnlockContext
+   me/decce/ixeris/core/util/ReflectionHelper: <clinit>:unsafe(caught Throwable) Unsafe | <clinit>:unsafe(caught Throwable) Unsafe.staticFieldBase | <clinit>:unsafe(caught Throwable) Unsafe.staticFieldOffset | <clinit>:unsafe(caught Throwable) Unsafe.getObject
+== konkrete.jar (konkrete): define 3 hits in 3 methods/2 classes, 0 guarded; unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   de/keksuccino/net/minidev/asm/BeansAccessBuilder: bulid:define DynamicClassLoader.defineClass
+   de/keksuccino/net/minidev/asm/DynamicClassLoader: directLoad:define DynamicClassLoader.defineClass | defineClass:define DynamicClassLoader.defineClass
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== krypton.jar (krypton): native-method 9 hits in 9 methods/3 classes, 0 guarded; load 1 hits in 1 methods/1 classes, 1 guarded
+   native files: META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!linux_x86_64/velocity-cipher-ossl30x-musl.so, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!linux_x86_64/velocity-cipher-ossl11x.so, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!linux_x86_64/velocity-compress.so, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!linux_x86_64/velocity-compress-musl.so, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!linux_x86_64/velocity-cipher-ossl30x.so, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!macos_arm64/velocity-compress.dylib, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!macos_arm64/velocity-cipher.dylib, META-INF/jars/velocity-native-3.4.0-SNAPSHOT.jar!linux_aarch64/velocity-cipher-ossl30x-musl.so (+4)
+   com/velocitypowered/natives/compression/NativeZlibDeflate: init:native-method native | free:native-method native | process:native-method native
+   com/velocitypowered/natives/compression/NativeZlibInflate: init:native-method native | free:native-method native | process:native-method native
+   com/velocitypowered/natives/util/Natives: lambda$copyAndLoadNative$1:load(caught UnsatisfiedLinkError) System.load
+   com/velocitypowered/natives/encryption/OpenSslCipherImpl: init:native-method native | process:native-method native | free:native-method native
+== lambdynamiclights.jar (lambdynlights): define 2 hits in 1 methods/1 classes, 0 guarded
+   dev/yumi/commons/event/invoker/dynamic/DynamicInvokerFactory: buildClass:define MethodHandles$Lookup.defineHiddenClass
+== libjf.jar (libjf): ffm 184 hits in 2 methods/1 classes, 158 guarded; load 1 hits in 1 methods/1 classes, 1 guarded; native-method 1 hits in 1 methods/1 classes, 0 guarded
+   dev/jfronny/commons/unsafe/Unsafe: createImplLookup:ffm Arena.allocateFrom | createImplLookup:ffm MemorySegment.NULL | createImplLookup:ffm MemorySegment.equals | createImplLookup:ffm ValueLayout.ADDRESS | <clinit>:ffm Arena.ofConfined | <clinit>:load(caught Throwable) System.load
+   dev/jfronny/libjf/unsafe/JfLanguageAdapter: create:native-method native
+== lithium.jar (lithium): unsafe 2 hits in 1 methods/1 classes, 0 guarded; native-method 7 hits in 7 methods/3 classes, 0 guarded
+   net/caffeinemc/mods/lithium/common/util/ChunkConstants: <clinit>:unsafe Unsafe | <clinit>:unsafe Unsafe.allocateInstance
+   net/caffeinemc/mods/lithium/mixin/block/fluid/flow/FlowingFluidMixin [mixin]: canPassThroughWall:native-method native | canHoldFluid:native-method native | canHoldSpecificFluid:native-method native
+   net/caffeinemc/mods/lithium/mixin/block/hopper/HopperBlockEntityMixin [mixin]: canTakeItemFromContainer:native-method native | getBlockContainer:native-method native | getSourceContainer:native-method native
+   net/caffeinemc/mods/lithium/mixin/world/block_entity_ticking/sleeping/hopper/HopperBlockEntityMixin [mixin]: isOnCooldown:native-method native
+== melody.jar (melody): unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== modernfix-mvus.jar (modernfix): unsafe 1 hits in 1 methods/1 classes, 0 guarded
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== notenoughcrashes.jar (notenoughcrashes): lwjgl-gl 3 hits in 1 methods/1 classes, 0 guarded
+   fudge/notenoughcrashes/utils/GlUtil: resetState:lwjgl-gl GL11.glColorMask | resetState:lwjgl-gl GL11.glLineWidth | resetState:lwjgl-gl GL11.glDisable
+== owo-lib.jar (owo): lwjgl-gl 9 hits in 3 methods/1 classes, 0 guarded; load 1 hits in 1 methods/1 classes, 0 guarded; jna 31 hits in 5 methods/3 classes, 12 guarded
+   library names: owo.renderdocPath, renderdoc, librenderdoc.so, open-flags
+   io/wispforest/owo/braid/core/BraidWindow$GlSwapchain: dispose:lwjgl-gl GL32.glDeleteFramebuffers | lambda$resize$0:lwjgl-gl GL32.glDeleteFramebuffers | lambda$resize$0:lwjgl-gl GL32.glGenFramebuffers | lambda$resize$0:lwjgl-gl GL32.glBindFramebuffer | lambda$resize$0:lwjgl-gl GL32.glFramebufferTexture2D | lambda$resize$0:lwjgl-gl GL32.glCheckFramebufferStatus
+   io/wispforest/owo/client/OwoClient [entrypoint]: onInitializeClient:load System.load
+   io/wispforest/owo/renderdoc/RenderDoc: getAPIVersion:jna IntByReference | getAPIVersion:jna IntByReference.<init> | getAPIVersion:jna IntByReference.getValue | getCapture:jna IntByReference | getCapture:jna IntByReference.<init> | getCapture:jna IntByReference.getValue
+   io/wispforest/owo/renderdoc/RenderdocLibrary$RenderdocApi: <init>:jna Structure.<init>
+   io/wispforest/owo/renderdoc/RenderdocLibrary$uint32_t: <init>:jna IntegerType.<init>
+== polytone.jar (polytone): lwjgl-gl 45 hits in 17 methods/6 classes, 0 guarded
+   net/mehvahdjukaar/polytone/content/shaders/ComputeProgramInstance: setUniform:lwjgl-gl GL41.glProgramUniform1i | setUniform:lwjgl-gl GL41.glProgramUniform1f | setUniform:lwjgl-gl GL41.glProgramUniform3i
+   net/mehvahdjukaar/polytone/content/shaders/GLHelper: create3d:lwjgl-gl GL45.glCreateTextures | create3d:lwjgl-gl GL45.glTextureParameteri | create3d:lwjgl-gl GL45.glTextureStorage3D | createRingBuffer3d:lwjgl-gl GL45.glCreateTextures | createRingBuffer3d:lwjgl-gl GL45.glTextureParameteri | createRingBuffer3d:lwjgl-gl GL45.glTextureStorage3D
+   net/mehvahdjukaar/polytone/content/shaders/voxel/FarLightSpreadComputeShader: runCompute:lwjgl-gl GL42.glBindImageTexture
+   net/mehvahdjukaar/polytone/content/shaders/voxel/NearLightSpreadComputeShader: runCompute:lwjgl-gl GL42.glBindImageTexture
+   net/mehvahdjukaar/polytone/content/shaders/voxel/RedBlackComputeShader: dispatchIterations:lwjgl-gl GL43.glDispatchCompute | dispatchIterations:lwjgl-gl GL42.glMemoryBarrier
+   net/mehvahdjukaar/polytone/mixins/GlProgramMixin [mixin]: poly$registerDynamicSamplers:lwjgl-gl GL20C.glGetUniformLocation
+== replaymod.jar (replaymod): lwjgl-gl 34 hits in 19 methods/5 classes, 1 guarded; unsafe 10 hits in 8 methods/4 classes, 0 guarded
+   native files: replaymod.jar!META-INF/native/libnetty_resolver_dns_native_macos_x86_64.jnilib, replaymod.jar!META-INF/native/libnetty_transport_native_epoll_x86_64.so, replaymod.jar!META-INF/native/libnetty_transport_native_kqueue_x86_64.jnilib
+   com/replaymod/render/blend/BlendMaterials: getActiveMaterial:lwjgl-gl GL11.glGetInteger | getActiveMaterial:lwjgl-gl GL11.glGetTexLevelParameteri | getActiveMaterial:lwjgl-gl GL11.glGetTexImage
+   com/replaymod/render/blend/Util: getGlMatrix:lwjgl-gl GL11.glGetFloatv
+   com/replaymod/render/shader/Program$Uniform: set:lwjgl-gl ARBShaderObjects.glUniform1iARB
+   com/replaymod/render/shader/Program: <init>:lwjgl-gl ARBShaderObjects.glCreateProgramObjectARB | <init>:lwjgl-gl ARBShaderObjects.glAttachObjectARB | <init>:lwjgl-gl ARBShaderObjects.glLinkProgramARB | <init>:lwjgl-gl ARBShaderObjects.glGetObjectParameteriARB | <init>:lwjgl-gl ARBShaderObjects.glValidateProgramARB | createShader:lwjgl-gl ARBShaderObjects.glCreateShaderObjectARB
+   com/replaymod/render/utils/PixelBufferObject: <init>:lwjgl-gl GL15.glGenBuffers | <init>:lwjgl-gl GL15.glBufferData | bind:lwjgl-gl GL15.glBindBuffer | unbind:lwjgl-gl GL15.glBindBuffer | mapReadOnly:lwjgl-gl GL15.glMapBuffer | mapWriteOnly:lwjgl-gl GL15.glMapBuffer
+   com/replaymod/replaystudio/lib/guava/cache/Striped64$1: run:unsafe Unsafe
+   com/replaymod/replaystudio/lib/guava/cache/Striped64$Cell: cas:unsafe Unsafe.compareAndSwapLong | <clinit>:unsafe Unsafe.objectFieldOffset
+   com/replaymod/replaystudio/lib/guava/cache/Striped64: casBase:unsafe Unsafe.compareAndSwapLong | casBusy:unsafe Unsafe.compareAndSwapInt | getUnsafe:unsafe Unsafe.getUnsafe | getUnsafe:unsafe Unsafe | <clinit>:unsafe Unsafe.objectFieldOffset
+   com/llamalad7/mixinextras/utils/ClassGenUtils: <clinit>:unsafe Unsafe
+== resourceful-lib.jar (resourcefullib): lwjgl-gl 1 hits in 1 methods/1 classes, 0 guarded; unsafe 9 hits in 4 methods/1 classes, 0 guarded
+   com/teamresourceful/resourcefullib/client/sysinfo/defaults/OperatingSystem: accept:lwjgl-gl GL11.glGetString
+   com/teamresourceful/resourcefullib/common/utils/UnsafeUtils: setField:unsafe Unsafe.objectFieldOffset | setField:unsafe Unsafe.putObject | getStaticField:unsafe Unsafe.staticFieldOffset | getStaticField:unsafe Unsafe.staticFieldBase | getStaticField:unsafe Unsafe.getObject | setStaticField:unsafe Unsafe.staticFieldOffset
+== resourcify.jar (resourcify): lwjgl-gl 80 hits in 31 methods/22 classes, 0 guarded; vulkan 14 hits in 1 methods/1 classes, 14 guarded; unsafe 8 hits in 6 methods/3 classes, 0 guarded
+   dev/dediamondpro/resourcify/libs/universal/UGraphics: deleteTexture:lwjgl-gl GL11.glDeleteTextures | configureTexture:lwjgl-gl GL11.glGetInteger | getActiveTexture:lwjgl-gl GL11.glGetInteger | clearColor:lwjgl-gl GL11.glClearColor | clearDepth:lwjgl-gl GL11.glClearDepth | glClear:lwjgl-gl GL11.glClear
+   dev/dediamondpro/resourcify/libs/universal/render/ScissorState$Companion: glActive:lwjgl-gl GL11.glGetIntegerv | glActive:lwjgl-gl GL11.glGetBoolean
+   dev/dediamondpro/resourcify/libs/universal/render/ScissorState: glActivate:lwjgl-gl GL11.glEnable | glActivate:lwjgl-gl GL11.glDisable | glActivate:lwjgl-gl GL11.glScissor
+   dev/dediamondpro/resourcify/libs/universal/render/UGpuDeviceImpl$ARB_map_buffer_range$2: invoke:lwjgl-gl GL.getCapabilities | invoke:lwjgl-gl GLCapabilities.GL_ARB_map_buffer_range
+   dev/dediamondpro/resourcify/libs/universal/render/UGpuDeviceImpl$OpenGL30$2: invoke:lwjgl-gl GL.getCapabilities | invoke:lwjgl-gl GLCapabilities.OpenGL30
+   dev/dediamondpro/resourcify/libs/universal/render/UGpuDeviceImpl$OpenGL31$2: invoke:lwjgl-gl GL.getCapabilities | invoke:lwjgl-gl GLCapabilities.OpenGL31
+   dev/dediamondpro/resourcify/libs/universal/render/UGpuDeviceImpl$tmpVao$2: invoke:lwjgl-gl GL30.glGenVertexArrays
+   dev/dediamondpro/resourcify/libs/universal/render/UGpuDeviceImpl: copyBufferToTexture:vulkan(caught Throwable) VkBufferImageCopy.calloc | copyBufferToTexture:vulkan(caught Throwable) VkBufferImageCopy$Buffer.bufferOffset | copyBufferToTexture:vulkan(caught Throwable) VkBufferImageCopy$Buffer.bufferRowLength | copyBufferToTexture:vulkan(caught Throwable) VkBufferImageCopy$Buffer.bufferImageHeight | copyBufferToTexture:vulkan(caught Throwable) VkBufferImageCopy$Buffer.imageSubresource | copyBufferToTexture:vulkan(caught Throwable) VkImageSubresourceLayers.aspectMask
+   dev/dediamondpro/resourcify/libs/universal/render/URenderPassImpl$Companion$framebuffer$2: invoke:lwjgl-gl GL30.glGenFramebuffers
+   dev/dediamondpro/resourcify/libs/universal/render/URenderPassImpl$Companion$vao$2: invoke:lwjgl-gl GL30.glGenVertexArrays
+   dev/dediamondpro/resourcify/libs/universal/render/ViewportState$Companion: active:lwjgl-gl GL11.glGetIntegerv
+   dev/dediamondpro/resourcify/libs/universal/render/ViewportState: activate:lwjgl-gl GL11.glViewport
+   dev/dediamondpro/resourcify/libs/universal/shader/BlendState$Companion: active:lwjgl-gl GL11.glGetInteger | active:lwjgl-gl GL11.glGetBoolean
+   dev/dediamondpro/resourcify/libs/universal/utils/UnsafeHacks$makeAccessor$1: get:unsafe Unsafe.getObject | set:unsafe Unsafe.putObject
+   dev/dediamondpro/resourcify/libs/universal/utils/UnsafeHacks$makeAccessor$2: get:unsafe Unsafe.getObject | set:unsafe Unsafe.putObject
+   dev/dediamondpro/resourcify/libs/universal/utils/UnsafeHacks: makeAccessor:unsafe Unsafe.staticFieldBase | makeAccessor:unsafe Unsafe.staticFieldOffset | makeAccessor:unsafe Unsafe.objectFieldOffset | <clinit>:unsafe Unsafe
+   dev/dediamondpro/resourcify/libs/elementa/components/plot/LineType$1: invoke:lwjgl-gl GL11.glEnable | invoke:lwjgl-gl GL11.glBegin | invoke:lwjgl-gl GL11.glVertex2f | invoke:lwjgl-gl GL11.glEnd
+   dev/dediamondpro/resourcify/libs/elementa/components/plot/LineType: beforeDraw:lwjgl-gl GL11.glColor4f | beforeDraw:lwjgl-gl GL11.glLineWidth
+   dev/dediamondpro/resourcify/libs/elementa/effects/StencilEffect: beforeDraw:lwjgl-gl GL11.glEnable | beforeDraw:lwjgl-gl GL11.glStencilFunc | beforeDraw:lwjgl-gl GL11.glStencilOp | beforeChildrenDraw:lwjgl-gl GL11.glStencilFunc | beforeChildrenDraw:lwjgl-gl GL11.glStencilOp | afterDraw:lwjgl-gl GL11.glDisable
+   dev/dediamondpro/resourcify/libs/elementa/shaders/FloatUniform: setValue:lwjgl-gl GL20.glUniform1f | setValue:lwjgl-gl ARBShaderObjects.glUniform1fARB
+   dev/dediamondpro/resourcify/libs/elementa/shaders/IntUniform: setValue:lwjgl-gl GL20.glUniform1i | setValue:lwjgl-gl ARBShaderObjects.glUniform1iARB
+   dev/dediamondpro/resourcify/libs/elementa/shaders/Shader: getUniformLocation:lwjgl-gl GL20.glGetUniformLocation | getUniformLocation:lwjgl-gl ARBShaderObjects.glGetUniformLocationARB | createShader:lwjgl-gl GL20.glShaderSource | createShader:lwjgl-gl ARBShaderObjects.glShaderSourceARB | createShader:lwjgl-gl GL20.glDetachShader | createShader:lwjgl-gl GL20.glDeleteShader
+   dev/dediamondpro/resourcify/libs/elementa/shaders/Vec2Uniform: setValue:lwjgl-gl GL20.glUniform2f | setValue:lwjgl-gl ARBShaderObjects.glUniform2fARB
+   dev/dediamondpro/resourcify/libs/elementa/shaders/Vec4Uniform: setValue:lwjgl-gl GL20.glUniform4f | setValue:lwjgl-gl ARBShaderObjects.glUniform4fARB
+   dev/dediamondpro/resourcify/libs/elementa/utils/ImageKt: drawTexture$lambda$0:lwjgl-gl GL11.glTexParameteri
+== simple-voice-chat.jar (voicechat): jna 18 hits in 12 methods/10 classes, 0 guarded; load 5 hits in 5 methods/5 classes, 5 guarded; native-method 49 hits in 49 methods/6 classes, 0 guarded
+   library names: AVFoundation, Foundation
+   native files: simple-voice-chat.jar!natives/linux-aarch64/libopus4j.so, simple-voice-chat.jar!natives/linux-x64/libopus4j.so, simple-voice-chat.jar!natives/mac-aarch64/libopus4j.dylib, simple-voice-chat.jar!natives/mac-x64/libopus4j.dylib, simple-voice-chat.jar!natives/windows-aarch64/libopus4j.dll, simple-voice-chat.jar!natives/windows-x64/libopus4j.dll, simple-voice-chat.jar!natives/linux-aarch64/librnnoise4j.so, simple-voice-chat.jar!natives/linux-x64/librnnoise4j.so (+16)
+   de/maxhenkel/voicechat/VoicechatClient: initializeClient:jna Platform.isMac
+   de/maxhenkel/voicechat/macos/VersionCheck: checkIsMacOSNativeCompatible:jna Platform.isMac
+   de/maxhenkel/voicechat/macos/avfoundation/AVAuthorizationStatus: byValue:jna NativeLong.longValue
+   de/maxhenkel/voicechat/macos/avfoundation/AVCaptureDevice: <init>:jna NativeLong | <init>:jna NativeLong.<init>
+   de/maxhenkel/voicechat/macos/avfoundation/AVFoundation: <clinit>:jna Native.load
+   de/maxhenkel/voicechat/macos/foundation/Foundation: <clinit>:jna Native.load
+   de/maxhenkel/voicechat/macos/foundation/NSObject: isNull:jna NativeLong.equals | <clinit>:jna NativeLong | <clinit>:jna NativeLong.<init>
+   de/maxhenkel/voicechat/macos/foundation/NSString: getJVMString:jna CoreFoundation$CFStringRef.stringValue | getCFStringRef:jna CoreFoundation$CFStringRef | getCFStringRef:jna Pointer | getCFStringRef:jna NativeLong.longValue | getCFStringRef:jna Pointer.<init> | getCFStringRef:jna CoreFoundation$CFStringRef.<init>
+   de/maxhenkel/voicechat/natives/NativeValidator: initialize:jna Platform.isMac
+   de/maxhenkel/voicechat/voice/client/microphone/MicrophoneManager: canUseOpenAL:jna Platform.isMac
+   de/maxhenkel/opus4j/LibraryLoader: load:load(caught UnsatisfiedLinkError) System.load
+   de/maxhenkel/opus4j/OpusDecoder: getOpusVersion0:native-method native | createDecoder0:native-method native | setFrameSize0:native-method native | getFrameSize0:native-method native | decode0:native-method native | decodeRecover0:native-method native
+   de/maxhenkel/opus4j/OpusEncoder: getOpusVersion0:native-method native | createEncoder0:native-method native | setMaxPayloadSize0:native-method native | getMaxPayloadSize0:native-method native | setMaxPacketLossPercentage0:native-method native | getMaxPacketLossPercentage0:native-method native
+   de/maxhenkel/rnnoise4j/Denoiser: createDenoiser0:native-method native | getFrameSize0:native-method native | denoise0:native-method native | denoiseInPlace0:native-method native | getSpeechProbability0:native-method native | destroyDenoiser0:native-method native
+   de/maxhenkel/rnnoise4j/LibraryLoader: load:load(caught UnsatisfiedLinkError) System.load
+   de/maxhenkel/lame4j/LibraryLoader: load:load(caught UnsatisfiedLinkError) System.load
+   de/maxhenkel/lame4j/Mp3Decoder: createDecoder0:native-method native | getMaxSamplesPerFrame0:native-method native | decodeNextFrame0:native-method native | getChannelCount0:native-method native | getBitRate0:native-method native | getSampleRate0:native-method native
+   de/maxhenkel/lame4j/Mp3Encoder: createEncoder0:native-method native | writeInternal0:native-method native | flush0:native-method native | destroyEncoder0:native-method native
+   de/maxhenkel/speex4j/AutomaticGainControl: createAgc0:native-method native | setTarget0:native-method native | getTarget0:native-method native | setMaxGain0:native-method native | getMaxGain0:native-method native | setIncrement0:native-method native
+   de/maxhenkel/speex4j/LibraryLoader: load:load(caught UnsatisfiedLinkError) System.load
+   de/maxhenkel/nativeutils/LibraryLoader: load:load(caught UnsatisfiedLinkError) System.load
+== sodium-extra.jar (sodium-extra): vulkan 11 hits in 1 methods/1 classes, 0 guarded
+   me/flashyreese/mods/sodiumextra/mixin/reduce_resolution_on_mac/MixinVulkanGpuSurface [mixin]: scalePresentedTexture:vulkan VkImageBlit$Buffer.dstOffsets | scalePresentedTexture:vulkan VkOffset3D$Buffer.position | scalePresentedTexture:vulkan VkOffset3D$Buffer.x | scalePresentedTexture:vulkan VkOffset3D$Buffer.y | scalePresentedTexture:vulkan VkOffset3D$Buffer.z
+== sodium.jar (sodium): vulkan 29 hits in 8 methods/4 classes, 1 guarded; lwjgl-gl 18 hits in 7 methods/6 classes, 0 guarded; ffm 7 hits in 4 methods/1 classes, 0 guarded; define 1 hits in 1 methods/1 classes, 0 guarded; jna 6 hits in 1 methods/1 classes, 0 guarded; unsafe 16 hits in 14 methods/1 classes, 0 guarded
+   net/caffeinemc/mods/sodium/client/gpu/device/batch/VKIndirectDrawBatch: <init>:vulkan VkDrawIndexedIndirectCommand.SIZEOF | <init>:vulkan VkDrawIndexedIndirectCommand.INSTANCECOUNT | <init>:vulkan VkDrawIndexedIndirectCommand.FIRSTINSTANCE | put:vulkan VkDrawIndexedIndirectCommand.SIZEOF | put:vulkan VkDrawIndexedIndirectCommand.INDEXCOUNT | put:vulkan VkDrawIndexedIndirectCommand.VERTEXOFFSET
+   net/caffeinemc/mods/sodium/client/gpu/device/batch/VKMultiDrawBatch: <init>:vulkan VkMultiDrawIndexedInfoEXT.SIZEOF | put:vulkan VkMultiDrawIndexedInfoEXT.SIZEOF | put:vulkan VkMultiDrawIndexedInfoEXT.INDEXCOUNT | put:vulkan VkMultiDrawIndexedInfoEXT.VERTEXOFFSET | put:vulkan VkMultiDrawIndexedInfoEXT.FIRSTINDEX | <clinit>:vulkan VkMultiDrawIndexedInfoEXT.SIZEOF
+   net/caffeinemc/mods/sodium/client/gpu/device/context/GLDrawContext: setContext:lwjgl-gl GL46C.glGetUniformLocation | updateData:lwjgl-gl GL46C.glUniform3f | updateData:lwjgl-gl GL46C.glUniform1i | updateData:lwjgl-gl GL46C.glUniform1ui
+   net/caffeinemc/mods/sodium/client/gpu/device/context/VKDrawContext: updateData:vulkan(caught Throwable) VK13.nvkCmdPushConstants
+   net/caffeinemc/mods/sodium/client/gui/SodiumConfigBuilder: lambda$buildNoErrorContextOption$2:lwjgl-gl GL.getCapabilities | lambda$buildNoErrorContextOption$2:lwjgl-gl GLCapabilities.OpenGL46 | lambda$buildNoErrorContextOption$2:lwjgl-gl GLCapabilities.GL_KHR_no_error
+   net/caffeinemc/mods/sodium/client/render/chunk/vertex/builder/ChunkMeshBufferBuilder: push:ffm MemorySegment.address | reallocate:ffm MemorySegment.address | reallocate:ffm MemorySegment.ofAddress | reallocate:ffm MemorySegment.reinterpret | destroy:ffm MemorySegment.address | slice:ffm MemorySegment.asSlice
+   net/caffeinemc/mods/sodium/client/render/vertex/serializers/generated/VertexSerializerFactory: define:define MethodHandles$Lookup.defineClass
+   net/caffeinemc/mods/sodium/mixin/core/GlFallbackAllocatorMixin [mixin]: sodium$close:lwjgl-gl GL33C.glFinish
+   net/caffeinemc/mods/sodium/mixin/core/VulkanPipelineMixin [mixin]: sodium$fixPipelineLayout:vulkan VkPushConstantRange.calloc | sodium$fixPipelineLayout:vulkan VkPushConstantRange$Buffer.offset | sodium$fixPipelineLayout:vulkan VkPushConstantRange$Buffer.size | sodium$fixPipelineLayout:vulkan VkPushConstantRange$Buffer.stageFlags | sodium$fixPipelineLayout:vulkan VkPipelineLayoutCreateInfo.pPushConstantRanges | sodium$fixPipelineLayout:vulkan VkPipelineLayoutCreateInfo
+   net/caffeinemc/mods/sodium/mixin/workarounds/context_creation/GlSurfaceMixin [mixin]: preSwapBuffers:lwjgl-gl WGL.wglGetCurrentContext
+   net/caffeinemc/mods/sodium/client/compatibility/checks/ModuleScanner: listModules:jna Platform.isWindows | listModules:jna Kernel32.INSTANCE | listModules:jna Kernel32.GetCurrentProcessId | listModules:jna Kernel32Util.getModules | listModules:jna Tlhelp32$MODULEENTRY32W | listModules:jna Tlhelp32$MODULEENTRY32W.szModule
+   net/caffeinemc/mods/sodium/client/compatibility/environment/GlContextInfo: create:lwjgl-gl GL11C.glGetString
+   net/caffeinemc/mods/sodium/client/compatibility/workarounds/nvidia/NvidiaWorkarounds: applyContextChanges$Windows:lwjgl-gl GL.getCapabilities | applyContextChanges$Windows:lwjgl-gl GLCapabilities.GL_KHR_debug | applyContextChanges$Windows:lwjgl-gl GL32C.glEnable
+   net/caffeinemc/mods/sodium/api/memory/MemoryIntrinsics: copyMemory:unsafe Unsafe.copyMemory | putInt:unsafe Unsafe.putInt | putFloat:unsafe Unsafe.putFloat | putLong:unsafe Unsafe.putLong | putShort:unsafe Unsafe.putShort | putByte:unsafe Unsafe.putByte
+== spark.jar (spark): load 4 hits in 1 methods/1 classes, 0 guarded; native-method 9 hits in 9 methods/2 classes, 0 guarded; jna 322 hits in 29 methods/15 classes, 45 guarded; unsafe 212 hits in 44 methods/5 classes, 1 guarded
+   library names: asyncProfiler, UTF-8, kernel32, attach_hotspot_windows, stat, j9shsemcreationMutex, _semaphore, _set0
+   native files: spark.jar!spark-native/linux/aarch64/libasyncProfiler.so, spark.jar!spark-native/linux/amd64/libasyncProfiler.so, spark.jar!spark-native/macos/libasyncProfiler.so, spark.jar!win32-x86/attach_hotspot_windows.dll, spark.jar!win32-x86-64/attach_hotspot_windows.dll
+   me/lucko/spark/lib/asyncprofiler/AsyncProfiler: getInstance:load System.load | getInstance:load System.loadLibrary | getSamples:native-method native | start0:native-method native | stop0:native-method native | execute0:native-method native
+   me/lucko/spark/lib/asyncprofiler/Recording: registerNatives:native-method native | getThreadLocalBuffer:native-method native | emitSpan:native-method native
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaPosixSocket$Factory: <init>:jna Native.loadLibrary | withDefaultTemporaryFolder:jna Platform.isMac | withDefaultTemporaryFolder:jna Native.loadLibrary | withDefaultTemporaryFolder:jna Memory | withDefaultTemporaryFolder:jna Memory.<init> | withDefaultTemporaryFolder:jna Memory.size
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaPosixSocket$PosixLibrary$SocketAddress: <init>:jna Structure.<init>
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaSolarisDoor$Factory: <init>:jna Native.loadLibrary
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaSolarisDoor$SolarisLibrary$DoorArgument: <init>:jna Structure.<init>
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaSolarisDoor: execute:jna Memory | execute:jna Memory.<init> | execute:jna Memory.write | execute:jna Memory.size | execute:jna Pointer.getInt
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaWindowsNamedPipe$Factory: <init>:jna W32APIOptions.DEFAULT_OPTIONS | <init>:jna Native.loadLibrary | connect:jna Kernel32.INSTANCE | connect:jna Kernel32.OpenProcess | connect:jna Win32Exception | connect:jna Native.getLastError
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaWindowsNamedPipe$NamedPipeResponse: read:jna IntByReference | read:jna IntByReference.<init> | read:jna Kernel32.INSTANCE | read:jna Kernel32.ReadFile | read:jna Native.getLastError | read:jna Win32Exception
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot$Connection$ForJnaWindowsNamedPipe: execute:jna Kernel32.INSTANCE | execute:jna Kernel32.CreateNamedPipe | execute:jna Win32Exception | execute:jna Native.getLastError | execute:jna Win32Exception.<init> | execute:jna(caught Throwable) Win32Exception
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForHotSpot: attach:jna Platform.isWindows | attach:jna Platform.isSolaris
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForOpenJ9$Dispatcher$ForJnaPosixEnvironment$PosixLibrary$SemaphoreOperation: <init>:jna Structure.<init>
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForOpenJ9$Dispatcher$ForJnaPosixEnvironment: <init>:jna Native.loadLibrary | getTemporaryFolder:jna Platform.isLinux | getOwnerIdOf:jna Platform.isMac | notifySemaphore:jna Native.getLastError
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForOpenJ9$Dispatcher$ForJnaWindowsEnvironment$AttachmentHandle: close:jna Kernel32.INSTANCE | close:jna Kernel32.CloseHandle | close:jna Win32Exception | close:jna Kernel32.GetLastError | close:jna Win32Exception.<init>
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForOpenJ9$Dispatcher$ForJnaWindowsEnvironment$WindowsLibrary$SecurityAttributes: <init>:jna Structure.<init>
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForOpenJ9$Dispatcher$ForJnaWindowsEnvironment: <init>:jna W32APIOptions.DEFAULT_OPTIONS | <init>:jna Native.loadLibrary | getTemporaryFolder:jna WinDef$DWORD | getTemporaryFolder:jna WinDef$DWORD.<init> | getTemporaryFolder:jna WinDef$DWORD.intValue | getTemporaryFolder:jna Kernel32.INSTANCE
+   me/lucko/spark/lib/bytebuddy/agent/VirtualMachine$ForOpenJ9: attach:jna Platform.isWindows
+   me/lucko/spark/lib/protobuf/MessageSchema: newSchemaForRawMessageInfo:unsafe Unsafe.objectFieldOffset | mergeMessage:unsafe Unsafe.getObject | mergeMessage:unsafe Unsafe.putObject | mergeOneofMessage:unsafe Unsafe.getObject | mergeOneofMessage:unsafe Unsafe.putObject | getSerializedSize:unsafe Unsafe.getInt
+   me/lucko/spark/lib/protobuf/UnsafeUtil$1: run:unsafe Unsafe
+   me/lucko/spark/lib/protobuf/UnsafeUtil$JvmMemoryAccessor: getStaticObject:unsafe Unsafe.staticFieldBase | getStaticObject:unsafe Unsafe.staticFieldOffset | getByte:unsafe Unsafe.getByte | putByte:unsafe Unsafe.putByte | getBoolean:unsafe Unsafe.getBoolean | putBoolean:unsafe Unsafe.putBoolean
+   me/lucko/spark/lib/protobuf/UnsafeUtil$MemoryAccessor: objectFieldOffset:unsafe Unsafe.objectFieldOffset | arrayBaseOffset:unsafe Unsafe.arrayBaseOffset | arrayIndexScale:unsafe Unsafe.arrayIndexScale | getInt:unsafe Unsafe.getInt | putInt:unsafe Unsafe.putInt | getLong:unsafe Unsafe.getLong
+   me/lucko/spark/lib/protobuf/UnsafeUtil: allocateInstance:unsafe Unsafe.allocateInstance | getUnsafe:unsafe(caught Throwable) Unsafe
+== tcdcommons.jar (tcdcommons): jna 13 hits in 1 methods/1 classes, 0 guarded
+   library names: user.home, user.dir, Desktop, Documents, Downloads, Music, Pictures, Videos
+   com/thecsdev/commonmc/api/client/gui/screen/promise/TFileChooserScreen$QuickAccessPanel: lambda$static$0:jna Platform.isWindows | lambda$static$0:jna KnownFolders.FOLDERID_Desktop | lambda$static$0:jna Shell32Util.getKnownFolderPath | lambda$static$0:jna KnownFolders.FOLDERID_Documents | lambda$static$0:jna KnownFolders.FOLDERID_Downloads | lambda$static$0:jna KnownFolders.FOLDERID_Music
+== unilib.jar (unilib): define 1 hits in 1 methods/1 classes, 1 guarded; unsafe 6 hits in 4 methods/1 classes, 0 guarded
+   unilib/external/io/github/classgraph/ClassGraphClassLoader: findClass:define(caught LinkageError) ClassGraphClassLoader.defineClass
+   unilib/external/net/lenni0451/reflect/JavaBypass: getUnsafe:unsafe Unsafe | lambda$null$5:unsafe Unsafe.staticFieldOffset | lambda$null$5:unsafe Unsafe.staticFieldBase | lambda$null$5:unsafe Unsafe.getObject | lambda$getUnsafe$2:unsafe Unsafe | lambda$null$0:unsafe Unsafe
+== vmp-fabric.jar (vmp): unsafe 5 hits in 4 methods/1 classes, 0 guarded
+   com/ibm/asyncutil/locks/PlatformDependent$AlternativeHolder$UnsafeAlternative: loadFence:unsafe Unsafe.loadFence | storeFence:unsafe Unsafe.storeFence | fullFence:unsafe Unsafe.fullFence | <clinit>:unsafe Unsafe | <clinit>:unsafe Unsafe.arrayIndexScale
+== xaeroplus.jar (xaeroplus): load 3 hits in 3 methods/2 classes, 2 guarded; native-method 62 hits in 62 methods/1 classes, 0 guarded
+   library names: sqlitejdbc, java.vm.vendor
+   native files: xaeroplus.jar!org/rfresh/sqlite/native/Linux-Android/aarch64/libsqlitejdbc.so, xaeroplus.jar!org/rfresh/sqlite/native/Linux-Android/arm/libsqlitejdbc.so, xaeroplus.jar!org/rfresh/sqlite/native/Linux/aarch64/libsqlitejdbc.so, xaeroplus.jar!org/rfresh/sqlite/native/Linux/x86_64/libsqlitejdbc.so, xaeroplus.jar!org/rfresh/sqlite/native/Mac/aarch64/libsqlitejdbc.dylib, xaeroplus.jar!org/rfresh/sqlite/native/Mac/x86_64/libsqlitejdbc.dylib, xaeroplus.jar!org/rfresh/sqlite/native/Windows/aarch64/sqlitejdbc.dll, xaeroplus.jar!org/rfresh/sqlite/native/Windows/x86/sqlitejdbc.dll (+1)
+   org/rfresh/sqlite/SQLiteJDBCLoader: loadNativeLibrary:load(caught UnsatisfiedLinkError) System.load | loadNativeLibraryJdk:load(caught UnsatisfiedLinkError) System.loadLibrary
+   org/rfresh/sqlite/core/NativeDB: _open_utf8:native-method native | _close:native-method native | _exec_utf8:native-method native | shared_cache:native-method native | enable_load_extension:native-method native | interrupt:native-method native
+== xaeros-minimap.jar (xaerominimap): lwjgl-gl 9 hits in 9 methods/2 classes, 0 guarded
+   xaero/common/graphics/PixelBuffers: glGenBuffers:lwjgl-gl GL15.glGenBuffers | glBindBuffer:lwjgl-gl GL15.glBindBuffer | glBufferData:lwjgl-gl GL15.glBufferData | glMapBuffer:lwjgl-gl GL15.glMapBuffer | glUnmapBuffer:lwjgl-gl GL15.glUnmapBuffer | glDeleteBuffers:lwjgl-gl GL15.glDeleteBuffers
+   xaero/lib/client/graphics/DynamicImmediateGpuBuffer: <init>:lwjgl-gl GL.getCapabilities
+== xaeros-world-map.jar (xaeroworldmap): lwjgl-gl 2 hits in 2 methods/2 classes, 0 guarded
+   xaero/map/graphics/PixelBuffers: glBindBuffer:lwjgl-gl GL15.glBindBuffer
+   xaero/lib/client/graphics/DynamicImmediateGpuBuffer: <init>:lwjgl-gl GL.getCapabilities
