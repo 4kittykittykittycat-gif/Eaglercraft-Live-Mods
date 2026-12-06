@@ -619,7 +619,7 @@ public final class JavaHookError {
     spills.forEach((lines, k) => out.set(`modlab/gen/E${k}.java`, `${header}\n/** Generated game functions (part ${k + 1} of ${spills.length}); Install calls them. */\nfinal class E${k} {\n  private E${k}() {}\n\n${lines.join("\n")}\n}\n`));
   }
   out.set("modlab/gen/Exports.java", `${header}\npublic final class Exports {\n  private Exports() {}\n\n${mainLines.join("\n")}\n}\n`);
-  if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed, home));
+  if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed, home, exportBackend === "plain" ? out : undefined));
   out.set(
     "modlab/gen/H.java",
     `${header}
@@ -729,7 +729,7 @@ public interface JvmDispatch {
 /** Generated game functions per spill class (E0, E1, ...): small enough for the class file's constant pool. */
 const SPILL_PER_CLASS = 1200;
 
-function installSource(header: string, fns: { name: string; ret: string; params: string[] }[], home: ReadonlyMap<string, string> = new Map()): string {
+function installSource(header: string, fns: { name: string; ret: string; params: string[] }[], home: ReadonlyMap<string, string> = new Map(), extra?: Map<string, string>): string {
   const shapes = new Map<string, { n: number; ret: string; params: string[]; names: string[] }>();
   const skipped: string[] = [];
   for (const f of fns) {
@@ -744,6 +744,8 @@ function installSource(header: string, fns: { name: string; ret: string; params:
   const regs: string[] = [];
   const table: string[] = [];
   const CASES = 400;
+  const dsp: string[][] = [];
+  let dspCount = 0;
   for (const sh of shapes.values()) {
     const { n } = sh;
     const L = (t: string) => (t === "long" ? "String" : t);
@@ -758,20 +760,27 @@ function installSource(header: string, fns: { name: string; ret: string; params:
     lines.push(`  @org.teavm.jso.JSFunctor`, `  public interface D${n} extends org.teavm.jso.JSObject {`, `    ${ret} invoke(${all});`, `  }`, ``);
     lines.push(`  @org.teavm.jso.JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); var g = m.game || (m.game = {}); (g.$d || (g.$d = {}))[${n}] = f;")`, `  static native void regD${n}(D${n} f);`, ``);
     const parts = Math.ceil(sh.names.length / CASES);
+    const where: string[] = [];
     for (let c = 0; c < parts; c++) {
       const names = sh.names.slice(c * CASES, (c + 1) * CASES);
-      lines.push(`  static ${ret} d${n}_${c}(${all}) {`, `    switch (id) {`);
+      // With a home map (real clients), the case methods go to classes Dsp<k> (30 each), so Install's
+      // constant pool stays small however many functions there are.
+      const k = extra ? Math.floor(dspCount++ / 30) : -1;
+      const out = k >= 0 ? (dsp[k] ??= []) : lines;
+      where.push(k >= 0 ? `Dsp${k}.` : "");
+      out.push(`  static ${ret} d${n}_${c}(${all}) {`, `    switch (id) {`);
       names.forEach((name, i) => {
         const cls = home.get(name) ?? "Exports";
-        lines.push(ret === "void" ? `      case ${c * CASES + i}: ${cls}.${name}(${args}); return;` : `      case ${c * CASES + i}: return ${call(`${cls}.${name}(${args})`)};`);
+        out.push(ret === "void" ? `      case ${c * CASES + i}: ${cls}.${name}(${args}); return;` : `      case ${c * CASES + i}: return ${call(`${cls}.${name}(${args})`)};`);
       });
-      lines.push(`      default: throw new IllegalArgumentException("no game function " + id);`, `    }`, `  }`, ``);
+      out.push(`      default: throw new IllegalArgumentException("no game function " + id);`, `    }`, `  }`, ``);
     }
-    const body = Array.from({ length: parts }, (_, c) => (c < parts - 1 ? `    if (id < ${(c + 1) * CASES}) ${ret === "void" ? `{ d${n}_${c}(${pass}); return; }` : `return d${n}_${c}(${pass});`}` : `    ${ret === "void" ? "" : "return "}d${n}_${c}(${pass});`));
+    const body = Array.from({ length: parts }, (_, c) => (c < parts - 1 ? `    if (id < ${(c + 1) * CASES}) ${ret === "void" ? `{ ${where[c]}d${n}_${c}(${pass}); return; }` : `return ${where[c]}d${n}_${c}(${pass});`}` : `    ${ret === "void" ? "" : "return "}${where[c]}d${n}_${c}(${pass});`));
     lines.push(`  static ${ret} d${n}(${all}) {`, ...body, `  }`, ``);
     regs.push(`    regD${n}(Install::d${n});`);
     sh.names.forEach((name, i) => table.push(longMark ? `${name} ${n} ${i} ${longMark}` : `${name} ${n} ${i}`));
   }
+  dsp.forEach((l, k) => extra?.set(`modlab/gen/Dsp${k}.java`, `${header}\n/** Game function dispatch (part ${k + 1} of ${dsp.length}); Install registers the entry points. */\nfinal class Dsp${k} {\n  private Dsp${k}() {}\n\n${l.join("\n")}\n}\n`));
   // The name table, in string constants well under the class-file limit (65535 bytes each).
   const chunks: string[] = [];
   let cur = "";
