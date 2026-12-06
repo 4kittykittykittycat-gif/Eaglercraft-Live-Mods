@@ -61,43 +61,43 @@ final class ModList extends ObjectSelectionList<ModList.Row> {
   }
 
   // Our own bar position (not an override: the port's AbstractSelectionList differs from vanilla there).
-  private int scrollBarX() {
+  private int lmBarX() {
     return getX() + getWidth() - BAR;
   }
 
-  private int maxScroll() {
+  private int lmMaxScroll() {
     return Math.max(0, maxScrollAmount());
   }
 
-  private int thumbHeight() {
+  private int lmThumbHeight() {
     int h = getHeight();
     return Math.max(24, Math.min(h - 4, (int) ((long) h * h / Math.max(1, contentHeight()))));
   }
 
-  private int thumbTop() {
-    int max = maxScroll();
-    return getY() + (max == 0 ? 0 : (int) (scrollAmount() * (getHeight() - thumbHeight()) / max));
+  private int lmThumbTop() {
+    int max = lmMaxScroll();
+    return getY() + (max == 0 ? 0 : (int) (scrollAmount() * (getHeight() - lmThumbHeight()) / max));
   }
 
-  private boolean overBar(double x, double y) {
-    return maxScroll() > 0 && x >= scrollBarX() - 2 && x < getX() + getWidth() && y >= getY() && y < getY() + getHeight();
+  private boolean lmOverBar(double x, double y) {
+    return lmMaxScroll() > 0 && x >= lmBarX() - 2 && x < getX() + getWidth() && y >= getY() && y < getY() + getHeight();
   }
 
-  private void scrollTo(double mouseY) {
-    int track = getHeight() - thumbHeight();
+  private void lmScrollTo(double mouseY) {
+    int track = getHeight() - lmThumbHeight();
     if (track <= 0) return;
     double t = (mouseY - grab - getY()) / track;
-    setScrollAmount(Math.max(0, Math.min(1, t)) * maxScroll());
+    setScrollAmount(Math.max(0, Math.min(1, t)) * lmMaxScroll());
   }
 
   @Override
   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-    if (event.button() == 0 && overBar(event.x(), event.y())) {
-      int top = thumbTop(), th = thumbHeight();
+    if (event.button() == 0 && lmOverBar(event.x(), event.y())) {
+      int top = lmThumbTop(), th = lmThumbHeight();
       // On the thumb: keep where it was grabbed. On the track: centre the thumb on the mouse.
       grab = event.y() >= top && event.y() < top + th ? event.y() - top : th / 2.0;
       dragging = true;
-      scrollTo(event.y());
+      lmScrollTo(event.y());
       return true;
     }
     return super.mouseClicked(event, doubleClick);
@@ -106,7 +106,7 @@ final class ModList extends ObjectSelectionList<ModList.Row> {
   @Override
   public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
     if (dragging) {
-      scrollTo(event.y());
+      lmScrollTo(event.y());
       return true;
     }
     return super.mouseDragged(event, dx, dy);
@@ -128,16 +128,16 @@ final class ModList extends ObjectSelectionList<ModList.Row> {
   @Override
   public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
     super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
-    int x = scrollBarX(), y = getY(), h = getHeight();
+    int x = lmBarX(), y = getY(), h = getHeight();
     if (children().isEmpty() && !empty.isEmpty()) {
       Font font = Minecraft.getInstance().font;
       g.textWithWordWrap(font, Component.literal(empty), getX() + 8, y + 10, getWidth() - 16, 0xFFAAAAAA);
     }
-    if (maxScroll() <= 0) return;
+    if (lmMaxScroll() <= 0) return;
     // Track, then the thumb (lighter while hovered or dragged), over whatever the game drew there.
     g.fill(x, y, x + BAR, y + h, 0xFF101010);
-    int top = thumbTop(), th = thumbHeight();
-    boolean hot = dragging || overBar(mouseX, mouseY) && mouseY >= top && mouseY < top + th;
+    int top = lmThumbTop(), th = lmThumbHeight();
+    boolean hot = dragging || lmOverBar(mouseX, mouseY) && mouseY >= top && mouseY < top + th;
     g.fill(x, top, x + BAR, top + th, hot ? 0xFFE0E0E0 : 0xFF9A9A9A);
     g.fill(x, top, x + BAR - 1, top + th - 1, hot ? 0xFFFFFFFF : 0xFFC6C6C6);
   }
