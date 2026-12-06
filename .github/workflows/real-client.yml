@@ -208,7 +208,7 @@ jobs:
         id: ingame
         if: (steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true') && steps.mods.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 75
+        timeout-minutes: 150
         shell: bash
         env:
           LM_WORLD_FIRST: ${{ inputs.world_first || false }}
@@ -216,20 +216,36 @@ jobs:
           LM_JS_STACK: ${{ inputs.js_stack || '0' }}
           LM_WOVEN_WASM: work/woven/classes.wasm
         run: |
-          export REAL_MODS_DIR=work/realmods
+          # The real mods in shards, one fresh browser world each (all 200 in one world ran the runner out
+          # of memory, run 47628093702). Libraries go in every shard. Shard 0 runs every check; the rest
+          # only the real mods (LM_REAL_ONLY). tools/real/world-count.mjs adds the shards up.
+          # The build's Gradle daemons and TeaVM JVMs hold gigabytes the browser needs.
+          pkill -f GradleDaemon || true; pkill -f 'teavm|link-web-target' || true; sleep 2; free -g
+          shards=${LM_SHARDS:-4}
+          node tools/real/shard-mods.mjs work/realmods "$shards" work/shards | tee shards.log
           web=work/web-built
-          if [ -f "$web/index.html" ]; then
-            node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame 2>&1 | tee ingame.log
-          else
-            node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame livemods-test.html --inline 2>&1 | tee ingame.log
-          fi
+          for k in $(seq 0 $((shards - 1))); do
+            sfx=""; [ "$k" -gt 0 ] && sfx="-$k"
+            echo "== shard $k ($(date -u +%T))" | tee -a shards.log
+            if [ "$k" -gt 0 ]; then export LM_REAL_ONLY=1 LM_WOVEN_WASM=; fi
+            export REAL_MODS_DIR=work/shards/$k
+            if [ -f "$web/index.html" ]; then
+              timeout 40m node tools/real/ingame-test.mjs "$web" work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log
+            else
+              timeout 40m node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log
+            fi
+            node tools/real/world-count.mjs ingame*.log | tee world-count.txt
+          done
 
       - name: Collect report
         if: always()
         shell: bash
         run: |
           mkdir -p report/hooked
-          for f in inputs probe inspect project realmods hookgame mods ingame weave; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          for f in inputs probe inspect project realmods hookgame mods weave shards; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          # In-game logs in full (one line per mod matters), capped.
+          for f in ingame*.log; do [ -f "$f" ] && tail -n 6000 "$f" > "report/$f"; done
+          [ -f world-count.txt ] && cp world-count.txt report/
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json work/hooked/javac-all.log work/hooked/excluded-bridge.txt report/hooked/ 2>/dev/null || true
           cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true
