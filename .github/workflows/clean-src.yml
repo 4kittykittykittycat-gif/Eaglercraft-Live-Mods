@@ -1,0 +1,77 @@
+name: clean-src
+# The owner's request (2026-12-06): the unmodified Eaglercraft 26.2 dev project, exactly as the kit's
+# create-dev makes it (no Live Mods hooks, UI or init script), for a separate private project.
+# Only the encrypted archive leaves the runner (tools/real/handoff.pub.pem; the private key is not in
+# the repo or CI), pushed to the clean-src-enc branch.
+on:
+  push:
+    branches: ["lab/clean-src"]
+  workflow_dispatch: {}
+
+concurrency:
+  group: clean-src
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+
+      - name: Fetch and verify inputs
+        shell: bash
+        run: bash tools/real/fetch-inputs.sh work/inputs 2>&1 | tee inputs.log
+
+      - name: Create the project (the kit's create-dev, nothing of ours)
+        shell: bash
+        run: |
+          bash tools/real/make-project.sh work/inputs work/kit work/project 2>&1 | tee project.log
+          test -d work/project
+
+      - name: Check for Live Mods traces, then pack and encrypt
+        shell: bash
+        run: |
+          set -euo pipefail
+          hits=$(grep -rIl -i -E "livemods|modlab" work/project --include='*.java' --include='*.gradle' --include='*.kts' --include='*.properties' --include='*.json' 2>/dev/null | head -20 || true)
+          if [ -n "$hits" ]; then echo "FATAL: Live Mods traces in the project:"; echo "$hits"; exit 1; fi
+          ls ~/.gradle/init.d 2>/dev/null && { echo "FATAL: a Gradle init script is installed"; exit 1; } || true
+          out=$PWD/enc; mkdir -p "$out"
+          # Sources and project files; no build outputs or Gradle caches.
+          ( cd work && tar --exclude='*/build' --exclude='*/.gradle' --exclude='*/target_teavm*' -cf - project | xz -T0 -6 > "$out/src.tar.xz" )
+          ls -la "$out/src.tar.xz"
+          key=$(openssl rand -hex 32)
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass "pass:$key" -in "$out/src.tar.xz" -out "$out/src.tar.xz.enc"
+          printf '%s' "$key" | openssl pkeyutl -encrypt -pubin -inkey tools/real/handoff.pub.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -out "$out/src.key.enc"
+          rm -f "$out/src.tar.xz"
+          split -b 90m -d "$out/src.tar.xz.enc" "$out/src.tar.xz.enc.part"
+          rm -f "$out/src.tar.xz.enc"
+          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > "$out/STATUS.txt"
+          cp inputs.log project.log "$out/" || true
+          ls -la "$out"
+
+      - name: Push the encrypted archive to clean-src-enc
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd enc
+          git init -q && git checkout -q -b clean-src-enc && git add -A
+          git -c user.name="real-ci" -c user.email="real-ci@users.noreply.github.com" commit -q -m "encrypted clean 26.2 project for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" clean-src-enc
