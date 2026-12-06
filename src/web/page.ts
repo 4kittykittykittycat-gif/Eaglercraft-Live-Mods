@@ -345,7 +345,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   const record = async (s: SavedMod, bytes: Uint8Array, info: ModInfo) => {
     loadedId.set(s.key, info.id);
     const meta = await modJsonMeta(bytes);
-    const patch: Partial<SavedMod> = { id: info.id, name: info.name || meta.name, version: m.runtime!.report(info.id)?.mod?.version ?? meta.version, description: meta.description, authors: meta.authors, verdict: info.verdict, reason: info.reason };
+    const patch: Partial<SavedMod> = { id: info.id, name: info.name || meta.name, version: m.runtime!.report(info.id)?.mod?.version ?? meta.version, description: meta.description, authors: meta.authors, icon: meta.icon, verdict: info.verdict, reason: info.reason };
     Object.assign(s, patch);
     await library.update(s.key, patch);
     log(`${s.fileName}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason})` : ""} hooks=[${info.hooks.join(",")}]`);
