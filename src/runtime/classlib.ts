@@ -275,6 +275,7 @@ export const BUILTIN_SUPER: Record<string, string | null> = {
   "java/lang/reflect/InvocationTargetException": "java/lang/ReflectiveOperationException",
   "java/lang/LinkageError": "java/lang/Error",
   "java/lang/NoClassDefFoundError": "java/lang/LinkageError",
+  "java/lang/UnsatisfiedLinkError": "java/lang/LinkageError",
   "java/lang/ExceptionInInitializerError": "java/lang/LinkageError",
   "java/lang/Enum": "java/lang/Object",
   "java/util/AbstractCollection": "java/lang/Object",
@@ -713,8 +714,16 @@ const BLOCKED_MEMBERS = new Set([
   "java/lang/Class.getResourceAsStream",
 ]);
 
-export function checkBlocked(owner: string, name: string): void {
+/**
+ * Native code never loads. With a VM to throw into, the mod sees what a JVM without the library shows
+ * (UnsatisfiedLinkError for System.load, NoClassDefFoundError for java.lang.foreign) and its own fallback
+ * can run; nothing native is reachable either way.
+ */
+export function checkBlocked(owner: string, name: string, vm?: VM): void {
   const sym = `${owner}.${name}`;
+  if (vm && (owner === "java/lang/System" || owner === "java/lang/Runtime") && (name === "load" || name === "loadLibrary"))
+    vm.throwJava("java/lang/UnsatisfiedLinkError", "native libraries can't load in the browser");
+  if (vm && owner.startsWith("java/lang/foreign/")) vm.throwJava("java/lang/NoClassDefFoundError", `${dotted(owner)} (no native access in the browser)`);
   if (BLOCKED_MEMBERS.has(sym) || BLOCKED_PREFIXES.some((p) => owner.startsWith(p))) {
     throw new HostError("SECURITY", `blocked: ${dotted(owner)}.${name}`, sym);
   }
@@ -1030,7 +1039,13 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = jtext.textInvokeStatic(owner, name, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
   }
-  checkBlocked(owner, name);
+  if (owner === "com/sun/jna/Platform") {
+    // JNA's platform checks: an unknown OS (no Windows/macOS/Linux branch runs); native calls themselves
+    // are not available (their part switches off).
+    if (/^is[A-Z]/.test(name) && desc.endsWith(")Z")) return 0;
+    if (name === "getOSType") return -1;
+  }
+  checkBlocked(owner, name, vm);
   {
     const r = jextra.extraInvokeStatic(owner, name, desc, args, vm);
     if (r !== jextra.NOT_EXTRA) return r;
@@ -1573,7 +1588,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     else if (name === "isAnnotationPresent") return 0;
     else if (name === "getAnnotations" || name === "getDeclaredAnnotations" || name === "getAnnotationsByType" || name === "getDeclaredAnnotationsByType") return new JArray("[Ljava/lang/annotation/Annotation;", []);
   }
-  checkBlocked(owner, name);
+  checkBlocked(owner, name, vm);
   const key = name + desc;
   let r: unknown = NO;
   if (typeof self === "string") {
@@ -1786,7 +1801,7 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     const r = jtext.textConstruct(owner, desc, args, vm);
     if (r !== jtext.NOT_TEXT) return r;
   }
-  checkBlocked(owner, "<init>");
+  checkBlocked(owner, "<init>", vm);
   if (isFabricOwner(owner)) {
     const r = fabric.fabricConstruct(owner, desc, args, vm);
     if (r !== fabric.NOT_FABRIC) return r;

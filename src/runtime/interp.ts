@@ -696,7 +696,7 @@ export class Interp implements lib.VM {
   private findMethod(start: RClass, key: string, virtual: boolean): { rc: RClass; m: Member } | null {
     for (let rc: RClass | null = start; rc && rc.cf; rc = this.superOf(rc)) {
       const m = rc.methods.get(key);
-      if (m && (!virtual || m.code)) return { rc, m };
+      if (m && (!virtual || m.code || m.access & ACC.NATIVE)) return { rc, m };
     }
     // default methods
     const seen = new Set<string>();
@@ -823,7 +823,7 @@ export class Interp implements lib.VM {
   // Invocation
 
   private makeLocals(m: Member, self: unknown, args: unknown[]): unknown[] {
-    const locals = new Array<unknown>(m.code!.maxLocals);
+    const locals = new Array<unknown>(m.code?.maxLocals ?? 0); // none: a native method (execute throws UnsatisfiedLinkError)
     let i = 0;
     if (!(m.access & ACC.STATIC)) locals[i++] = self;
     const { params } = parseMethodDesc(m.desc);
@@ -991,7 +991,7 @@ export class Interp implements lib.VM {
   }
 
   private bridgeInvoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]): unknown {
-    lib.checkBlocked(owner, name);
+    lib.checkBlocked(owner, name, this);
     if (owner === "com/google/gson/Gson" && self) {
       // The game's Gson can't see mod classes: a mod config object is (de)serialized here, pretty
       // only when the Gson came from a builder that asked for it (as Gson does).
@@ -1049,7 +1049,7 @@ export class Interp implements lib.VM {
     if (rc) {
       this.ensureInit(rc);
       const t = this.findMethod(rc, name + desc, false);
-      if (t?.m.code) return this.execute(t.rc, t.m, this.makeLocals(t.m, undefined, args));
+      if (t && (t.m.code || t.m.access & ACC.NATIVE)) return this.execute(t.rc, t.m, this.makeLocals(t.m, undefined, args));
       // Inherited from a game superclass (MyScreen.hasShiftDown()): the game's static.
       const g = this.gameOwner(owner);
       if (g) return this.bridgeInvoke(g, name, desc, null, args);
@@ -1286,7 +1286,7 @@ export class Interp implements lib.VM {
       for (const iface of mv.interfaces) {
         const irc = this.classes.get(iface);
         const t = irc ? this.findMethod(irc, key, true) : null;
-        if (t?.m.code && !(t.m.access & ACC.STATIC)) return t;
+        if (t && (t.m.code || t.m.access & ACC.NATIVE) && !(t.m.access & ACC.STATIC)) return t;
       }
     }
     return null;
@@ -1406,7 +1406,11 @@ export class Interp implements lib.VM {
 
   private execute(rc: RClass, m: Member, locals: unknown[]): unknown {
     const code = m.code;
-    if (!code) throw new HostError("INTERNAL", `${rc.name}.${m.name} has no code (abstract or native)`);
+    if (!code) {
+      // A mod's native method: as on a JVM where its library didn't load.
+      if (m.access & ACC.NATIVE) this.throwJava("java/lang/UnsatisfiedLinkError", `${dotted(rc.name)}.${m.name}${m.desc}: native code can't run in the browser`);
+      throw new HostError("INTERNAL", `${rc.name}.${m.name} has no code (abstract or native)`);
+    }
     if (++this.depth > this.limits.maxDepth) {
       this.depth--;
       throw new HostError("DEPTH", `call depth above ${this.limits.maxDepth} in ${dotted(rc.name)}.${m.name}`);
@@ -1916,7 +1920,7 @@ export class Interp implements lib.VM {
             break;
           }
         }
-        lib.checkBlocked(ref.owner, ref.name);
+        lib.checkBlocked(ref.owner, ref.name, this);
         if (isJdk(ref.owner)) throw new HostError("UNSUPPORTED", `Java library field ${dotted(ref.owner)}.${ref.name} is not available`, `${ref.owner}.${ref.name}`);
         const fOwner = this.gameOwner(ref.owner) ?? ref.owner;
         if (self instanceof JObject && this.bridge.peer) {
