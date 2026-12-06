@@ -1265,7 +1265,10 @@ export class ModRuntime {
 
   /** A call to a game member this build doesn't expose, with partial loading on. */
   private missingMember(err: unknown): boolean {
-    return this.opts.partial !== false && err instanceof HostError && err.code === "UNSUPPORTED" && /is not (exposed by|readable in|writable in|available in) this build|is not available$/.test(err.message);
+    if (this.opts.partial === false || !(err instanceof HostError)) return false;
+    if (err.code === "UNSUPPORTED") return /is not (exposed by|readable in|writable in|available in) this build|is not available$/.test(err.message);
+    // Native code the mod didn't catch the failure of (UnsatisfiedLinkError / NoClassDefFoundError).
+    return err.code === "UNCAUGHT" && /java\.lang\.(UnsatisfiedLinkError|NoClassDefFoundError)/.test(err.message);
   }
 
   /** Records a part switched off at run time (once per place), without a strike. */

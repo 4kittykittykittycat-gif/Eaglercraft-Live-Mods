@@ -602,13 +602,18 @@ export const API_RULES: ApiRule[] = [
   { rule: "FILE_IO", severity: "info", cls: startsWithAny("java/io/File", "java/nio/file/"), message: "reads or writes files (served from the virtual mod storage)" },
 ];
 
+/** Rules whose code fails like on a JVM without the native library (partial loading): never loads. */
+const NATIVE_FALLBACK = new Set(["NATIVE_LOAD", "NATIVE_BRIDGE", "VULKAN"]);
+
 function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps, own?: ReadonlySet<string>): void {
   const where = { jar: J, cls: cf.name };
   // A mod's own language adapter is never used: the runtime provides the adapters it supports.
   const adapter = cf.interfaces.includes("net/fabricmc/loader/api/LanguageAdapter");
   for (const m of cf.methods) {
     if (m.access & 0x0100) {
-      ctx.add({ rule: "NATIVE_METHOD", severity: "unsupported", message: `declares native method ${m.name}`, where: { ...where, member: m.name + m.desc } });
+      // Partial loading: calling it throws UnsatisfiedLinkError, as on a JVM without the library (in a
+      // mixin class it is a placeholder the mixin replaces and never runs).
+      ctx.add({ rule: "NATIVE_METHOD", severity: ctx.partial ? "limit" : "unsupported", message: `declares native method ${m.name}${ctx.partial ? " (calling it fails as without the native library; the mod's fallback runs)" : ""}`, where: { ...where, member: m.name + m.desc } });
       ctx.missing.add(`${cf.name}.${m.name}${m.desc}`);
     }
   }
@@ -618,8 +623,10 @@ function checkApis(cf: ClassFile, J: string, ctx: Ctx, caps: EngineCaps, own?: R
     if (!hit && rule.member) for (const r of cf.cpMembers) if (!own?.has(r.owner) && !(adapter && rule.rule === "FABRIC_API_MEMBER") && rule.member(r.owner, r.name)) { hit = `${r.owner}.${r.name}`; break; }
     if (hit) {
       // Partial loading: a Fabric part not provided live only switches off what calls it.
-      const severity = ctx.partial && rule.rule === "FABRIC_API_MEMBER" ? "limit" : rule.severity;
-      ctx.add({ rule: rule.rule, severity, message: `${rule.message} (${hit})${severity !== rule.severity ? "; the parts that use it switch off when reached" : ""}`, where, alternative: rule.alternative });
+      // Native code never loads in the browser; with partial loading the mod sees what a JVM without the
+      // library shows (UnsatisfiedLinkError / NoClassDefFoundError) and its own fallback runs.
+      const severity = ctx.partial && (rule.rule === "FABRIC_API_MEMBER" || NATIVE_FALLBACK.has(rule.rule)) ? "limit" : rule.severity;
+      ctx.add({ rule: rule.rule, severity, message: `${rule.message} (${hit})${severity !== rule.severity ? (NATIVE_FALLBACK.has(rule.rule) ? "; never loads in the browser: it fails as on a JVM without it and the mod's own fallback runs" : "; the parts that use it switch off when reached") : ""}`, where, alternative: rule.alternative });
       if (rule.severity === "unsupported") ctx.missing.add(hit);
     }
   }
