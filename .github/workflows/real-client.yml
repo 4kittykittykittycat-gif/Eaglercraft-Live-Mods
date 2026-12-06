@@ -176,6 +176,18 @@ jobs:
           { grep -rnI --include='*.js' --include='*.mjs' --include='*.java' --include='*.gradle' --include='*.json' -E "obfuscat|nameSection|debugInformation|setDebugInformation|stripName|name section" work/project/wasm-toolchain 2>/dev/null | cut -c1-300 | head -80; } > report/weave-toolchain.txt || true
           wc -l report/weave-toolchain.txt
 
+      # The built client for the project owner to test, ENCRYPTED to tools/real/handoff.pub.pem (only the
+      # owner's session holds the private key): the client itself is never published.
+      - name: Encrypted build for the owner
+        if: steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true'
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: |
+          # This job only reads; the publish job pushes the encrypted parts (report/owner) to owner-build.
+          bash tools/real/package-for-user.sh work/web-built work/hooked report/owner
+          { echo "commit: $GITHUB_SHA"; echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > report/owner/STATUS.txt
+
       - name: Build our test mods against the official 26.2 jar
         id: mods
         if: steps.inputs.outcome == 'success'
@@ -248,6 +260,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # The owner's encrypted build (never the client itself) goes to its own branch, not the report.
+          if [ -d publish/owner ] && ls publish/owner/build.tar.xz.enc.part* >/dev/null 2>&1; then
+            ( cd publish/owner && git init -q && git checkout -q -b owner-build && git add -A \
+              && git -c user.name="real-ci" -c user.email="real-ci@users.noreply.github.com" commit -q -m "encrypted owner build for $GITHUB_SHA" \
+              && git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" owner-build ) || echo "owner build push failed"
+          fi
+          rm -rf publish/owner
           cd publish
           # Only text and the small PNGs the test writes (corner crops, 192 px thumbnails).
           find . -type f ! \( -name '*.txt' -o -name '*.log' -o -name '*.json' -o -name '*.png' \) -delete

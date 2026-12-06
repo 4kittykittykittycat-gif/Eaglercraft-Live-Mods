@@ -599,7 +599,7 @@ frame.src = GAME;
     const wpage = await wctx.newPage();
     const wlines = [];
     wpage.on("console", (m) => wlines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
-    wpage.on("pageerror", (e) => wlines.push(`[${secs()}s] pageerror: ${e.message}`));
+    wpage.on("pageerror", (e) => wlines.push(`[${secs()}s] pageerror: ${e.message}\n${String(e.stack ?? "").split("\n").slice(0, 25).join("\n")}`));
     let seen = null;
     try {
       await wpage.goto(wurl, { waitUntil: "domcontentloaded" });
