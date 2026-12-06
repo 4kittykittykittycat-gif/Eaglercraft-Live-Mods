@@ -32,6 +32,15 @@ log=$(mktemp)
 # the HTML ("did not strip the debug name section", run 47368329688: 133 MB): the web folder is complete.
 oversize() { grep -qE "lean standalone exceeded the|did not strip the debug name section" "$log" && [ -e "$proj/target_teavm_wasm_gc/build/web/classes.wasm" ] && ls "$proj/target_teavm_wasm_gc/build/web"/*.html >/dev/null 2>&1; }
 link_client() {
+  # LM_LINK_XMX (e.g. 22g): a bigger heap for the direct link than the toolchain's own, backed by swap.
+  # The ceiling that stopped bigger hook lists (12,995 of 13,312 MiB, run 47593024832) is this heap.
+  local lw="$proj/wasm-toolchain/link-web-target-standalone.js"
+  echo "== link heap settings in $lw:"; grep -n -E "Xmx|Xms|MaxRAM|totalmem|heap" "$lw" | head -20 || true
+  if [ -n "${LM_LINK_XMX:-}" ]; then
+    sed -i -E "s/-Xmx[0-9]+[gGmM]?/-Xmx${LM_LINK_XMX}/g; s/-XX:MaxRAMPercentage=[0-9.]+/-XX:MaxRAMPercentage=180/g" "$lw"
+    export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Xmx${LM_LINK_XMX}"
+    echo "LM_LINK_XMX=${LM_LINK_XMX}: now:"; grep -n -E "Xmx|MaxRAM" "$lw" | head -10 || true
+  fi
   (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
 }
 # Load-time weaving (docs/HANDOFF.md §0.9) needs the client's method names. LM_KEEP_NAMES=1 turns off the
