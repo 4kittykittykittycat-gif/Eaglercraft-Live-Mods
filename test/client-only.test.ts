@@ -9,4 +9,8 @@ test("client-only classes: the integrated server (net/minecraft/client/server/) 
   assert.equal(isClientOnly("net/minecraft/client/server/IntegratedServer"), false);
   assert.equal(isClientOnly("net/minecraft/server/packs/repository/PackRepository"), false);
   assert.equal(isClientOnly("net/minecraft/world/level/Level"), false);
+  // The chunk-meshing worker links these too.
+  assert.equal(isClientOnly("net/minecraft/client/renderer/block/ModelBlockRenderer"), false);
+  assert.equal(isClientOnly("net/minecraft/client/renderer/chunk/SectionCompiler"), false);
+  assert.equal(isClientOnly("net/minecraft/client/renderer/LevelRenderer"), true);
 });
