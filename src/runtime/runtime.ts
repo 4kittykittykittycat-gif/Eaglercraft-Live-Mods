@@ -336,13 +336,18 @@ export class ModRuntime {
       try {
         const values = names.map((k) => this.opts.bridge.getField(n, k.slice(0, -own.length), own.slice(1), null));
         // In ordinal order (the build lists them in declaration order; sort anyway when it can tell).
+        // Static fields of its own type also make a plain class look like one (TextColor, KeyMapping...):
+        // Enum.ordinal throwing (ClassCastException) on them says it isn't an enum. Run 47835564290: five
+        // mods (Gson-saved configs, InvMove, Fzzy Config...) got Enum.name/ordinal called on those.
         try {
           const ords = values.map((v) => Number(this.opts.bridge.invoke("java/lang/Enum", "ordinal", "()I", v as HostRef, [])));
           if (ords.every((o) => Number.isInteger(o))) return values.map((v, i) => [ords[i], v] as const).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-        } catch {
-          // no Enum.ordinal in this build: keep the listed order
+          return null;
+        } catch (e) {
+          // No Enum.ordinal in this build: keep the listed order. Anything else: not an enum.
+          if (e instanceof HostError && e.code === "UNSUPPORTED") return values;
+          return null;
         }
-        return values;
       } catch {
         return null;
       }
