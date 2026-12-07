@@ -1,0 +1,20 @@
+{
+  "wovenId": 90000,
+  "candidates": {
+    "natives": [
+      "modlab.gen.W::fire"
+    ],
+    "handle": [
+      "modlab.gen.H::of"
+    ],
+    "tick": [
+      "net.minecraft.client.Minecraft::tick"
+    ]
+  },
+  "woven": {
+    "target": "net.minecraft.client.Minecraft::tick",
+    "native": "modlab.gen.W::fire",
+    "handle": "modlab.gen.H::of",
+    "bytes": 154182227
+  }
+}

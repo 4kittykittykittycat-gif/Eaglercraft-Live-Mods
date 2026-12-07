@@ -1,0 +1,93 @@
+{
+  "ok": false,
+  "seconds": 266,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:41219/index.html",
+      "at": 3
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 4
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[3s] log: [modlab] page runtime installed (1821 hooks, 11331 bridge methods)\n[6s] log: [modlab] peers: 379 game types mods can extend or implement\n[6s] log: [modlab] game ready: 32278 functions, 1821 hooks",
+      "at": 15
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,736]}",
+      "at": 19
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[19s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)\n[19s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[19s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,736]\n[19s] log: [mod livemods_hello] [hello] client ticks: 20\n[20s] log: [mod livemods_hello] [hello] client ticks: 40",
+      "at": 20
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 20
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[20s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[106s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 106
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 115
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 116
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[116s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[116s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[116s] log: [modlab] assets: 1 files from saved mods\n[116s] log: [modlab] assets changed: reloading resources\n[117s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[125s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 125
+    },
+    {
+      "name": "real mods imported live (0/54 running); the game keeps ticking",
+      "ok": false,
+      "detail": "3dskinlayers.jar: /loading, architectury-api.jar: /loading, balm.jar: /loading, bclib.jar: /loading, better-mount-hud.jar: /loading, c2me-fabric.jar: /loading, cicada.jar: /loading, cloth-config.jar: /loading, clumps.jar: /loading, collective.jar: /loading, creativecore.jar: /loading, cristel-lib.jar: /loading, debugify.jar: /loading, e4mc.jar: /loading, explorers-compass.jar: /loading, fabric-language-kotlin.jar: /loading, fancymenu.jar: /loading, forge-config-api-port.jar: /loading, friends-and-foes.jar: /loading, fzzy-config.jar: /loading, glitchcore.jar: /loading, iceberg.jar: /loading, inventory-profiles-next.jar: /loading, kiwi.jar: /loading, konkrete.jar: /loading, libipn.jar: /loading, lithostitched.jar: /loading, macaws-windows.jar: /loading, malilib.jar: /loading, melody.jar: /loading, mezzconfig.jar: /loading, mru.jar: /loading, natures-compass.jar: /loading, particle-core.jar: /loading, player-animation-library.jar: /loading, prickle.jar: /loading, puzzles-lib.jar: /loading, rei.jar: /loading, resourceful-lib.jar: /loading, searchables.jar: /loading, shogi.jar: /loading, shulkerboxtooltip.jar: /loading, sodium.jar: /loading, supermartijn642s-config-lib.jar: /loading, supermartijn642s-core-lib.jar: /loading, tcdcommons.jar: /loading, terrablender.jar: /loading, unilib.jar: /loading, veinminer.jar: /loading, villager-names-serilum.jar: /loading, worldweaver.jar: /loading, xaeros-world-map.jar: /loading, yacl.jar: /loading, zoomify.jar: /loading",
+      "at": 265
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[256s] log: [mod livemods_hello] [hello] client ticks: 9280\n[257s] log: [mod livemods_hello] [hello] client ticks: 9300\n[257s] log: [mod livemods_hello] [hello] client ticks: 9320\n[258s] log: [mod livemods_hello] [hello] client ticks: 9340\n[258s] log: [mod livemods_hello] [hello] client ticks: 9360",
+      "at": 265
+    },
+    {
+      "name": "in-game test finished",
+      "ok": false,
+      "detail": "page.evaluate: RuntimeError: unreachable\n    at http://127.0.0.1:41219/classes.wasm?v=f9ec6dc391069a70:wasm-function[42534]:0x29213f1\n    at LiveModsUi$register$lambda$_4_0.eval [as run] (eval at defineMethod (http://127.0.0.1:41219/classes.wasm-runtime.js?v=f9ec6dc391069a70:1:6384), <anonymous>:5:16)\n    at Object.r [as openMods] (http://127.0.0.1:41219/classes.wasm-runtime.js?v=f9ec6dc391069a70:1:7372)\n    at eval (eval at evaluate (:370:30), <anonymous>:1:24)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)\n    at /home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/tools/real/ingame-test.mjs:428:16",
+      "at": 265
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-not-title-2.png",
+    "thumb-04-not-title-3.png",
+    "thumb-05-with-mods.png",
+    "thumb-06-error.png"
+  ]
+}

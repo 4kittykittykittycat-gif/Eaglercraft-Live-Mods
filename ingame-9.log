@@ -1,0 +1,87 @@
+▲ [WARNING] This case clause will never be evaluated because it duplicates an earlier case clause [duplicate-case]
+
+    src/runtime/classlib.ts:2039:9:
+      2039 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  The earlier case clause is here:
+
+    src/runtime/classlib.ts:2033:9:
+      2033 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+web-inject: work/web-built/index.html already has the scripts
+web-inject: 1821 hooks, 11331 bridge methods, 6485 bridge fields
+  ok   [1s] client page loads
+  ok   [2s] page runtime installed before the game
+  ok   [13s] game registered with the page runtime (first hooked call ran)
+  ok   [16s] hello.jar loads live: WORKS, active
+  ok   [17s] tick mod runs inside Minecraft.tick
+  ok   [17s] hello-title.jar loads live: active
+  ok   [103s] title mod runs inside TitleScreen.extractRenderState
+  ok   [111s] the mod's yellow text is on screen, and goes away when the mod is switched off
+  ok   [113s] hello-assets.jar loads live: active
+  ok   [122s] mod assets load: the game translates the mod's key from its lang file (built-in resource pack)
+  real mods batch import threw: RuntimeError: illegal cast
+  real mod architectury-api.jar:  loading strikes=- hooks=[]
+  real mod balm.jar:  loading strikes=- hooks=[]
+  real mod bclib.jar:  loading strikes=- hooks=[]
+  real mod better-combat.jar:  loading strikes=- hooks=[]
+  real mod bookshelf-lib.jar:  loading strikes=- hooks=[]
+  real mod chunky.jar:  loading strikes=- hooks=[]
+  real mod cicada.jar:  loading strikes=- hooks=[]
+  real mod cloth-config.jar:  loading strikes=- hooks=[]
+  real mod collective.jar:  loading strikes=- hooks=[]
+  real mod creativecore.jar:  loading strikes=- hooks=[]
+  real mod cristel-lib.jar:  loading strikes=- hooks=[]
+  real mod cut-through.jar:  loading strikes=- hooks=[]
+  real mod dynamiccrosshair.jar:  loading strikes=- hooks=[]
+  real mod euphoria-patches.jar:  loading strikes=- hooks=[]
+  real mod fabric-language-kotlin.jar:  loading strikes=- hooks=[]
+  real mod fancymenu.jar:  loading strikes=- hooks=[]
+  real mod forge-config-api-port.jar:  loading strikes=- hooks=[]
+  real mod freecam.jar:  loading strikes=- hooks=[]
+  real mod fzzy-config.jar:  loading strikes=- hooks=[]
+  real mod glitchcore.jar:  loading strikes=- hooks=[]
+  real mod iceberg.jar:  loading strikes=- hooks=[]
+  real mod impact-frames-pvp.jar:  loading strikes=- hooks=[]
+  real mod justenoughcharacters.jar:  loading strikes=- hooks=[]
+  real mod konkrete.jar:  loading strikes=- hooks=[]
+  real mod libipn.jar:  loading strikes=- hooks=[]
+  real mod lithostitched.jar:  loading strikes=- hooks=[]
+  real mod lootr.jar:  loading strikes=- hooks=[]
+  real mod malilib.jar:  loading strikes=- hooks=[]
+  real mod melody.jar:  loading strikes=- hooks=[]
+  real mod mezzconfig.jar:  loading strikes=- hooks=[]
+  real mod mru.jar:  loading strikes=- hooks=[]
+  real mod naturalist.jar:  loading strikes=- hooks=[]
+  real mod paginatedadvancements.jar:  loading strikes=- hooks=[]
+  real mod player-animation-library.jar:  loading strikes=- hooks=[]
+  real mod prickle.jar:  loading strikes=- hooks=[]
+  real mod puzzles-lib.jar:  loading strikes=- hooks=[]
+  real mod reeses-sodium-options.jar:  loading strikes=- hooks=[]
+  real mod resourceful-lib.jar:  loading strikes=- hooks=[]
+  real mod searchables.jar:  loading strikes=- hooks=[]
+  real mod shogi.jar:  loading strikes=- hooks=[]
+  real mod shoulder-surfing-reloaded.jar:  loading strikes=- hooks=[]
+  real mod sodium.jar:  loading strikes=- hooks=[]
+  real mod subtle-effects.jar:  loading strikes=- hooks=[]
+  real mod supermartijn642s-config-lib.jar:  loading strikes=- hooks=[]
+  real mod tcdcommons.jar:  loading strikes=- hooks=[]
+  real mod terrablender.jar:  loading strikes=- hooks=[]
+  real mod unilib.jar:  loading strikes=- hooks=[]
+  real mod veinminer-enchantment.jar:  loading strikes=- hooks=[]
+  real mod veinminer.jar:  loading strikes=- hooks=[]
+  real mod worldweaver.jar:  loading strikes=- hooks=[]
+  real mod xaeros-world-map.jar:  loading strikes=- hooks=[]
+  real mod yacl.jar:  loading strikes=- hooks=[]
+  real mod yosbr.jar:  loading strikes=- hooks=[]
+  FAIL [187s] real mods imported live (0/53 running); the game keeps ticking -- architectury-api.jar: /loading, balm.jar: /loading, bclib.jar: /loading, better-combat.jar: /loading, bookshelf-lib.jar: /loading, chunky.jar: /loading, cicada.jar: /loading, cloth-config.jar: /loading, collective.jar: /loading, creativecore.jar: /loading, cristel-lib.jar: /loading, cut-through.jar: /loading, dynamiccrosshair.jar: /loading, euphoria-patches.jar: /loading, fabric-language-kotlin.jar: /loading, fancymenu.jar: /loading, forge-config-api-port.jar: /loading, freecam.jar: /loading, fz
+  ok   [187s] built-in Mods menu is in the game (title screen hook ran)
+  FAIL [187s] in-game test finished -- page.evaluate: RuntimeError: illegal cast
+    at http://127.0.0.1:39871/classes.wasm?v=f9ec6dc391069a70:wasm-function[42534]:0x29213c4
+    at LiveModsUi$register$lambda$_4_0.eval [as run] (eval at defineMethod (http://127.0.0.1:39871/classes.wasm-runtime.js?v=f9ec6dc391069a70:1:6384), <anonymous>:5:16)
+    at Object.r [as openMods] (http://127.0.0.1:39871/classes.wasm-runtime.js?v=f9ec6dc391069a70:1:7372)
+    at eval (eval at evaluate (:370:30), <anonymous>:1:24)
+    at UtilityScript.evaluate (<
+in-game test: FAIL (187s)

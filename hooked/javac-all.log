@@ -1,0 +1,401 @@
+== attempt 1
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E13.java:1486: error: cannot find symbol
+      return H.of(((net.minecraft.client.renderer.item.ItemStackRenderState.LayerRenderState) H.get(self)).emitter());
+                                                                                                          ^
+  symbol:   method emitter()
+  location: class ItemStackRenderState.LayerRenderState
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E13.java:7018: error: cannot find symbol
+      ((net.minecraft.client.gui.screens.LoadingOverlay) H.get(self)).rrls$resetProgress();
+                                                                     ^
+  symbol:   method rrls$resetProgress()
+  location: class LoadingOverlay
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E13.java:8366: error: cannot find symbol
+      return H.of(((net.minecraft.world.item.crafting.RecipeAccess) H.get(self)).getSynchronizedRecipes());
+                                                                                ^
+  symbol:   method getSynchronizedRecipes()
+  location: interface RecipeAccess
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E13.java:13594: error: cannot find symbol
+      return (((net.minecraft.world.level.block.entity.ChestBlockEntity) H.get(self)).hasClientOpened(((net.minecraft.world.entity.player.Player) H.get(a0))) ? 1 : 0);
+                                                                                     ^
+  symbol:   method hasClientOpened(Player)
+  location: class ChestBlockEntity
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E13.java:13606: error: cannot find symbol
+      return (((net.minecraft.world.level.block.entity.ChestBlockEntity) H.get(self)).isDataReferenceInventoryInternal((a0 != 0)) ? 1 : 0);
+                                                                                     ^
+  symbol:   method isDataReferenceInventoryInternal(boolean)
+  location: class ChestBlockEntity
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E13.java:13630: error: cannot find symbol
+      ((net.minecraft.world.level.block.entity.ChestBlockEntity) H.get(self)).markSectionChanged();
+                                                                             ^
+  symbol:   method markSectionChanged()
+  location: class ChestBlockEntity
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:5393: error: getCollisionShape(BlockState,BlockGetter,BlockPos,CollisionContext) has protected access in BlockBehaviour
+      return H.of(((net.minecraft.world.level.block.Block) H.get(recv)).getCollisionShape(((net.minecraft.world.level.block.state.BlockState) H.get(a0)), ((net.minecraft.world.level.BlockGetter) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2)), ((net.minecraft.world.phys.shapes.CollisionContext) H.get(a3))));
+                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:6693: error: getInteractionShape(BlockState,BlockGetter,BlockPos) has protected access in BlockBehaviour
+      return H.of(((net.minecraft.world.level.block.Block) H.get(recv)).getInteractionShape(((net.minecraft.world.level.block.state.BlockState) H.get(a0)), ((net.minecraft.world.level.BlockGetter) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2))));
+                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:6706: error: getShape(BlockState,BlockGetter,BlockPos,CollisionContext) has protected access in BlockBehaviour
+      return H.of(((net.minecraft.world.level.block.Block) H.get(recv)).getShape(((net.minecraft.world.level.block.state.BlockState) H.get(a0)), ((net.minecraft.world.level.BlockGetter) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2)), ((net.minecraft.world.phys.shapes.CollisionContext) H.get(a3))));
+                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:6888: error: loadLevel() has protected access in MinecraftServer
+      ((net.minecraft.client.server.IntegratedServer) H.get(recv)).loadLevel();
+                                                                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:6914: error: loadLevel() has protected access in MinecraftServer
+      ((net.minecraft.gametest.framework.GameTestServer) H.get(recv)).loadLevel();
+                                                                     ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:7278: error: no suitable method found for is(Object)
+      return (((net.minecraft.world.level.block.state.BlockState) H.get(recv)).is(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                                              ^
+    method TypedInstance.is(TagKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to TagKey<Block>)
+    method TypedInstance.is(HolderSet<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to HolderSet<Block>)
+    method TypedInstance.is(Block) is not applicable
+      (argument mismatch; Object cannot be converted to Block)
+    method TypedInstance.is(Holder<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to Holder<Block>)
+    method TypedInstance.is(ResourceKey<Block>) is not applicable
+      (argument mismatch; Object cannot be converted to ResourceKey<Block>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:9557: error: cannot find symbol
+      ((net.minecraft.client.Minecraft) H.get(self)).setScreen(((net.minecraft.client.gui.screens.Screen) H.get(a0)));
+                                                    ^
+  symbol:   method setScreen(Screen)
+  location: class Minecraft
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12049: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getSelectedCategory());
+                                                                         ^
+  symbol:   method getSelectedCategory()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12061: error: cannot find symbol
+      return (((net.minecraft.client.gui.screens.Screen) H.get(self)).matchesSearch(((java.util.Iterator) H.get(a0))) ? 1 : 0);
+                                                                     ^
+  symbol:   method matchesSearch(Iterator)
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12333: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getConfigs());
+                                                                         ^
+  symbol:   method getConfigs()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12369: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).addButton(((net.minecraft.client.gui.components.events.GuiEventListener) H.get(a0))));
+                                                                         ^
+  symbol:   method addButton(GuiEventListener)
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12381: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getAllBounds());
+                                                                         ^
+  symbol:   method getAllBounds()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12393: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getBounds());
+                                                                         ^
+  symbol:   method getBounds()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12405: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getChildElements());
+                                                                         ^
+  symbol:   method getChildElements()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12417: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Screen) H.get(self)).getContentPadding());
+                                                                         ^
+  symbol:   method getContentPadding()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12429: error: cannot find symbol
+      return ((net.minecraft.client.gui.screens.Screen) H.get(self)).getScrollX();
+                                                                    ^
+  symbol:   method getScrollX()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:12441: error: cannot find symbol
+      return ((net.minecraft.client.gui.screens.Screen) H.get(self)).getScrollY();
+                                                                    ^
+  symbol:   method getScrollY()
+  location: class Screen
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:13349: error: package net.fabricmc.fabric.api.attachment.v1 does not exist
+      return H.of(((net.minecraft.world.entity.Entity) H.get(self)).getAttached(((net.fabricmc.fabric.api.attachment.v1.AttachmentType) H.get(a0))));
+                                                                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:13361: error: package net.fabricmc.fabric.api.attachment.v1 does not exist
+      return H.of(((net.minecraft.world.entity.Entity) H.get(self)).getAttachedOrCreate(((net.fabricmc.fabric.api.attachment.v1.AttachmentType) H.get(a0))));
+                                                                                                                               ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:13373: error: package net.fabricmc.fabric.api.attachment.v1 does not exist
+      return (((net.minecraft.world.entity.Entity) H.get(self)).hasAttached(((net.fabricmc.fabric.api.attachment.v1.AttachmentType) H.get(a0))) ? 1 : 0);
+                                                                                                                   ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:13385: error: package net.fabricmc.fabric.api.attachment.v1 does not exist
+      return H.of(((net.minecraft.world.entity.Entity) H.get(self)).removeAttached(((net.fabricmc.fabric.api.attachment.v1.AttachmentType) H.get(a0))));
+                                                                                                                          ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E0.java:13397: error: package net.fabricmc.fabric.api.attachment.v1 does not exist
+      return H.of(((net.minecraft.world.entity.Entity) H.get(self)).setAttached(((net.fabricmc.fabric.api.attachment.v1.AttachmentType) H.get(a0)), ((java.lang.Object) H.get(a1))));
+                                                                                                                       ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:1146: error: an enclosing instance that contains SpellcasterIllager.SpellcasterCastingSpellGoal is required
+      return H.of(new net.minecraft.world.entity.monster.illager.SpellcasterIllager.SpellcasterCastingSpellGoal(((net.minecraft.world.entity.monster.illager.SpellcasterIllager) H.get(a0))));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:2846: error: enum classes may not be instantiated
+      return H.of(new net.minecraft.world.entity.raid.Raid.RaiderType(a0, a1, ((net.minecraft.world.entity.EntityType) H.get(a2)), ((int[]) H.get(a3))));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:4546: error: an enclosing instance that contains SpriteContents.AnimatedTexture is required
+      return H.of(new net.minecraft.client.renderer.texture.SpriteContents.AnimatedTexture(((net.minecraft.client.renderer.texture.SpriteContents) H.get(a0)), ((java.util.List) H.get(a1)), a2, (a3 != 0)));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:4558: error: an enclosing instance that contains SpriteContents.AnimationState is required
+      return H.of(new net.minecraft.client.renderer.texture.SpriteContents.AnimationState(((net.minecraft.client.renderer.texture.SpriteContents) H.get(a0)), ((net.minecraft.client.renderer.texture.SpriteContents.AnimatedTexture) H.get(a1)), ((it.unimi.dsi.fastutil.ints.Int2ObjectMap) H.get(a2)), ((com.mojang.blaze3d.buffers.GpuBufferSlice[]) H.get(a3))));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:4702: error: an enclosing instance that contains ModelBakery.ModelBakerImpl is required
+      return H.of(new net.minecraft.client.resources.model.ModelBakery.ModelBakerImpl(((net.minecraft.client.resources.model.ModelBakery) H.get(a0)), ((net.minecraft.client.resources.model.sprite.MaterialBaker) H.get(a1)), ((net.minecraft.client.resources.model.ModelBaker.Interner) H.get(a2)), ((net.minecraft.client.resources.model.ModelBakery.MissingModels) H.get(a3))));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:7998: error: cannot find symbol
+      ((net.minecraft.client.renderer.OrderedSubmitNodeCollector) H.get(self)).moreculling$submitBlockModelFor3Faces(((com.mojang.blaze3d.vertex.PoseStack) H.get(a0)), ((net.minecraft.client.renderer.rendertype.RenderType) H.get(a1)), ((java.util.List) H.get(a2)), ((int[]) H.get(a3)), a4, a5, a6, ((java.lang.Object) H.get(a7)), ((net.minecraft.core.Direction) H.get(a8)), ((net.minecraft.core.Direction) H.get(a9)), ((net.minecraft.core.Direction) H.get(a10)));
+                                                                              ^
+  symbol:   method moreculling$submitBlockModelFor3Faces(PoseStack,RenderType,List,int[],int,int,int,Object,Direction,Direction,Direction)
+  location: interface OrderedSubmitNodeCollector
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:8010: error: cannot find symbol
+      ((net.minecraft.client.renderer.OrderedSubmitNodeCollector) H.get(self)).moreculling$submitBlockModelForFace(((com.mojang.blaze3d.vertex.PoseStack) H.get(a0)), ((net.minecraft.client.renderer.rendertype.RenderType) H.get(a1)), ((java.util.List) H.get(a2)), ((int[]) H.get(a3)), a4, a5, a6, ((java.lang.Object) H.get(a7)), ((net.minecraft.core.Direction) H.get(a8)));
+                                                                              ^
+  symbol:   method moreculling$submitBlockModelForFace(PoseStack,RenderType,List,int[],int,int,int,Object,Direction)
+  location: interface OrderedSubmitNodeCollector
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:8022: error: cannot find symbol
+      ((net.minecraft.client.renderer.OrderedSubmitNodeCollector) H.get(self)).moreculling$submitBlockModelForFaces(((com.mojang.blaze3d.vertex.PoseStack) H.get(a0)), ((net.minecraft.client.renderer.rendertype.RenderType) H.get(a1)), ((java.util.List) H.get(a2)), ((int[]) H.get(a3)), a4, a5, a6, ((java.lang.Object) H.get(a7)), ((net.minecraft.core.Direction[]) H.get(a8)));
+                                                                              ^
+  symbol:   method moreculling$submitBlockModelForFaces(PoseStack,RenderType,List,int[],int,int,int,Object,Direction[])
+  location: interface OrderedSubmitNodeCollector
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:8034: error: cannot find symbol
+      ((net.minecraft.client.renderer.OrderedSubmitNodeCollector) H.get(self)).moreculling$submitBlockModelWithoutFace(((com.mojang.blaze3d.vertex.PoseStack) H.get(a0)), ((net.minecraft.client.renderer.rendertype.RenderType) H.get(a1)), ((java.util.List) H.get(a2)), ((int[]) H.get(a3)), a4, a5, a6, ((java.lang.Object) H.get(a7)), ((net.minecraft.core.Direction) H.get(a8)));
+                                                                              ^
+  symbol:   method moreculling$submitBlockModelWithoutFace(PoseStack,RenderType,List,int[],int,int,int,Object,Direction)
+  location: interface OrderedSubmitNodeCollector
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:8094: error: incompatible types: Object cannot be converted to TypedDataComponent<?>
+      return H.of(((net.minecraft.network.HashedPatchMap.HashGenerator) H.get(self)).apply(((java.lang.Object) H.get(a0))));
+                                                                                            ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E15.java:9418: error: incompatible types: Object cannot be converted to Identifier
+      ((net.minecraft.server.packs.PackResources.ResourceOutput) H.get(self)).accept(((java.lang.Object) H.get(a0)), ((java.lang.Object) H.get(a1)));
+                                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E17.java:4162: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.screens.Overlay) H.get(self)).rrls$getState());
+                                                                          ^
+  symbol:   method rrls$getState()
+  location: class Overlay
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E17.java:4174: error: cannot find symbol
+      ((net.minecraft.client.gui.screens.Overlay) H.get(self)).rrls$miniRender(((net.minecraft.client.gui.GuiGraphicsExtractor) H.get(a0)), a1);
+                                                              ^
+  symbol:   method rrls$miniRender(GuiGraphicsExtractor,float)
+  location: class Overlay
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E17.java:8442: error: cannot find symbol
+      return (((net.minecraft.world.MenuProvider) H.get(self)).shouldCloseCurrentScreen() ? 1 : 0);
+                                                              ^
+  symbol:   method shouldCloseCurrentScreen()
+  location: interface MenuProvider
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E9.java:4170: error: cannot find symbol
+      ((net.minecraft.world.level.block.entity.BlockEntityType) H.get(self)).addValidBlock(((net.minecraft.world.level.block.Block) H.get(a0)));
+                                                                            ^
+  symbol:   method addValidBlock(Block)
+  location: class BlockEntityType
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E9.java:4462: error: no suitable method found for create(String,Class,Enum[])
+      return H.of(net.minecraft.world.level.block.state.properties.EnumProperty.create(a0, ((java.lang.Class) H.get(a1)), ((java.lang.Enum[]) H.get(a2))));
+                                                                               ^
+    method EnumProperty.<T#1>create(String,Class<T#1>) is not applicable
+      (cannot infer type-variable(s) T#1
+        (actual and formal argument lists differ in length))
+    method EnumProperty.<T#2>create(String,Class<T#2>,Predicate<T#2>) is not applicable
+      (cannot infer type-variable(s) T#2
+        (argument mismatch; Enum[] cannot be converted to Predicate<T#2>))
+    method EnumProperty.<T#3>create(String,Class<T#3>,T#3...) is not applicable
+      (inference variable T#3 has incompatible bounds
+        upper bounds: Enum<T#3>,StringRepresentable
+        lower bounds: Enum[])
+    method EnumProperty.<T#4>create(String,Class<T#4>,List<T#4>) is not applicable
+      (cannot infer type-variable(s) T#4
+        (argument mismatch; Enum[] cannot be converted to List<T#4>))
+  where T#1,T#2,T#3,T#4 are type-variables:
+    T#1 extends Enum<T#1>,StringRepresentable declared in method <T#1>create(String,Class<T#1>)
+    T#2 extends Enum<T#2>,StringRepresentable declared in method <T#2>create(String,Class<T#2>,Predicate<T#2>)
+    T#3 extends Enum<T#3>,StringRepresentable declared in method <T#3>create(String,Class<T#3>,T#3...)
+    T#4 extends Enum<T#4>,StringRepresentable declared in method <T#4>create(String,Class<T#4>,List<T#4>)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E9.java:5386: error: incompatible types: Object cannot be converted to WorldGenLevel
+      return (((net.minecraft.world.level.levelgen.blockpredicates.BlockPredicate) H.get(self)).test(((java.lang.Object) H.get(a0)), ((java.lang.Object) H.get(a1))) ? 1 : 0);
+                                                                                                      ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E9.java:11666: error: enum classes may not be instantiated
+      return H.of(new net.minecraft.world.entity.MobCategory(a0, a1, a2, a3, a4, (a5 != 0), (a6 != 0), a7));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E9.java:11822: error: incompatible types: Enum cannot be converted to Row
+      return ((net.minecraft.world.item.CreativeModeTab.Row) H.get(self)).compareTo(((java.lang.Enum) H.get(a0)));
+                                                                                     ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E4.java:10158: error: cannot find symbol
+      ((net.minecraft.client.gui.components.debug.DebugScreenDisplayer) H.get(self)).addToGroup(((net.minecraft.client.gui.components.debug.DebugGroup) H.get(a0)), a1);
+                                                                                                                                           ^
+  symbol:   class DebugGroup
+  location: package net.minecraft.client.gui.components.debug
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E4.java:11238: error: reference to copyAndAdd is ambiguous
+      return H.of(net.minecraft.util.Util.<Object>copyAndAdd(((java.util.List<Object>) H.get(a0)), ((java.lang.Object[]) H.get(a1))));
+                                         ^
+  both method <T#1>copyAndAdd(List<T#1>,T#1) in Util and method <T#2>copyAndAdd(List<T#2>,T#2...) in Util match
+  where T#1,T#2 are type-variables:
+    T#1 extends Object declared in method <T#1>copyAndAdd(List<T#1>,T#1)
+    T#2 extends Object declared in method <T#2>copyAndAdd(List<T#2>,T#2...)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E10.java:3274: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.components.ObjectSelectionList.Entry) H.get(self)).getChildAt(a0, a1));
+                                                                                               ^
+  symbol:   method getChildAt(double,double)
+  location: class Entry
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E10.java:4666: error: method pingServer in class ServerStatusPinger cannot be applied to given types;
+      ((net.minecraft.client.multiplayer.ServerStatusPinger) H.get(self)).pingServer(((net.minecraft.client.multiplayer.ServerData) H.get(a0)), ((java.lang.Runnable) H.get(a1)), ((java.lang.Runnable) H.get(a2)), ((net.minecraft.server.network.EventLoopGroupHolder) H.get(a3)));
+                                                                         ^
+  required: ServerData,Runnable,Runnable,Runnable,EventLoopGroupHolder,Ticket
+  found:    ServerData,Runnable,Runnable,EventLoopGroupHolder
+  reason: actual and formal argument lists differ in length
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E10.java:4666: error: incompatible types: EventLoopGroupHolder cannot be converted to Runnable
+      ((net.minecraft.client.multiplayer.ServerStatusPinger) H.get(self)).pingServer(((net.minecraft.client.multiplayer.ServerData) H.get(a0)), ((java.lang.Runnable) H.get(a1)), ((java.lang.Runnable) H.get(a2)), ((net.minecraft.server.network.EventLoopGroupHolder) H.get(a3)));
+                                                                                                                                                                                                                     ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E10.java:7786: error: incompatible types: Object cannot be converted to Tag
+      return (((net.minecraft.nbt.ListTag) H.get(self)).add(((java.lang.Object) H.get(a0))) ? 1 : 0);
+                                                             ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E10.java:11262: error: cannot find symbol
+      return H.of(((net.minecraft.core.component.DataComponentMap.Builder) H.get(self)).getOrCreate(((net.minecraft.core.component.DataComponentType) H.get(a0)), ((java.util.function.Supplier) H.get(a1))));
+                                                                                       ^
+  symbol:   method getOrCreate(DataComponentType,Supplier)
+  location: class Builder
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E12.java:4310: error: cannot find symbol
+      return H.of(((net.minecraft.network.protocol.PacketFlow) H.get(self)).getReceptionSide());
+                                                                           ^
+  symbol:   method getReceptionSide()
+  location: class PacketFlow
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E12.java:10346: error: cannot find symbol
+      ((net.minecraft.world.entity.animal.Animal) H.get(self)).addPersistentAngerSaveData(((net.minecraft.world.level.storage.ValueOutput) H.get(a0)));
+                                                              ^
+  symbol:   method addPersistentAngerSaveData(ValueOutput)
+  location: class Animal
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E12.java:10886: error: cannot find symbol
+      return (((net.minecraft.world.entity.animal.Animal) H.get(self)).isAngry() ? 1 : 0);
+                                                                      ^
+  symbol:   method isAngry()
+  location: class Animal
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E12.java:11114: error: cannot find symbol
+      ((net.minecraft.world.entity.animal.Animal) H.get(self)).readPersistentAngerSaveData(((net.minecraft.world.level.Level) H.get(a0)), ((net.minecraft.world.level.storage.ValueInput) H.get(a1)));
+                                                              ^
+  symbol:   method readPersistentAngerSaveData(Level,ValueInput)
+  location: class Animal
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E12.java:11258: error: cannot find symbol
+      ((net.minecraft.world.entity.animal.Animal) H.get(self)).updatePersistentAnger(((net.minecraft.server.level.ServerLevel) H.get(a0)), (a1 != 0));
+                                                              ^
+  symbol:   method updatePersistentAnger(ServerLevel,boolean)
+  location: class Animal
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E12.java:12266: error: an enclosing instance that contains BaseCommandBlock.CloseableCommandBlockSource is required
+      return H.of(new net.minecraft.world.level.BaseCommandBlock.CloseableCommandBlockSource(((net.minecraft.world.level.BaseCommandBlock) H.get(a0)), ((net.minecraft.server.level.ServerLevel) H.get(a1))));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:254: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+      return H.of(((net.minecraft.client.renderer.state.level.SkyRenderState) H.get(self)).getDataOrDefault(((net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey) H.get(a0)), ((java.lang.Object) H.get(a1))));
+                                                                                                                                                         ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:266: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+      ((net.minecraft.client.renderer.state.level.SkyRenderState) H.get(self)).setData(((net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey) H.get(a0)), ((java.lang.Object) H.get(a1)));
+                                                                                                                                    ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:2170: error: no suitable method found for hasProperty(Property,Comparable)
+      return H.of(((net.minecraft.advancements.predicates.StatePropertiesPredicate.Builder) H.get(self)).hasProperty(((net.minecraft.world.level.block.state.properties.Property) H.get(a0)), ((java.lang.Comparable) H.get(a1))));
+                                                                                                        ^
+    method Builder.hasProperty(Property<?>,String) is not applicable
+      (argument mismatch; Comparable cannot be converted to String)
+    method Builder.hasProperty(Property<Integer>,int) is not applicable
+      (argument mismatch; Comparable cannot be converted to int)
+    method Builder.hasProperty(Property<Boolean>,boolean) is not applicable
+      (argument mismatch; Comparable cannot be converted to boolean)
+    method Builder.<T>hasProperty(Property<T>,T) is not applicable
+      (inference variable T has incompatible bounds
+        upper bounds: Object,Comparable<T>,StringRepresentable
+        lower bounds: Comparable)
+  where T is a type-variable:
+    T extends Comparable<T>,StringRepresentable declared in method <T>hasProperty(Property<T>,T)
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:3438: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+      return H.of(((net.minecraft.client.renderer.state.level.BlockBreakingRenderState) H.get(self)).getData(((net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey) H.get(a0))));
+                                                                                                                                                          ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:3462: error: package net.fabricmc.fabric.api.client.rendering.v1 does not exist
+      ((net.minecraft.client.renderer.state.level.BlockBreakingRenderState) H.get(self)).setData(((net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey) H.get(a0)), ((java.lang.Object) H.get(a1)));
+                                                                                                                                              ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:4370: error: cannot find symbol
+      return H.of(((net.minecraft.data.tags.BlockItemTagAppender) H.get(self)).forceAddTag(((net.minecraft.tags.TagKey) H.get(a0))));
+                                                                              ^
+  symbol:   method forceAddTag(TagKey)
+  location: class BlockItemTagAppender
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:6894: error: no suitable method found for when(LootItemCondition)
+      return H.of(((net.minecraft.world.level.storage.loot.LootPool.Builder) H.get(self)).when(((net.minecraft.world.level.storage.loot.predicates.LootItemCondition) H.get(a0))));
+                                                                                         ^
+    method ConditionUserBuilder.<E>when(Iterable<E>,Function<E,net.minecraft.world.level.storage.loot.predicates.LootItemCondition.Builder>) is not applicable
+      (cannot infer type-variable(s) E
+        (actual and formal argument lists differ in length))
+    method net.minecraft.world.level.storage.loot.LootPool.Builder.when(net.minecraft.world.level.storage.loot.predicates.LootItemCondition.Builder) is not applicable
+      (argument mismatch; LootItemCondition cannot be converted to net.minecraft.world.level.storage.loot.predicates.LootItemCondition.Builder)
+  where E,T are type-variables:
+    E extends Object declared in method <E>when(Iterable<E>,Function<E,net.minecraft.world.level.storage.loot.predicates.LootItemCondition.Builder>)
+    T extends ConditionUserBuilder<T> declared in interface ConditionUserBuilder
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:6930: error: cannot find symbol
+      return H.of(((net.minecraft.world.level.storage.loot.LootTable.Builder) H.get(self)).modifyPools(((java.util.function.Consumer) H.get(a0))));
+                                                                                          ^
+  symbol:   method modifyPools(Consumer)
+  location: class Builder
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:6942: error: cannot find symbol
+      return H.of(((net.minecraft.world.level.storage.loot.LootTable.Builder) H.get(self)).pool(((net.minecraft.world.level.storage.loot.LootPool) H.get(a0))));
+                                                                                          ^
+  symbol:   method pool(LootPool)
+  location: class Builder
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E14.java:7830: error: enum classes may not be instantiated
+      return H.of(new net.minecraft.client.gui.screens.recipebook.SearchRecipeBookCategory(a0, a1, ((net.minecraft.world.item.crafting.RecipeBookCategory[]) H.get(a2))));
+                  ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:2182: error: cannot find symbol
+      ((net.minecraft.client.gui.components.AbstractButton) H.get(self)).drawCenteredLabel(((net.minecraft.client.gui.GuiGraphicsExtractor) H.get(a0)), ((net.minecraft.network.chat.Component) H.get(a1)), a2, a3, a4);
+                                                                        ^
+  symbol:   method drawCenteredLabel(GuiGraphicsExtractor,Component,int,int,int)
+  location: class AbstractButton
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:2194: error: cannot find symbol
+      ((net.minecraft.client.gui.components.AbstractButton) H.get(self)).drawLabel(((net.minecraft.client.gui.GuiGraphicsExtractor) H.get(a0)), ((net.minecraft.network.chat.Component) H.get(a1)), a2, a3, a4);
+                                                                        ^
+  symbol:   method drawLabel(GuiGraphicsExtractor,Component,int,int,int)
+  location: class AbstractButton
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:2302: error: cannot find symbol
+      return H.of(((net.minecraft.client.gui.components.AbstractButton) H.get(self)).styled(((java.util.function.Function) H.get(a0))));
+                                                                                    ^
+  symbol:   method styled(Function)
+  location: class AbstractButton
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3610: error: cannot find symbol
+      return H.of(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(self)).getBiomeFabric(((net.minecraft.core.BlockPos) H.get(a0))));
+                                                                                        ^
+  symbol:   method getBiomeFabric(BlockPos)
+  location: interface BlockAndTintGetter
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3634: error: cannot find symbol
+      return (((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(self)).hasBiomes() ? 1 : 0);
+                                                                                    ^
+  symbol:   method hasBiomes()
+  location: interface BlockAndTintGetter
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3742: error: cannot find symbol
+      return H.of(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(self)).getBlockEntityRenderData(((net.minecraft.core.BlockPos) H.get(a0))));
+                                                                                        ^
+  symbol:   method getBlockEntityRenderData(BlockPos)
+  location: interface BlockAndTintGetter
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3842: error: package net.fabricmc.fabric.api.client.renderer.v1.mesh does not exist
+      ((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).emitQuads(((net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter) H.get(a0)), ((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2)), ((net.minecraft.world.level.block.state.BlockState) H.get(a3)), ((net.minecraft.util.RandomSource) H.get(a4)), ((java.util.function.Predicate) H.get(a5)));
+                                                                                                                                              ^
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3866: error: cannot find symbol
+      return H.of(((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).createGeometryKey(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a0)), ((net.minecraft.core.BlockPos) H.get(a1)), ((net.minecraft.world.level.block.state.BlockState) H.get(a2)), ((net.minecraft.util.RandomSource) H.get(a3))));
+                                                                                              ^
+  symbol:   method createGeometryKey(BlockAndTintGetter,BlockPos,BlockState,RandomSource)
+  location: interface BlockStateModel
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3890: error: method hasMaterialFlag in interface BlockStateModel cannot be applied to given types;
+      return (((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).hasMaterialFlag(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a0)), ((net.minecraft.core.BlockPos) H.get(a1)), ((net.minecraft.world.level.block.state.BlockState) H.get(a2)), ((net.minecraft.util.RandomSource) H.get(a3)), a4) ? 1 : 0);
+                                                                                          ^
+  required: int
+  found:    BlockAndTintGetter,BlockPos,BlockState,RandomSource,int
+  reason: actual and formal argument lists differ in length
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3914: error: method materialFlags in interface BlockStateModel cannot be applied to given types;
+      return ((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).materialFlags(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a0)), ((net.minecraft.core.BlockPos) H.get(a1)), ((net.minecraft.world.level.block.state.BlockState) H.get(a2)), ((net.minecraft.util.RandomSource) H.get(a3)));
+                                                                                         ^
+  required: no arguments
+  found:    BlockAndTintGetter,BlockPos,BlockState,RandomSource
+  reason: actual and formal argument lists differ in length
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:3926: error: method particleMaterial in interface BlockStateModel cannot be applied to given types;
+      return H.of(((net.minecraft.client.renderer.block.dispatch.BlockStateModel) H.get(self)).particleMaterial(((net.minecraft.client.renderer.block.BlockAndTintGetter) H.get(a0)), ((net.minecraft.core.BlockPos) H.get(a1)), ((net.minecraft.world.level.block.state.BlockState) H.get(a2))));
+                                                                                              ^
+  required: no arguments
+  found:    BlockAndTintGetter,BlockPos,BlockState
+  reason: actual and formal argument lists differ in length
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:7754: error: cannot find symbol
+      return H.of(((net.minecraft.client.renderer.block.BlockModelRenderState) H.get(self)).setupMesh(((org.joml.Matrix4fc) H.get(a0)), (a1 != 0)));
+                                                                                           ^
+  symbol:   method setupMesh(Matrix4fc,boolean)
+  location: class BlockModelRenderState
+/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/hooked/src/modlab/gen/E8.java:13254: error: cannot find symbol
+      ((net.minecraft.world.level.block.ButtonBlock) H.get(self)).changeOverTime(((net.minecraft.world.level.block.state.BlockState) H.get(a0)), ((net.minecraft.server.level.ServerLevel) H.get(a1)), ((net.minecraft.core.BlockPos) H.get(a2)), ((net.minecraft.util.RandomSource) H.get(a3)));

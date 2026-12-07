@@ -1,0 +1,426 @@
+[
+  {
+    "jar": "architectury-api.jar",
+    "key": "2ddce7fbe9fc3537a0e51344ef03aa70cab191389577ee9bff7c82e772a831a5",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "balm.jar",
+    "key": "952f5c61756370b29bbcd50c1f4745fdb65b2355712144722540077a9026c7e4",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "bclib.jar",
+    "key": "4e49e513621759329e75f4d36722b951aa9bb20934bf49f364cfe9f0f8aa19fb",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "better-block-entities.jar",
+    "key": "21663d4b0f8552fbe8db5c247770e735a810dd38fe7fc38e9912ad6d5fd935c9",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "bobby.jar",
+    "key": "02723bb3322bb45c5f75b1d83b3708ebf0fd59d1717076c9892dd22b0f1c69b8",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "chloride.jar",
+    "key": "9be0fa04629fd42fae0943b522909dbc232c5220c34680a0d7fdb600630987fe",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "cicada.jar",
+    "key": "23989bdd3502f14b973ea4264c2399e2a46428d80acc32eb71e8ba27ac0b1990",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "cloth-config.jar",
+    "key": "def4be7639cd66704f7e304d658ea0f6bf490fb4a6eaa2dbf18ec2c3999d6349",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "collective.jar",
+    "key": "c459f319cd67b1c512f1f2216190516dcf2da678f6df96f54ef58f230e937e18",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "creativecore.jar",
+    "key": "8bf79bc2940c4272aa954a561831a36cfc70dfe7c26db16f8daf222e39b9ce77",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "cristel-lib.jar",
+    "key": "0fd562e8f3c081013d20c4c06bb4f410bcb1d9d2708168f2be17cc66d3c596c4",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "customskinloader.jar",
+    "key": "c8769a38b3cc1da2a7b2f5827d1a53a24cd1ef6d0784b1eb545569f5882a2ffb",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "dynamic-fps.jar",
+    "key": "a2c4865320e41deb2e462c4999804106d620c15089d61cbcb0d6505959a4a47b",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "essential.jar",
+    "key": "fccd10c44ca38f46bfcb45e541bfe423860edf4392fb3f76a1e34a0d887f5192",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "fabric-language-kotlin.jar",
+    "key": "d26682a52384a51f63d5e052e62d18629c4465edaa39a6d2d094046a3add277b",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "fancymenu.jar",
+    "key": "1ce76334c7fee7f6183d77989a13380b179a15ff5365fb8f84a697557689c522",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "first-person-model.jar",
+    "key": "4f0631f9f91308e2b255a1325875da60918750a260829add2703d5d8461483b1",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "forge-config-api-port.jar",
+    "key": "1b4b17fc4150481447201152604688c74726d6631c9a626dd21f2c5e2b3df1ac",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "fzzy-config.jar",
+    "key": "05a26670aab40fa301841873288e7a0521d605cdf2a9c4f06b6a13feda477918",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "glitchcore.jar",
+    "key": "f6c31bd291d1d19322dd0a7ec344df2c88e2d516d1985f09ffe50ef33a34afdc",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "iceberg.jar",
+    "key": "97ab52228563d32a6fe74b6a8bd10d29bd8dc4b156cd0860ec599d68a74e5df6",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "immersive-aircraft.jar",
+    "key": "7d98f35f3aef1c08078e5f7113b2302173ff88ecec299243425a9706db8ffa8d",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "journeymap.jar",
+    "key": "880c0d2c397cf52cc54b82bfada8f2f4cfdb92497f30381ead6b298c147f3b70",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "konkrete.jar",
+    "key": "b610cf9d1175fbbf0f1092a067f6d87e514f41fb0a3e5ae61fb53e3a8d1e4692",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "libipn.jar",
+    "key": "5297e5a028843103fb89a77ca8bfb27aeeb792e1e987b5b2a64ab57c2aa6a9f2",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "lithostitched.jar",
+    "key": "4d74a8ec2023657352ae051f1a6270bff474bf3cc46013100eff5f9ddbbdd024",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "livemods-features.jar",
+    "key": "dcc5fe501de1a0b8ae0628580acfc04cb6d67d77a6a023e9a9358070894a9ae1",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "malilib.jar",
+    "key": "d07a75c8d418d5867194fe0dc3056428bfa1509710d34bd7108d63b5b5fb9eef",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "melody.jar",
+    "key": "7f0c85662630afbce940d1afae87414b3b355aaf6f2cee0602f1fc78323d0c60",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "mezzconfig.jar",
+    "key": "c02e1fed1db0b1a7b1a703850938c13ee0bc4a84c9a9390f3921846518cdeb9f",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "mouse-tweaks.jar",
+    "key": "4592eff38a2e7af3487688e888a637a8cbd4767b46662df94d993a889102effe",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "mru.jar",
+    "key": "8f24c2d3e3ad48b4704a30884a847e4bf9baf2c4f92e31bb1a0de8cf5df41264",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "packet-fixer.jar",
+    "key": "bc7b95364d0e5e2c38b042ae2cc0ce509330f1081eb964d4f310d0cde27fa7f4",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "player-animation-library.jar",
+    "key": "841cd89e212647ccb06adcbe47d7ef0dbf3ee6ab9edeac7dd0a3c0768d1d6ce1",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "prickle.jar",
+    "key": "adb871854e5596a6d10593b13634622801b202b18d0eae694ff3a5a50951dc85",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "puzzle.jar",
+    "key": "e2d95285872c4761b796515019958d8febcc0db8ccf8c96fe1d2e3421229c437",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "puzzles-lib.jar",
+    "key": "59f65ef188c263d7856b587bf3ad75c37bd52295ffadb1ab80ababc571469c03",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "resourceful-lib.jar",
+    "key": "466028131622b7fc3dc1c5ae0315d85365aa312ae90bb836b48f1838e8580566",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "searchables.jar",
+    "key": "8fd20cce10353108d0d9d512df0736d8802c1abb79c74e750d013dfa3a6760ea",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "shatterbyte-lib.jar",
+    "key": "57149fccb81a1bc59230f57cadefad924ffbee17a528d0e0c38466eb73c70c8b",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "shogi.jar",
+    "key": "e618027cad37927ba9841474cbe9c9dc54f626f1e15d208c3872bb93205d63b3",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "sodium.jar",
+    "key": "4cfcb701fd39f88a6dc4920df53a42769918af96e9d920a7831306d03156e22a",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "spark.jar",
+    "key": "3fc00663caa542b1e78333730609b4eb2568326628e3666a3938ad58cbc9acc6",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "supermartijn642s-config-lib.jar",
+    "key": "d6bd5555c1ce734f4f0ad27338d2c309bae406f54c1dac79ba8f192bfa1c84a5",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "tcdcommons.jar",
+    "key": "06d84215e18c97572505170e42cf52bb57e0701e644c7010aaaf0a127aea8d87",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "terrablender.jar",
+    "key": "e4c54e7490cf6716ccc287f5ef674562666a13c6a4afabdc344d5cb62e9cb584",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "unilib.jar",
+    "key": "2aa7adec961f656bad68ec3514c9fa0268f073a73025ca85c0a84ba615bec466",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "veinminer-client.jar",
+    "key": "ebb0af50af6cce11305ee5f578b0e7b033ec323f8486f11abd41fee3045a3287",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "veinminer.jar",
+    "key": "15ddd6e9dbcd7e0a8035f1ed190f880980eed876a1779a28c711fafe691408b9",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "worldweaver.jar",
+    "key": "63216714e44c1f1731dc5921c44651391a58aef2688e62ca4e38572c92c17ac2",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "xaeros-world-map.jar",
+    "key": "e2d352426f8cea6887205a68e4d23a27da55e4cfb0e98125c7d3c57dc66543fa",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "yacl.jar",
+    "key": "69ab51b2475332d1d26ef4f3b3a2b7e5c47dfc904a76730462f83a9c38780e39",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  },
+  {
+    "jar": "yeetus-experimentus.jar",
+    "key": "a5b1f408e4ad5b90bbb54b8a41e2e51af4b14a788081cad74dd36b279a929856",
+    "id": "",
+    "verdict": "",
+    "status": "loading",
+    "reason": ""
+  }
+]
