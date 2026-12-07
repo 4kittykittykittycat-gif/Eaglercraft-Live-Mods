@@ -477,6 +477,7 @@ try {
 
   // Mods' own settings screens (their Mod Menu integration): mod classes extending Screen, made live
   // through the client's peers. Each one is opened from the title screen, shown, and closed.
+  const cfgLineStart = lines.length;
   const configurable = await page.evaluate((keys) => keys.filter((k) => window.modlab.ui.hasConfig?.(k)), realResults.filter((r) => r.status === "active" && r.key).map((r) => r.key));
   const cfgResults = [];
   for (const key of configurable.slice(0, 8)) {
@@ -512,6 +513,32 @@ try {
     writeFileSync(join(outDir, "features.json"), JSON.stringify({ ...feat, want, bonus, done: [...done], missing }, null, 2));
     console.log(`  features: ${feat.status} strikes=${feat.strikes} done=[${[...done].join(",")}] missing=[${missing.join(",")}] bonus=[${bonus.filter((b) => done.has(b)).join(",")}]`);
     check(`feature test mod: ${want.length - missing.length}/${want.length} beta features work live (${want.join(", ")})`, feat.status === "active" && feat.strikes === 0 && missing.length === 0, JSON.stringify({ missing, errors: feat.errors, reason: feat.reason }));
+  }
+
+  // A mod's settings screen can crash the game (run 47797052994: shard 3, Controlify's screen, "Can
+  // only blur once per frame"; shard 0, a stack overflow on the way back to the title screen). The
+  // page still answers "title" then, so the world test clicked at a crash screen and every mod of the
+  // shard went uncounted. Crashed: reload; the saved, enabled mods start again by themselves.
+  const crashedAt = lines.findIndex((l, i) => i >= cfgLineStart && /game crashed, the crash report is on the crash screen|Maximum call stack size exceeded|PAGE CRASHED/.test(l));
+  if (crashedAt >= 0) {
+    console.log(`  the game crashed after the settings screens (${lines[crashedAt].slice(0, 160)}): reloading with the saved mods`);
+    await page.goto(url, { waitUntil: "load", timeout: 120000 });
+    let again = false;
+    for (let i = 0; i < 60 && !again; i++) {
+      if (i % 4 === 1) await page.mouse.click(20, 20).catch(() => {});
+      again = await page.evaluate(() => window.modlab?.ready === true).catch(() => false);
+      if (!again) await page.waitForTimeout(5000);
+    }
+    const back = await waitState(["title"], 120000);
+    // Saved mods load in the background after the game is ready: wait until none is still loading.
+    for (let i = 0; i < 60; i++) {
+      const loading = await page.evaluate(() => window.modlab.list().filter((x) => x.status === "loading").length).catch(() => -1);
+      if (loading === 0) break;
+      await page.waitForTimeout(5000);
+    }
+    const running = await page.evaluate(() => window.modlab.runtime.list().filter((x) => x.status === "active").length).catch(() => -1);
+    console.log(`  reloaded: ready=${again} state=${back} active mods=${running}`);
+    await thumb("reloaded-after-crash");
   }
 
   const callsBefore = await page.evaluate(() => Object.fromEntries(window.modlab.runtime.list().map((m) => [m.id, m.calls]))).catch(() => ({}));

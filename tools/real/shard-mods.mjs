@@ -10,7 +10,10 @@ import { join, resolve } from "node:path";
 const [dir, nArg, outBase] = process.argv.slice(2);
 const n = Math.max(1, Number(nArg) || 1);
 const jars = readdirSync(dir).filter((f) => f.endsWith(".jar")).sort();
-const SKIP = /^(minecraft|java|fabricloader|fabric-api|fabric|fabric-.*|quilt.*)$/;
+// Fabric API's modules (fabric-*), but not the language adapters (fabric-language-kotlin is a real jar
+// here: run 47797052994 had it in one shard only, so libIPN, Fzzy Config, Veinminer and the mods on them
+// were refused for a missing Kotlin in the other nine).
+const SKIP = /^(minecraft|java|fabricloader|fabric-api|fabric|fabric-(?!language-).*|quilt.*)$/;
 const meta = new Map();
 for (const j of jars) {
   let m = {};
