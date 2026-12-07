@@ -529,7 +529,14 @@ try {
       again = await page.evaluate(() => window.modlab?.ready === true).catch(() => false);
       if (!again) await page.waitForTimeout(5000);
     }
-    const back = await waitState(["title"], 120000);
+    // A reload opens Eaglercraft's Edit Profile screen again (run 47835564290: stuck there, state "?"):
+    // the same way past it as at first launch, Escape, Done, then "Continue Anyway".
+    let back = await waitState(["title"], 30000);
+    for (const step of [() => page.keyboard.press("Escape"), () => page.mouse.click(640, 613), () => page.mouse.click(640, 570), () => page.keyboard.press("Escape")]) {
+      if (back === "title") break;
+      await step().catch(() => {});
+      back = await waitState(["title"], 20000);
+    }
     // Saved mods load in the background after the game is ready: wait until none is still loading.
     for (let i = 0; i < 60; i++) {
       const loading = await page.evaluate(() => window.modlab.list().filter((x) => x.status === "loading").length).catch(() => -1);
