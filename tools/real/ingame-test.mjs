@@ -448,6 +448,17 @@ try {
   console.log(`  client commands: ${JSON.stringify(cmd)}`);
   if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
 
+  // Mods' built-in resource packs (ModPacks.java; Impact Frames' frame packs, Simple Voice Chat's
+  // icon packs): the page finds them in the jars, the game's Resource Packs list offers each one.
+  const packs = await page.evaluate(() => {
+    const u = window.modlab.ui;
+    const n = u.packCount ? u.packCount() : 0;
+    return { n, ids: Array.from({ length: n }, (_, i) => u.packId(i)), offered: u.packsOffered ? u.packsOffered() : -1 };
+  });
+  writeFileSync(join(outDir, "mod-packs.json"), JSON.stringify(packs, null, 2));
+  console.log(`  mod resource packs: ${JSON.stringify(packs)}`);
+  if (packs.n) check(`mods' built-in resource packs are in the Resource Packs list (${packs.offered}/${packs.n})`, packs.offered === packs.n, JSON.stringify(packs));
+
   // Mods' own settings screens (their Mod Menu integration): mod classes extending Screen, made live
   // through the client's peers. Each one is opened from the title screen, shown, and closed.
   const configurable = await page.evaluate((keys) => keys.filter((k) => window.modlab.ui.hasConfig?.(k)), realResults.filter((r) => r.status === "active" && r.key).map((r) => r.key));

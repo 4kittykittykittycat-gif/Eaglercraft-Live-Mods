@@ -600,8 +600,9 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     case "net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry":
       return new JFabricStub(`PayloadTypeRegistry.${name}`);
     case "net/fabricmc/fabric/api/resource/ResourceManagerHelper":
-      // A mod's built-in resource pack: not offered here (its assets load through the mod's own pack): false.
-      if (name === "registerBuiltinResourcePack") return 0;
+      // A mod's built-in resource pack: offered in the Resource Packs screen (the page finds the jar's
+      // resourcepacks/<path>/ folder itself, src/web/page.ts modPackPath; ModPacks.java): true.
+      if (name === "registerBuiltinResourcePack") return 1;
       return new JFabricStub(`ResourceManagerHelper.${name}`);
     case "net/fabricmc/fabric/api/client/keymapping/v1/KeyMappingHelper":
     case "net/fabricmc/fabric/api/client/keybinding/v1/KeyBindingHelper":
@@ -646,6 +647,10 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
       if (name === "replaceElement" || name === "removeElement") return undefined; // vanilla HUD parts stay
       break;
     }
+    case "net/fabricmc/fabric/api/resource/v1/ResourceLoader":
+      // Fabric's resource loader v1 (26.x mods): a built-in pack, offered as above: true.
+      if (name === "registerBuiltinPack" && desc.endsWith(")Z")) return 1;
+      break;
     case "net/fabricmc/fabric/api/creativetab/v1/CreativeModeTabEvents":
       // modifyOutputEvent(key) etc.: an event that never fires here.
       if (desc.endsWith(")Lnet/fabricmc/fabric/api/event/Event;")) return eventFor(vm, `${owner}.${name}#${vm.str(args[0] ?? "")}`, null);

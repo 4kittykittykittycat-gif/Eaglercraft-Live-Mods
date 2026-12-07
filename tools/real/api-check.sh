@@ -35,6 +35,11 @@ for c in net.minecraft.client.gui.screens.Screen net.minecraft.client.gui.screen
   com.mojang.blaze3d.platform.NativeImage net.minecraft.client.renderer.texture.DynamicTexture net.minecraft.client.renderer.texture.TextureManager net.minecraft.client.renderer.RenderPipelines; do
   echo "--- $c" >> "$out/javap.txt"; javap -protected -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
 done
+# Private members our Java hooks target (ModPacks: PackRepository.discoverAvailable), and the pack
+# metadata type ModPacks' supplier receives.
+for c in net.minecraft.server.packs.repository.PackRepository 'net.minecraft.server.packs.repository.Pack$Metadata'; do
+  echo "--- private $c" >> "$out/javap.txt"; javap -p -cp "$jar" "$c" >> "$out/javap.txt" 2>&1
+done
 # Game libraries used by client commands (brigadier): signatures only, after the libraries are fetched below.
 javap_libs() {
   for c in com.mojang.brigadier.CommandDispatcher com.mojang.brigadier.ParseResults com.mojang.brigadier.exceptions.CommandSyntaxException \

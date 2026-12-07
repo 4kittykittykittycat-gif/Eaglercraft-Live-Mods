@@ -46,6 +46,37 @@ final class Js {
   @JSBody(params = {"p"}, script = "return globalThis.modlab.ui.resBase64(p);")
   static native String resBase64(String path);
 
+  // Mods' built-in resource packs held by the page (paths inside each pack's folder).
+  @JSBody(script = "var u = globalThis.modlab && globalThis.modlab.ui; return u && u.packCount ? u.packCount() : 0;")
+  static native int packCount();
+
+  @JSBody(params = {"i"}, script = "return globalThis.modlab.ui.packId(i);")
+  static native String packId(int i);
+
+  @JSBody(params = {"i"}, script = "return globalThis.modlab.ui.packTitle(i);")
+  static native String packTitle(int i);
+
+  @JSBody(params = {"i"}, script = "return globalThis.modlab.ui.packFileCount(i) | 0;")
+  static native int packFileCount(int i);
+
+  @JSBody(params = {"i", "j"}, script = "return globalThis.modlab.ui.packFile(i, j);")
+  static native String packFile(int i, int j);
+
+  @JSBody(params = {"i", "p"}, script = "var u = globalThis.modlab && globalThis.modlab.ui; return !!(u && u.packHas && u.packHas(i, p));")
+  static native boolean packHas(int i, String path);
+
+  @JSBody(params = {"i", "p"}, script = "return globalThis.modlab.ui.packBase64(i, p);")
+  static native String packBase64(int i, String path);
+
+  @JSFunctor
+  interface Count extends JSObject {
+    int get();
+  }
+
+  /** Tests: how many mod packs the game's Resource Packs list offers. */
+  @JSBody(params = {"f"}, script = "var m = globalThis.modlab || (globalThis.modlab = {}); (m.ui || (m.ui = {})).packsOffered = f;")
+  static native void registerPacksOffered(Count f);
+
   @JSFunctor
   interface Action extends JSObject {
     void run();

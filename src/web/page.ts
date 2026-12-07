@@ -79,6 +79,17 @@ export interface ModlabUi {
   resPath(i: number): string;
   resHas(path: string): boolean;
   resBase64(path: string): string;
+  // Mods' built-in resource packs (resourcepacks/<name>/ in a saved, enabled jar), for ModPacks.java.
+  // Paths are relative to the pack's folder ("pack.mcmeta", "assets/ns/textures/x.png").
+  packCount?(): number;
+  packId?(i: number): string;
+  packTitle?(i: number): string;
+  packFileCount?(i: number): number;
+  packFile?(i: number, j: number): string;
+  packHas?(i: number, path: string): boolean;
+  packBase64?(i: number, path: string): string;
+  /** Set by the game (tests): how many mod packs its Resource Packs list offers right now. */
+  packsOffered?: () => number;
   /** Set by the game: reloads resource packs (after mods with assets change). */
   reloadResources?: () => void;
   revision(): number;
@@ -238,9 +249,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   /** Asset set the game's last resource load saw (ModResources asks for the count each load). */
   let servedSig = "";
   const MAX_ASSET_BYTES = 96 * 1024 * 1024;
+  // Mods' built-in resource packs (resourcepacks/<name>/ folders with a pack.mcmeta, the folder
+  // Fabric's registerBuiltinPack / registerBuiltinResourcePack point at): offered in the game's
+  // Resource Packs screen (ModPacks.java), one pack each, chosen by the player like any other.
+  let packs: ModPackIndex[] = [];
+  const MAX_PACK_BYTES = 64 * 1024 * 1024;
   const indexAssets = async (reload: boolean) => {
     const next = new Map<string, Uint8Array>();
+    const nextPacks = new Map<string, ModPackIndex>();
     let total = 0;
+    let packBytes = 0;
     for (const s of saved.values()) {
       if (!s.enabled) continue;
       const bytes = await library.bytes(s.key);
@@ -260,7 +278,18 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
             }
           }
           for (const name of zip.names()) {
-            if (!name.startsWith("assets/") || name.endsWith("/")) continue;
+            if (name.endsWith("/")) continue;
+            const pack = depth === 0 ? modPackPath(name) : null;
+            if (pack) {
+              const id = `livemods/${s.id || s.key.slice(0, 12)}/${pack.folder}`;
+              let p = nextPacks.get(id);
+              if (!p) nextPacks.set(id, (p = { id, title: `${s.name || s.id || s.fileName}: ${pack.folder}`, files: new Map() }));
+              const data = await zip.read(name);
+              if ((packBytes += data.length) > MAX_PACK_BYTES) continue;
+              p.files.set(pack.rest, data);
+              continue;
+            }
+            if (!name.startsWith("assets/")) continue;
             const data = await zip.read(name);
             if ((total += data.length) > MAX_ASSET_BYTES) break;
             next.set(name, data);
@@ -271,12 +300,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         log(`${s.fileName}: assets not readable (${(e as Error).message})`);
       }
     }
-    const sig = [...next.keys()].sort().join("|") + `#${total}`;
+    // A folder with no pack.mcmeta isn't a pack (the game needs its metadata to list it).
+    packs = [...nextPacks.values()].filter((p) => p.files.has("pack.mcmeta")).sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (const p of packs) p.paths = [...p.files.keys()].sort();
+    const sig = [...next.keys()].sort().join("|") + `#${total}` + packs.map((p) => `|${p.id}:${p.files.size}`).join("");
     const changed = sig !== assetSig;
     assets = next;
     assetPaths = [...next.keys()].sort();
     assetSig = sig;
     if (changed && assetPaths.length) log(`assets: ${assetPaths.length} files from saved mods`);
+    if (changed && packs.length) log(`resource packs from mods: ${packs.map((p) => `${p.title} (${p.files.size} files)`).join(", ")}`);
     if (changed && reload && m.ui.reloadResources) {
       log("assets changed: reloading resources");
       m.ui.reloadResources();
@@ -388,6 +421,13 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       resPath: (i) => assetPaths[i] ?? "",
       resHas: (p) => assets.has(p),
       resBase64: (p) => base64(assets.get(p) ?? new Uint8Array()),
+      packCount: () => packs.length,
+      packId: (i) => packs[i]?.id ?? "",
+      packTitle: (i) => packs[i]?.title ?? "",
+      packFileCount: (i) => packs[i]?.paths?.length ?? 0,
+      packFile: (i, j) => packs[i]?.paths?.[j] ?? "",
+      packHas: (i, p) => !!packs[i]?.files.has(p),
+      packBase64: (i, p) => base64(packs[i]?.files.get(p) ?? new Uint8Array()),
       revision: () => revision,
       hasConfig: (key) => {
         const id = loadedId.get(key);
@@ -783,6 +823,24 @@ export async function modJsonMeta(bytes: Uint8Array): Promise<{ name?: string; v
  * The mod's icon (fabric.mod.json "icon": a path, or sizes -> paths; the one closest to 64 px), as base64
  * PNG for the Mods screen. Only PNGs up to 256 KB; anything else shows the letter tile.
  */
+/** A mod's built-in resource pack: its files by path inside the pack folder. */
+export interface ModPackIndex {
+  id: string;
+  title: string;
+  files: Map<string, Uint8Array>;
+  paths?: string[];
+}
+
+/**
+ * `resourcepacks/<folder>/<rest>` in a mod jar: the pack folder and the path inside it. Fabric resolves
+ * a built-in pack's id path to that folder; only plain folder names, and no `..` anywhere.
+ */
+export function modPackPath(name: string): { folder: string; rest: string } | null {
+  const m = /^resourcepacks\/([A-Za-z0-9_.-]+)\/(.+)$/.exec(name);
+  if (!m || m[1] === "." || m[1] === ".." || m[2].split("/").some((s) => s === "" || s === "." || s === "..")) return null;
+  return { folder: m[1], rest: m[2] };
+}
+
 async function modIcon(zip: ZipArchive, icon: unknown): Promise<string | undefined> {
   let path: string | undefined;
   if (typeof icon === "string") path = icon;

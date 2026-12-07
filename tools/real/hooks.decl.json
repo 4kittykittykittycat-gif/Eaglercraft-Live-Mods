@@ -122,6 +122,13 @@
       "modifyReturn": true
     },
     {
+      "owner": "net/minecraft/server/packs/repository/PackRepository",
+      "method": "discoverAvailable",
+      "at": "RETURN",
+      "call": "livemods/ui/ModPacks.addTo",
+      "modifyReturn": true
+    },
+    {
       "owner": "net/minecraft/client/multiplayer/ClientPacketListener",
       "method": "sendCommand(Ljava/lang/String;)V",
       "at": "HEAD",
