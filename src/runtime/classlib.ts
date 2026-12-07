@@ -1663,7 +1663,12 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     else if (key === "toString()Ljava/lang/String;") r = builtinToString(self, vm);
     else if (key === "equals(Ljava/lang/Object;)Z") r = args[0] instanceof JEntry && javaEquals(self.k, args[0].k, vm) && (self.v === args[0].v || javaEquals(self.v, args[0].v, vm)) ? 1 : 0;
   } else if (self instanceof JPrintStream) {
-    if (name === "println" || name === "print") {
+    // System.out/err.printf / format (I18n Update Mod's log, run 47869559074): to the mod's log.
+    if ((name === "printf" || name === "format") && desc.endsWith("[Ljava/lang/Object;)Ljava/io/PrintStream;")) {
+      const [f, arr] = desc.startsWith("(Ljava/util/Locale;") ? [args[1], args[2]] : [args[0], args[1]];
+      vm.log(jutil.javaFormat(vm.str(f), arr === null ? [] : jutil.items(arr, vm), vm).replace(/\n$/, ""));
+      r = self;
+    } else if (name === "println" || name === "print") {
       const d = desc.slice(1, desc.indexOf(")"));
       const text = d === "" ? "" : d.length === 1 ? primitiveToString(d, args[0]) : vm.str(args[0]);
       vm.log(text);

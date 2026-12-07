@@ -1707,8 +1707,21 @@ export class Interp implements lib.VM {
               case 0xbf: { // athrow
                 const t = st.pop();
                 if (t === null) npe("throw exception");
-                if (!(t instanceof JObject)) throw new HostError("INTERNAL", "athrow of a non-object");
-                throw new JavaThrow(t);
+                if (t instanceof JObject) throw new JavaThrow(t);
+                // A game or library exception the mod made through the bridge (Terralith's config load,
+                // run 47869559074: "athrow of a non-object"): thrown as the nearest Java class, like a
+                // game exception, so the mod's own catch blocks see it.
+                if (t instanceof HostRef) {
+                  let msg: string | null = null;
+                  try {
+                    const m = this.fromHost("Ljava/lang/String;", this.bridge.invoke("java/lang/Throwable", "getMessage", "()Ljava/lang/String;", t, [], this));
+                    msg = m === null || m === undefined ? null : this.str(m);
+                  } catch {
+                    // no message readable in this build
+                  }
+                  throw this.fromGame(new GameThrow(t.cls, msg, null));
+                }
+                throw new HostError("INTERNAL", "athrow of a non-object");
               }
               case 0xc0: { // checkcast
                 const c = cp.className(u2(pc + 1));

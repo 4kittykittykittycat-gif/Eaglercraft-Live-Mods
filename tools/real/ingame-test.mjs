@@ -439,30 +439,6 @@ try {
     check("Mods screens open and close without errors", !lines.some((l) => /built-in hook .* failed|pageerror/.test(l)), lines.filter((l) => /failed|pageerror/.test(l)).slice(-5).join("\n"));
   }
 
-  // Client commands (Fabric v2), before the mods' settings screens (a mod screen left broken by a
-  // disabled mod can stop the game, run 47231431994). The mods register into a dispatcher of their own; a typed command
-  // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
-  const cmd = await page.evaluate(() => {
-    const ui = window.modlab.ui;
-    let names = "";
-    try {
-      names = ui.commandNames ? ui.commandNames() : "";
-    } catch (e) {
-      return { has: true, names: "", error: `commandNames threw ${e && e.message}`, mods: window.modlab.runtime.list().filter((m) => m.errors.length).map((m) => `${m.id}: ${m.errors.slice(-2).map((x) => x.message).join(" | ")}`).slice(0, 6) };
-    }
-    const list = names.split(",").filter(Boolean);
-    const first = list.includes("livemods") ? "livemods" : list[0];
-    let handled = null;
-    try {
-      handled = first && ui.runCommand ? ui.runCommand(first) : null;
-    } catch (e) {
-      handled = `threw ${e.message}`;
-    }
-    return { has: !!(ui.hasClientCommands && ui.hasClientCommands()), names, first, handled, unknown: ui.runCommand ? ui.runCommand("livemods_no_such_command") : null };
-  });
-  writeFileSync(join(outDir, "client-commands.json"), JSON.stringify(cmd, null, 2));
-  console.log(`  client commands: ${JSON.stringify(cmd)}`);
-  if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
 
   // Mods' built-in resource packs (ModPacks.java; Impact Frames' frame packs, Simple Voice Chat's
   // icon packs): the page finds them in the jars, the game's Resource Packs list offers each one.
@@ -587,6 +563,31 @@ try {
       if (ice && ice.status === "active") check("Iceberg's tooltip hooks run in the world", ice.calls > (callsBefore.iceberg ?? 0), tipMoved.join(", "));
     }
     console.log(`  mods called in the world: ${moved.join(", ") || "none"}`);
+    // Client commands (Fabric v2), in the world: the dispatcher is made on first use, and Fabric hands the
+    // mods the world's CommandBuildContext (run 47869559074: made at the title screen it had none, and
+    // Capes' Kotlin callback struck on the null; a player can only type commands in a world). The mods register into a dispatcher of their own; a typed command
+    // whose first word is theirs runs here. (Out of a world, commands needing the player report an error.)
+    const cmd = await page.evaluate(() => {
+      const ui = window.modlab.ui;
+      let names = "";
+      try {
+        names = ui.commandNames ? ui.commandNames() : "";
+      } catch (e) {
+        return { has: true, names: "", error: `commandNames threw ${e && e.message}`, mods: window.modlab.runtime.list().filter((m) => m.errors.length).map((m) => `${m.id}: ${m.errors.slice(-2).map((x) => x.message).join(" | ")}`).slice(0, 6) };
+      }
+      const list = names.split(",").filter(Boolean);
+      const first = list.includes("livemods") ? "livemods" : list[0];
+      let handled = null;
+      try {
+        handled = first && ui.runCommand ? ui.runCommand(first) : null;
+      } catch (e) {
+        handled = `threw ${e.message}`;
+      }
+      return { has: !!(ui.hasClientCommands && ui.hasClientCommands()), names, first, handled, unknown: ui.runCommand ? ui.runCommand("livemods_no_such_command") : null };
+    });
+    writeFileSync(join(outDir, "client-commands.json"), JSON.stringify(cmd, null, 2));
+    console.log(`  client commands: ${JSON.stringify(cmd)}`);
+    if (cmd.has) check(`client commands register and run (${cmd.names || "none"})`, !!cmd.names && cmd.handled === true && cmd.unknown === false, JSON.stringify(cmd));
     // Page errors from before a crash reload (the crashed session) don't count against the world.
     check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l, i) => i >= worldLineStart && l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
   }

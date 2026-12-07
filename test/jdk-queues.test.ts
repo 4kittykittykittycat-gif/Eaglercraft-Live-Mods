@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -61,4 +61,39 @@ test("PriorityQueue, EnumSet and ConcurrentSkipListMap: same output as the JVM",
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   const got = vm.call("mod/Q", "run", "()Ljava/lang/String;", undefined, []);
   assert.deepEqual(String(got).split("|"), jvm.split("|"));
+});
+
+test("printf on System.out and PrintWriter, PrintWriter(path, charset), BufferedReader.lines(): same as the JVM", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "jdkio-"));
+  put(
+    join(dir, "src/mod/Io.java"),
+    `package mod;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.stream.Collectors;
+public class Io {
+  public static String run() throws Exception {
+    new File("config").mkdirs();
+    System.out.printf("[%s] %d%n", "log", 7);
+    try (PrintWriter w = new PrintWriter("config/names.txt", StandardCharsets.UTF_8)) {
+      w.printf("%s=%03d%n", "a", 5);
+      w.format("%s=%.1f%n", "b", 2.25);
+      w.println("c");
+    }
+    try (BufferedReader r = new BufferedReader(new FileReader("config/names.txt"))) {
+      String first = r.readLine();
+      return first + "|" + r.lines().collect(Collectors.joining(","));
+    }
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Io.java")], { stdio: "ignore" });
+  put(join(dir, "h/H.java"), `public class H { public static void main(String[] a) throws Exception { String r = mod.Io.run(); System.err.print(r); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = spawnSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8", cwd: dir }).stderr.replace(/^Picked up .*\n/gm, "");
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Io", "run", "()Ljava/lang/String;", undefined, []), jvm);
 });
