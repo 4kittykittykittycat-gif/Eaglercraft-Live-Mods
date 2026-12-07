@@ -562,7 +562,14 @@ def(S(C, "singleton", "(Ljava/lang/Object;)Ljava/util/Set;"), ([x], vm) => newSe
 def(S(C, "singletonMap", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/Map;"), ([k, v], vm) => mapOf([[k, v]], vm, true));
 for (const [n, d] of [["unmodifiableList", "(Ljava/util/List;)Ljava/util/List;"], ["unmodifiableCollection", "(Ljava/util/Collection;)Ljava/util/Collection;"]] as const) def(S(C, n, d), ([l], vm) => list([...items(l, vm)], true));
 def(S(C, "unmodifiableSet", "(Ljava/util/Set;)Ljava/util/Set;"), ([s], vm) => newSet(s instanceof JSet ? s.kind : "linked", items(s, vm), vm, true, s instanceof JSet ? s.cmp : null));
-def(S(C, "unmodifiableMap", "(Ljava/util/Map;)Ljava/util/Map;"), ([m], vm) => (m instanceof JMap ? Object.assign(new JMap(true), { m: m.m }) : vm.throwJava("java/lang/UnsupportedOperationException", "unmodifiableMap of a game map")));
+// A game (or mod-made) map: a read-only snapshot of its entries (Continuity's config, run 47869559074,
+// wrapped a game map and struck on "unmodifiableMap of a game map").
+def(S(C, "unmodifiableMap", "(Ljava/util/Map;)Ljava/util/Map;"), ([m], vm) => {
+  if (m instanceof JMap) return Object.assign(new JMap(true), { m: m.m });
+  if (m === null) vm.throwJava("java/lang/NullPointerException", null);
+  const pairs = items(vm.callVirtual(m, "entrySet", "()Ljava/util/Set;", []), vm).map((e) => [vm.callVirtual(e, "getKey", "()Ljava/lang/Object;", []), vm.callVirtual(e, "getValue", "()Ljava/lang/Object;", [])] as [unknown, unknown]);
+  return mapOf(pairs, vm, true);
+});
 def(S(C, "sort", "(Ljava/util/List;)V"), ([l], vm) => void sortList(l, null, vm));
 def(S(C, "sort", "(Ljava/util/List;Ljava/util/Comparator;)V"), ([l, c], vm) => void sortList(l, c, vm));
 def(S(C, "reverse", "(Ljava/util/List;)V"), ([l], vm) => void (asJList(l, vm).items.reverse()));
