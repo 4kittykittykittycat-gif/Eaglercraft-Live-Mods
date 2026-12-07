@@ -6,6 +6,7 @@
 # Shulker Box Tooltip, Resourceful Lib, the two compasses, JEI Characters, Global Packs, Particle Core,
 # Advancement Plaques, Visuality, BadOptimizations); 20 mods running with parts off took them (hooks
 # kept at 791, other members 8,753 -> 6,973). Add a dropped mod back once what stops it is fixed.
+# Impact Frames (impact-frames-pvp) added for its hit flash and bundled frame packs (+~30 hooks).
 appleskin
 attributefix
 betteradvancements
@@ -48,6 +49,7 @@ highlighter
 i18nupdatemod
 iceberg
 immediatelyfast
+impact-frames
 invmove
 jamlib
 konkrete
