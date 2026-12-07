@@ -93,8 +93,20 @@ function genericArg(cast: string, v: string): string {
 // server worker, so it counts as shared. A hook there must not start Install (client-only bridge
 // exports) from server code (run 47772690378: one hook on IntegratedServer.tickServer pulled every
 // client member into the server link, 2,933 "was not found").
+// The chunk-meshing worker (mesh-worker.wasm) has its own link of the block-model, chunk-compile,
+// texture-atlas and colour classes: those count as shared too (lab/fast-run, run 47903844442: hooks on
+// ModelBlockRenderer, SectionCompiler, ModelBakery... and the mesh link ran out of its 10 GiB heap).
+// On the page the client still installs from its first client-only hook (Minecraft.tick).
+const WORKER_SHARED = [
+  "net/minecraft/client/server/",
+  "net/minecraft/client/renderer/block/",
+  "net/minecraft/client/renderer/chunk/",
+  "net/minecraft/client/renderer/texture/",
+  "net/minecraft/client/resources/model/",
+  "net/minecraft/client/color/",
+];
 export const isClientOnly = (owner: string): boolean =>
-  (owner.startsWith("net/minecraft/client/") && !owner.startsWith("net/minecraft/client/server/")) || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("com/mojang/realmsclient/");
+  (owner.startsWith("net/minecraft/client/") && !WORKER_SHARED.some((p) => owner.startsWith(p))) || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("com/mojang/realmsclient/");
 
 /** Java source type for a descriptor. */
 export function jtype(d: string): string {
