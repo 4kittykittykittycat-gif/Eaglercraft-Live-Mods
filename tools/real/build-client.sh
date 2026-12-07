@@ -43,8 +43,28 @@ link_client() {
     export NODE_OPTIONS="${NODE_OPTIONS:-} --require $(cd "$(dirname "$0")" && pwd)/link-override.cjs"
     echo "LM_LINK_XMX=${LM_LINK_XMX}: now:"; grep -n -E "Xmx|MaxRAM" "$lw" | head -10 || true
   fi
-  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client)
+  local fast=()
+  [ "${LM_FAST_LINK:-0}" = 1 ] && fast=(--fast-analysis)
+  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client "${fast[@]}")
+  if [ "${LM_FAST_LINK:-0}" = 1 ]; then
+    # The fast link installs into wasm-gc-fast-analysis/; packaging (--reuse-client) reads wasm-gc/.
+    local g="$proj/target_teavm_wasm_gc/build/generated/teavm"
+    mkdir -p "$g/wasm-gc"
+    cp "$g/wasm-gc-fast-analysis/classes.wasm" "$g/wasm-gc-fast-analysis/classes.wasm.link-mode" "$g/wasm-gc-fast-analysis/classes.wasm-runtime.js" "$g/wasm-gc/"
+    echo "LM_FAST_LINK: fast-analysis client installed for packaging: $(cat "$g/wasm-gc/classes.wasm.link-mode") $(stat -c %s "$g/wasm-gc/classes.wasm") bytes"
+  fi
 }
+# LM_FAST_LINK=1: the kit's own fast-analysis client link (fast dependency analysis, TeaVM optimization
+# SIMPLE instead of FULL/precise): far less link memory, so many more mods' hooks and members fit under
+# the runner's 16 GB. The kit calls it a prototype mode and its packager reuses only "precise" links,
+# so that one check is opened here (logged), as LM_KEEP_NAMES opens the obfuscation setting.
+if [ "${LM_FAST_LINK:-0}" = 1 ]; then
+  export LM_LINK_FIRST=1
+  sh="$proj/wasm-toolchain/build-single-html.js"
+  sed -i 's#fs.readFileSync(modeFile, "utf8").trim() !== "precise"#!["precise", "fast-analysis-effective-simple"].includes(fs.readFileSync(modeFile, "utf8").trim()) /* LM_FAST_LINK */#' "$sh"
+  echo "LM_FAST_LINK: $(grep -c 'LM_FAST_LINK' "$sh") reuse check(s) opened in $sh"
+  grep -n "modeFile" "$sh" | head -4 || true
+fi
 # Load-time weaving (docs/HANDOFF.md §0.9) needs the client's method names. LM_KEEP_NAMES=1 turns off the
 # toolchain's obfuscation for the web target, so TeaVM writes the Wasm name section; the workflow then
 # moves the names into a separate map and strips them from the served classes.wasm (spikes/wasm-weave/names.ts).

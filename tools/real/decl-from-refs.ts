@@ -25,9 +25,26 @@ const allMods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | 
 // Mods blocked for reasons no hook list fixes (JVM internals, injection points or mixin kinds not live
 // yet, access wideners making game classes extendable, mixin plugins, language adapters) add nothing
 // to the client but size: the browser build has a memory ceiling (run 47061922410). Left out.
-const HARD = /^(unsupported \w+|catalog (INJECT_POINT|MIXIN_KIND|LANGUAGE_ADAPTER)):/;
+// LM_HARD_NATIVE_OK=1: native code and an unsupported injection point no longer leave a whole mod out.
+// Native calls fail the Java way at run time now (docs/NATIVE.md: the mod's own fallback runs) and
+// partial loading turns off only the parts at points we can't generate, so the rest of such a mod's
+// hooks are worth building (Impact Frames, Dynamic FPS, CraftPresence, Spark... were left out entirely).
+const HARD =
+  process.env.LM_HARD_NATIVE_OK === "1"
+    ? /^(unsupported (?!NATIVE_LOAD|NATIVE_METHOD|NATIVE_BRIDGE)\w+|catalog (MIXIN_KIND|LANGUAGE_ADAPTER)):/
+    : /^(unsupported \w+|catalog (INJECT_POINT|MIXIN_KIND|LANGUAGE_ADAPTER)):/;
 const skipFile = new URL("./build-skip.txt", import.meta.url);
-const buildSkip = new Set(existsSync(skipFile) ? readFileSync(skipFile, "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : []);
+// With LM_HARD_NATIVE_OK=1 (a fast-analysis link with more room), mods skipped only for their size
+// ("memory ceiling" in the comment) are built too.
+const buildSkip = new Set(
+  existsSync(skipFile)
+    ? readFileSync(skipFile, "utf8")
+        .split("\n")
+        .filter((l) => !(process.env.LM_HARD_NATIVE_OK === "1" && /memory ceiling/.test(l)))
+        .map((l) => l.replace(/#.*/, "").trim())
+        .filter(Boolean)
+    : [],
+);
 const mods = allMods.filter((m) => m.verdict !== "NOT_SUPPORTED" && !(m.findings ?? []).some((f) => HARD.test(f)) && !buildSkip.has(m.modId ?? ""));
 const leftOutMods = allMods.filter((m) => !mods.includes(m)).map((m) => `${m.modId} (${buildSkip.has(m.modId ?? "") ? "tools/real/build-skip.txt" : [...new Set((m.findings ?? []).filter((f) => HARD.test(f)).map((f) => f.slice(0, f.indexOf(":"))))].join(", ") || m.verdict})`);
 
