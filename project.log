@@ -1,0 +1,219 @@
+== no pinned Setup jar: kit from source + verified data files
+== kit source at the pinned commit
+source at 7291975652304e1e0332798b750b8b5668d49a91 (2026-10-02 Allow fresh client Wasm reuse for HTML builds)
+== data files from the Setup jar (unzip only; accepted only if the source records their hash)
+  OK   source-patch-bundle.zip (fd944e9cabbebbf4... recorded in source)
+  OK   project-skeleton-u1-nettyfix.zip (a9172bdd903ea65a... recorded in source)
+  OK   inputs/resource-overlay-normal.zip (2ba7e3376891c64f... recorded in source)
+  OK   inputs/vineflower-1.12.0.jar (1dfcfe974395734f... recorded in source)
+  OK   inputs/resources/assets/minecraft/font/eagler_server_symbols.hex (29d147c67366f6cc... recorded in source)
+  OK   inputs/resources/assets/minecraft/font/unifont_pua.zip (65388145333f6cef... recorded in source)
+  OK   inputs/resources/assets/minecraft/font/eagler_server_symbols.zip (15a5363bc8762eff... recorded in source)
+  OK   inputs/resources/assets/minecraft/font/unifont.zip (aea3e9918b0d31de... recorded in source)
+  OK   inputs/resources/assets/minecraft/lang/zh_cn.json (47d66d5b25a5ff1c... recorded in source)
+  OK   inputs/resources/assets/minecraft/sounds.json (84fe52cea79f6744... recorded in source)
+  OK   inputs/zh-cn-delta-26.2.json (7a62ab0fa8c8eda0... recorded in source)
+  OK   inputs/sounds.epk (matches its .sha256; audio only)
+  OK   inputs/music.epk (matches its .sha256; audio only)
+== patcher CLI built from source
+GUI.md
+PORTABLE.md
+README.md
+START-HERE-LOCAL.md
+bootstrap
+build.sh
+eagler-patcher
+eagler-patcher-gui
+eagler-patcher-gui.cmd
+eagler-patcher.cmd
+epk_gate.py
+local-media-verify.sh
+make-portable.sh
+make-single-file.sh
+release-package
+run.sh
+src
+test-gui.sh
+test-mode-contract.sh
+test-npm-ci.sh
+test-portable.sh
+test-resource-overlay.sh
+test-reuse-project.sh
+test-single-file-release.sh
+test-sounds-contract.sh
+test-version-line.sh
+test.sh
+tests
+third_party
+-- usage text in source (Main.java)
+99:            if ("create-dev".equals(args[0])) {
+100-                Options options = Options.parse(args);
+101-                Receipt receipt = createDev(options);
+102-                System.out.println(receipt.toJson());
+--
+133:        sink.println("Usage: create-dev --jar <official-26.2.jar> --output <empty-or-absent-dir>"
+134-                + " --vineflower <vineflower-1.12.0.jar> --java17 <java-17-executable>"
+135-                + " --patch-bundle <source-patch-bundle.zip> --expected-bundle-sha256 <sha256>"
+136-                + " [--project-skeleton <project-skeleton-u1-nettyfix.zip> --expected-skeleton-sha256 <sha256>]"
+--
+156:        sink.println("create-dev reconstructs a workspace; build-standalone additionally runs the"
+157-                + " authenticated skeleton's standalone builder. build-iwa packages that compiled workspace locally."
+158-                + " Wispcraft is user-supplied, never downloaded."
+159-                + " A caller-supplied music EPK is authenticated and staged locally. Music defaults to a"
+--
+445:            progress("create-dev", started);
+446-            createReceipt = createDev(create);
+447-        }
+448-        SoundsInstallResult soundsInstall = stageSoundsEpk(soundsInput,
+--
+687:        progress("create-dev", started);
+688-        Receipt createReceipt = createDev(create);
+689-        Path createDevReceiptPath = workspace.resolve("receipt.json");
+690-        ensureRegular(createDevReceiptPath, "generated source-project receipt");
+--
+2281:            createArgs.add("create-dev");
+2282-            for (int i = 1; i < args.length; i++) {
+2283-                String option = args[i];
+2284-                if ("--with-music".equals(option)) {
+--
+2435:                    + "  \"command\":\"create-dev\",\n"
+2436-                    + "  \"status\":\"" + status + "\",\n"
+2437-                    + "  \"patch_apply_status\":\"applied\",\n"
+2438-                    + "  \"official_client_jar\":" + jsonString(jar.toString()) + ",\n"
+-- README create-dev example
+78-```sh
+79-./build.sh
+80:./run.sh create-dev \
+81-  --jar /path/to/minecraft-26.2-client.jar \
+82-  --output /tmp/eagler-26.2-dev \
+83-  --vineflower /path/to/vineflower-1.12.0.jar \
+84-  --java17 /path/to/java17 \
+85-  --patch-bundle /path/to/source-patch-bundle.zip \
+86-  --expected-bundle-sha256 fd944e9cabbebbf4bddce8a39e1b233b3c7d0cd4f860f9cae37550a3fcfa8b02
+87-```
+88-
+89-Create a small launcher directory (it contains no Mojang files):
+90-
+91-```sh
+92-./make-portable.sh /path/to/eaglercraft-26.2-u1-patcher
+93-```
+94-
+-- bash build.sh
+Picked up JAVA_TOOL_OPTIONS:  -Djava.awt.headless=true
+Picked up JAVA_TOOL_OPTIONS:  -Djava.awt.headless=true
+Picked up JAVA_TOOL_OPTIONS:  -Djava.awt.headless=true
+built /tmp/tmp.d9s4HUk2b9/src/patcher/java-cli/build/eaglercraft-26.2-java-cli.jar
+kit assembled at /home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit:
+./eaglercraft-26.2-java-cli.jar
+./inputs/music.epk
+./inputs/music.epk.sha256
+./inputs/resource-overlay-normal.zip
+./inputs/resources/assets/minecraft/font/eagler_server_symbols.hex
+./inputs/resources/assets/minecraft/font/eagler_server_symbols.zip
+./inputs/resources/assets/minecraft/font/unifont.zip
+./inputs/resources/assets/minecraft/font/unifont_pua.zip
+./inputs/resources/assets/minecraft/lang/zh_cn.json
+./inputs/resources/assets/minecraft/sounds.json
+./inputs/sounds.epk
+./inputs/sounds.epk.sha256
+./inputs/vineflower-1.12.0.jar
+./inputs/zh-cn-delta-26.2.json
+./kit.env
+./project-skeleton-u1-nettyfix.zip
+./source-patch-bundle.zip
+== installed kit
+.
+./eaglercraft-26.2-java-cli.jar
+./inputs
+./inputs/music.epk
+./inputs/music.epk.sha256
+./inputs/resource-overlay-normal.zip
+./inputs/resources
+./inputs/sounds.epk
+./inputs/sounds.epk.sha256
+./inputs/vineflower-1.12.0.jar
+./inputs/zh-cn-delta-26.2.json
+./kit.env
+./project-skeleton-u1-nettyfix.zip
+./source-patch-bundle.zip
+== CLI: /home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit/eaglercraft-26.2-java-cli.jar
+-- eaglercraft-26.2-java-cli.jar --help
+Picked up JAVA_TOOL_OPTIONS:  -Djava.awt.headless=true
+Eaglercraft 26.2 u1 JAR patch preflight 0.1.0-u1
+Usage: create-dev --jar <official-26.2.jar> --output <empty-or-absent-dir> --vineflower <vineflower-1.12.0.jar> --java17 <java-17-executable> --patch-bundle <source-patch-bundle.zip> --expected-bundle-sha256 <sha256> [--project-skeleton <project-skeleton-u1-nettyfix.zip> --expected-skeleton-sha256 <sha256>] [--resource-overlay <resource-overlay.zip> --expected-resource-overlay-sha256 <sha256> --external-resource-root <resource-root>]
+       apply-patch --base-source <decompiled-java> --output <absent-dir> --patch-bundle <source-patch-bundle.zip> --expected-bundle-sha256 <sha256>
+       build-standalone <all create-dev options> --java25 <java-25-executable> --node <node-executable> --npm <npm-cli.js-or-launcher> --sounds-epk <local-sounds.epk> --expected-sounds-epk-sha256 <sha256> --music-epk <local-music.epk> --expected-music-epk-sha256 <sha256> --standalone-output <absent-html-path> [--reuse-project [--reuse-client]] [--wispcraft-script <local-dist-index.js>] [--with-music | --music-pack-output <absent-zip-path>] [--npm-timeout-seconds <seconds>] [--build-timeout-seconds <seconds>]
+       build-iwa <all create-dev options> --java25 <java-25-executable> --node <node-executable> --npm <npm-cli.js-or-launcher> --sounds-epk <local-sounds.epk> --expected-sounds-epk-sha256 <sha256> --music-epk <local-music.epk> --expected-music-epk-sha256 <sha256> --iwa-output <absent.swbn> [--iwa-key <local-private-key.pem>] [--standalone-output <absent.html>] [--npm-timeout-seconds <seconds>] [--build-timeout-seconds <seconds>]
+create-dev reconstructs a workspace; build-standalone additionally runs the authenticated skeleton's standalone builder. build-iwa packages that compiled workspace locally. Wispcraft is user-supplied, never downloaded. A caller-supplied music EPK is authenticated and staged locally. Music defaults to a lean HTML plus optional ZIP. Source project, build-standalone, and build-iwa accept the Normal profile only. build-standalone --reuse-project reuses the existing --output workspace after receipt validation.
+== create-dev (21:46:14)
+  "official_client_jar":"/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/inputs/client-26.2.jar",
+  "official_client_jar_size":39193383,
+  "official_client_jar_sha1":"2dc72797acbc1b63fc16a11c4ac393605f453754",
+  "official_client_jar_sha256":"40896ee9f1e2bec3c934daac7e93d41e9e3d9c2f8ae0ca366d52ffbfd1afa290",
+  "vineflower":"/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit/inputs/vineflower-1.12.0.jar",
+  "vineflower_sha256":"1dfcfe974395734fa467ce620661c7623d05ba83670de0529b1fbd63ff548b9d",
+  "vineflower_version":"1.12.0",
+  "java17":"/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64/bin/java",
+  "java17_sha256":"c561f8faf179d99738edff775993c5363f9d5166778831fef7d362c7936dd70f",
+  "java17_modules_sha256":"4ac99862eab73c94d3f7fe4d76c84c3f618714cedf36b40e29f05fdedf0cfe2a",
+  "java_version":"openjdk version \"17.0.21.1\" 2026-11-17",
+  "vineflower_flags":["--log-level=warn","-dgs=1","-rsy=1"],
+  "environment":{"LANG":"C","LC_ALL":"C","TZ":"UTC"},
+  "removed_environment_options":["JAVA_TOOL_OPTIONS","JDK_JAVA_OPTIONS","_JAVA_OPTIONS"],
+  "baseline_java_file_count":7055,
+  "baseline_manifest_sha256":"747714ab16c5c0618c10096d9d243ac4d35356dde617603e97b19dd76acb882b",
+  "patch_bundle":"/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit/source-patch-bundle.zip",
+  "patch_bundle_sha256":"fd944e9cabbebbf4bddce8a39e1b233b3c7d0cd4f860f9cae37550a3fcfa8b02",
+  "project_skeleton":"/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit/project-skeleton-u1-nettyfix.zip",
+  "project_skeleton_sha256":"a9172bdd903ea65afd4c87cdb29b500c237c823fdd94789c2e90561b1b049469",
+  "project_skeleton_file_count":788,
+  "project_skeleton_manifest_sha256":"be269c8f139cc5faaa45e9c44700e89a54ba602114eee3d981b53e4ab6642ff2",
+  "resource_overlay":"/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit/inputs/resource-overlay-normal.zip",
+  "resource_overlay_sha256":"2ba7e3376891c64f8bf57f3687e05b8dbe1971a75475b6825449e5e5f96d71f3",
+  "external_resource_root":"/home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/kit/inputs/resources",
+  "resource_base_file_count":19497,
+  "resource_base_total_bytes":14915354,
+  "resource_base_tree_sha256":"c340d58c3759c0a2596c423441ce29cdc40c27fab3cb833641d3d6b03fd9b04a",
+  "resource_final_file_count":19515,
+  "resource_final_total_bytes":17581948,
+  "resource_final_tree_sha256":"ced3f0610dbfb18f8ecebfee5501df0da0036b8ad64ba7beb93f592aa9a1a8df",
+  "resource_operation_count":131,
+  "resource_add_count":64,
+  "resource_external_count":6,
+  "final_java_file_count":7142,
+  "final_manifest_sha256":"a5924750314f5de9316e9f67b28ce1decee31e27d67b260760b8176cd269243a",
+  "patch_counts":{"add":90,"modify":572,"delete":3},
+  "elapsed_seconds":108.48,
+  "timeout_seconds":900
+}
+== done (21:48:06)
+project created at /home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/project
+GUIDE.md
+baseline-manifest.json
+build.gradle.kts
+cloudflare-client
+game
+gradle
+gradle.properties
+gradlew
+gradlew.bat
+iwa
+package-lock.json
+package.json
+platform
+platform-lwjgl
+platform-teavm
+receipt.json
+settings.gradle.kts
+skeleton-manifest.json
+source
+target_lwjgl_desktop
+target_teavm
+target_teavm_spike
+target_teavm_wasm_gc
+target_teavm_wasm_gc_mesh
+target_teavm_wasm_gc_server
+teavm-compat
+third_party
+vineflower.log
+wasm-toolchain
