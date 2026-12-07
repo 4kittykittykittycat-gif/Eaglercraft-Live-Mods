@@ -230,6 +230,22 @@ try {
       await page.mouse.click(640, 354); // Singleplayer
       st = await waitState(["selectWorld", "createWorld", "screen"], 10000);
       trail.push(st);
+      // A mod can move or cover the title buttons (run 47743724133 shard 3: the click left the title
+      // screen up, "title > title > title"): click once more, then the keyboard (Tab focuses the first
+      // button, Singleplayer; Enter presses it), which doesn't depend on where the button is drawn.
+      if (st === "title") {
+        await shot("world-title-stuck.png");
+        await page.mouse.click(640, 354);
+        st = await waitState(["selectWorld", "createWorld", "screen"], 8000);
+        trail.push(`again:${st}`);
+      }
+      if (st === "title") {
+        await page.keyboard.press("Tab");
+        await page.waitForTimeout(400);
+        await page.keyboard.press("Enter");
+        st = await waitState(["selectWorld", "createWorld", "screen"], 10000);
+        trail.push(`keys:${st}`);
+      }
       await shot("world-1.png");
       // Eaglercraft first shows "Starting Integrated Server…" while its server worker boots, then, with
       // no saved world, a "What would you like to do?" screen (Create New World / import / LAN / Cancel).
