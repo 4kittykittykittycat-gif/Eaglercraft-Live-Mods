@@ -14,7 +14,7 @@
  * unsupported (the mod gets a strike if it insists).
  */
 import { JArray } from "./values.ts";
-import { JWatch } from "./jutil.ts";
+import { JStream, JWatch, javaFormat, items as listItems } from "./jutil.ts";
 import type { VM } from "./classlib.ts";
 
 export const VFS_LIMITS = { fileBytes: 1 << 20, totalBytes: 8 << 20, files: 512 };
@@ -553,6 +553,11 @@ export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: V
       return args[0] instanceof JWriter ? args[0] : NOT_VFS;
     case "java/io/PrintWriter(Ljava/io/File;)V":
     case "java/io/PrintWriter(Ljava/lang/String;)V":
+    // With a charset (Villager Names' Names.setCustomNames, run 47869559074): files are UTF-8 here.
+    case "java/io/PrintWriter(Ljava/io/File;Ljava/nio/charset/Charset;)V":
+    case "java/io/PrintWriter(Ljava/lang/String;Ljava/nio/charset/Charset;)V":
+    case "java/io/PrintWriter(Ljava/io/File;Ljava/lang/String;)V":
+    case "java/io/PrintWriter(Ljava/lang/String;Ljava/lang/String;)V":
       return openWriterFor(pathOf(args[0], vm), false, vm);
     case "java/io/PrintWriter(Ljava/io/OutputStream;)V":
     case "java/io/PrintWriter(Ljava/io/OutputStream;Z)V":
@@ -772,6 +777,14 @@ function readerMethod(r: JReader, key: string, args: unknown[], vm: VM): unknown
     }
     case "ready()Z":
       return r.pos < r.text.length ? 1 : 0;
+    // BufferedReader.lines() (Xaero's config loading, run 47869559074): the rest, line by line.
+    case "lines()Ljava/util/stream/Stream;": {
+      const rest = r.text.slice(r.pos);
+      r.pos = r.text.length;
+      const ls = rest.split(/\r\n|\n|\r/);
+      if (ls.length && ls[ls.length - 1] === "") ls.pop();
+      return new JStream(ls);
+    }
     case "skip(J)J": {
       const n = Math.min(Number(args[0] as bigint), r.text.length - r.pos);
       r.pos += n;
@@ -823,6 +836,13 @@ function writerMethod(w: JWriter, name: string, desc: string, args: unknown[], v
   }
   if (name === "append") {
     w.buf += args[0] === null ? "null" : typeof args[0] === "number" && desc.startsWith("(C)") ? String.fromCharCode(args[0]) : vm.str(args[0]);
+    return w;
+  }
+  // PrintWriter.printf / format (with or without a Locale): String.format's formatter.
+  if ((name === "printf" || name === "format") && desc.endsWith("[Ljava/lang/Object;)Ljava/io/PrintWriter;")) {
+    const [f, arr] = desc.startsWith("(Ljava/util/Locale;") ? [args[1], args[2]] : [args[0], args[1]];
+    w.buf += javaFormat(vm.str(f), arr === null ? [] : listItems(arr, vm), vm);
+    if (w.autoFlush) flushWriter(w, vm);
     return w;
   }
   if (name === "print" || name === "println") {
