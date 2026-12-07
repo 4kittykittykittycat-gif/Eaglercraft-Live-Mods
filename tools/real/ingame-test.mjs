@@ -202,6 +202,22 @@ try {
     writeFileSync(join(outDir, file), await t.locator("#i").screenshot());
     await t.close();
   };
+  // Back to the title screen. Escape first; a mod's settings screen that ignores Escape (run 47718914843
+  // shard 3: Collective's screen threw in every render, so the world test began on "modscreen") is
+  // replaced by our Mods screen, whose parent is the title menu, and one Escape closes that.
+  async function backToTitle() {
+    for (let i = 0; i < 4 && (await state()) !== "title"; i++) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(900);
+    }
+    if ((await state()) === "title") return "title";
+    await page.evaluate(() => window.modlab.ui.openMods?.()).catch(() => {});
+    await waitState(["mods"], 5000);
+    await page.keyboard.press("Escape");
+    const s = await waitState(["title"], 5000);
+    console.log(`  back to title through the Mods screen: ${s}`);
+    return s;
+  }
   /**
    * Into a singleplayer world by clicking through the menus. While it waits, a thumbnail every
    * minute and the worker's log show where a stuck load stops (HANDOFF §8.2).
@@ -449,17 +465,11 @@ try {
     }, r.id);
     cfgResults.push({ id: r.id, state: s, ...info, file });
     console.log(`  config screen ${r.id}: ${s} ${JSON.stringify(info)}`);
-    for (let i = 0; i < 4 && (await state()) !== "title"; i++) {
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(900);
-    }
+    await backToTitle();
   }
   writeFileSync(join(outDir, "config-screens.json"), JSON.stringify({ configurable: configurable.length, opened: cfgResults }, null, 2));
   if (configurable.length) check(`mods' own settings screens open live (${cfgResults.filter((c) => c.state === "modscreen").length}/${cfgResults.length} shown)`, cfgResults.some((c) => c.state === "modscreen"), JSON.stringify(cfgResults));
-  for (let i = 0; i < 3 && (await state()) !== "title"; i++) {
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(900);
-  }
+  await backToTitle();
 
   // The feature test mod (tools/real/features-mod.ts): each beta feature logs "[features] ok <name>".
   const feat = await page.evaluate(() => {
