@@ -548,6 +548,7 @@ try {
     await thumb("reloaded-after-crash");
   }
 
+  const worldLineStart = crashedAt >= 0 ? lines.length : 0;
   const callsBefore = await page.evaluate(() => Object.fromEntries(window.modlab.runtime.list().map((m) => [m.id, m.calls]))).catch(() => ({}));
   const { st, trail } = await enterWorld(480000); // the integrated server boots in a worker; world generation is slow in CI
   check("a singleplayer world loads (clicked through the menus)", st === "world", trail.join(" > "));
@@ -586,7 +587,8 @@ try {
       if (ice && ice.status === "active") check("Iceberg's tooltip hooks run in the world", ice.calls > (callsBefore.iceberg ?? 0), tipMoved.join(", "));
     }
     console.log(`  mods called in the world: ${moved.join(", ") || "none"}`);
-    check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l) => l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
+    // Page errors from before a crash reload (the crashed session) don't count against the world.
+    check("the game keeps running in the world with the mods loaded", t1 > t0 && !lines.some((l, i) => i >= worldLineStart && l.includes("pageerror")), `ticks logged ${t0} -> ${t1}; running: ${mods.filter((m) => m.status === "active").map((m) => m.id).join(", ")}`);
   }
 
   // Every mod's final state (mods that waited for a library load later), with its last errors.
