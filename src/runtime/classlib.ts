@@ -37,6 +37,8 @@ export class JStringBuilder {
 export class JList {
   /** A map's values() / entrySet() / keySet(): removals reach the map (a snapshot of its elements otherwise). */
   view?: MapView;
+  /** PriorityQueue: items kept sorted (natural order, or this Comparator), so poll/peek take the least. */
+  pq?: { cmp: unknown };
   constructor(
     public items: unknown[] = [],
     readonly immutable = false,
@@ -355,7 +357,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (typeof v === "string") return KIND_TYPES.string.includes(cls);
   if (v instanceof JBox) return v.cls === cls || BOX_SUPERS[v.cls]?.includes(cls) === true;
   if (v instanceof JStringBuilder) return KIND_TYPES.sb.includes(cls);
-  if (v instanceof JList) return KIND_TYPES.list.includes(cls) || (!!v.view && v.view.kind !== "values" && ["java/util/Set", "java/util/AbstractSet", "java/util/SequencedSet"].includes(cls));
+  if (v instanceof JList) return KIND_TYPES.list.includes(cls) || (!!v.view && v.view.kind !== "values" && ["java/util/Set", "java/util/AbstractSet", "java/util/SequencedSet"].includes(cls)) || (!!v.pq && ["java/util/PriorityQueue", "java/util/AbstractQueue", "java/util/concurrent/PriorityBlockingQueue"].includes(cls));
   if (v instanceof JMap) return KIND_TYPES.map.includes(cls);
   if (v instanceof JIterator) return KIND_TYPES.iter.includes(cls);
   if (v instanceof JEntry) return KIND_TYPES.entry.includes(cls);
@@ -1606,7 +1608,19 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       const u = jutil.utilListMethod(self, name, desc, args, vm);
       if (u !== jutil.NOT_UTIL) r = u;
     }
-  } else if (self instanceof JMap) r = mapMethod(self, owner === "java/util/EnumMap" ? key.replace(/Ljava\/lang\/Enum;/g, "Ljava/lang/Object;") : key, args, vm);
+    if (self.pq && r !== NO && /^(add|offer|addAll|addLast|offerLast|addFirst|offerFirst|push)$/.test(name)) jutil.pqSort(self, vm);
+  } else if (self instanceof JMap)
+    r = mapMethod(
+      self,
+      owner === "java/util/EnumMap"
+        ? key.replace(/Ljava\/lang\/Enum;/g, "Ljava/lang/Object;")
+        : // ConcurrentSkipListMap: a TreeMap here; its keySet()/navigableKeySet() name NavigableSet.
+          owner === "java/util/concurrent/ConcurrentSkipListMap" || owner === "java/util/concurrent/ConcurrentNavigableMap"
+          ? key.replace(/\)Ljava\/util\/NavigableSet;$/, ")Ljava/util/Set;").replace(/^navigableKeySet\(\)/, "keySet()")
+          : key,
+      args,
+      vm,
+    );
   else if (self instanceof JCallbackInfo) r = ciMethod(self, key, args, vm);
   else if (self instanceof JOperation && key === "call([Ljava/lang/Object;)Ljava/lang/Object;") {
     const given = args[0] === null ? [] : ((args[0] as JArray).data as unknown[]);

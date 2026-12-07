@@ -971,6 +971,39 @@ def(S(EU, "getEnum", `(Ljava/lang/Class;${STR})Ljava/lang/Enum;`), ([c, n], vm) 
   return (info?.values ?? []).find((v) => n !== null && (v as JObject).fields.get("@name") === vm.str(n)) ?? null;
 });
 
+// java.util.EnumSet: a linked set in declaration order (mod enums: classInfo values; game enums: the
+// build's constants). Notenoughanimations' setup used EnumSet.of (run 47835564290).
+const ES = "java/util/EnumSet";
+const enumValues = (c: unknown, vm: VM): unknown[] => {
+  if (!(c instanceof JClassRef)) return [];
+  const info = vm.classInfo?.(c.name);
+  if (info?.values) return [...info.values];
+  return vm.gameEnumConstants?.(c.name) ?? [];
+};
+const enumSet = (xs: unknown[], vm: VM) => newSet("linked", xs, vm);
+def(S(ES, "noneOf", "(Ljava/lang/Class;)Ljava/util/EnumSet;"), (_a, vm) => enumSet([], vm));
+def(S(ES, "allOf", "(Ljava/lang/Class;)Ljava/util/EnumSet;"), ([c], vm) => enumSet(enumValues(c, vm), vm));
+def(S(ES, "of", "(Ljava/lang/Enum;)Ljava/util/EnumSet;"), (a, vm) => enumSet(a, vm));
+def(S(ES, "of", "(Ljava/lang/Enum;Ljava/lang/Enum;)Ljava/util/EnumSet;"), (a, vm) => enumSet(a, vm));
+def(S(ES, "of", "(Ljava/lang/Enum;Ljava/lang/Enum;Ljava/lang/Enum;)Ljava/util/EnumSet;"), (a, vm) => enumSet(a, vm));
+def(S(ES, "of", "(Ljava/lang/Enum;Ljava/lang/Enum;Ljava/lang/Enum;Ljava/lang/Enum;)Ljava/util/EnumSet;"), (a, vm) => enumSet(a, vm));
+def(S(ES, "of", "(Ljava/lang/Enum;Ljava/lang/Enum;Ljava/lang/Enum;Ljava/lang/Enum;Ljava/lang/Enum;)Ljava/util/EnumSet;"), (a, vm) => enumSet(a, vm));
+def(S(ES, "of", "(Ljava/lang/Enum;[Ljava/lang/Enum;)Ljava/util/EnumSet;"), ([first, rest], vm) => enumSet([first, ...(rest instanceof JArray ? (rest.data as unknown[]) : [])], vm));
+def(S(ES, "copyOf", "(Ljava/util/Collection;)Ljava/util/EnumSet;"), ([c], vm) => enumSet(items(c, vm), vm));
+def(S(ES, "copyOf", "(Ljava/util/EnumSet;)Ljava/util/EnumSet;"), ([c], vm) => enumSet(items(c, vm), vm));
+def(S(ES, "range", "(Ljava/lang/Enum;Ljava/lang/Enum;)Ljava/util/EnumSet;"), ([from, to], vm) => {
+  const all = enumValues(new JClassRef(from instanceof JObject ? (from.cls.superName === "java/lang/Enum" ? from.cls.name : (from.cls.superName as string)) : from instanceof HostRef ? from.cls : ""), vm);
+  const i = all.indexOf(from), j = all.indexOf(to);
+  return enumSet(i >= 0 && j >= i ? all.slice(i, j + 1) : [from, to], vm);
+});
+def(S(ES, "complementOf", "(Ljava/util/EnumSet;)Ljava/util/EnumSet;"), ([s], vm) => {
+  const have = items(s, vm);
+  const first = have[0];
+  if (first === undefined) return enumSet([], vm); // Java knows the type from an empty set; this can't
+  const all = enumValues(new JClassRef(first instanceof JObject ? (first.cls.superName === "java/lang/Enum" ? first.cls.name : (first.cls.superName as string)) : first instanceof HostRef ? first.cls : ""), vm);
+  return enumSet(all.filter((x) => !have.includes(x)), vm);
+});
+
 /** Members the class library provides for libraries the build doesn't bridge (the scanner asks). */
 const EMULATED_VIRTUAL: Record<string, string[]> = {
   "org/apache/commons/lang3/tuple/Pair": ["getLeft", "getRight", "getKey", "getValue", "toString", "equals", "hashCode"],
@@ -983,6 +1016,11 @@ for (const [k, v] of EMULATED_VIRTUAL_LATE) EMULATED_VIRTUAL[k] = v;
 EMULATED_VIRTUAL[TFB] = ["setNameFormat", "setDaemon", "setPriority", "setUncaughtExceptionHandler", "setThreadFactory", "build"];
 EMULATED_VIRTUAL["java/util/Properties"] = ["getProperty", "setProperty", "stringPropertyNames", "load", "store", "get", "put", "containsKey", "remove", "keySet", "entrySet", "isEmpty", "size"];
 const EMULATED_CTORS = new Set([`${TFB}()V`, "java/util/Properties()V", "java/util/Properties(Ljava/util/Properties;)V", "java/util/Random()V", "java/util/Random(J)V", "java/util/EnumMap(Ljava/lang/Class;)V", "org/apache/commons/lang3/mutable/MutableObject()V", "org/apache/commons/lang3/mutable/MutableObject(Ljava/lang/Object;)V", "org/apache/commons/lang3/tuple/ImmutablePair(Ljava/lang/Object;Ljava/lang/Object;)V"]);
+/** PriorityQueue (a JList with pq): stable sort by its comparator, least first. */
+export function pqSort(q: JList, vm: VM): void {
+  if (q.pq) q.items.sort(cmpWith(vm, q.pq.cmp));
+}
+
 export function utilProvides(owner: string, name: string, desc: string): boolean {
   if (`${owner}.${name}${desc}` in STATIC) return true;
   if (name === "<init>") return EMULATED_CTORS.has(`${owner}${desc}`);
@@ -1232,9 +1270,31 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/concurrent/CopyOnWriteArrayList(Ljava/util/Collection;)V":
       return new JList([...items(args[0], vm)]);
     case "java/util/TreeMap()V":
+    case "java/util/concurrent/ConcurrentSkipListMap()V":
       return Object.assign(new JMap(), { tree: { cmp: null } });
     case "java/util/TreeMap(Ljava/util/Comparator;)V":
+    case "java/util/concurrent/ConcurrentSkipListMap(Ljava/util/Comparator;)V":
       return Object.assign(new JMap(), { tree: { cmp: args[0] } });
+    // PriorityQueue: a list kept sorted (classlib re-sorts after each add), so poll/peek take the least.
+    case "java/util/PriorityQueue()V":
+    case "java/util/PriorityQueue(I)V":
+    case "java/util/concurrent/PriorityBlockingQueue()V":
+    case "java/util/concurrent/PriorityBlockingQueue(I)V":
+      vm.alloc(32);
+      return Object.assign(new JList([]), { pq: { cmp: null } });
+    case "java/util/PriorityQueue(Ljava/util/Comparator;)V":
+      vm.alloc(32);
+      return Object.assign(new JList([]), { pq: { cmp: args[0] } });
+    case "java/util/PriorityQueue(ILjava/util/Comparator;)V":
+    case "java/util/concurrent/PriorityBlockingQueue(ILjava/util/Comparator;)V":
+      vm.alloc(32);
+      return Object.assign(new JList([]), { pq: { cmp: args[1] } });
+    case "java/util/PriorityQueue(Ljava/util/Collection;)V":
+    case "java/util/concurrent/PriorityBlockingQueue(Ljava/util/Collection;)V": {
+      const q = Object.assign(new JList([...items(args[0], vm)]), { pq: { cmp: null } });
+      pqSort(q, vm);
+      return q;
+    }
     case "java/util/concurrent/ConcurrentHashMap()V":
     case "java/util/concurrent/ConcurrentHashMap(I)V":
     case "java/util/IdentityHashMap()V":
@@ -2113,7 +2173,7 @@ export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[],
     case "firstKey()Ljava/lang/Object;":
     case "lastKey()Ljava/lang/Object;": {
       if (!m.m.size) vm.throwJava("java/util/NoSuchElementException", null);
-      const ks = sortItems([...m.m.values()].map(([k]) => k), vm, null);
+      const ks = sortItems([...m.m.values()].map(([k]) => k), vm, m.tree?.cmp ?? null); // the map's own order
       return name === "firstKey" ? ks[0] : ks[ks.length - 1];
     }
   }
