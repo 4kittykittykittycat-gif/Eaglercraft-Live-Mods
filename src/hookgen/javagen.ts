@@ -89,7 +89,12 @@ function genericArg(cast: string, v: string): string {
 }
 
 /** Classes only the client has (the integrated server, built separately, never does). */
-export const isClientOnly = (owner: string): boolean => owner.startsWith("net/minecraft/client/") || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("com/mojang/realmsclient/");
+// net/minecraft/client/server/ (IntegratedServer and friends) is the integrated server: it runs in the
+// server worker, so it counts as shared. A hook there must not start Install (client-only bridge
+// exports) from server code (run 47772690378: one hook on IntegratedServer.tickServer pulled every
+// client member into the server link, 2,933 "was not found").
+export const isClientOnly = (owner: string): boolean =>
+  (owner.startsWith("net/minecraft/client/") && !owner.startsWith("net/minecraft/client/server/")) || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("com/mojang/realmsclient/");
 
 /** Java source type for a descriptor. */
 export function jtype(d: string): string {
