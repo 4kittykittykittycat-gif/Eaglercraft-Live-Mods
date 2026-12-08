@@ -3,14 +3,9 @@
 # are still loaded and reported by the in-game test. The browser build has a memory ceiling, so
 # members nobody can use cost real mods their place.
 betterf3                # mixes into ClientChunkCache$Storage, Gui.displayScoreboardSidebar: not in 26.2's classes
-boatiview               # its ItemInHandRenderer.tick call site (LocalPlayer.isHandsBusy) isn't in 26.2
 bookshelf               # Fabric internals (impl.gametest), recipe/loot classes not in this version
 cherishedworlds         # ServerSelectionList$NetworkServerEntry, SelectWorldScreen hooks not in 26.2
-cristellib              # Fabric internals (impl.resource.pack.ModNioPackResources)
-enhancedvisuals         # ServerExplosion/Projectile methods not in 26.2; other mods' APIs
 globalpacks             # CreateWorldScreen.openCreateWorldScreen signature not in 26.2
-highlighter             # AbstractRecipeBookScreen not in 26.2
-main_menu_credits       # PlainTextButton not in 26.2; NeoForge classes
 make_bubbles_pop        # particle/BarrelBlockEntity targets not in 26.2
 mru                     # needs another mod's API (ohmega) and its own mixin-added methods
 notenoughcrashes        # Fabric Loader internals; KeyboardHandler.pollDebugCrash not in 26.2
