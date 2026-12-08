@@ -209,3 +209,19 @@ test("page: the woven call sites' originals (lmw_o<id> exports) are taken from t
   assert.ok(i instanceof FakeInstance);
   assert.deepEqual(m.wovenOriginals().sort(), ["lmw_o100001", "lmw_o100002", "lmw_o100003"]);
 });
+
+test("page: the game's calls into the page never throw back into the Wasm (a failing hook answers what changes nothing)", () => {
+  const g: Record<string, unknown> = {};
+  const m = installModlab({ table, bridge: { methods: {}, fields: {} } as unknown as BridgeNames, ui: false }, g) as unknown as Record<string, (...a: unknown[]) => unknown>;
+  // No game registered yet: every hook would have thrown "a hook fired before the game registered itself".
+  assert.equal(m.fireVoid(3, 1), 0);
+  assert.equal(m.fireValue(3, 1, 42), 42);
+  assert.equal(m.fireArg(3, 1, 7, []), 7);
+  assert.equal(m.fireCall(3, 1, 1, [], []), 0);
+  assert.equal(m.fireCallPost(3, 1, 9, []), 9);
+  assert.equal(m.takeCancel(), 0);
+  // A woven value hook keeps its value.
+  m.fireVoid(99998, 0, 55);
+  assert.equal(m.fireVoid(100001, 1), 55);
+  assert.ok((m.events as unknown as string[]).some((e) => /fireValue hook 3 failed/.test(e)), "the failure is logged");
+});
