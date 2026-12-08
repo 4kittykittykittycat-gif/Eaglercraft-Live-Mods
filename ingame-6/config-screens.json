@@ -1,0 +1,78 @@
+{
+  "configurable": 14,
+  "opened": [
+    {
+      "id": "badoptimizations",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"me.thosea.badoptimizations.platform.PlatformMethods.getConfigFolder()\" because value is null (at me.thosea.badoptimizations.config.Config.<clinit> < me.thosea.badoptimizations.screen.BOConfigScreen.init)"
+      ],
+      "file": "config-badoptimizations.png"
+    },
+    {
+      "id": "chatanimation",
+      "state": "title",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-chatanimation.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)",
+        "UNSUPPORTED entrypoint team.creative.creativecore.client.CreativeCoreClient: UNSUPPORTED: game method net/minecraft/client/gui/screens/MenuScreens.register(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V is not exposed by this build (at team.creative.creativecore.client.CreativeCoreClient.onInitializeClient)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "entityculling",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-entityculling.png"
+    },
+    {
+      "id": "fastquit",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-fastquit.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    }
+  ]
+}

@@ -1,0 +1,127 @@
+▲ [WARNING] This case clause will never be evaluated because it duplicates an earlier case clause [duplicate-case]
+
+    src/runtime/classlib.ts:2039:9:
+      2039 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  The earlier case clause is here:
+
+    src/runtime/classlib.ts:2033:9:
+      2033 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+web-inject: work/web-built/index.html already has the scripts
+web-inject: 552 hooks, 4008 bridge methods, 1556 bridge fields
+  ok   [1s] client page loads
+  ok   [1s] page runtime installed before the game
+  ok   [11s] game registered with the page runtime (first hooked call ran)
+  ok   [15s] hello.jar loads live: WORKS, active
+  ok   [16s] tick mod runs inside Minecraft.tick
+  ok   [16s] hello-title.jar loads live: active
+  ok   [107s] title mod runs inside TitleScreen.extractRenderState
+  ok   [118s] the mod's yellow text is on screen, and goes away when the mod is switched off
+  ok   [119s] hello-assets.jar loads live: active
+  ok   [127s] mod assets load: the game translates the mod's key from its lang file (built-in resource pack)
+  real mod architectury-api.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[267,270,349,351,386,390,391,404,447,521] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod attributefix.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod balm.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[8,9,54,202,237,276,360,385,387] (bound to 9 hook(s))
+  real mod bclib.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added))
+  real mod bettergrassify.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod carpet.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[0,197,355,388] (bound to 4 hook(s))
+  real mod cicada.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod cloth-config.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod collective.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[] (turned off: its setup needs java.util.concurrent.ThreadPoolExecutor.<init> (java.util.concurrent.ThreadPoolExecutor.<init>), which live mods block for safety)
+  real mod controlify.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[362,414] (bound to 2 hook(s))
+  real mod creativecore.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[133] (bound to 1 hook(s))
+  real mod cristel-lib.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod distanthorizons.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[252,355] (bound to 2 hook(s))
+  real mod enchantment-descriptions.jar: WORKS active strikes=0 hooks=[3,108,109,110,111] (bound to 5 hook(s))
+  real mod fabric-language-kotlin.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod fallingtree.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod fancymenu.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[0,77,79,95,97,104,106,133,223,252,268,270,277,349,351,360,362,363,385,386,388,389,394,400,404,416,418,436,501,521,526] (bound to 31 hook(s))
+  real mod forge-config-api-port.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod fzzy-config.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[] (no hooks used)
+  real mod geckolib.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[15,166,235] (bound to 3 hook(s))
+  real mod glitchcore.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[0,2,8,270,364,388] (bound to 6 hook(s))
+  real mod iceberg.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[202,217,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281] (bound to 19 hook(s))
+  real mod item-highlighter.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[] (turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety)
+  real mod konkrete.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[288,359,360,361,362,406] (bound to 6 hook(s))
+  real mod language-reload.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[363,364,365,366,367,368,369,370,371,372,373,375,376,377,378,379,380,381,382,383,384] (bound to 21 hook(s))
+  real mod libipn.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,385,386,387,388,389,390,391,392,393,394] (bound to 11 hook(s))
+  real mod lithostitched.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod malilib.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[202,288,355,365,389,406,413] (turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety)
+  real mod melody.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[400,401] (bound to 2 hook(s))
+  real mod mezzconfig.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod midnightlib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[402,403] (bound to 2 hook(s))
+  real mod mru.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod notenoughcrashes.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[409] (bound to 1 hook(s))
+  real mod ping-wheel.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[493,494] (bound to 2 hook(s))
+  real mod player-animation-library.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[248,437,438,443] (bound to 4 hook(s))
+  real mod prickle.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod puzzles-lib.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[152,201,202,237,270,276,348,368,385,411,529] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod resourceful-config.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[501] (bound to 1 hook(s))
+  real mod resourceful-lib.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[] (turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety)
+  real mod searchables.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  real mod shogi.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[] (no hooks used)
+  real mod smooth-scroll.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[55,89,545,547,549,550,551,552,553,554,555,556,560,561,562,563,564,565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587] (bound to 40 hook(s))
+  real mod sodium.jar: NOT_SUPPORTED rejected strikes=0 hooks=[] (defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineClass))
+  real mod supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod tcdcommons.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[493] (bound to 1 hook(s))
+  real mod terrablender.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod toms-storage.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[] (no hooks used)
+  real mod unilib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod veinminer.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod vmp-fabric.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod worldweaver.jar: WORKS_WITH_LIMITS disabled strikes=8 hooks=[] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod xaeros-world-map.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[0,77,79,121,202,362,388] (bound to 7 hook(s))
+  real mod yacl.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[595,596] (bound to 2 hook(s))
+  ok   [337s] real mods imported live (43/53 running); the game keeps ticking
+  ok   [337s] built-in Mods menu is in the game (title screen hook ran)
+  ok   [386s] Mods screens open and close without errors
+  mod resource packs: {"n":1,"ids":["livemods/controlify/legacy_console"],"offered":1}
+  ok   [387s] mods' built-in resource packs are in the Resource Packs list (1/1)
+  config screen bettergrass: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen cloth-config: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen controlify: modscreen {"status":"active","strikes":1,"errors":["UNSUPPORTED entrypoint dev.isxander.controlify.fabric.impl.ControlifyBootstrap: UNSUPPORTED: Java library method java.time.format.DateTimeFormatter.ofPattern(Ljava/lang/String;)Ljava/time/format/DateTimeFormatter; is not available (at dev.isxander.controlify.impl.utils.log.LogMessage.<clinit> < dev.isxander.controlify.impl.utils.log.AbstractControlifyLogger.log0 < dev.isxander.controlify.impl.utils.log.ControlifyMasterLogger.log0 < dev.isxander.controlify.impl.utils.log.AbstractControlifyLogger.log)"]}
+  back to title through the Mods screen: title
+  config screen creativecore: title {"status":"active","strikes":2,"errors":["UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)","UNSUPPORTED entrypoint team.creative.creativecore.client.CreativeCoreClient: UNSUPPORTED: game method net/minecraft/client/gui/screens/MenuScreens.register(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V is not exposed by this build (at team.creative.creativecore.client.CreativeCoreClient.onInitializeClient)"]}
+  config screen cristellib: title {"status":"active","strikes":1,"errors":["UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"]}
+  config screen distanthorizons: title {"status":"active","strikes":2,"errors":["UNCAUGHT entrypoint com.seibel.distanthorizons.fabric.FabricMain: UNCAUGHT: uncaught java.lang.LinkageError: Unknown platform: browser (at com.seibel.distanthorizons.core.jar.EPlatform.<clinit> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<init> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<clinit> < com.seibel.distanthorizons.common.wrappers.DependencySetup.createClientBindings)","UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.seibel.distanthorizons.core.wrapperInterfaces.config.ILangWrapper.langExists()\" because value is null (at com.seibel.distanthorizons.common.wrappers.gui.classicConfig.DhConfigScreen.<init> < com.seibel.distanthorizons.common.wrappers.gui.classicConfig.ClassicConfigGUI.getScreen < com.seibel.distanthorizons.common.wrappers.gui.GetConfigScreen.getScreen < com.seibel.distanthorizons.fabric.wrappers.config.ModMenuIntegration.lambda$getModConfigScreenFactory$0)"]}
+  config screen fallingtree: title {"status":"active","strikes":1,"errors":["UNSUPPORTED entrypoint fr.rakambda.fallingtree.fabric.FallingTree: UNSUPPORTED: game method com/google/gson/GsonBuilder.excludeFieldsWithoutExposeAnnotation()Lcom/google/gson/GsonBuilder; is not exposed by this build (at fr.rakambda.fallingtree.common.config.real.ConfigLoader.<clinit> < fr.rakambda.fallingtree.common.config.real.Configuration.read < fr.rakambda.fallingtree.common.FallingTreeCommon.<init> < fr.rakambda.fallingtree.fabric.common.FallingTreeCommonsImpl.<init>)"]}
+  config screen forgeconfigapiport: title {"status":"active","strikes":1,"errors":["UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"]}
+  ok   [465s] mods' own settings screens open live (3/8 shown)
+  the game crashed after the settings screens ([422s] log: [09:59:53][Render thread/INFO][Minecraft]: [STDERR]: net.minecraft.client.Minecraft$EaglerWebCrashUnwindError: Eagler: game crashed, the crash repor): reloading with the saved mods
+  reloaded: ready=true state=title active mods=12
+  ok   [686s] a singleplayer world loads (clicked through the menus)
+  in world: livemods_hello active strikes=0 calls=6794 partsOff=0
+  in world: livemods_hello_title active strikes=0 calls=225 partsOff=0
+  in world: livemods_hello_assets active strikes=0 calls=225 partsOff=0
+  in world: architectury disabled strikes=3 calls=3 partsOff=50 [Item.<init> (@Inject: no hook in this build); LightningBolt.tick (@Inject: no hook in this build); RunAroundLikeCrazyGoal.tick (@Inject: no hook in this build); LivingEntity.die (@Inject: no hook in this build)] errors: UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker) | UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker) | UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)
+  in world: balm active strikes=0 calls=771 partsOff=48 [BlockBehaviour$BlockStateBase.getDestroyProgress (@Inject: no hook in this build); CropBlock.mayPlaceOn (@Inject: no hook in this build); StemBlock.mayPlaceOn (@Inject: no hook in this build); LivingEntity.causeFallDamage (@WrapOperation: no hook in this build)]
+  in world: bettergrass active strikes=0 calls=0 partsOff=3 [SectionCompiler.compile (@Inject: no hook in this build); SectionCompiler.compile (@ModifyVariable: no hook in this build); VideoSettingsScreen.addOptions (@Inject: no hook in this build)]
+  in world: carpet active strikes=1 calls=5855 partsOff=50 [MobCategory.getMaxInstancesPerChunk (@Inject: no hook in this build); Commands.<init> (@Inject: no hook in this build); Commands.performCommand (@Inject: no hook in this build); Commands.performCommand (@Redirect: no hook in this build)] errors: UNCAUGHT carpet/mixins/ClientPacketListener_customPacketsMixin.onGameJoined: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot read field "player" because "<object>.minecraft" is null (at carpet.mixins.ClientPacketListener_customPacketsMixin.onGameJoined)
+  in world: cicada active strikes=0 calls=0 partsOff=0
+  in world: cloth-config active strikes=0 calls=0 partsOff=0
+  in world: collective active strikes=0 calls=0 partsOff=0
+  in world: creativecore active strikes=0 calls=1 partsOff=9 [ComponentSerialization.bootstrap (@Inject: no hook in this build); Shapes.joinUnoptimized (@Inject: no hook in this build); Shapes.joinIsNotEmpty (@Inject: no hook in this build); GuiGraphicsExtractor.<init> (@WrapOperation: no hook in this build)]
+  in world: cristellib active strikes=0 calls=0 partsOff=1 [PackSelectionModel.findNewPacks (@Inject: no hook in this build)]
+  in world: distanthorizons active strikes=1 calls=1 partsOff=12 [TracingExecutor.forName (@Inject: no hook in this build); LevelTicks.schedule (@Inject: no hook in this build); ClientPacketListener.close (@Inject: no hook in this build); ClientPacketListener.enableChunkLight (@Inject: no hook in this build)] errors: UNCAUGHT com/seibel/distanthorizons/fabric/mixins/client/MixinClientPacketListener.onHandleLoginEnd: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "com.seibel.distanthorizons.core.wrapperInterfaces.minecraft.IMinecraftClientWrapper.clientConnectedToDedicatedServer()" because value is null (at com.seibel.distanthorizons.core.api.internal.ClientApi.onClientOnlyConnected < com.seibel.distanthorizons.fabric.mixins.client.MixinClientPacketListener.onHandleLoginEnd)
+  in world: fabric-language-kotlin active strikes=0 calls=0 partsOff=0
+  in world: fallingtree active strikes=0 calls=0 partsOff=1 [BlockBehaviour.getDestroyProgress (@Inject: no hook in this build)]
+  in world: forgeconfigapiport active strikes=0 calls=0 partsOff=0
+  in world: fzzy_config active strikes=0 calls=0 partsOff=0
+  in world: geckolib active strikes=0 calls=188 partsOff=15 [AbstractContainerMenu.triggerSlotListeners (@WrapOperation: no hook in this build); AbstractContainerMenu.doClick (@WrapOperation: no hook in this build); HashedStack$ActualItem.matches (@WrapOperation: no hook in this build); ItemStack.split (@WrapOperation: no hook in this build)]
+  in world: glitchcore active strikes=0 calls=2342 partsOff=8 [ItemStack.use (@Inject: no hook in this build); ItemStack.finishUsingItem (@Inject: no hook in this build); Minecraft.startUseItem (@Redirect: no hook in this build); Minecraft.startUseItem (@Inject: no hook in this build)]
+  in world: iceberg active strikes=0 calls=673 partsOff=0
+  in world: highlighter active strikes=0 calls=0 partsOff=3 [AbstractContainerMenu.doClick (@Inject: no hook in this build); Hud.extractSlot (@Inject: no hook in this build); AbstractContainerScreen.extractSlot (@Inject: no hook in this build)]
+  in world: attributefix rejected strikes=0 calls=0 partsOff=0
+  in world: bclib rejected strikes=0 calls=0 partsOff=0
+  in world: controlify rejected strikes=0 calls=0 partsOff=0
+  in world: enchdesc rejected strikes=0 calls=0 partsOff=0
+  WORLD COUNT: 17 real mods running in the world (7 fully, 10 with parts off or strikes) of 22 loaded
+  mods called in the world: livemods_hello +3676, livemods_hello_title +222, livemods_hello_assets +222, balm +763, carpet +2997, distanthorizons +1, geckolib +188, glitchcore +2342, iceberg +673
+  client commands: {"has":false,"names":"","handled":null,"unknown":false}
+  ok   [713s] the game keeps running in the world with the mods loaded
+  final: 20 active of 25
+  ok   [713s] no strikes on our test mods
+in-game test: PASS (715s)

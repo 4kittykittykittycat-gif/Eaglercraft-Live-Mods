@@ -1,0 +1,235 @@
+[
+  {
+    "id": "livemods_hello",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 6798,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_title",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 225,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_assets",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 225,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "architectury",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 3,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)"
+    ]
+  },
+  {
+    "id": "balm",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 779,
+    "reason": "bound to 9 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "bettergrass",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "carpet",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 5855,
+    "reason": "bound to 4 hook(s)",
+    "errors": [
+      "UNCAUGHT carpet/mixins/ClientPacketListener_customPacketsMixin.onGameJoined: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot read field \"player\" because \"<object>.minecraft\" is null (at carpet.mixins.ClientPacketListener_customPacketsMixin.onGameJoined)"
+    ]
+  },
+  {
+    "id": "cicada",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "cloth-config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "collective",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "creativecore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "cristellib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "distanthorizons",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1,
+    "reason": "bound to 2 hook(s)",
+    "errors": [
+      "UNCAUGHT com/seibel/distanthorizons/fabric/mixins/client/MixinClientPacketListener.onHandleLoginEnd: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.seibel.distanthorizons.core.wrapperInterfaces.minecraft.IMinecraftClientWrapper.clientConnectedToDedicatedServer()\" because value is null (at com.seibel.distanthorizons.core.api.internal.ClientApi.onClientOnlyConnected < com.seibel.distanthorizons.fabric.mixins.client.MixinClientPacketListener.onHandleLoginEnd)"
+    ]
+  },
+  {
+    "id": "fabric-language-kotlin",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "fallingtree",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "forgeconfigapiport",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "fzzy_config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "geckolib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 190,
+    "reason": "bound to 3 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "glitchcore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 2350,
+    "reason": "bound to 6 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "iceberg",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 675,
+    "reason": "bound to 19 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "highlighter",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "attributefix",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"prickle\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "bclib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"wunderlib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "controlify",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"yet_another_config_lib_v3\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "enchdesc",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"prickle\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  }
+]
