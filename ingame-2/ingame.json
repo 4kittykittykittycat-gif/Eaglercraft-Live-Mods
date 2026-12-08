@@ -1,0 +1,122 @@
+{
+  "ok": false,
+  "seconds": 727,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:33275/index.html",
+      "at": 1
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 2
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[1s] log: [modlab] page runtime installed (560 hooks, 4232 bridge methods)\n[7s] log: [modlab] peers: 190 game types mods can extend or implement\n[7s] log: [modlab] game ready: 13408 functions, 560 hooks",
+      "at": 12
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,397]}",
+      "at": 16
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[16s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)\n[16s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[16s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,397]\n[16s] log: [mod livemods_hello] [hello] client ticks: 20\n[17s] log: [mod livemods_hello] [hello] client ticks: 40",
+      "at": 17
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 17
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[17s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[106s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 106
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 115
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 116
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[116s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[116s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[116s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[116s] log: [modlab] assets: 1 files from saved mods\n[116s] log: [modlab] assets changed: reloading resources\n[125s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 125
+    },
+    {
+      "name": "real mods imported live (37/53 running); the game keeps ticking",
+      "ok": true,
+      "detail": "appleskin.jar: WORKS_WITH_LIMITS/active, architectury-api.jar: WORKS_WITH_LIMITS/disabled, balm.jar: WORKS_WITH_LIMITS/active, bclib.jar: NEEDS_CATALOG_BUILD/rejected, betterf3.jar: WORKS_WITH_LIMITS/active, cardinal-components-api.jar: NOT_SUPPORTED/rejected, cicada.jar: WORKS_WITH_LIMITS/active, cloth-config.jar: WORKS_WITH_LIMITS/active, collective.jar: WORKS_WITH_LIMITS/disabled, continuity.jar: WORKS_WITH_LIMITS/active, creativecore.jar: WORKS_WITH_LIMITS/active, cristel-lib.jar: WORKS_WITH_LIMITS/active, diagonal-fences.jar: NEEDS_CATALOG_BUILD/rejected, easy-magic.jar: NEEDS_CATALOG_BUILD/rejected, fabric-language-kotlin.jar: WORKS_WITH_LIMITS/active, fallingleaves.jar: WORKS_WITH_LIMITS/active, fancymenu.jar: WORKS_WITH_LIMITS/active, forge-config-api-port.jar: WORKS_WITH_LIMITS/active, fzzy-config.jar: WORKS_WITH_LIMITS/active, gamma-utils.jar: WORKS_WITH_LIMITS/active, glitchcore.jar: WORKS_WITH_LIMITS/active, iceberg.jar: WORKS_WITH_LIMITS/active, iris.jar: NEEDS_CATALOG_BUILD/rejected, konkrete.jar: WORKS_WITH_LIMITS/active, lambdynamiclights.jar: NOT_SUPPORTED/rejected, libipn.jar: WORKS_WITH_LIMITS/active, lithostitched.jar: WORKS_WITH_LIMITS/disabled, make_bubbles_pop.jar: WORKS_WITH_LIMITS/active, malilib.jar: WORKS_WITH_LIMITS/disabled, melody.jar: WORKS_WITH_LIMITS/active, mezzconfig.jar: WORKS_WITH_LIMITS/active, mru.jar: WORKS_WITH_LIMITS/active, not-enough-animations.jar: WORKS_WITH_LIMITS/active, pick-up-notifier.jar: NEEDS_CATALOG_BUILD/rejected, player-animation-library.jar: WORKS_WITH_LIMITS/active, prickle.jar: WORKS_WITH_LIMITS/active, puzzles-lib.jar: WORKS_WITH_LIMITS/disabled, resource-pack-overrides.jar: WORKS_WITH_LIMITS/disabled, resourceful-lib.jar: WORKS_WITH_LIMITS/disabled, searchables.jar: WORKS/active, shogi.jar: WORKS_WITH_LIMITS/active, skyboxify.jar: WORKS_WITH_LIMITS/active, sodium.jar: NOT_SUPPORTED/rejected, supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS/active, tcdcommons.jar: WORKS_WITH_LIMITS/active, terrablender.j",
+      "at": 324
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[322s] log: [03:05:27][Render thread/INFO][Minecraft]: [EaglerShaderPack] activated WebGL2-compatible core shader overrides from: livemods\n[323s] log: [mod livemods_hello] [hello] client ticks: 11980\n[323s] log: [mod livemods_hello] [hello] client ticks: 12000\n[323s] log: [mod livemods_hello] [hello] client ticks: 12020\n[324s] log: [mod livemods_hello] [hello] client ticks: 12040",
+      "at": 324
+    },
+    {
+      "name": "Mods screens open and close without errors",
+      "ok": true,
+      "detail": "[304s] log: [mod creativecore] limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (peek, handleConfigurationFinished)\n[304s] log: [mod fancymenu] limit: its setup failed, so 9 hook(s) that replace or change game calls are off and the game makes its own calls (wrapRenderScreenFancyMenu, wrap_keyPressed_in_keyPress_FancyMenu, wrap_keyReleased_in_keyPress_FancyMenu, wrap_mouseScrolled_in_onScroll_FancyMenu, ...)\n[305s] log: [mod fallingleaves] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (allowCustomSprites)\n[305s] log: [mod yet_another_config_lib_v3] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (modifyChildrenCall)\n[305s] log: [mod skyboxify] limit: its setup failed, so 4 hook(s) that replace or change game calls are off and the game makes its own calls (skyboxify$allowNetherSky, skyboxify$toggleSun, skyboxify$toggleMoon, skyboxify$toggleStars)",
+      "at": 367
+    },
+    {
+      "name": "mods' built-in resource packs are in the Resource Packs list (2/2)",
+      "ok": true,
+      "detail": "{\"n\":2,\"ids\":[\"livemods/continuity/default\",\"livemods/continuity/glass_pane_culling_fix\"],\"offered\":2}",
+      "at": 367
+    },
+    {
+      "name": "mods' own settings screens open live (4/8 shown)",
+      "ok": true,
+      "detail": "[{\"id\":\"appleskin\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-appleskin.png\"},{\"id\":\"betterf3\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint me.cominixo.betterf3.BetterF3Fabric: UNSUPPORTED: Java library method java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()Ljava/util/List; is not available (at me.cominixo.betterf3.modules.SystemModule.<clinit> < me.cominixo.betterf3.BetterF3Fabric.onInitializeClient)\"],\"file\":\"config-betterf3.png\"},{\"id\":\"cloth-config\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-cloth-config.png\"},{\"id\":\"continuity\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint me.pepperbell.continuity.client.ContinuityClient: UNSUPPORTED: new it.unimi.dsi.fastutil.objects.ObjectArrayList()V is not exposed by this build (at me.pepperbell.continuity.impl.client.ProcessingDataKeyRegistryImpl.<init> < me.pepperbell.continuity.impl.client.ProcessingDataKeyRegistryImpl.<clinit> < me.pepperbell.continuity.client.ContinuityClient.onInitializeClient)\"],\"file\":\"config-continuity.png\"},{\"id\":\"creativecore\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)\"],\"file\":\"config-creativecore.png\"},{\"id\":\"cristellib\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed ",
+      "at": 481
+    },
+    {
+      "name": "a singleplayer world loads (clicked through the menus)",
+      "ok": true,
+      "detail": "title > screen > worker-booted > choice:createWorld > 402,651:screen > world",
+      "at": 580
+    },
+    {
+      "name": "AppleSkin's hooks run in the world (HUD)",
+      "ok": true,
+      "detail": "calls before the world 20505, in the world 23761",
+      "at": 712
+    },
+    {
+      "name": "in-game test finished",
+      "ok": false,
+      "detail": "page.evaluate: Target page, context or browser has been closed\n    at /home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/tools/real/ingame-test.mjs:570:28",
+      "at": 727
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-not-title-2.png",
+    "thumb-04-not-title-3.png",
+    "thumb-05-with-mods.png"
+  ]
+}

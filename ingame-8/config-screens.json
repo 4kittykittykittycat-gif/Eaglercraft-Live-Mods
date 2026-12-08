@@ -1,0 +1,82 @@
+{
+  "configurable": 13,
+  "opened": [
+    {
+      "id": "bobby",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint de.johni0702.minecraft.bobby.Bobby: UNSUPPORTED: game method ca/stellardrift/confabricate/Confabricate.fileWatcher()Lorg/spongepowered/configurate/reference/WatchServiceListener; is not exposed by this build (at de.johni0702.minecraft.bobby.Bobby.getOrCreateWatchServiceListener < de.johni0702.minecraft.bobby.Bobby.onInitializeClient)"
+      ],
+      "file": "config-bobby.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "dynamic_fps",
+      "state": "title",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-dynamic_fps.png"
+    },
+    {
+      "id": "firstperson",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: class net.minecraft.client.renderer.entity.EntityRenderer cannot be cast to class dev.tr7zw.firstperson.access.PlayerRendererAccess (at dev.tr7zw.firstperson.config.ConfigScreenProvider$CustomConfigScreen.<init> < dev.tr7zw.firstperson.config.ConfigScreenProvider.createConfigScreen)"
+      ],
+      "file": "config-firstperson.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    },
+    {
+      "id": "journeymap",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint journeymap.common.JourneymapFabric: UNSUPPORTED: game method org/apache/logging/log4j/util/Strings.isEmpty(Ljava/lang/CharSequence;)Z is not exposed by this build (at journeymap.common.version.Version.<init> < journeymap.common.version.Version.<init> < journeymap.common.Journeymap.<clinit> < journeymap.common.JourneymapFabric.<init>)",
+        "UNSUPPORTED entrypoint journeymap.client.JourneymapClientFabric: UNSUPPORTED: game method com/google/common/collect/Queues.newConcurrentLinkedQueue()Ljava/util/concurrent/ConcurrentLinkedQueue; is not exposed by this build (at journeymap.client.task.main.MainTaskController.<init> < journeymap.client.JourneymapClient.<init> < journeymap.client.JourneymapClientFabric.<init>)"
+      ],
+      "file": "config-journeymap.png"
+    }
+  ]
+}

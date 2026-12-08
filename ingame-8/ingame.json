@@ -1,0 +1,105 @@
+{
+  "ok": false,
+  "seconds": 431,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:36817/index.html",
+      "at": 1
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 2
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[1s] log: [modlab] page runtime installed (560 hooks, 4232 bridge methods)\n[7s] log: [modlab] peers: 190 game types mods can extend or implement\n[7s] log: [modlab] game ready: 13408 functions, 560 hooks",
+      "at": 12
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,397]}",
+      "at": 16
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[16s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)\n[16s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[16s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,397]\n[16s] log: [mod livemods_hello] [hello] client ticks: 20\n[17s] log: [mod livemods_hello] [hello] client ticks: 40",
+      "at": 17
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 17
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[17s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[102s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 103
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 112
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 113
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[113s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[113s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[113s] log: [modlab] assets: 1 files from saved mods\n[113s] log: [modlab] assets changed: reloading resources\n[113s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[121s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 122
+    },
+    {
+      "name": "real mods imported live (41/53 running); the game keeps ticking",
+      "ok": true,
+      "detail": "architectury-api.jar: WORKS_WITH_LIMITS/disabled, balm.jar: WORKS_WITH_LIMITS/active, bclib.jar: NEEDS_CATALOG_BUILD/rejected, better-block-entities.jar: NEEDS_CATALOG_BUILD/rejected, bobby.jar: WORKS_WITH_LIMITS/active, chloride.jar: NEEDS_CATALOG_BUILD/rejected, cicada.jar: WORKS_WITH_LIMITS/active, cloth-config.jar: WORKS_WITH_LIMITS/active, collective.jar: WORKS_WITH_LIMITS/disabled, creativecore.jar: WORKS_WITH_LIMITS/active, cristel-lib.jar: WORKS_WITH_LIMITS/active, customskinloader.jar: WORKS_WITH_LIMITS/active, dynamic-fps.jar: WORKS_WITH_LIMITS/active, essential.jar: WORKS_WITH_LIMITS/active, fabric-language-kotlin.jar: WORKS_WITH_LIMITS/active, fancymenu.jar: WORKS_WITH_LIMITS/active, first-person-model.jar: WORKS_WITH_LIMITS/active, forge-config-api-port.jar: WORKS_WITH_LIMITS/active, fzzy-config.jar: WORKS_WITH_LIMITS/active, glitchcore.jar: WORKS_WITH_LIMITS/active, iceberg.jar: WORKS_WITH_LIMITS/active, immersive-aircraft.jar: WORKS_WITH_LIMITS/disabled, journeymap.jar: WORKS_WITH_LIMITS/active, konkrete.jar: WORKS_WITH_LIMITS/active, libipn.jar: WORKS_WITH_LIMITS/active, lithostitched.jar: WORKS_WITH_LIMITS/disabled, livemods-features.jar: WORKS_WITH_LIMITS/active, malilib.jar: WORKS_WITH_LIMITS/disabled, melody.jar: WORKS_WITH_LIMITS/active, mezzconfig.jar: WORKS_WITH_LIMITS/active, mouse-tweaks.jar: WORKS/active, mru.jar: WORKS_WITH_LIMITS/active, packet-fixer.jar: WORKS_WITH_LIMITS/active, player-animation-library.jar: WORKS_WITH_LIMITS/active, prickle.jar: WORKS_WITH_LIMITS/active, puzzle.jar: WORKS_WITH_LIMITS/active, puzzles-lib.jar: WORKS_WITH_LIMITS/disabled, resourceful-lib.jar: WORKS_WITH_LIMITS/disabled, searchables.jar: WORKS/active, shatterbyte-lib.jar: WORKS_WITH_LIMITS/active, shogi.jar: WORKS_WITH_LIMITS/active, sodium.jar: NOT_SUPPORTED/rejected, spark.jar: WORKS_WITH_LIMITS/active, supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS/active, tcdcommons.jar: WORKS_WITH_LIMITS/active, terrablender.jar: WORKS_WITH_LIMITS/active, unilib.j",
+      "at": 316
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[313s] log: [mod livemods_hello] [hello] client ticks: 11460\n[313s] log: [mod livemods_hello] [hello] client ticks: 11480\n[314s] log: [mod livemods_hello] [hello] client ticks: 11500\n[315s] log: [mod livemods_hello] [hello] client ticks: 11520\n[315s] log: [mod livemods_hello] [hello] client ticks: 11540",
+      "at": 317
+    },
+    {
+      "name": "Mods screens open and close without errors",
+      "ok": true,
+      "detail": "[294s] log: [mod xaeroworldmap] mixin plugin xaero.lib.mixin.plugin.MixinPlugin.shouldApplyMixin failed for xaero/lib/mixin/MixinMinecraftClientFabric (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"java.util.Map.get()\" because value is null); not applied\n[299s] log: [mod creativecore] limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (peek, handleConfigurationFinished)\n[299s] log: [mod fancymenu] limit: its setup failed, so 9 hook(s) that replace or change game calls are off and the game makes its own calls (wrapRenderScreenFancyMenu, wrap_keyPressed_in_keyPress_FancyMenu, wrap_keyReleased_in_keyPress_FancyMenu, wrap_mouseScrolled_in_onScroll_FancyMenu, ...)\n[299s] log: [mod bobby] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (addUnloadFakeLightDataTask)\n[299s] log: [mod yet_another_config_lib_v3] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (modifyChildrenCall)",
+      "at": 346
+    },
+    {
+      "name": "mods' own settings screens open live (1/8 shown)",
+      "ok": true,
+      "detail": "[{\"id\":\"bobby\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint de.johni0702.minecraft.bobby.Bobby: UNSUPPORTED: game method ca/stellardrift/confabricate/Confabricate.fileWatcher()Lorg/spongepowered/configurate/reference/WatchServiceListener; is not exposed by this build (at de.johni0702.minecraft.bobby.Bobby.getOrCreateWatchServiceListener < de.johni0702.minecraft.bobby.Bobby.onInitializeClient)\"],\"file\":\"config-bobby.png\"},{\"id\":\"cloth-config\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-cloth-config.png\"},{\"id\":\"creativecore\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)\"],\"file\":\"config-creativecore.png\"},{\"id\":\"cristellib\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)\"],\"file\":\"config-cristellib.png\"},{\"id\":\"dynamic_fps\",\"state\":\"title\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-dynamic_fps.png\"},{\"id\":\"firstperson\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: class net.minecraft.client.renderer.entity.EntityRenderer cannot be cast to class dev.tr7zw.firstperson.access.PlayerRendererAccess (at dev.tr7zw.firstp",
+      "at": 430
+    },
+    {
+      "name": "in-game test finished",
+      "ok": false,
+      "detail": "ReferenceError: cmd is not defined\n    at file:///home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/tools/real/ingame-test.mjs:486:5",
+      "at": 430
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-not-title-2.png",
+    "thumb-04-not-title-3.png",
+    "thumb-05-with-mods.png",
+    "thumb-06-error.png"
+  ]
+}

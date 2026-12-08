@@ -1,0 +1,704 @@
+[0s] log: [modlab] page runtime installed (560 hooks, 4232 bridge methods)
+[2s] log: ClientMain: [INFO] eaglercraftx is starting...
+[2s] log: ClientMain: [INFO] configuration was successful
+[2s] log: ClientMain: [INFO] registering crash handlers
+[2s] log: ClientMain: [INFO] initializing eaglercraftx runtime
+[2s] log: [04:17:40+028][main/INFO][EagRuntime]: Version: EagRuntimeX 1.0
+[2s] log: [04:17:40+030][main/INFO][TeaVMBlobURLManager]: Note: Blob urls have been disabled, client will use data: urls instead
+[2s] log: [04:17:40+031][main/INFO][BrowserRuntime]: Creating main game canvas
+[2s] log: [04:17:40+042][main/INFO][BrowserRuntime]: Endianness: this CPU is little endian
+[2s] log: [04:17:40+054][main/INFO][BrowserRuntime]: Downloading: assets.epk?v=b90d7d37c8965047
+[2s] log: [04:17:40+084][main/INFO][BrowserRuntime]: Decompressing: assets.epk?v=b90d7d37c8965047
+[3s] log: [04:17:40+424][main/INFO][BrowserRuntime]: Downloading: sounds.epk?v=b90d7d37c8965047
+[3s] log: [04:17:40+487][main/INFO][BrowserRuntime]: Decompressing: sounds.epk?v=b90d7d37c8965047
+[3s] log: [04:17:40+908][main/INFO][BrowserRuntime]: Loaded 24288 resources from EPKs
+[3s] log: [04:17:40+908][main/INFO][BrowserRuntime]: Initializing filesystem...
+[3s] log: [04:17:40+913][main/INFO][BrowserRuntime]: Game directory filesystem mounted: indexeddb:_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_1_8_8_worlds
+[3s] log: [04:17:40+913][main/INFO][BrowserRuntime]: Platform initialization complete
+[3s] log: [04:17:40+914][main/INFO][ClientMain]: eagler: web boot OK
+[3s] log: [04:17:40+914][main/INFO][ClientMain]: eagler: 24288 resources loaded from EPK
+[3s] log: eagler: web boot OK (24288 assets)
+[3s] log: eagler-gzip-selftest: OK (48 bytes compressed, round-trip verified)
+[3s] log: [MeshWorkerPool] bridge installed (meshWorkers enabled)
+[3s] log: ClientMain: [INFO] handing off to net.minecraft.client.main.Main
+[7s] log: [04:17:44][Render thread/INFO][com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[7s] log: [04:17:44][Render thread/INFO][Minecraft]: Setting user: YeeishEagler9089
+[7s] log: [modlab] peers: 190 game types mods can extend or implement
+[7s] log: [modlab] game ready: 13408 functions, 560 hooks
+[7s] log: [04:17:44][Render thread/INFO][Minecraft]: Backend library: LWJGL version 3.4.1 eagler-web-stub
+[7s] log: [04:17:44+754][main/INFO][BrowserRuntime]: Loading keyboard layout data
+[7s] log: [04:17:44][Render thread/INFO][Minecraft]: Using graphics backend WebGL2, using drivers: WebGL 2.0 (OpenGL ES 3.0 Chromium)
+[7s] log: [04:17:44][Render thread/INFO][Minecraft]: Using graphics device: WebKit WebGL (WebKit)
+[7s] log: [04:17:44][Render thread/INFO][Minecraft]: Using graphics device extensions: EXT_color_buffer_float, EXT_texture_filter_anisotropic
+[7s] log: [04:17:44][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla
+[7s] log: [04:17:45][Render thread/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled
+[9s] log: [04:17:46][Render thread/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading
+[9s] log: [04:17:46][Render thread/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading
+[9s] log: [04:17:46][Render thread/INFO][Minecraft]: Found eagler_server_symbols.hex, loading
+[12s] info: Loading the image 'https://csp-canary.invalid/x.png' violates the following Content Security Policy directive: "img-src 'self' data: blob:". The policy is report-only, so the violation has been logged but no further action has been taken.
+[12s] error: Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: OpenAL initialized on device WebAudio
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Sound engine started
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[13s] log: [04:17:50][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[13s] log: [04:17:51][Render thread/INFO][Minecraft]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[13s] log: [04:17:51][Render thread/INFO][Minecraft]: Created: 1024x1024x2 minecraft:textures/atlas/blocks.png-atlas
+[14s] log: [04:17:51][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[14s] warning: [.WebGL-0x2b4421eada00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions
+[14s] warning: [.WebGL-0x2b4421eada00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions
+[14s] warning: [.WebGL-0x2b4421eada00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions
+[14s] warning: [.WebGL-0x2b4421eada00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): TexSubImage with unpack buffer copied on CPU due to store, format or offset restrictions (this message will no longer repeat)
+[14s] log: [04:17:51][Render thread/INFO][Minecraft]: [STDERR]: eagler-present: fullscreen-quad present pipeline ready
+[15s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)
+[15s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized
+[15s] log: [modlab] active hooks: 0,397
+[15s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,397]
+[16s] log: [modlab] livemods_hello_title: loaded bound to 1 hook(s)
+[16s] log: [modlab] active hooks: 0,397,1
+[16s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]
+[18s] error: [04:17:56][Render thread/WARN][Minecraft]: Unable to play empty soundEvent: minecraft:music.menu
+[103s] log: [mod livemods_hello_title] [hello-title] drew on the title screen
+[106s] log: [modlab] active hooks: 0,397
+[106s] log: [modlab] hello-title.jar: disabled
+[109s] log: [modlab] active hooks: 0,397,1
+[109s] log: [modlab] hello-title.jar: enabled
+[114s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)
+[114s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting
+[114s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]
+[114s] log: [modlab] assets: 1 files from saved mods
+[114s] log: [modlab] assets changed: reloading resources
+[114s] log: [04:19:31][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla, livemods
+[115s] log: [04:19:32][Eagler resource reload/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled
+[116s] log: [04:19:34][Eagler resource reload/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading
+[116s] log: [04:19:34][Eagler resource reload/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading
+[116s] log: [04:19:34][Eagler resource reload/INFO][Minecraft]: Found eagler_server_symbols.hex, loading
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: [STDERR]: eagler-webgl2: TEXEL_BUFFER uniform 'CloudFaces' is unsupported on WebGL2 (TODO 3.3b: clouds rewrite)
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: OpenAL initialized on device WebAudio
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Sound engine started
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[121s] log: [04:19:38][Render thread/INFO][Minecraft]: Created: 1024x1024x2 minecraft:textures/atlas/blocks.png-atlas
+[121s] log: [04:19:39][Render thread/INFO][Minecraft]: Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[123s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works
+[136s] error: [04:19:54][Render thread/WARN][Minecraft]: Unable to play empty soundEvent: minecraft:music.menu
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/item/Item.<init> (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/LightningBolt.tick (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal.tick (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/LivingEntity.die (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/player/Player.die (inject)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.die: integrated-server code (not loaded here)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/BaseSpawner.serverTick (redirect)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/BaseSpawner.serverTick (redirect)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/item/BlockItem.place (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/item/BucketItem.use (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/npc/CatSpawner.spawnCat (inject)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ChunkMap.save: integrated-server code (not loaded here)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/commands/Commands.finishParsing (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/commands/Commands.finishParsing (inject)
+[140s] log: [mod architectury] skipped net/minecraft/server/dedicated/DedicatedServer.initServer: integrated-server code (not loaded here)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/Entity.hurtClient (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/Entity.setLevelCallback (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/Entity.startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/Entity.removeVehicle (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/item/FallingBlockEntity.tick (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/block/FarmlandBlock.fallOn (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/block/FarmlandBlock.turnToDirt (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/inventory/FurnaceResultSlot.checkTakeAchievements (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/item/ItemEntity.playerTouch (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/item/ItemEntity.playerTouch (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/LivingEntity.hurtServer (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/LivingEntity.causeFallDamage (wrapMethod)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/NaturalSpawner.spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V (redirect)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/NaturalSpawner.spawnMobsForChunkGeneration (redirect)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/animal/feline/Ocelot.mobInteract (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/levelgen/PatrolSpawner.spawnPatrolMember (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/entity/PersistentEntitySectionManager.addEntity (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/levelgen/PhantomSpawner.tick (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/block/piston/PistonBaseBlock.triggerEvent (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/block/piston/PistonBaseBlock.triggerEvent (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/player/Player.tick (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/player/Player.drop(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/entity/item/ItemEntity; (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/player/Player.interactOn (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/player/Player.getDestroySpeed (inject)
+[140s] log: [mod architectury] skipped net/minecraft/server/PlayerAdvancements.award: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/players/PlayerList.respawn: integrated-server code (not loaded here)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/inventory/ResultSlot.checkTakeAchievements (inject)
+[140s] log: [mod architectury] part off: UNSUPPORTED: dev/architectury/mixin/fabric/MixinSerializableChunkData.load(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/ai/village/poi/PoiManager;Lnet/minecraft/world/level/chunk/storage/RegionStorageInfo;Lnet/minecraft/world/level/ChunkPos;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;Lnet/minecraft/world/level/chunk/ChunkAccess;)V: @Local Lnet/minecraft/world/level/chunk/ChunkAccess;: this build doesn't pass local variables at net/minecraft/world/level/chunk/storage/SerializableChunkData.read(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/ai/village/poi/PoiManager;Lnet/minecraft/world/level/chunk/storage/RegionStorageInfo;Lnet/minecraft/world/level/ChunkPos;)Lnet/minecraft/world/level/chunk/ProtoChunk; (RETURN)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/level/ServerExplosion.hurtEntities (inject)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerLevel.save: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerLevel.addEntity: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerLevel.explode: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.restoreFrom: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.openMenu: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.openHorseInventory: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.doCloseContainer: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.triggerDimensionChangeTriggers: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayer.drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;: integrated-server code (not loaded here)
+[140s] log: [mod architectury] skipped net/minecraft/server/level/ServerPlayerGameMode.destroyBlock: integrated-server code (not loaded here)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/TamableAnimal.tame (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/world/entity/player/Player.hurtServer (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/player/RemotePlayer.hurtClient (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractContents (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractContents (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/chat/ChatListener.handlePlayerChatMessage (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/chat/ChatListener.handlePlayerChatMessage (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/chat/ChatListener.handlePlayerChatMessage (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/chat/ChatListener.handleSystemMessage (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/chat/ChatListener.handleSystemMessage (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientLevel.<init> (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientLevel.addEntity (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleLogin (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleRespawn (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleRespawn (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleUpdateRecipes (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleRecipeBookAdd (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleRecipeBookRemove (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.sendChat(Ljava/lang/String;)V (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/Gui.setScreen (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/Gui.setScreen (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/GuiGraphicsExtractor.tooltip (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/GuiGraphicsExtractor.tooltip (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/GuiGraphicsExtractor.tooltip (modifyVariable)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/server/IntegratedServer.initServer (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/KeyboardHandler.keyPress (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/Minecraft.Lnet/minecraft/client/Minecraft;disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/Minecraft.startUseItem (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/Minecraft.startAttack (inject)
+[140s] log: [mod architectury] part off: UNSUPPORTED: dev/architectury/mixin/fabric/client/MixinMouseHandler.onRawMouseScrolled(JDDLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;DD)V: @Local D not found at this point
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/MouseHandler.onButton (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/MouseHandler.onButton (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/multiplayer/MultiPlayerGameMode.interact (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/screens/Screen.init(II)V (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/screens/Screen.init(II)V (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/screens/Screen.rebuildWidgets (inject)
+[140s] log: [mod architectury] part off: no hook for net/minecraft/client/gui/screens/Screen.rebuildWidgets (inject)
+[140s] log: [modlab] architectury: loaded bound to 10 hook(s)
+[140s] log: [modlab] active hooks: 0,397,1,456,530,276,279,358,395,360,399,400,413
+[140s] log: [modlab] architectury: strike UNSUPPORTED in dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)
+[140s] log: [modlab] architectury: strike UNSUPPORTED in dev/architectury/mixin/fabric/client/MixinGuiGraphicsExtractor.renderTooltip: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)
+[140s] log: [modlab] architectury: strike UNSUPPORTED in dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)
+[140s] log: [modlab] architectury: disabled disabled after 3 strikes (last: UNSUPPORTED)
+[140s] log: [modlab] active hooks: 0,397,1
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.getDestroyProgress(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/CropBlock.mayPlaceOn(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z (inject)
+[141s] log: [mod balm] skipped net/minecraft/server/MinecraftServer.reloadResources(Ljava/util/Collection;)Ljava/util/concurrent/CompletableFuture;: integrated-server code (not loaded here)
+[141s] log: [mod balm] skipped net/minecraft/server/ReloadableServerResources.loadResources(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/core/LayeredRegistryAccess;Ljava/util/List;Lnet/minecraft/world/flag/FeatureFlagSet;Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/server/permissions/PermissionSet;Ljava/util/concurrent/Executor;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;: integrated-server code (not loaded here)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/StemBlock.mayPlaceOn(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.causeFallDamage(DFLnet/minecraft/world/damagesource/DamageSource;)Z (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/DebugScreenOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/DebugScreenOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/renderer/extract/LevelExtractor.extractBlockOutline(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/renderer/blockentity/ChestRenderer.submit* (modifyVariable)
+[141s] log: [mod balm] skipped net/minecraft/server/level/ChunkMap.markChunkPendingToSend(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/chunk/LevelChunk;)V: integrated-server code (not loaded here)
+[141s] log: [mod balm] skipped net/minecraft/server/level/ChunkMap.dropChunk(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/ChunkPos;)V: integrated-server code (not loaded here)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/Entity.load(Lnet/minecraft/world/level/storage/ValueInput;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/Entity.saveWithoutId(Lnet/minecraft/world/level/storage/ValueOutput;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/Entity.teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/world/entity/Entity; (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/CropBlock.getGrowthSpeed(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/CropBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/CropBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/StemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/StemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/block/StemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/Level.tickBlockEntities (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/chunk/LevelChunk.registerAllBlockEntitiesAfterLevelLoad (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/level/chunk/LevelChunk.addAndRegisterBlockEntity(Lnet/minecraft/world/level/block/entity/BlockEntity;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V (modifyVariable)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.heal(F)V (modifyVariable)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.removeEffect(Lnet/minecraft/core/Holder;)Z (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.removeAllEffects()Z (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/LivingEntity.tickEffects()V (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/player/Player.actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V (modifyVariable)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/entity/player/Player.updatePlayerPose()V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/world/inventory/ResultSlot.onQuickCraft(Lnet/minecraft/world/item/ItemStack;I)V (inject)
+[141s] log: [mod balm] skipped net/minecraft/server/level/ServerPlayer.openMenu(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;: integrated-server code (not loaded here)
+[141s] log: [mod balm] skipped net/minecraft/server/level/ServerPlayer.teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/server/level/ServerPlayer;: integrated-server code (not loaded here)
+[141s] log: [mod balm] skipped net/minecraft/server/level/ServerPlayer.teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/server/level/ServerPlayer;: integrated-server code (not loaded here)
+[141s] log: [mod balm] skipped net/minecraft/server/level/ServerPlayer.drop(Z)V: integrated-server code (not loaded here)
+[141s] log: [mod balm] part off: no hook for net/minecraft/commands/Commands.performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/player/AbstractClientPlayer.getFieldOfViewModifier(ZF)F (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/ChatComponent.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/Gui.setScreen(Lnet/minecraft/client/gui/screens/Screen;)V (modifyVariable)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/Hud.extractPlayerHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/Hud.extractPlayerHealth(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/Minecraft.startUseItem()V (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/Minecraft.startUseItem()V (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/Minecraft.startUseItem()V (wrapOperation)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/Minecraft.clearClientLevel(Lnet/minecraft/client/gui/screens/Screen;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/PlayerTabOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/PlayerTabOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/BossHealthOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/components/BossHealthOverlay.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (inject)
+[141s] log: [mod balm] mixin plugin net.blay09.mods.kuma.KumaMixinPlugin didn't load (UNSUPPORTED: game method com/google/common/collect/ImmutableMap.of(Ljava/lang/Object;Ljava/lang/Object;)Lcom/google/common/collect/ImmutableMap; is not exposed by this build); its config's mixins apply as listed
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/KeyMapping.same (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/KeyMapping.matches (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/KeyMapping.matchesMouse (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/KeyMapping.isDown (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/KeyMapping.isDefault (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/KeyMapping.consumeClick (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry.<init> (inject)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry.refreshEntry (wrapOperation)
+[141s] log: [mod balm] skipped com/blamejared/controlling/client/NewKeyBindsList$KeyEntry.<init>: another mod's class (not loaded here)
+[141s] log: [mod balm] skipped com/blamejared/controlling/client/NewKeyBindsList$KeyEntry.refreshEntry: another mod's class (not loaded here)
+[141s] log: [mod balm] part off: no hook for net/minecraft/client/Options.load (inject)
+[141s] log: [modlab] balm: loaded bound to 9 hook(s)
+[141s] log: [modlab] active hooks: 0,397,1,54,8,9,246,396,211,285,394,369
+[141s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[142s] log: [modlab] bettercombat: rejected requires mod "cloth-config" which this client does not provide (it loads by itself once that mod is added)
+[142s] log: [mod bookshelf] skipped net/minecraft/server/PlayerAdvancements.award(Lnet/minecraft/advancements/AdvancementHolder;Ljava/lang/String;)Z: integrated-server code (not loaded here)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/client/renderer/blockentity/DecoratedPotRenderer.getSideSprite (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/entity/LightningBolt.powerLightningRod (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/entity/LivingEntity.hurtServer (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/item/CreativeModeTab.buildContents(Lnet/minecraft/world/item/CreativeModeTab$ItemDisplayParameters;)V (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/level/pathfinder/WalkNodeEvaluator.getPathTypeFromState(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType; (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition.test(Lnet/minecraft/world/level/storage/loot/LootContext;)Z (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/level/storage/loot/LootPool.<clinit> (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/world/item/alchemy/PotionBrewing.addVanillaMixes (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/client/resources/language/ClientLanguage.getOrDefault (inject)
+[142s] log: [mod bookshelf] part off: no hook for net/minecraft/client/resources/language/ClientLanguage.has (inject)
+[142s] log: [mod bookshelf] skipped net/fabricmc/fabric/impl/resource/conditions/ResourceConditionsImpl.applyResourceConditions: another mod's class (not loaded here)
+[142s] log: [modlab] bookshelf: loaded no hooks used
+[143s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[143s] log: [modlab] bettercombat: rejected requires mod "cloth-config" which this client does not provide (it loads by itself once that mod is added)
+[143s] log: [mod chunky] skipped net/minecraft/server/level/ChunkHolder.updateFutures: integrated-server code (not loaded here)
+[143s] log: [mod chunky] skipped net/minecraft/server/level/ChunkMap.onLevelChange: integrated-server code (not loaded here)
+[143s] log: [mod chunky] skipped net/minecraft/server/MinecraftServer.tickServer: integrated-server code (not loaded here)
+[143s] log: [modlab] chunky: loaded bound to 1 hook(s)
+[143s] log: [modlab] active hooks: 0,397,1,54,8,9,246,396,211,285,394,369,94
+[144s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[144s] log: [modlab] bettercombat: rejected requires mod "cloth-config" which this client does not provide (it loads by itself once that mod is added)
+[144s] log: [modlab] cicada: loaded no hooks used
+[144s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[145s] log: [modlab] bettercombat: rejected requires mod "cloth-config" which this client does not provide (it loads by itself once that mod is added)
+[146s] log: [modlab] cloth-config: loaded no hooks used
+[146s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[146s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.AbstractFurnaceBlockEntityMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.AbstractHorseMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.AnimalMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.AnvilMenuMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.BaseSpawnerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.BlockEntityMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.BlockItemMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.BlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.BoneMealItemMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.BowItemMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.CommandsMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.EntityMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.EntityTypeMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.FishingRodHookedTriggerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ItemEntityMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ItemStackMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.LanguageMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.LightningBoltMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.LivingEntityMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.MagmaCubeMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.MinecraftServerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.NaturalSpawnerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.NetherPortalBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.PatrolSpawnerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.PistonBaseBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.PlayerListMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.PlayerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.PortalShapeMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ServerEntityMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ServerExplosionMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ServerGamePacketListenerImplMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ServerLevelMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ServerPlayerGameModeMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ServerPlayerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.TeleportCommandMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.VillageSiegeMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ChatListenerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ClientLanguageMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ClientLevelMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ClientPacketListenerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.CreateWorldScreenMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.HudMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.ItemInHandRendererMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.LanguageManagerMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.MinecraftMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.MultiPlayerGameModeMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.PackRepositoryMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.SoundEngineMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.TitleScreenMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.WorldOpenFlowsMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.BambooBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.CactusBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.ChorusFlowerBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.CocoaBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.CropBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.GrowingPlantHeadBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.NetherWartBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.StemBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.SugarCaneBlockMixin not applied (its config plugin said no)
+[148s] log: [mod collective] mixin com.natamus.collective.fabric.mixin.crop.SweetBerryBushBlockMixin not applied (its config plugin said no)
+[148s] log: [modlab] collective: loaded no hooks used
+[148s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[148s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[149s] log: [mod creativecore] part off: no hook for net/minecraft/client/gui/GuiGraphicsExtractor.<init>(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/renderer/state/gui/GuiRenderState;II)V (wrapOperation)
+[149s] log: [mod creativecore] skipped net/minecraft/server/players/PlayerList.Lnet/minecraft/server/players/PlayerList;placeNewPlayer(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)V: integrated-server code (not loaded here)
+[149s] log: [mod creativecore] skipped net/minecraft/server/network/ServerConfigurationPacketListenerImpl.handleConfigurationFinished(Lnet/minecraft/network/protocol/configuration/ServerboundFinishConfigurationPacket;)V: integrated-server code (not loaded here)
+[150s] log: [modlab] creativecore: loaded bound to 9 hook(s)
+[150s] log: [modlab] active hooks: 0,397,1,54,8,9,246,396,211,285,394,369,94,101,103,102,96,100,99,142,98,97
+[150s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[150s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[150s] log: [mod cristellib] part off: no hook for net/minecraft/client/gui/screens/packs/PackSelectionModel.findNewPacks (inject)
+[150s] log: [mod cristellib] skipped net/minecraft/server/Bootstrap.bootStrap: integrated-server code (not loaded here)
+[150s] log: [mod cristellib] skipped net/fabricmc/fabric/impl/resource/ResourceLoaderImpl.registerBuiltinResourcePacks: another mod's class (not loaded here)
+[150s] log: [modlab] cristellib: loaded no hooks used
+[151s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[151s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[151s] log: [modlab] cutthrough: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[151s] log: [mod dynamiccrosshair] part off: no hook for net/minecraft/client/gui/Hud.extractCrosshair (modifyExpressionValue)
+[151s] log: [mod dynamiccrosshair] part off: no hook for net/minecraft/client/gui/Hud.extractCrosshair (wrapOperation)
+[151s] log: [mod dynamiccrosshair] part off: no hook for net/minecraft/client/gui/Hud.extractCrosshair (modifyExpressionValue)
+[152s] log: [modlab] dynamiccrosshair: loaded no hooks used
+[152s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[152s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[152s] log: [modlab] cutthrough: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[154s] log: [mod euphoria_patcher] part off: no hook for net/minecraft/client/main/Main.main([Ljava/lang/String;)V (inject)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisElementRowMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisHeaderEntryMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisHeaderEntryMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyElementRowMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyExtendedDataHelperMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyOptionMenuContainerMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyOptionMenuElementMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyPackRenderTargetDirectivesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyProfileElementWidgetMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyShaderPackMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyShaderPropertiesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyStandardMacrosMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernExtendedDataHelperMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernOptionMenuContainerMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernOptionMenuElementMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernPackRenderTargetDirectivesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernProfileElementWidgetMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernShaderPackMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernShaderPropertiesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernStandardMacrosMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.PhotonicsRaytracerMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.ClientTickMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.ClientTickMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.EnderDragonRendererMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyExclusiveUniformsMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernExclusiveUniformsMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernErrorReportMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyErrorReportMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisConfigPropertiesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyConfigPropertiesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.MultiPlayerGameModeMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.MultiPlayerGameModeMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.MaceParticlesMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.MaceParticlesMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyShaderPackScreenMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisShaderPackScreenMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisModernPipelineManagerMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisLegacyPipelineManagerMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.NativeImageMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.NativeImageMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.PreparedRenderTypeMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.ScreenshotMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.ScreenshotMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.RenderSystemShaderTransformMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.IrisPipelinesTransformMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.ReloadShadersOnDimensionChangeMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.ReloadShadersOnDimensionChangeMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] part off: no hook for net/minecraft/client/renderer/rendertype/RenderType.draw (inject)
+[154s] log: [mod euphoria_patcher] part off: no hook for net/minecraft/client/renderer/rendertype/RenderType.draw (inject)
+[154s] log: [mod euphoria_patcher] part off: no hook for net/minecraft/client/renderer/rendertype/RenderType.prepare (inject)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.RenderTypeMixinYarn not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.SodiumMessagePopupMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.SodiumMessagePopupContainerMixin not applied (its config plugin said no)
+[154s] log: [mod euphoria_patcher] mixin com.euphoriapatches.euphoria_patcher.fabric.mixin.SodiumMessagePopupContainerMixinYarn not applied (its config plugin said no)
+[154s] log: [modlab] euphoria_patcher: loaded no hooks used
+[155s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[155s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[155s] log: [modlab] cutthrough: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[165s] log: [modlab] fabric-language-kotlin: loaded no hooks used
+[165s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[165s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[165s] log: [modlab] cutthrough: rejected requires mod "forgeconfigapiport" which this client does not provide (it loads by itself once that mod is added)
+[169s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[170s] log: [modlab] forgeconfigapiport: loaded no hooks used
+[170s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[170s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[170s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[174s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/entity/player/AvatarRenderer.submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape; (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Camera.setEntity (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Camera.getFluidInCamera (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleRespawn (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/extract/LevelExtractor.extractVisibleEntities (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.getViewXRot (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.turn (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.push(Lnet/minecraft/world/entity/Entity;)V (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.setDeltaMovement(DDD)V (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.moveRelative (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.setPos(DDD)V (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/Entity.setPosRaw (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/entity/EntityRenderDispatcher.shouldRender (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (wrapOperation)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (wrapOperation)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyVariable)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/Lightmap.render (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/GameRenderer.renderItemInHand (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/GameRenderer.shouldRenderBlockOutline (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Minecraft.pick(F)V (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/gui/Hud.extractTextureOverlay (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/gui/Hud.getCameraPlayer (modifyReturnValue)
+[177s] log: [mod freecam] mixin net.xolt.freecam.mixins.IrisHandRendererMixin not applied (its config plugin said no)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/player/KeyboardInput.tick (modifyExpressionValue)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/KeyMapping.release (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/KeyMapping.setAll (wrapOperation)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/KeyMapping.set (wrapMethod)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/KeyMapping.setDown (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/LivingEntity.getFrictionInfluencedSpeed (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/world/entity/LivingEntity.setHealth (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/player/LocalPlayer.isControlledCamera (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/player/LocalPlayer.getViewYRot (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Minecraft.startAttack (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Minecraft.pickBlockOrEntity (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Minecraft.continueAttack (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Minecraft.handleKeybinds (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Minecraft.disconnect* (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/multiplayer/MultiPlayerGameMode.useItemOn (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/multiplayer/MultiPlayerGameMode.interact (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/multiplayer/MultiPlayerGameMode.attack (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/Options.setCameraType (inject)
+[177s] log: [mod freecam] part off: no hook for net/minecraft/client/renderer/extract/LevelExtractor.extractVisibleEntities (inject)
+[178s] log: [mod freecam] mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed
+[178s] log: [modlab] freecam: loaded no hooks used
+[178s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[178s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[178s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[181s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[183s] log: [modlab] fzzy_config: loaded no hooks used
+[183s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[183s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[184s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[187s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/world/item/ItemStack.use (inject)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/world/item/ItemStack.finishUsingItem (inject)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/world/item/ItemStack.finishUsingItem (inject)
+[187s] log: [mod glitchcore] skipped net/minecraft/server/network/ServerConfigurationPacketListenerImpl.startConfiguration: integrated-server code (not loaded here)
+[187s] log: [mod glitchcore] skipped net/minecraft/server/level/ServerLevel.addPlayer: integrated-server code (not loaded here)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/Minecraft.startUseItem (redirect)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/Minecraft.startUseItem (inject)
+[187s] log: [mod glitchcore] skipped net/minecraft/server/level/ServerPlayer.teleport(Lnet/minecraft/world/level/portal/TeleportTransition;)Lnet/minecraft/server/level/ServerPlayer;: integrated-server code (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/BlockHelper.registerTillable(Lnet/minecraft/world/level/block/Block;Ljava/util/function/Predicate;Lnet/minecraft/world/level/block/state/BlockState;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/Environment.isClient()Z: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/Environment.getConfigPath()Ljava/nio/file/Path;: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/Environment.isModLoaded(Ljava/lang/String;)Z: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.register(Lnet/minecraft/resources/Identifier;Lglitchcore/network/CustomPacket;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.sendToPlayer(Lglitchcore/network/CustomPacket;Lnet/minecraft/server/level/ServerPlayer;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.sendToAll(Lglitchcore/network/CustomPacket;Lnet/minecraft/server/MinecraftServer;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.sendToHandler(Lglitchcore/network/CustomPacket;Lnet/minecraft/server/network/ServerConfigurationPacketListenerImpl;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.sendToServer(Lglitchcore/network/CustomPacket;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.init()V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/RenderHelper.registerBlockEntityRenderer(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/RenderHelper.registerEntityRenderer(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/client/renderer/entity/EntityRendererProvider;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] skipped glitchcore/util/RenderHelper.registerLayerDefinition(Lnet/minecraft/client/model/geom/ModelLayerLocation;Ljava/util/function/Supplier;)V: another mod's class (not loaded here)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractTooltip (inject)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractTooltip (inject)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/gui/Hud.extractCameraOverlays (inject)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/gui/Hud.extractPlayerHealth (inject)
+[187s] log: [mod glitchcore] part off: no hook for net/minecraft/client/gui/Hud.extractAirBubbles (modifyVariable)
+[187s] log: [mod glitchcore] skipped glitchcore/network/PacketHandler.sendToServer(Lglitchcore/network/CustomPacket;)V: another mod's class (not loaded here)
+[187s] log: [modlab] glitchcore: loaded bound to 6 hook(s)
+[187s] log: [modlab] active hooks: 0,397,1,279,54,8,9,246,396,211,285,394,369,94,101,103,102,96,100,99,142,98,97,373,2
+[188s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[188s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[188s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[192s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[192s] log: [mod iceberg] skipped net/minecraft/server/PlayerAdvancements.award: integrated-server code (not loaded here)
+[192s] log: [mod iceberg] skipped net/minecraft/server/MinecraftServer.createLevels: integrated-server code (not loaded here)
+[192s] log: [mod iceberg] skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)
+[192s] log: [modlab] iceberg: loaded bound to 19 hook(s)
+[192s] log: [modlab] active hooks: 0,397,1,276,279,54,8,9,246,396,211,285,394,369,94,101,103,102,96,100,99,142,98,97,373,2,290,282,283,281,286,288,287,289,274,284,226,278,275,277,280
+[193s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[193s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[193s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[197s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[197s] log: [mod impact-frames] part off: UNSUPPORTED: fox/impact_frames/client/mixin/renderMixins/ClientLevelMixin.cancelRandom(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;)V: handler parameters don't match the target
+[197s] log: [mod impact-frames] part off: no hook for net/minecraft/client/renderer/GameRenderer.bobView (modifyExpressionValue)
+[197s] log: [mod impact-frames] part off: no hook for net/minecraft/client/renderer/GameRenderer.bobView (modifyExpressionValue)
+[197s] log: [mod impact-frames] part off: no hook for net/minecraft/client/renderer/GameRenderer.bobHurt (modifyExpressionValue)
+[197s] log: [mod impact-frames] part off: no hook for net/minecraft/client/renderer/GameRenderer.bobHurt (modifyExpressionValue)
+[197s] log: [mod impact-frames] part off: UNSUPPORTED: fox/impact_frames/client/mixin/renderMixins/GameRendererMixin.cancelLevel(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/DeltaTracker;)Lnet/minecraft/client/multiplayer/ClientLevel;: @Local Lnet/minecraft/client/DeltaTracker; not found at this point
+[197s] log: [mod impact-frames] part off: UNSUPPORTED: fox/impact_frames/client/mixin/renderMixins/GameRendererMixin.drawImpactFrameHud(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lnet/minecraft/client/DeltaTracker;)V: @Local Lnet/minecraft/client/DeltaTracker; not found at this point
+[197s] log: [mod impact-frames] part off: UNSUPPORTED: fox/impact_frames/client/mixin/renderMixins/ItemFeatureRendererMixin.overrideType(Lnet/minecraft/client/renderer/rendertype/RenderType;Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer$Submit;)Lnet/minecraft/client/renderer/rendertype/RenderType;: @Local Lnet/minecraft/client/renderer/feature/ItemFeatureRenderer$Submit; not found at this point
+[197s] log: [mod impact-frames] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyArg)
+[197s] log: [mod impact-frames] part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (modifyArg)
+[197s] log: [modlab] impact-frames: loaded bound to 28 hook(s)
+[197s] log: [modlab] active hooks: 0,397,1,276,279,54,8,9,246,396,211,285,394,369,94,101,103,102,96,100,99,142,98,97,373,2,290,282,283,281,286,288,287,289,274,284,226,278,275,277,280,352,351,344,327,348,332,329,328,325,326,350,343,341,340,335,334,336,345,338,337,342,339,330,347,349
+[197s] error: [modlab] last 120 game/mod calls before the first page error:
+  t=196946.1 fireMethod 96 -> number
+  t=196946.1 fireMethod 96 -> number
+  t=196947.2 fireMethod 96 -> number
+  t=196947.6 fireMethod 96 -> number
+  t=196947.6 fireVoid 1 -> number
+  t=196947.6 bridge net/minecraft/client/Minecraft.getInstance()Lnet/minecraft/client/Minecraft; -> number
+  t=196947.7 bridge net/minecraft/client/gui/GuiGraphicsExtractor.text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V -> undefined
+  t=196947.7 fireMethod 96 -> number
+  t=196947.7 bridge net/minecraft/locale/Language.getInstance()Lnet/minecraft/locale/Language; -> number
+  t=196947.8 bridge net/minecraft/locale/Language.getOrDefault(Ljava/lang/String;)Ljava/lang/String; -> string
+  t=196947.8 fireArg 278 -> number
+  t=196947.9 bridge java/lang/Iterable.iterator()Ljava/util/Iterator; -> number
+  t=196947.9 bridge java/util/Iterator.hasNext()Z -> number
+  t=196948.0 bridge java/util/Iterator.next()Ljava/lang/Object; -> number
+  t=196948.0 bridge java/util/Iterator.hasNext()Z -> number
+  t=196948.0 fireVoid 279 -> number
+  t=196948.0 bridge net/minecraft/client/gui/GuiGraphicsExtractor.guiWidth()I -> number
+  t=196948.0 bridge net/minecraft/client/gui/GuiGraphicsExtractor.guiHeight()I -> number
+  t=196948.2 bridge net/minecraft/world/item/ItemStack.isEmpty()Z -> number
+  t=196948.2 bridge net/minecraft/client/gui/Gui.screen()Lnet/minecraft/client/gui/screens/Screen; -> number
+  t=196948.3 bridge net/minecraft/world/item/ItemStack.isEmpty()Z -> number
+  t=196948.3 bridge net/minecraft/client/Minecraft.getWindow()Lcom/mojang/blaze3d/platform/Window; -> number
+  t=196948.3 bridge com/mojang/blaze3d/platform/Window.getGuiScaledWidth()I -> number
+  t=196948.3 bridge net/minecraft/client/Minecraft.getWindow()Lcom/mojang/blaze3d/platform/Window; -> number
+  t=196948.3 bridge com/mojang/blaze3d/platform/Window.getGuiScaledHeight()I -> number
+  t=196948.3 bridge net/minecraft/client/gui/Gui.screen()Lnet/minecraft/client/gui/screens/Screen; -> number
+  t=196948.3 bridge net/minecraft/client/gui/Gui.screen()Lnet/minecraft/client/gui/screens/Screen; -> number
+  t=196948.3 bridge net/minecraft/client/gui/Gui.screen()Lnet/minecraft/client/gui/screens/Screen; -> number
+  t=196948.3 bridge net/minecraft/world/item/ItemStack.isEmpty()Z -> number
+  t=196948.4 fireVoid 284 -> number
+  t=196948.4 fireMethod 96 -> number
+  t=196948.4 fireMethod 96 -> number
+  t=196948.4 fireMethod 96 -> number
+  t=196948.4 fireMethod 96 -> number
+  t=196948.4 fireMethod 96 -> number
+  t=196948.4 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.5 fireMethod 96 -> number
+  t=196948.6 fireMethod 96 -> number
+  t=196948.6 fireVoid 280 -> number
+  t=196948.6 bridge net/minecraft/world/item/ItemStack.isEmpty()Z -> number
+  t=196948.6 bridge net/minecraft/client/gui/Gui.screen()Lnet/minecraft/client/gui/screens/Screen; -> number
+  t=196948.6 bridge net/minecraft/world/item/ItemStack.isEmpty()Z -> number
+  t=196948.6 bridge net/minecraft/world/item/ItemStack.isEmpty()Z -> number
+  t=196948.7 fireVoid 99 -> number
+  t=196949.9 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196950.0 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196950.0 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196974.0 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196974.0 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196974.8 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196974.9 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196976.3 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196976.3 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196976.4 bridge net/minecraft/client/OptionInstance.createBoolean(Ljava/lang/String;Lnet/minecraft/client/OptionInstance$TooltipSupplier;ZLnet/minecraft/client/OptionInstance$ValueUpdateListener;)Lnet/minecraft/client/OptionInstance; -> number
+  t=196976.7 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196976.7 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196976.8 bridge net/minecraft/client/OptionInstance.createBoolean(Ljava/lang/String;Lnet/minecraft/client/OptionInstance$TooltipSupplier;ZLnet/minecraft/client/OptionInstance$ValueUpdateListener;)Lnet/minecraft/client/OptionInstance; -> number
+  t=196976.8 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196976.8 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196976.8 bridge net/minecraft/client/OptionInstance.createBoolean(Ljava/lang/String;Lnet/minecraft/client/OptionInstance$TooltipSupplier;ZLnet/minecraft/client/OptionInstance$ValueUpdateListener;)Lnet/minecraft/client/OptionInstance; -> number
+  t=196976.8 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196976.9 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196976.9 bridge net/minecraft/client/OptionInstance.createBoolean(Ljava/lang/String;Lnet/minecraft/client/OptionInstance$TooltipSupplier;ZLnet/minecraft/client/OptionInstance$ValueUpdateListener;)Lnet/minecraft/client/OptionInstance; -> number
+  t=196976.9 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196977.0 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196977.1 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196977.1 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196977.3 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196977.3 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=196977.4 bridge net/minecraft/network/chat/Component.translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent; -> number
+  t=196977.4 bridge net/minecraft/client/OptionInstance.cachedConstantTooltip(Lnet/minecraft/network/chat/Component;)Lnet/minecraft/client/OptionInstance$TooltipSupplier; -> number
+  t=197004.8 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197005.0 bridge net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey; -> number
+  t=197008.2 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197008.3 bridge net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey; -> number
+  t=197008.3 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197008.3 bridge net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey; -> number
+  t=197008.4 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197008.4 bridge net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey; -> number
+  t=197008.5 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197008.5 bridge net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey; -> number
+  t=197008.5 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197008.5 bridge net/minecraft/tags/TagKey.create(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/Identifier;)Lnet/minecraft/tags/TagKey; -> number
+  t=197019.9 bridge com/mojang/blaze3d/pipeline/RenderPipeline.builder([Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197020.1 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197022.1 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withLocation(Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197046.6 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withColorTargetState(Lcom/mojang/blaze3d/pipeline/ColorTargetState;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197046.7 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withShaderDefine(Ljava/lang/String;F)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197046.9 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withCull(Z)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197047.1 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withBindGroupLayout(Lcom/mojang/blaze3d/pipeline/BindGroupLayout;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197050.2 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197050.3 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withFragmentShader(Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197050.4 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.build()Lcom/mojang/blaze3d/pipeline/RenderPipeline; -> number
+  t=197050.6 bridge net/minecraft/client/renderer/rendertype/RenderSetup.builder(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)Lnet/minecraft/client/renderer/rendertype/RenderSetup$RenderSetupBuilder; -> number
+  t=197050.8 bridge com/mojang/blaze3d/pipeline/RenderPipeline.builder([Lcom/mojang/blaze3d/pipeline/RenderPipeline$Snippet;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197050.9 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197050.9 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withLocation(Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197050.9 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withColorTargetState(Lcom/mojang/blaze3d/pipeline/ColorTargetState;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197051.0 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withShaderDefine(Ljava/lang/String;F)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197051.0 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withCull(Z)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197051.1 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withBindGroupLayout(Lcom/mojang/blaze3d/pipeline/BindGroupLayout;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197051.1 bridge net/minecraft/resources/Identifier.fromNamespaceAndPath(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier; -> number
+  t=197051.1 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.withFragmentShader(Lnet/minecraft/resources/Identifier;)Lcom/mojang/blaze3d/pipeline/RenderPipeline$Builder; -> number
+  t=197051.1 bridge com/mojang/blaze3d/pipeline/RenderPipeline$Builder.build()Lcom/mojang/blaze3d/pipeline/RenderPipeline; -> number
+  t=197051.1 bridge net/minecraft/client/renderer/rendertype/RenderSetup.builder(Lcom/mojang/blaze3d/pipeline/RenderPipeline;)Lnet/minecraft/client/renderer/rendertype/RenderSetup$RenderSetupBuilder; -> number
+  t=197051.2 bridge net/minecraft/client/DeltaTracker.getGameTimeDeltaPartialTick(Z)F -> number
+  t=197051.6 fireVoid 142 -> number
+  t=197051.9 bridge net/minecraft/client/DeltaTracker.getGameTimeDeltaPartialTick(Z)F -> number
+  t=197052.2 fireCall 334 -> undefined
+[197s] pageerror: illegal cast
+[197s] pageerror: illegal cast
+[198s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[198s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[198s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[200s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[200s] log: [mod jecharacters] mixin plugin me.towdium.jecharacters.mixin.JechMixinPlugin didn't load (illegal cast); its config's mixins apply as listed
+[200s] log: [mod jecharacters] part off: no hook for net/minecraft/client/multiplayer/ClientLevel.addEntity (inject)
+[200s] log: [modlab] jecharacters: loaded no hooks used
+[200s] log: [modlab] bclib: rejected requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added)
+[200s] log: [modlab] bettercombat: rejected requires mod "player_animation_library" which this client does not provide (it loads by itself once that mod is added)
+[200s] log: [modlab] cutthrough: rejected requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added)
+[202s] log: [modlab] fancymenu: rejected requires mod "konkrete" which this client does not provide (it loads by itself once that mod is added)
+[202s] log: [mod konkrete] mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed
+[202s] log: [modlab] konkrete: loaded bound to 6 hook(s)
+[202s] log: [modlab] balm: strike INTERNAL in entrypoint net.blay09.mods.balm.fabric.internal.FabricBalm: illegal cast
+[202s] log: [modlab] bookshelf: strike INTERNAL in entrypoint net.darkhax.bookshelf.fabric.BookshelfFabric: unreachable
+[202s] log: [modlab] collective: strike DEPTH in entrypoint com.natamus.collective.CollectiveFabric: DEPTH: JS stack exhausted
+[202s] log: [modlab] creativecore: strike UNSUPPORTED in entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)
+[202s] log: [mod creativecore] limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (peek, handleConfigurationFinished)

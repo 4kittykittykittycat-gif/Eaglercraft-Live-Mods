@@ -1,0 +1,128 @@
+{
+  "ok": true,
+  "seconds": 827,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:33021/index.html",
+      "at": 2
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 3
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[2s] log: [modlab] page runtime installed (560 hooks, 4232 bridge methods)\n[8s] log: [modlab] peers: 190 game types mods can extend or implement\n[8s] log: [modlab] game ready: 13408 functions, 560 hooks",
+      "at": 13
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,397]}",
+      "at": 17
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[17s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)\n[17s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[17s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,397]\n[17s] log: [mod livemods_hello] [hello] client ticks: 20\n[18s] log: [mod livemods_hello] [hello] client ticks: 40",
+      "at": 18
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 18
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[18s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[104s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 105
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 114
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 115
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[115s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[115s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[115s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[115s] log: [modlab] assets: 1 files from saved mods\n[115s] log: [modlab] assets changed: reloading resources\n[123s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 123
+    },
+    {
+      "name": "real mods imported live (41/54 running); the game keeps ticking",
+      "ok": true,
+      "detail": "3dskinlayers.jar: WORKS_WITH_LIMITS/active, architectury-api.jar: WORKS_WITH_LIMITS/disabled, balm.jar: WORKS_WITH_LIMITS/active, bclib.jar: NEEDS_CATALOG_BUILD/rejected, better-mount-hud.jar: WORKS/active, c2me-fabric.jar: NOT_SUPPORTED/rejected, cicada.jar: WORKS_WITH_LIMITS/active, cloth-config.jar: WORKS_WITH_LIMITS/active, clumps.jar: WORKS_WITH_LIMITS/rejected, collective.jar: WORKS_WITH_LIMITS/disabled, creativecore.jar: WORKS_WITH_LIMITS/active, cristel-lib.jar: WORKS_WITH_LIMITS/active, debugify.jar: WORKS_WITH_LIMITS/active, e4mc.jar: WORKS_WITH_LIMITS/active, explorers-compass.jar: WORKS_WITH_LIMITS/active, fabric-language-kotlin.jar: WORKS_WITH_LIMITS/active, fancymenu.jar: WORKS_WITH_LIMITS/active, forge-config-api-port.jar: WORKS_WITH_LIMITS/active, friends-and-foes.jar: WORKS_WITH_LIMITS/active, fzzy-config.jar: WORKS_WITH_LIMITS/active, glitchcore.jar: WORKS_WITH_LIMITS/active, iceberg.jar: WORKS_WITH_LIMITS/active, inventory-profiles-next.jar: WORKS_WITH_LIMITS/active, kiwi.jar: WORKS_WITH_LIMITS/active, konkrete.jar: WORKS_WITH_LIMITS/active, libipn.jar: WORKS_WITH_LIMITS/active, lithostitched.jar: WORKS_WITH_LIMITS/disabled, macaws-windows.jar: WORKS_WITH_LIMITS/active, malilib.jar: WORKS_WITH_LIMITS/disabled, melody.jar: WORKS_WITH_LIMITS/active, mezzconfig.jar: WORKS_WITH_LIMITS/active, mru.jar: WORKS_WITH_LIMITS/active, natures-compass.jar: WORKS_WITH_LIMITS/active, particle-core.jar: WORKS_WITH_LIMITS/disabled, player-animation-library.jar: WORKS_WITH_LIMITS/active, prickle.jar: WORKS_WITH_LIMITS/active, puzzles-lib.jar: WORKS_WITH_LIMITS/disabled, rei.jar: NEEDS_CATALOG_BUILD/rejected, resourceful-lib.jar: WORKS_WITH_LIMITS/disabled, searchables.jar: WORKS/active, shogi.jar: WORKS_WITH_LIMITS/active, shulkerboxtooltip.jar: WORKS_WITH_LIMITS/active, sodium.jar: NOT_SUPPORTED/rejected, supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS/active, supermartijn642s-core-lib.jar: WORKS_WITH_LIMITS/active, tcdcommons.jar: WORKS_WITH_LIMITS/active, ter",
+      "at": 303
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[300s] log: [mod livemods_hello] [hello] client ticks: 11120\n[300s] error: [02:39:38][Eagler resource reload/ERROR][Minecraft]: Couldn't parse item model 'explorerscompass:explorerscompass' from pack 'livemods': Unknown element id: explorerscompass:angle\n[300s] error: [02:39:38][Eagler resource reload/ERROR][Minecraft]: Couldn't parse item model 'naturescompass:naturescompass' from pack 'livemods': Unknown element id: naturescompass:angle\n[300s] log: [mod livemods_hello] [hello] client ticks: 11140\n[301s] log: [mod livemods_hello] [hello] client ticks: 11160",
+      "at": 303
+    },
+    {
+      "name": "Mods screens open and close without errors",
+      "ok": true,
+      "detail": "[278s] log: [mod xaeroworldmap] mixin plugin xaero.lib.mixin.plugin.MixinPlugin.shouldApplyMixin failed for xaero/lib/mixin/MixinGuiFabric (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"java.util.Map.get()\" because value is null); not applied\n[278s] log: [mod xaeroworldmap] mixin plugin xaero.lib.mixin.plugin.MixinPlugin.shouldApplyMixin failed for xaero/lib/mixin/MixinMinecraftClientFabric (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"java.util.Map.get()\" because value is null); not applied\n[285s] log: [mod creativecore] limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (peek, handleConfigurationFinished)\n[285s] log: [mod fancymenu] limit: its setup failed, so 9 hook(s) that replace or change game calls are off and the game makes its own calls (wrapRenderScreenFancyMenu, wrap_keyPressed_in_keyPress_FancyMenu, wrap_keyReleased_in_keyPress_FancyMenu, wrap_mouseScrolled_in_onScroll_FancyMenu, ...)\n[285s] log: [mod yet_another_config_lib_v3] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (modifyChildrenCall)",
+      "at": 336
+    },
+    {
+      "name": "mods' own settings screens open live (3/8 shown)",
+      "ok": true,
+      "detail": "[{\"id\":\"skinlayers3d\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-skinlayers3d.png\"},{\"id\":\"cloth-config\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-cloth-config.png\"},{\"id\":\"creativecore\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)\"],\"file\":\"config-creativecore.png\"},{\"id\":\"cristellib\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)\"],\"file\":\"config-cristellib.png\"},{\"id\":\"debugify\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNCAUGHT entrypoint dev.isxander.debugify.Debugify::onInitialize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \\\"dev.isxander.debugify.config.DebugifyConfig.getBugFixes()\\\" because value is null (at dev.isxander.debugify.Debugify.onInitialize)\"],\"file\":\"config-debugify.png\"},{\"id\":\"forgeconfigapiport\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/funct",
+      "at": 444
+    },
+    {
+      "name": "a singleplayer world loads (clicked through the menus)",
+      "ok": true,
+      "detail": "title > screen > worker-booted > choice:createWorld > 402,651:screen > world",
+      "at": 547
+    },
+    {
+      "name": "client commands register and run (cmdclientconfig,cristellib_screen)",
+      "ok": true,
+      "detail": "{\"has\":true,\"names\":\"cmdclientconfig,cristellib_screen\",\"first\":\"cmdclientconfig\",\"handled\":true,\"unknown\":false}",
+      "at": 573
+    },
+    {
+      "name": "the game keeps running in the world with the mods loaded",
+      "ok": true,
+      "detail": "ticks logged 958 -> 983; running: livemods_hello, livemods_hello_title, livemods_hello_assets, skinlayers3d, balm, bettermounthud, cicada, cloth-config, creativecore, cristellib, debugify, e4mc, explorerscompass, fabric-language-kotlin, forgeconfigapiport, fzzy_config, glitchcore, iceberg, kiwi, konkrete, libipn, inventoryprofilesnext, mcwwindows, melody, mezz_config, mru, naturescompass, player_animation_library, prickle, friendsandfoes, searchables, shogi, shulkerboxtooltip, supermartijn642configlib, supermartijn642corelib, tcdcommons, terrablender, unilib, veinminer, villagernames, xaeroworldmap, yet_another_config_lib_v3, zoomify",
+      "at": 573
+    },
+    {
+      "name": "no strikes on our test mods",
+      "ok": true,
+      "detail": "livemods_hello:active:0:19794 livemods_hello_title:active:0:6924 livemods_hello_assets:active:0:6728 skinlayers3d:active:0:1225 architectury:disabled:3:3 balm:active:2:12455 bettermounthud:active:0:384 c2me:rejected:0:0 cicada:active:0:0 cloth-config:active:0:37557 clumps:rejected:0:0 collective:disabled:1:0 creativecore:active:2:254158 cristellib:active:1:9278 debugify:active:1:1 e4mc:active:1:0 explorerscompass:active:1:168 fabric-language-kotlin:active:0:0 forgeconfigapiport:active:2:3 fzzy_config:active:2:1 glitchcore:active:1:26299 iceberg:active:0:36800 kiwi:active:1:0 konkrete:active:0:42 libipn:active:0:19360 inventoryprofilesnext:active:0:24911 lithostitched:disabled:3:2 mcwwindows:active:1:0 malilib:disabled:1:1332 melody:active:0:1 fancymenu:disabled:3:8832 mezz_config:active:0:1 mru:active:0:0 naturescompass:active:1:168 particle_core:disabled:1:0 player_animation_library:active:1:0 prickle:active:0:0 puzzleslib:disabled:3:4 resourcefullib:disabled:1:0 friendsandfoes:active:2:1 searchables:active:0:0 shogi:active:2:0 shulkerboxtooltip:active:2:18 sodium:rejected:0:0 supermartijn642configlib:active:0:0 supermartijn642corelib:active:1:0 tcdcommons:active:1:1 terrablender:active:1:0 unilib:active:0:0 veinminer:active:0:0 villagernames:active:1:0 wover:disabled:8:1 xaeroworldmap:active:2:13175 yet_another_config_lib_v3:active:1:0 zoomify:active:1:0 bclib:rejected:0:0 roughlyenoughitems:rejected:0:0",
+      "at": 573
+    },
+    {
+      "name": "sandbox phase 1: a jar handed over by the launcher's origin runs in the framed game (postMessage)",
+      "ok": true,
+      "detail": "{\"lm\":{\"ready\":true,\"sent\":true,\"states\":[{\"type\":\"lm-state\",\"mods\":[{\"id\":\"livemods_hello\",\"status\":\"active\",\"verdict\":\"WORKS\",\"strikes\":0}]}],\"dropped\":0},\"tail\":[\"[582s] log: [modlab] active hooks: 0,397\",\"[582s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,397]\",\"[582s] log: [02:44:20][Render thread/INFO][Minecraft]: Backend library: LWJGL version 3.4.1 eagler-web-stub\",\"[582s] log: [02:44:20+248][main/INFO][BrowserRuntime]: Loading keyboard layout data\",\"[582s] log: [02:44:20][Render thread/INFO][Minecraft]: Using graphics backend WebGL2, using drivers: WebGL 2.0 (OpenGL ES 3.0 Chromium)\",\"[582s] log: [02:44:20][Render thread/INFO][Minecraft]: Using graphics device: WebKit WebGL (WebKit)\",\"[582s] log: [02:44:20][Render thread/INFO][Minecraft]: Using graphics device extensions: EXT_color_buffer_float, EXT_texture_filter_anisotropic\",\"[582s] log: [02:44:20][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla\",\"[582s] log: [02:44:20][Render thread/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled\",\"[584s] log: [02:44:22][Render thread/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading\",\"[584s] log: [02:44:22][Render thread/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading\",\"[584s] log: [02:44:22][Render thread/INFO][Minecraft]: Found eagler_server_symbols.hex, loading\"]}",
+      "at": 587
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-not-title-2.png",
+    "thumb-04-not-title-3.png",
+    "thumb-05-with-mods.png"
+  ]
+}
