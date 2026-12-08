@@ -216,6 +216,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   // Woven hooks' arguments, stacked until the hook fires (fireVoid below; tools/real/weave-hooks.ts).
   const wovenArgs: unknown[] = [];
   let wovenLo = 0;
+  let wovenValue: { v: number } | null = null;
   let wovenStr: ((h: number) => string | null) | null = null;
   const f32 = new DataView(new ArrayBuffer(8));
   const wovenArg = (id: number, x: number) => {
@@ -241,6 +242,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         return;
       case 99997: // boolean
         wovenArgs.push(x !== 0);
+        return;
+      case 99998: // the method's value (RETURN of a value method): the hook gets it and answers the new one
+        wovenValue = { v: x };
         return;
       default: // int-sized, or an object handle
         wovenArgs.push(x);
@@ -665,7 +669,14 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           if (typeof game.setSplit === "function") for (const h of config.table.hooks) if (h.target) (game.setSplit as GameFn)(h.id, split.has(h.id) ? 1 : 0);
           // Debug switch: hook ids listed in globalThis.__lmHookOff stay off (bisecting a mod's hooks).
           const off = new Set(Array.isArray(g.__lmHookOff) ? (g.__lmHookOff as unknown[]).map(Number) : []);
-          for (const h of config.table.hooks) set(h.id, active.has(h.id) && !off.has(h.id) ? 1 : 0);
+          // Woven hooks (ids from 100000, tools/real/weave-hooks.ts) have their own flags (W.ON): never
+          // Hooks.ON, which is only as long as the compiled list.
+          const setWoven = typeof game.setWoven === "function" ? (game.setWoven as GameFn) : null;
+          for (const h of config.table.hooks) {
+            const on = active.has(h.id) && !off.has(h.id) ? 1 : 0;
+            if ((h as { woven?: boolean }).woven) setWoven?.(h.id, on);
+            else set(h.id, on);
+          }
           log(`active hooks: ${[...active].join(",") || "none"}${off.size ? ` (kept off: ${[...off].join(",")})` : ""}`);
         },
         onEvent: (e) => {
@@ -723,11 +734,14 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         wovenArg(id, Number(a[0]));
         return 0;
       }
-      if (wovenArgs.length || id >= 100000) {
+      if (wovenArgs.length || wovenValue || id >= 100000) {
         const args = wovenArgs.splice(0);
+        const value = wovenValue;
+        wovenValue = null;
         // Woven hooks sit in code that also runs before the game registers (bootstrap, the first
-        // screens): nothing can be listening yet, so they do nothing until then.
-        if (!glue) return 0;
+        // screens): nothing can be listening yet, so they do nothing until then (a value stays as it is).
+        if (!glue) return value ? value.v : 0;
+        if (value) return traced("fireValue", id, () => Number(need().fireValue(id, self, value.v, ...args)) | 0);
         return traced("fireVoid", id, () => need().fireVoid(id, self, ...args));
       }
       return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
