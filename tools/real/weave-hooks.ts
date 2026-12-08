@@ -20,14 +20,14 @@
  * its overloads by the official class file's descriptors and the Wasm parameter types; anything
  * ambiguous is left out and listed in the report.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
 import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, s as sleb, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
-export const WOVEN_ARG = { ARG: 99986, METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
+export const WOVEN_ARG = { REDIRECT: 99985, ARG: 99986, METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
 export const WOVEN_FIRST_ID = 100000;
 
 interface Req {
@@ -639,6 +639,42 @@ function main(): void {
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   (report.fiber as Record<string, unknown>).asyncHooked = work.filter((w) => isAsync(w.site.f)).length;
   (report.fiber as Record<string, unknown>).asyncSample = work.filter((w) => isAsync(w.site.f)).slice(0, 8).map((w) => w.key);
+  // Redirect slots (live weaving B5, docs/TASKS-90.md; LM_REDIRECT=1): every game method that is one
+  // function of its own gets a prologue that, while its flag is on (W.on) and the fiber is idle, hands
+  // the call to the page and returns its answer: the page runs the method's woven copy (mods' mixins
+  // applied to its bytecode). No copy of the body is kept (the woven copy replaces the whole method).
+  const redirWork: { site: Site; key: string; suspends: boolean }[] = [];
+  let redirOn = true;
+  if (process.env.LM_REDIRECT === "1" && onF !== undefined) {
+    const owners: string[] = [];
+    const walkDir = (d: string, rel: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walkDir(p, rel ? `${rel}/${n}` : n);
+        else if (n.endsWith(".class")) owners.push(`${rel}/${n.slice(0, -6)}`);
+      }
+    };
+    const tops = (process.env.LM_REDIRECT_PREFIXES ?? "net/minecraft,com/mojang").split(",").filter(Boolean);
+    for (const top of tops) if (existsSync(join(officialDir, top))) walkDir(join(officialDir, top), top);
+    const redirKeys = new Set<string>();
+    for (const owner of owners.sort()) {
+      const ms = methodsOf(owner);
+      if (!ms) continue;
+      for (const c of ms) {
+        if (c.name === "<init>" || c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
+        if (["J", "F", "D"].includes(parseMethodDesc(c.desc).ret)) continue;
+        const key = `${owner}.${c.name}${c.desc}`;
+        if (redirKeys.has(key)) continue;
+        const isStatic = !!(c.access & ACC_STATIC);
+        const fs = (byName.get(`${owner.replace(/\//g, ".")}::${c.name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+        const twins = ms.filter((o) => o.name === c.name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+        if (fs.length !== 1 || twins.length) continue;
+        redirKeys.add(key);
+        redirWork.push({ site: { f: fs[0], owner, desc: c.desc, name: c.name, isStatic }, key, suspends: isAsync(fs[0]) });
+      }
+    }
+    report.redirectCandidates = redirWork.length;
+  }
   const firstId = nextId;
   const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
     const e = newEdits();
@@ -821,6 +857,25 @@ function main(): void {
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: "METHOD", ...(site.isStatic ? { static: true } : {}), woven: true });
     }
     for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
+    // Redirect slots: first in the prologue (the woven copy replaces the whole method, its hooks included).
+    const redirHeads = new Map<number, number[]>();
+    for (const { site, suspends } of calls && redirOn ? redirWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const res = t.results[0];
+      const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
+      if ((res && !objOk(res)) || !t.params.every(objOk)) continue;
+      const id = id0++;
+      const code = [
+        ...args(site, site.isStatic ? 0 : 1),
+        ...[...S(WOVEN_ARG.REDIRECT), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...fireAt(site, id, 0),
+        ...(res ? fromRaw(res)! : [0x1a]),
+        ...I.ret,
+      ];
+      redirHeads.set(site.f, [...onIdle(id), ...I.ifVoid, ...code, ...I.end]);
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: "REDIRECT", ...(site.isStatic ? { static: true } : {}), ...(suspends ? { suspends: true } : {}), woven: true });
+    }
+    for (const [f, code] of redirHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
     const bridgeAdded: Record<string, string> = {};
     for (const { key, site } of bridgeOn ? bridgeWork : []) {
@@ -889,6 +944,7 @@ function main(): void {
   // Most first; each try leaves out the newest kind of weaving if the module doesn't validate.
   const levels: [string, boolean, boolean, boolean, boolean][] = [
     ["everything", true, true, true, true],
+    ...(redirWork.length ? ([["everything but redirect slots", true, true, true, true]] as [string, boolean, boolean, boolean, boolean][]) : []),
     ["without static fields", true, true, false, true],
     ["without bridge members", true, false, false, true],
     ["without call sites and whole methods", true, false, false, false],
@@ -897,6 +953,7 @@ function main(): void {
   let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean, boolean]));
   if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length || Object.keys(built.instAdded).length) {
     for (const [i, [what, ...opts]] of levels.entries()) {
+      if (what === "everything but redirect slots") redirOn = false;
       if (i) built = build(...(opts as [boolean, boolean, boolean, boolean]));
       try {
         const bytes = applyEdits(m, built.e);
@@ -914,7 +971,7 @@ function main(): void {
   const added = woven ? built.added : [];
   report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;
-  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "ARG"].map((a) => [a, added.filter((x) => x.at === a).length]));
+  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "ARG", "REDIRECT"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   report.bridgeMembers = woven ? Object.keys(built.bridgeAdded).length : 0;

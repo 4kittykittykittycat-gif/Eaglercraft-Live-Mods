@@ -22,7 +22,7 @@ import { constantOfAt, type AtSpec, type Injector, type InjectorKind, type Selec
 import type { BaseIndex } from "../scan.ts";
 import { parseMethodDesc } from "./values.ts";
 
-export type HookAt = "HEAD" | "CTOR_HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD" | "VAR";
+export type HookAt = "HEAD" | "CTOR_HEAD" | "RETURN" | "TAIL" | "INVOKE" | "CONSTANT" | "ARG" | "METHOD" | "FIELD" | "NEW" | "STORE" | "LOAD" | "VAR" | "REDIRECT";
 
 /** A local variable a hook site passes to handlers (slot, erased type, name from the local variable table). */
 export interface HookLocal {

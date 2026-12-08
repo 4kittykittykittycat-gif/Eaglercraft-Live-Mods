@@ -158,6 +158,12 @@ export interface Modlab {
   /** Names of the woven call sites' originals taken from the client's module (lmw_o<id>). */
   wovenOriginals(): string[];
   /**
+   * Live weaving B5: routes a game method (owner "net/minecraft/...", method "name(desc)") to a woven
+   * copy, or back to the game's own (fn null). False when the build has no redirect slot for it or the
+   * method can suspend (a page frame must never run it).
+   */
+  redirect(owner: string, method: string, fn: ((self: number, args: unknown[]) => unknown) | null): boolean;
+  /**
    * The game's compiled classes (game-classes.bin next to the client, tools/real/pack-classes.mjs),
    * fetched on first use; null when the client has none. Live weaving reads target methods from them.
    */
@@ -252,6 +258,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let wovenValue: { v: number } | null = null;
   let wovenCall: { at: number; recv: boolean } | null = null;
   let wovenMethod = false;
+  let wovenRedirect = false;
+  /** Redirect slots in use (live weaving B5): hook id -> the woven copy that answers for the method. */
+  const redirects = new Map<number, (self: number, args: unknown[]) => unknown>();
   let wovenArgHook = false;
   let wovenFallback = 0;
   let wovenStr: ((h: number) => string | null) | null = null;
@@ -285,6 +294,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         return;
       case 99986: // a parameter at entry (@ModifyVariable at HEAD): the value (99998) follows
         wovenArgHook = true;
+        return;
+      case 99985: // a redirect slot: the page's woven copy answers for the whole method (live weaving)
+        wovenRedirect = true;
         return;
       case 99987: // a whole method (@WrapMethod, @Overwrite): the page runs it, the original is lmw_o<id>
         wovenMethod = true;
@@ -630,6 +642,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     runtime: null,
     events: [],
     whenReady: () => readyP,
+    redirect(owner, method, fn) {
+      const h = config.table.hooks.find((x) => x.at === "REDIRECT" && x.owner === owner && x.method === method);
+      if (!h || (h as { suspends?: boolean }).suspends) return false;
+      const setWoven = typeof m.game.setWoven === "function" ? (m.game.setWoven as GameFn) : null;
+      if (!setWoven) return false;
+      if (fn) redirects.set(h.id, fn);
+      else redirects.delete(h.id);
+      setWoven(h.id, fn ? 1 : 0);
+      return true;
+    },
     gameClasses: () =>
       (gameClassesP ??= (async () => {
         try {
@@ -779,6 +801,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           // Hooks.ON, which is only as long as the compiled list.
           const setWoven = typeof game.setWoven === "function" ? (game.setWoven as GameFn) : null;
           for (const h of config.table.hooks) {
+            if (h.at === "REDIRECT") continue; // redirect slots: modlab.redirect() alone
             const on = active.has(h.id) && !off.has(h.id) ? 1 : 0;
             if ((h as { woven?: boolean }).woven) setWoven?.(h.id, on);
             else set(h.id, on);
@@ -841,6 +864,14 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       if (id >= 99986 && id <= 99999) {
         wovenArg(id, Number(a[0]));
         return 0;
+      }
+      if (wovenRedirect) {
+        const args = wovenArgs.splice(0);
+        wovenRedirect = false;
+        const r = redirects.get(id);
+        if (!r) return 0;
+        const v = traced("redirect", id, () => r(Number(self), args));
+        return typeof v === "string" ? Number((m.game as Record<string, GameFn>).lmStr?.(v) ?? 0) : Number(v ?? 0) | 0;
       }
       if (wovenArgs.length || wovenValue || wovenCall || wovenMethod || wovenArgHook || id >= 100000) {
         const args = wovenArgs.splice(0);
