@@ -44,7 +44,7 @@ export function u(n: number): number[] {
   } while (n);
   return o;
 }
-function s(n: number): number[] {
+export function s(n: number): number[] {
   const o: number[] = [];
   let v = BigInt(n);
   for (;;) {
@@ -94,6 +94,11 @@ export class WasmModule {
   readonly names = new Map<number, string>();
   /** Global names (the name section's subsection 7), by global index (imports first). */
   readonly globalNames = new Map<number, string>();
+  /** Type names (subsection 4) and struct field names (subsection 10: type -> field index -> name). */
+  readonly typeNames = new Map<number, string>();
+  readonly fieldNames = new Map<number, Map<number, string>>();
+  /** Struct types' fields, by type index. */
+  readonly structs = new Map<number, { type: ValType; mutable: boolean }[]>();
   /** Code section: [body start, body end] per defined function. */
   readonly bodies: [number, number][] = [];
 
@@ -156,11 +161,14 @@ export class WasmModule {
       } else if (form === 0x5f) {
         let k: number;
         [k, p] = readU(b, p);
+        const fields: { type: ValType; mutable: boolean }[] = [];
         for (let i = 0; i < k; i++) {
-          if (b[p] === 0x78 || b[p] === 0x77) p++;
-          else [, p] = readValType(b, p);
-          p++; // mutability
+          let t: ValType;
+          if (b[p] === 0x78 || b[p] === 0x77) t = [b[p++]];
+          else [t, p] = readValType(b, p);
+          fields.push({ type: t, mutable: b[p++] === 1 });
         }
+        this.structs.set(this.types.length, fields);
         this.types.push(undefined);
       } else if (form === 0x5e) {
         if (b[p] === 0x78 || b[p] === 0x77) p++;
@@ -256,8 +264,28 @@ export class WasmModule {
       const id = b[p++];
       let size: number;
       [size, p] = readU(b, p);
-      if (id === 1 || id === 7) {
-        const into = id === 1 ? this.names : this.globalNames;
+      if (id === 10) {
+        // Indirect name map: for each type, its fields' names.
+        let [n, q] = readU(b, p);
+        for (let i = 0; i < n; i++) {
+          let t: number;
+          let k: number;
+          [t, q] = readU(b, q);
+          [k, q] = readU(b, q);
+          const fm = new Map<number, string>();
+          for (let j = 0; j < k; j++) {
+            let idx: number;
+            let len: number;
+            [idx, q] = readU(b, q);
+            [len, q] = readU(b, q);
+            fm.set(idx, new TextDecoder().decode(b.subarray(q, q + len)));
+            q += len;
+          }
+          this.fieldNames.set(t, fm);
+        }
+      }
+      if (id === 1 || id === 7 || id === 4) {
+        const into = id === 1 ? this.names : id === 7 ? this.globalNames : this.typeNames;
         let [n, q] = readU(b, p);
         for (let i = 0; i < n; i++) {
           let idx: number;

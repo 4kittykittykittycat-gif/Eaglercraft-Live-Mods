@@ -297,3 +297,48 @@ test("weave-hooks: a method with both a call site and a value hook: the wrapped 
   ex = instance.exports as never;
   assert.equal((instance.exports.outer as (x: number) => number)(3), 3 * 10 * 2 + 1 + 1000);
 });
+
+test("weave-hooks: an instance field the build left out gets a getter and a setter on its struct (names from <names>.fields.json)", { skip: !javac && "no javac" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "weave-fields-"));
+  mkdirSync(join(dir, "src/t"), { recursive: true });
+  writeFileSync(join(dir, "src/t/Bar.java"), "package t; public class Bar { public int hp; }");
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "official"), join(dir, "src/t/Bar.java")], { stdio: "ignore" });
+  const sec = (id: number, body: number[]) => [id, ...u(body.length), ...body];
+  const str = (s: string) => [...u(s.length), ...[...s].map((c) => c.charCodeAt(0))];
+  // Types: 0 struct { mut i32 }, 1 (i32,i32)->i32, 2 (i32,i32,i32)->i32, 3 (anyref)->i32, 4 ()->i32, 5 (i32)->anyref, 6 (i32)->i32, 7 ()->(ref null 0)
+  const types = sec(1, [8, 0x5f, 1, 0x7f, 1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x6e, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 0, 1, 0x63, 0]);
+  const names = ["fire", "fireI", "of", "cancel", "obj", "on", "take"];
+  const importTypes = [1, 2, 3, 4, 5, 6, 4];
+  const imports = sec(2, [names.length, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, importTypes[i]])]);
+  const funcs = sec(3, [8, 1, 2, 3, 4, 5, 6, 4, 7]);
+  const exports = sec(7, [1, ...str("mk"), 0x00, 14]);
+  const bodies = [
+    [0, ...I.localGet(0), ...I.localGet(1), ...I.call(0), 0x0b],
+    [0, ...I.localGet(0), ...I.localGet(1), ...I.localGet(2), ...I.call(1), 0x0b],
+    [0, ...I.localGet(0), ...I.call(2), 0x0b],
+    [0, ...I.call(3), 0x0b],
+    [0, ...I.localGet(0), ...I.call(4), 0x0b],
+    [0, ...I.localGet(0), ...I.call(5), 0x0b],
+    [0, ...I.call(6), 0x0b],
+    [0, ...I.i32(7), 0xfb, 0x00, 0x00, 0x0b], // new Bar with hp = 7 (struct.new 0)
+  ];
+  const code = sec(10, [bodies.length, ...bodies.flatMap((b) => [...u(b.length), ...b])]);
+  writeFileSync(join(dir, "classes.wasm"), Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...exports, ...code]));
+  writeFileSync(join(dir, "names.json"), JSON.stringify({ 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Bar::mk" }));
+  writeFileSync(join(dir, "names.fields.json"), JSON.stringify({ "t.Bar": { type: 0, fields: { 0: "hp" } } }));
+  writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
+  writeFileSync(join(dir, "bridge.json"), JSON.stringify({ methods: {}, fields: {} }));
+  writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: [], classes: { "t/Bar": ["hp:I"] } }));
+  execFileSync("npx", ["tsx", join(process.cwd(), "tools/real/weave-hooks.ts"), join(dir, "classes.wasm"), join(dir, "names.json"), join(dir, "table.json"), join(dir, "req.json"), join(dir, "official"), join(dir, "report.json")], { stdio: "pipe" });
+  const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+  assert.equal(report.instanceFields, 1, JSON.stringify(report));
+  const f = (JSON.parse(readFileSync(join(dir, "bridge.json"), "utf8")) as { fields: Record<string, { get: string; set: string }> }).fields["t/Bar.hp:I"];
+  const objs: unknown[] = [null];
+  const env = { fire: () => 0, fireI: () => 0, of: () => 0, cancel: () => 0, obj: (h: number) => objs[h], on: () => 0, take: () => 0 };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  objs.push((instance.exports.mk as () => unknown)());
+  const get = instance.exports[f.get] as (h: number) => number;
+  assert.equal(get(1), 7);
+  (instance.exports[f.set] as (h: number, v: number) => void)(1, 42);
+  assert.equal(get(1), 42);
+});

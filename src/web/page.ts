@@ -632,7 +632,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const fields: NonNullable<BridgeSpec["fields"]> = {};
       for (const [key, f] of Object.entries(config.bridge.fields)) {
         const wovenString = !(f.get in game) && !!wovenExports[f.get] && key.endsWith(":Ljava/lang/String;");
-        fields[key] = { get: (self) => (wovenString ? lmStrOf(fn(f.get)(self)) : fn(f.get)(self)), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
+        fields[key] = { get: (self) => (wovenString ? lmStrOf(fn(f.get)(self)) : fn(f.get)(self)), set: f.set ? (self, v) => void fn(f.set!)(self, wovenString ? lmStr(v) : v) : undefined };
       }
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
       for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) ctors[key] = (args) => fn(name)(0, ...args);
