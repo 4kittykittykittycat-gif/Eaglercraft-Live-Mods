@@ -397,8 +397,11 @@ export function walkBody(b: Uint8Array, start: number, end: number, on: (at: num
 export interface Edits {
   /** Bytes to insert at the start of a function's expression (after its locals). */
   prologue: Map<number, number[]>;
-  /** In function f, the nth `call target` (0-based) is pointed at newTarget. */
-  redirects: { f: number; target: number; ordinal: number; newTarget: number }[];
+  /**
+   * In function f, the nth `call target` (0-based) is pointed at newTarget; `prefix` goes right before the
+   * call (more arguments for newTarget), `suffix` right after it.
+   */
+  redirects: { f: number; target: number; ordinal: number; newTarget: number; prefix?: number[]; suffix?: number[] }[];
   /** New functions: type index, locals (raw entries), expression bytes ending with 0x0b. */
   newFuncs: { type: number; locals: number[]; expr: number[] }[];
   /** New func types (appended). */
@@ -514,7 +517,7 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
         }
         flush();
         prefix = be;
-        const swaps = new Map<number, [number, number]>();
+        const swaps = new Map<number, [number, number, number[], number[]]>();
         const counts = new Map<number, number>();
         const want = e.redirects.filter((r) => r.f === f);
         const exit = e.exits?.get(f);
@@ -531,7 +534,7 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
           const c = counts.get(imm) ?? 0;
           counts.set(imm, c + 1);
           const r = want.find((x) => x.target === imm && x.ordinal === c);
-          if (r) swaps.set(at, [next, r.newTarget]);
+          if (r) swaps.set(at, [next, r.newTarget, r.prefix ?? [], r.suffix ?? []]);
         });
         if (swaps.size !== want.length) throw new Error(`function ${f}: found ${swaps.size} of ${want.length} call sites`);
         // Inserts at a position: [position, bytes] (before the instruction there).
@@ -546,9 +549,9 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
         body.add(e.prologue.get(f) ?? []);
         let k = exprStart;
         const ops: [number, () => void][] = [
-          ...[...swaps].map(([at, [next, nt]]): [number, () => void] => [at, () => {
+          ...[...swaps].map(([at, [next, nt, prefix, suffix]]): [number, () => void] => [at, () => {
             body.add(b.subarray(k, at));
-            body.add([0x10, ...u(nt)]);
+            body.add([...prefix, 0x10, ...u(nt), ...suffix]);
             k = next;
           }]),
           ...inserts.map(([at, code]): [number, () => void] => [at, () => {

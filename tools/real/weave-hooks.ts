@@ -24,10 +24,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
-import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, type FuncType } from "../../spikes/wasm-weave/weave.ts";
+import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
-export const WOVEN_ARG = { INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
+export const WOVEN_ARG = { CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
 export const WOVEN_FIRST_ID = 100000;
 
 interface Req {
@@ -37,6 +37,11 @@ interface Req {
   cancellable?: boolean;
   modifyReturn?: boolean;
   static?: boolean;
+  /** INVOKE: "Lowner;name(desc)ret", which call (0-based), a string constant before it, locals wanted. */
+  target?: string;
+  ordinal?: number;
+  ldc?: string;
+  locals?: boolean;
 }
 interface Built {
   id: number;
@@ -60,15 +65,29 @@ function main(): void {
   const builtKeys = new Set(table.hooks.map((h) => `${h.owner}.${h.method}@${h.at}`));
   const builtNames = new Set(table.hooks.map((h) => `${h.owner}.${h.method.split("(")[0]}@${h.at}`));
   const nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
-  const reqs = (JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[] }).hooks.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
+  const allReqs = (JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[] }).hooks;
+  const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
+  const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
+  // Built call sites, by enclosing method name and target (a request may name the method without its descriptor).
+  const builtCalls = new Set(table.hooks.filter((h) => h.at === "INVOKE").map((h) => `${h.owner}.${h.method.split("(")[0]} ${String(h.target)} ${Number(h.ordinal ?? 0)}`));
 
   // Official class methods, on demand.
-  const classes = new Map<string, { name: string; desc: string; access: number }[] | null>();
+  const classes = new Map<string, { name: string; desc: string; access: number; calls: { owner: string; name: string; desc: string; opcode: number }[] }[] | null>();
   const methodsOf = (owner: string) => {
     if (!classes.has(owner)) {
       const f = join(officialDir, `${owner}.class`);
       try {
-        classes.set(owner, existsSync(f) ? parseClass(new Uint8Array(readFileSync(f))).methods.map((m) => ({ name: m.name, desc: m.desc, access: m.access })) : null);
+        classes.set(
+          owner,
+          existsSync(f)
+            ? parseClass(new Uint8Array(readFileSync(f))).methods.map((m) => ({
+                name: m.name,
+                desc: m.desc,
+                access: m.access,
+                calls: (m.code?.refs ?? []).flatMap((r) => (r.op === "invoke" ? [{ owner: r.owner, name: r.name, desc: r.desc, opcode: r.opcode }] : [])),
+              }))
+            : null,
+        );
       } catch {
         classes.set(owner, null);
       }
@@ -89,6 +108,7 @@ function main(): void {
   const fire = one(/^modlab\.gen\.W::fire$/, (t) => t.params.length === 2 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]), "W::fire");
   const fireI = one(/^modlab\.gen\.W::fireI$/, (t) => t.params.length === 3 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]), "W::fireI");
   const handleOf = one(/^modlab\.gen\.H::of$/, (t) => t.params.length === 1 && isRef(t.params[0]) && t.results.length === 1 && isI32(t.results[0]), "H::of");
+  const takeCancelF = one(/^modlab\.gen\.W::takeCancel$/, (t) => t.params.length === 0 && t.results.length === 1 && isI32(t.results[0]), "W::takeCancel");
   const cancelInt = one(/^modlab\.gen\.W::cancelInt$/, (t) => t.params.length === 0 && t.results.length === 1 && isI32(t.results[0]), "W::cancelInt");
   // Handle -> object: W::obj (kept a function by its padding) or, in older builds, H::get if it survived inlining.
   const getObj = [/^modlab\.gen\.W::obj$/, /^modlab\.gen\.H::get$/]
@@ -227,6 +247,94 @@ function main(): void {
     return guard(id, [...out, ...I.ifVoid, ...I.call(cancelInt), ...fromRaw(result)!, ...I.ret, ...I.end]);
   };
 
+
+  // Call sites (INVOKE): only a call that is the method's one call to its target, both in the official
+  // bytecode and as a direct `call` in the Wasm (inlined, virtual or repeated calls can't be told apart).
+  interface CallSite {
+    f: number;
+    site: Site;
+    T: number;
+    tOwner: string;
+    tName: string;
+    tDesc: string;
+    tStatic: boolean;
+    target: string;
+  }
+  const callWork: { cs: CallSite; key: string }[] = [];
+  const callCount = new Map<number, Map<number, number>>();
+  const callsIn = (f: number) => {
+    let c = callCount.get(f);
+    if (!c) {
+      const counts = new Map<number, number>();
+      const [bs, be] = m.bodies[f - m.importedFuncs];
+      walkBody(m.bytes, bs, be, (_at, op, _next, imm) => {
+        if (op === 0x10 || op === 0x12) counts.set(imm, (counts.get(imm) ?? 0) + (op === 0x12 ? 1000 : 1));
+      });
+      callCount.set(f, (c = counts));
+    }
+    return c;
+  };
+  const seenCalls = new Set<string>();
+  for (const r of invokeReqs) {
+    const name = r.method.split("(")[0];
+    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    const tag = `${r.owner}.${r.method}@INVOKE ${r.target}`;
+    if (onF === undefined) {
+      skip("call site: no W::on in this build", tag);
+      continue;
+    }
+    if (r.ldc !== undefined || r.locals) {
+      skip("call site: a string constant or locals (not woven yet)", tag);
+      continue;
+    }
+    if (builtCalls.has(`${r.owner}.${name} ${r.target} ${r.ordinal ?? 0}`)) continue;
+    const tm = /^L([^;]+);([^(]+)(\(.*)$/.exec(r.target!);
+    if (!tm || name === "<init>" || name === "<clinit>" || tm[2] === "<init>") {
+      skip("call site: a constructor (not woven yet)", tag);
+      continue;
+    }
+    const [, tOwner, tName, tDesc] = tm;
+    const ms = methodsOf(r.owner);
+    if (!ms) {
+      skip("class not in the official jar", tag);
+      continue;
+    }
+    const cands = ms.filter((x) => x.name === name && (!wantDesc || x.desc === wantDesc) && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)));
+    for (const c of cands) {
+      const key = `${r.owner}.${name}${c.desc}@INVOKE ${r.target} ${r.ordinal ?? 0}`;
+      if (seenCalls.has(key)) continue;
+      seenCalls.add(key);
+      const javaCalls = c.calls.filter((x) => x.owner === tOwner && x.name === tName && x.desc === tDesc);
+      if (javaCalls.length !== 1 || (r.ordinal ?? 0) !== 0) {
+        if (javaCalls.length) skip("call site: the target is called more than once in the method", key);
+        continue;
+      }
+      const tStatic = javaCalls[0].opcode === 0xb8;
+      const tp = parseMethodDesc(tDesc);
+      if (tp.params.includes("Ljava/lang/String;") || tp.ret === "Ljava/lang/String;" || ["J", "F", "D"].includes(tp.ret)) {
+        skip("call site: a String argument or a long/float/double/String value (not woven yet)", key);
+        continue;
+      }
+      const isStatic = !!(c.access & ACC_STATIC);
+      const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+      const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
+        continue;
+      }
+      const Ts = (byName.get(`${tOwner.replace(/\//g, ".")}::${tName}`) ?? []).filter((f) => sigMatches(f, tStatic, tDesc));
+      if (Ts.length !== 1) {
+        skip(Ts.length ? "call site: the target is ambiguous between overloads" : "call site: the target isn't a function of its own (virtual, inlined or removed)", key);
+        continue;
+      }
+      if ((callsIn(fs[0]).get(Ts[0]) ?? 0) !== 1) {
+        skip("call site: not one direct call in the Wasm (inlined, virtual or a tail call)", key);
+        continue;
+      }
+      callWork.push({ cs: { f: fs[0], site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, T: Ts[0], tOwner, tName, tDesc, tStatic, target: r.target! }, key });
+    }
+  }
+
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
   const build = (values: boolean) => {
@@ -278,6 +386,65 @@ function main(): void {
       const params = t.params.flatMap((_, i) => I.localGet(i));
       heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
     }
+    // Call sites (with value hooks only: they are new too): f's call to T goes to g(T's params..., f's
+    // params...), which runs T itself when the hook is off and otherwise asks the page (fireCall, the
+    // original through the export lmw_o<id>); after the call, a cancel returns from f.
+    const exportsAdded: { name: string; func: number }[] = [];
+    for (const { cs } of values ? callWork : []) {
+      const tt = m.typeOfFunc(cs.T);
+      const ft = m.typeOfFunc(cs.f);
+      const tp = parseMethodDesc(cs.tDesc);
+      const fRet = parseMethodDesc(cs.site.desc).ret;
+      const tRes = tt.results[0];
+      if ((tRes && fromRaw(tRes) === null) || tt.params.some((p, i) => wasmKind(p) === "ref" && (i > 0 || cs.tStatic) && fromRaw(p) === null) || (!cs.tStatic && fromRaw(tt.params[0]) === null)) {
+        skip("call site: an object of an abstract Wasm type (not woven yet)", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
+        continue;
+      }
+      if (fRet !== "V" && fromRaw(ft.results[0]) === null) {
+        skip("call site: the method's object value is of an abstract Wasm type (not woven yet)", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
+        continue;
+      }
+      const id = id0++;
+      const nT = tt.params.length;
+      const plain = [...tt.params.flatMap((_, i) => I.localGet(i)), ...I.call(cs.T)];
+      const tSite: Site = { f: cs.T, owner: cs.tOwner, desc: cs.tDesc, name: cs.tName, isStatic: cs.tStatic };
+      const hooked = [
+        ...args(cs.site, nT + (cs.site.isStatic ? 0 : 1)),
+        ...[...S(cs.tStatic ? WOVEN_ARG.CALL_STATIC : WOVEN_ARG.CALL), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...(cs.tStatic ? [] : [...S(WOVEN_ARG.INT), ...S(0), ...I.localGet(0), ...I.call(handleOf), ...I.call(fireI), 0x1a]),
+        ...args(tSite, cs.tStatic ? 0 : 1),
+        ...fireAt(cs.site, id, nT),
+        ...(tRes ? fromRaw(tRes)! : [0x1a]),
+        ...I.ret,
+      ];
+      const g = addFunc(m, e, { params: [...tt.params, ...ft.params], results: tt.results }, [0], [...S(id), ...I.call(onF!), ...I.ifVoid, ...hooked, ...I.end, ...plain, 0x0b]);
+      // The original for the page: (receiver handle, raw arguments) -> raw value (objects as handles).
+      const rawOf = (t: number[]) => (wasmKind(t) === "ref" ? [0x7f] : t);
+      const exParams = [[0x7f], ...tp.params.map((_, i) => rawOf(tt.params[i + (cs.tStatic ? 0 : 1)]))];
+      const exBody = [
+        ...(cs.tStatic ? [] : [...I.localGet(0), ...fromRaw(tt.params[0])!]),
+        ...tp.params.flatMap((_, i) => {
+          const t = tt.params[i + (cs.tStatic ? 0 : 1)];
+          return wasmKind(t) === "ref" ? [...I.localGet(i + 1), ...fromRaw(t)!] : I.localGet(i + 1);
+        }),
+        ...I.call(cs.T),
+        ...(tRes && wasmKind(tRes) === "ref" ? I.call(handleOf) : []),
+        0x0b,
+      ];
+      const ex = addFunc(m, e, { params: exParams, results: tRes ? [rawOf(tRes)] : [] }, [0], exBody);
+      exportsAdded.push({ name: `lmw_o${id}`, func: ex });
+      const cancelCode = fRet === "V" ? I.ret : [...I.call(cancelInt), ...fromRaw(ft.results[0])!, ...I.ret];
+      e.redirects.push({
+        f: cs.f,
+        target: cs.T,
+        ordinal: 0,
+        newTarget: g,
+        prefix: ft.params.flatMap((_, i) => I.localGet(i)),
+        suffix: [...S(id), ...I.call(onF!), ...I.ifVoid, ...I.call(takeCancelF), ...I.ifVoid, ...cancelCode, ...I.end, ...I.end],
+      });
+      added.push({ id, owner: cs.site.owner, method: cs.site.name + cs.site.desc, at: "INVOKE", target: cs.target, ordinal: 0, cancellable: true, ...(cs.tStatic ? { targetStatic: true } : {}), ...(cs.site.isStatic ? { static: true } : {}), woven: true });
+    }
+    e.newExports.push(...exportsAdded);
     for (const [f, code] of heads) e.prologue.set(f, code);
     return { e, added, wrapped: wraps.size };
   };
@@ -290,13 +457,13 @@ function main(): void {
     // HEAD/void hooks alone are tried.
     for (const values of [true, false]) {
       if (!values) built = build(false);
-      const bytes = applyEdits(m, built.e);
       try {
+        const bytes = applyEdits(m, built.e);
         new WebAssembly.Module(bytes as Uint8Array<ArrayBuffer>);
         woven = bytes;
         break;
       } catch (err) {
-        ((report.errors ??= []) as string[]).push(`${values ? "with" : "without"} value hooks: woven module doesn't validate: ${String(err).slice(0, 400)}`);
+        ((report.errors ??= []) as string[]).push(`${values ? "with" : "without"} value and call-site hooks: ${String(err).slice(0, 400)}`);
         console.log(`weave-hooks: ${values ? "with" : "without"} value hooks the woven module doesn't validate: ${String(err).slice(0, 300)}`);
       }
     }
@@ -304,7 +471,7 @@ function main(): void {
   const added = woven ? built.added : [];
   report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;
-  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL"].map((a) => [a, added.filter((x) => x.at === a).length]));
+  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   if (woven) {

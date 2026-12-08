@@ -15,15 +15,19 @@ const javac = (() => {
   }
 })();
 
-/** A linked-client stand-in: W/H wrappers over imports (the page), and t.Foo::calc(int) = x * 2. */
+/**
+ * A linked-client stand-in: W/H wrappers over imports (the page), t.Foo::calc(int) = x * 2,
+ * t.Foo::inner(int) = x * 10 and t.Foo::outer(int) = inner(x) + 1.
+ */
 function module(): Uint8Array {
   const sec = (id: number, body: number[]) => [id, ...u(body.length), ...body];
   const str = (s: string) => [...u(s.length), ...[...s].map((c) => c.charCodeAt(0))];
   const types = sec(1, [6, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x6e, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f]);
-  const names = ["fire", "fireI", "of", "cancel", "obj", "on"];
-  const imports = sec(2, [6, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, i])]);
-  const funcs = sec(3, [7, 0, 1, 2, 3, 4, 5, 5]);
-  const exports = sec(7, [1, ...str("calc"), 0x00, 12]);
+  const names = ["fire", "fireI", "of", "cancel", "obj", "on", "take"];
+  const importTypes = [0, 1, 2, 3, 4, 5, 3];
+  const imports = sec(2, [names.length, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, importTypes[i]])]);
+  const funcs = sec(3, [10, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5]);
+  const exports = sec(7, [2, ...str("calc"), 0x00, 14, ...str("outer"), 0x00, 16]);
   const bodies = [
     [0, ...I.localGet(0), ...I.localGet(1), ...I.call(0), 0x0b],
     [0, ...I.localGet(0), ...I.localGet(1), ...I.localGet(2), ...I.call(1), 0x0b],
@@ -31,27 +35,36 @@ function module(): Uint8Array {
     [0, ...I.call(3), 0x0b],
     [0, ...I.localGet(0), ...I.call(4), 0x0b],
     [0, ...I.localGet(0), ...I.call(5), 0x0b],
+    [0, ...I.call(6), 0x0b],
     [0, ...I.localGet(0), ...I.i32(2), 0x6c, 0x0b],
+    [0, ...I.localGet(0), ...I.i32(10), 0x6c, 0x0b],
+    [0, ...I.localGet(0), ...I.call(15), ...I.i32(1), 0x6a, 0x0b],
   ];
   const code = sec(10, [bodies.length, ...bodies.flatMap((b) => [...u(b.length), ...b])]);
   return Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...exports, ...code]);
 }
 
-test("weave-hooks: a value method gets a cancellable HEAD (its cancel value) and a RETURN hook that changes the value", { skip: !javac && "no javac" }, async () => {
+const NAMES = { 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Foo::calc", 15: "t.Foo::inner", 16: "t.Foo::outer" };
+const FOO = "package t; public class Foo { public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } }";
+
+function weave(reqs: object[]): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
   const dir = mkdtempSync(join(tmpdir(), "weave-values-"));
   mkdirSync(join(dir, "src/t"), { recursive: true });
-  writeFileSync(join(dir, "src/t/Foo.java"), "package t; public class Foo { public static int calc(int x) { return x * 2; } }");
+  writeFileSync(join(dir, "src/t/Foo.java"), FOO);
   execFileSync("javac", ["--release", "21", "-d", join(dir, "official"), join(dir, "src/t/Foo.java")], { stdio: "ignore" });
   writeFileSync(join(dir, "classes.wasm"), module());
-  writeFileSync(join(dir, "names.json"), JSON.stringify({ 6: "modlab.gen.W::fire", 7: "modlab.gen.W::fireI", 8: "modlab.gen.H::of", 9: "modlab.gen.W::cancelInt", 10: "modlab.gen.W::obj", 11: "modlab.gen.W::on", 12: "t.Foo::calc" }));
+  writeFileSync(join(dir, "names.json"), JSON.stringify(NAMES));
   writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
-  writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: [{ owner: "t/Foo", method: "calc(I)I", at: "HEAD", cancellable: true }, { owner: "t/Foo", method: "calc(I)I", at: "RETURN", modifyReturn: true }] }));
+  writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: reqs }));
   execFileSync("npx", ["tsx", join(process.cwd(), "tools/real/weave-hooks.ts"), join(dir, "classes.wasm"), join(dir, "names.json"), join(dir, "table.json"), join(dir, "req.json"), join(dir, "official"), join(dir, "report.json")], { stdio: "pipe" });
-  const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+  return { dir, report: JSON.parse(readFileSync(join(dir, "report.json"), "utf8")), table: JSON.parse(readFileSync(join(dir, "table.json"), "utf8")) };
+}
+
+test("weave-hooks: a value method gets a cancellable HEAD (its cancel value) and a RETURN hook that changes the value", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([{ owner: "t/Foo", method: "calc(I)I", at: "HEAD", cancellable: true }, { owner: "t/Foo", method: "calc(I)I", at: "RETURN", modifyReturn: true }]);
   assert.equal(report.woven, 2, JSON.stringify(report));
   assert.equal(report.wrapped, 1);
   assert.equal(report.guarded, true);
-  const table = JSON.parse(readFileSync(join(dir, "table.json"), "utf8")) as { hooks: { id: number; at: string; cancellable?: boolean }[] };
   const head = table.hooks.find((h) => h.at === "HEAD")!;
   const ret = table.hooks.find((h) => h.at === "RETURN")!;
   assert.equal(head.cancellable, true);
@@ -74,6 +87,7 @@ test("weave-hooks: a value method gets a cancellable HEAD (its cancel value) and
     cancel: () => 42,
     obj: () => null,
     on: (id: number) => (on.has(id) ? 1 : 0),
+    take: () => 0,
   };
   const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
   const calc = instance.exports.calc as (x: number) => number;
@@ -82,4 +96,42 @@ test("weave-hooks: a value method gets a cancellable HEAD (its cancel value) and
   on.clear();
   assert.equal(calc(3), 6, "hooks off: the game's own value, the page never asked");
   assert.equal(stack.length, 0);
+});
+
+test("weave-hooks: a call site (the method's one call to its target) goes through the page, with the original as an export", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([{ owner: "t/Foo", method: "outer", at: "INVOKE", target: "Lt/Foo;inner(I)I", ordinal: 0, cancellable: true }]);
+  assert.equal(report.woven, 1, JSON.stringify(report));
+  const site = table.hooks.find((h) => h.at === "INVOKE")!;
+  let stack: number[] = [];
+  let mark = -1;
+  let cancel = 0;
+  let exportsOf: Record<string, (...a: number[]) => number> = {};
+  const on = new Set<number>([site.id]);
+  const env = {
+    fireI: (argId: number, _s: number, x: number) => (argId === 99988 || argId === 99989 ? (mark = stack.length) : stack.push(x), 0),
+    fire: (id: number) => {
+      assert.equal(id, site.id);
+      const enclosing = stack.slice(0, mark);
+      const callArgs = stack.slice(mark);
+      stack = [];
+      if (enclosing[0] === 7) return (cancel = 1), 0; // cancel outer(7)
+      return exportsOf[`lmw_o${id}`](0, callArgs[0]) * 2; // @WrapOperation: the original, doubled
+    },
+    of: () => 0,
+    cancel: () => 42,
+    obj: () => null,
+    on: (id: number) => (on.has(id) ? 1 : 0),
+    take: () => {
+      const c = cancel;
+      cancel = 0;
+      return c;
+    },
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  exportsOf = instance.exports as never;
+  const outer = instance.exports.outer as (x: number) => number;
+  assert.equal(outer(3), 3 * 10 * 2 + 1, "the page's value for the call");
+  assert.equal(outer(7), 42, "cancelled at the call: the method returns the cancel value");
+  on.clear();
+  assert.equal(outer(3), 31, "off: the game's own call");
 });

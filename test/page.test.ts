@@ -187,3 +187,25 @@ test("mod assets: if the game's first resource load missed them, the game reload
   m.ui.reloadResources = () => void reloads++; // registering again (title screen re-init) doesn't
   assert.equal(reloads, 1);
 });
+
+test("page: the woven call sites' originals (lmw_o<id> exports) are taken from the client's module as the loader instantiates it", async () => {
+  class FakeInstance {
+    exports: Record<string, unknown>;
+    constructor(_m: unknown, imports: { tag?: string }) {
+      this.exports = { [`lmw_o${imports?.tag ?? "1"}`]: () => 1, lmw_notAFunction: 3, other: () => 2 };
+    }
+  }
+  const W = {
+    Instance: FakeInstance,
+    instantiate: async (_b: unknown, imports: { tag?: string }) => ({ module: {}, instance: new FakeInstance(null, imports) }),
+    instantiateStreaming: async (_r: unknown, imports: { tag?: string }) => ({ module: {}, instance: new FakeInstance(null, imports) }),
+  };
+  const g: Record<string, unknown> = { WebAssembly: W };
+  const m = installModlab({ table, bridge: { methods: {}, fields: {} } as unknown as BridgeNames, ui: false }, g);
+  const r = (await (W.instantiate as (b: unknown, i: object) => Promise<{ instance: unknown }>)(new Uint8Array(), { tag: "100001" })) as { instance: unknown };
+  assert.ok(r.instance instanceof W.Instance, "the loader still gets its instance");
+  await (W.instantiateStreaming as (b: unknown, i: object) => Promise<unknown>)(null, { tag: "100002" });
+  const i = new (W.Instance as unknown as new (m: unknown, i: object) => FakeInstance)(null, { tag: "100003" });
+  assert.ok(i instanceof FakeInstance);
+  assert.deepEqual(m.wovenOriginals().sort(), ["lmw_o100001", "lmw_o100002", "lmw_o100003"]);
+});
