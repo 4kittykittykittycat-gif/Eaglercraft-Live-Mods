@@ -9,6 +9,15 @@ game bytecode ships with the client; **no parallel agents**; Sodium/Iris: *open 
 
 ## 0. Ground rules (read first)
 
+- **Build budget: ONE full build for the whole week (day 2).** A full build (~5 h) is only needed for
+  what the TeaVM link itself decides; everything else rides on the cached client: runtime and page
+  changes, and **post-link weaving** (`tools/real/weave-hooks.ts` edits the linked `classes.wasm` in every
+  run, cache hit or not), which is how B5 (redirect slots) and B7 (exports) change the game without a
+  build. The single build carries, batched: the instance-field/global name maps (`names.ts` can only read
+  them before it strips the module), any peer classes still needed (E3), the core-list cut, and the
+  no-inline option *only if* B6 needs it. Nothing else may touch the cache-busting files listed below;
+  if a task seems to need a build, find the post-link or runtime way first.
+
 - **Rules that never change**: mod jars are untrusted data; Minecraft code is never committed; the
   client leaves CI only encrypted; the player's account (session, tokens, profile keys, login handshake:
   `ACCOUNT_CLASSES` in `src/runtime/classlib.ts`) is never reachable by a mod.
@@ -132,6 +141,7 @@ In order, each with a JVM-comparison test (desktop Mixin result vs ours on the s
 
 **B5. Redirect slots in the compiled game.**
 - Where: `tools/real/weave-hooks.ts`, `spikes/wasm-weave/weave.ts`.
+- Build: none (post-link, runs on the cached client).
 - Steps: (1) post-link, add a prologue to every game function: `if (i32.load8 redir[f]) return W.redir(f, args...)`
   (one generic import per signature shape; objects as handles as today); (2) page: `modlab.redirect(className, method, fn)`
   sets the flag and routes the call to the woven JS; (3) fiber: the prologue runs only when
@@ -144,15 +154,17 @@ In order, each with a JVM-comparison test (desktop Mixin result vs ours on the s
 - Steps: (1) for each game method a mod targets that is not a function of its own ("inlined or removed",
   585 hooks today), find its callers in the official bytecode and redirect those callers instead (their
   woven copies call the mixed method); (2) report what can't be reached; (3) if >20% of targeted methods
-  stay unreachable on day 2, build with inlining off for mod-targeted classes (TeaVM option in
-  `tools/real/build-client.sh`; full build) and measure FPS.
+  stay unreachable on day 2 **morning**, add inlining-off for mod-targeted classes (TeaVM option in
+  `tools/real/build-client.sh`) to the day-2 single build, and measure FPS. No separate build for it.
 - Done when: the report shows every targeted method reachable (own function, via callers, or no-inline).
 
 **B7. Export every game member.**
 - Where: `tools/real/weave-hooks.ts` (bridge members), `spikes/wasm-weave/names.ts` (globals/fields maps),
   `src/runtime/handles.ts`.
+- Build: methods and static fields post-link (no build); instance fields need `classes.fields.json`,
+  written by the day-2 single build (and kept: the cache then has it for every later run).
 - Steps: (1) post-link exports for every game method (not only those mods ask for) and every static and
-  instance field (fields need `classes.fields.json`: the next full build writes it); (2) virtual calls via
+  instance field; (2) virtual calls via
   `@caller` functions; (3) page: a member table built lazily from the exports.
 - Done when: woven code and mod code can call any game method and read/write any field; "not exposed by
   this build" no longer appears in any run.
@@ -264,12 +276,15 @@ Fix the first failure in each library; its dependents follow. Each: read its fir
   `IOUtils.closeQuietly` (drippy), `Files.list` (owo), `Cipher.getInstance` (xaero patreon check: answer
   "unavailable"), `Class.getModule` (rrls), `java.text` pieces (inventoryprofilesnext), `codecui` (polytone).
 
-**E2. Game members mods need that the build lacks** (until B7 makes them all available):
+**E2. Game members mods need that the build lacks**: no build for these; B7's post-link exports
+cover them (don't add them to the core list):
 `Item$Properties.stacksTo`, `Validate.notNull(Object,String,Object[])`, `Object2IntMap.clear`,
 `FabricCreativeModeTab.builder`, `Multimaps.synchronizedMultimap`, `LivingEntity.updateSimulation`,
 `ImmutableMap.of`, `MenuScreens.register`, `Registries.tagsDirPath`.
 
-**E3. Peers (mod classes extending game classes).**
+**E3. Peers (mod classes extending game classes).** Preferred without a build: with B, a mod class
+extending a game class runs its overrides through redirected (woven) game methods. Peers that still
+need the build go into the day-2 single build, decided day 2 morning.
 - `SimplePreparableReloadListener` (shogi, resourcify, enhancedvisuals), `ReentrantBlockableEventLoop`
   (replaymod), fastutil maps (`Object2BooleanOpenHashMap`: moreculling): peer list in the core build or,
   with B, mod subclasses of game classes run as woven classes.
@@ -292,17 +307,20 @@ Question: Sodium/Iris "no" = (a) run the real jars, or (b) leave them out of the
 
 ---
 
-## G. Day plan (owner: no parallel agents, so lanes interleave)
+## G. Day plan (no parallel agents; ONE full build, day 2)
 
-| Day | Morning | Afternoon | Lab runs |
+| Day | Morning | Afternoon | CI |
 |---|---|---|---|
-| 1 (Dec 9) | score 48160100744; A1, A4; fix any shared trap | B1, B2 | cache-hit rerun with phase 1 |
-| 2 | B3.1-B3.2 | B5 prototype on one method; **B6 decision** | full build (fields map, prologues) |
-| 3 | B3.3-B3.4, B4 | B7, B8 | rerun |
-| 4 | C1-C4 | D1, D2 | rerun + full build if no-inline |
-| 5 | D3, D4 | C6, E1-E4 burn-down | rerun x2 |
-| 6 | burn-down from `blockers.md` | burn-down | rerun x2 |
+| 1 (Dec 9) | score 48160100744; A1, A4; fix any shared trap | B1, B2; prepare the single build's batch | rerun (cached) with phase 1 |
+| 2 | **decide the build batch**: fields map, B6 no-inline?, E3 peers, core-list cut | B3.1-B3.2 while it builds | **the one full build** (~5 h) |
+| 3 | B5 prologues (post-link), B3.3-B3.4 | B4, B7, B8 | rerun (cached) x2 |
+| 4 | C1-C4 | D1, D2 | rerun x2 |
+| 5 | D3, D4 | C6, E1, E4 burn-down | rerun x2 |
+| 6 | burn-down from `blockers.md` | burn-down | rerun x3 |
 | 7 | freeze, regression x2 | promote to main if it beats it, report | rerun x2 |
+
+Total: 1 full build, ~14 cached reruns (~2 h each). If something truly needs a second build, it waits for
+day 6 and goes in with everything else found by then.
 
 ## H. Definition of done for the goal
 
