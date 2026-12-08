@@ -184,3 +184,27 @@ test("weave-hooks: a static game method the mods use and the build left out is e
   const getter = (bridge as unknown as { fields: Record<string, { get: string }> }).fields["t/Foo.count:I"].get;
   assert.equal((instance.exports[getter] as (self: number) => number)(0), 42);
 });
+
+test("weave-hooks: a parameter at entry (@ModifyVariable at HEAD) is replaced by the page's answer", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([{ owner: "t/Foo", method: "calc", at: "ARG", argType: "I" }]);
+  assert.equal(report.woven, 1, JSON.stringify(report));
+  const h = table.hooks.find((x) => x.at === "ARG") as { id: number; param?: number };
+  assert.equal(h.param, 0);
+  let argHook = false;
+  let value: number | null = null;
+  const env = {
+    fireI: (argId: number, _s: number, x: number) => (argId === 99986 ? (argHook = true) : argId === 99998 ? (value = x) : 0, 0),
+    fire: () => {
+      assert.ok(argHook && value !== null);
+      argHook = false;
+      return value! + 100;
+    },
+    of: () => 0,
+    cancel: () => 0,
+    obj: () => null,
+    on: () => 1,
+    take: () => 0,
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  assert.equal((instance.exports.calc as (x: number) => number)(3), (3 + 100) * 2);
+});

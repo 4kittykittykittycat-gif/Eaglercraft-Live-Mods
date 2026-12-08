@@ -27,7 +27,7 @@ import { parseMethodDesc } from "../../src/runtime/values.ts";
 import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
-export const WOVEN_ARG = { METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
+export const WOVEN_ARG = { ARG: 99986, METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
 export const WOVEN_FIRST_ID = 100000;
 
 interface Req {
@@ -42,6 +42,9 @@ interface Req {
   ordinal?: number;
   ldc?: string;
   locals?: boolean;
+  /** ARG: the parameter's type (the first parameter of that type) or its index. */
+  argType?: string;
+  param?: number;
 }
 interface Built {
   id: number;
@@ -80,6 +83,7 @@ function main(): void {
   const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
   const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
   const methodReqs = allReqs.filter((h) => h.at === "METHOD");
+  const argReqs = allReqs.filter((h) => h.at === "ARG");
   // Built call sites, by enclosing method name and target (a request may name the method without its descriptor).
   const builtCalls = new Set(table.hooks.filter((h) => h.at === "INVOKE").map((h) => `${h.owner}.${h.method.split("(")[0]} ${String(h.target)} ${Number(h.ordinal ?? 0)}`));
 
@@ -495,6 +499,38 @@ function main(): void {
     }
   }
 
+
+  // A parameter at method entry (@ModifyVariable argsOnly at HEAD): the page gets it and answers the
+  // value the method then uses.
+  const argWork: { site: Site; param: number; desc: string; key: string }[] = [];
+  for (const r of argReqs) {
+    const name = r.method.split("(")[0];
+    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    if (onF === undefined || name === "<init>" || name === "<clinit>") continue;
+    const ms = methodsOf(r.owner);
+    if (!ms) continue;
+    for (const c of ms.filter((x) => x.name === name && (!wantDesc || x.desc === wantDesc) && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)))) {
+      const params = parseMethodDesc(c.desc).params;
+      const param = r.param ?? params.indexOf(r.argType ?? "");
+      const key = `${r.owner}.${name}${c.desc}@ARG ${param}`;
+      if (param < 0 || param >= params.length || seen.has(key) || builtKeys.has(`${r.owner}.${name}${c.desc}@ARG`)) continue;
+      seen.add(key);
+      const desc = params[param];
+      if (desc === "Ljava/lang/String;" || ["J", "F", "D"].includes(desc)) {
+        skip("parameter: a String or long/float/double (not woven yet)", key);
+        continue;
+      }
+      const isStatic = !!(c.access & ACC_STATIC);
+      const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+      const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
+        continue;
+      }
+      argWork.push({ site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, param, desc, key });
+    }
+  }
+
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
   const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
@@ -604,6 +640,26 @@ function main(): void {
       });
       added.push({ id, owner: cs.site.owner, method: cs.site.name + cs.site.desc, at: "INVOKE", target: cs.target, ordinal: 0, cancellable: true, ...(cs.tStatic ? { targetStatic: true } : {}), ...(cs.site.isStatic ? { static: true } : {}), woven: true });
     }
+    // Parameters at entry: after whole methods, before the HEAD injects.
+    const argHeads = new Map<number, number[]>();
+    for (const { site, param, desc } of values ? argWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const local = (site.isStatic ? 0 : 1) + param;
+      const pt = t.params[local];
+      if (wasmKind(pt) === "ref" && fromRaw(pt) === null) continue;
+      const id = id0++;
+      const code = [
+        ...args(site, site.isStatic ? 0 : 1),
+        ...[...S(WOVEN_ARG.ARG), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(desc, I.localGet(local)), ...I.call(fireI), 0x1a],
+        ...fireAt(site, id, 0),
+        ...fromRaw(pt)!,
+        ...I.localSet(local),
+      ];
+      argHeads.set(site.f, [...(argHeads.get(site.f) ?? []), ...guard(id, code)]);
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: "ARG", param, argType: desc, ...(site.isStatic ? { static: true } : {}), woven: true });
+    }
+    for (const [f, code] of argHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Whole methods: first in the prologue (they wrap the method's other hooks, as compiled METHOD hooks do).
     const methodHeads = new Map<number, number[]>();
     for (const { site } of calls ? methodWork : []) {
@@ -708,7 +764,7 @@ function main(): void {
   const added = woven ? built.added : [];
   report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;
-  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD"].map((a) => [a, added.filter((x) => x.at === a).length]));
+  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "ARG"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   report.bridgeMembers = woven ? Object.keys(built.bridgeAdded).length : 0;

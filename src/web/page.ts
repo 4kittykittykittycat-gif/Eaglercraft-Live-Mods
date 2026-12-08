@@ -245,6 +245,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let wovenValue: { v: number } | null = null;
   let wovenCall: { at: number; recv: boolean } | null = null;
   let wovenMethod = false;
+  let wovenArgHook = false;
   let wovenStr: ((h: number) => string | null) | null = null;
   const f32 = new DataView(new ArrayBuffer(8));
   const wovenArg = (id: number, x: number) => {
@@ -273,6 +274,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         return;
       case 99998: // the method's value (RETURN of a value method): the hook gets it and answers the new one
         wovenValue = { v: x };
+        return;
+      case 99986: // a parameter at entry (@ModifyVariable at HEAD): the value (99998) follows
+        wovenArgHook = true;
         return;
       case 99987: // a whole method (@WrapMethod, @Overwrite): the page runs it, the original is lmw_o<id>
         wovenMethod = true;
@@ -774,18 +778,21 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     // W.fireI(WOVEN_ARG_*, 0, x) each (longs and doubles in two 32-bit halves, objects as handles),
     // then fire the hook through W.fire(id, self).
     fireVoid: (id, self, ...a) => {
-      if (id >= 99987 && id <= 99999) {
+      if (id >= 99986 && id <= 99999) {
         wovenArg(id, Number(a[0]));
         return 0;
       }
-      if (wovenArgs.length || wovenValue || wovenCall || wovenMethod || id >= 100000) {
+      if (wovenArgs.length || wovenValue || wovenCall || wovenMethod || wovenArgHook || id >= 100000) {
         const args = wovenArgs.splice(0);
         const value = wovenValue;
         const call = wovenCall;
         const method = wovenMethod;
+        const argHook = wovenArgHook;
         wovenValue = null;
         wovenCall = null;
         wovenMethod = false;
+        wovenArgHook = false;
+        if (argHook && value) return glue ? traced("fireArg", id, () => Number(need().fireArg(id, self, value.v, args) ?? value.v) | 0) : value.v;
         if (method) return glue ? traced("fireMethod", id, () => Number(need().fireMethod(id, self, args) ?? 0) | 0) : 0;
         if (call) {
           // A woven call site: the page makes the call (its original is the export lmw_o<id>).
