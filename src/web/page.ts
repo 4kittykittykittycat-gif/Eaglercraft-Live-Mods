@@ -20,6 +20,7 @@ import { ZipArchive } from "../zip.ts";
 import { Vfs } from "../runtime/vfs.ts";
 import { PeerHost, type PeerSpec } from "../runtime/peers.ts";
 import { unwrapValue, wrapValue } from "../runtime/handles.ts";
+import { parseMethodDesc } from "../runtime/values.ts";
 
 const SCREEN = "net/minecraft/client/gui/screens/Screen";
 import { parseLenientJson } from "../jar.ts";
@@ -613,9 +614,26 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         return f;
       };
       const methods: BridgeSpec["methods"] = {};
-      for (const [key, name] of Object.entries(config.bridge.methods)) methods[key] = trace.wrap("bridge", key, (self: number, args: unknown[]) => fn(name)(self, ...args));
+      // Woven exports (lmw_*) take and give Strings as handles: converted here by the member's descriptor.
+      const lmStr = (x: unknown) => (typeof x === "string" && typeof game.lmStr === "function" ? Number(game.lmStr(x)) : x);
+      const lmStrOf = (h: unknown) => (typeof game.lmStrOf === "function" && h ? String(game.lmStrOf(h)) : null);
+      const wovenFn = (name: string, desc: string): GameFn => {
+        const w = wovenExports[name];
+        const { params, ret } = parseMethodDesc(desc);
+        return (self, ...args) => {
+          const r = w(self, ...args.map((a, i) => (params[i] === "Ljava/lang/String;" ? lmStr(a) : a)));
+          return ret === "Ljava/lang/String;" ? lmStrOf(r) : r;
+        };
+      };
+      for (const [key, name] of Object.entries(config.bridge.methods)) {
+        const call = !(name in game) && wovenExports[name] ? wovenFn(name, key.slice(key.indexOf("("))) : null;
+        methods[key] = trace.wrap("bridge", key, (self: number, args: unknown[]) => (call ?? fn(name))(self, ...args));
+      }
       const fields: NonNullable<BridgeSpec["fields"]> = {};
-      for (const [key, f] of Object.entries(config.bridge.fields)) fields[key] = { get: (self) => fn(f.get)(self), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
+      for (const [key, f] of Object.entries(config.bridge.fields)) {
+        const wovenString = !(f.get in game) && !!wovenExports[f.get] && key.endsWith(":Ljava/lang/String;");
+        fields[key] = { get: (self) => (wovenString ? lmStrOf(fn(f.get)(self)) : fn(f.get)(self)), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
+      }
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
       for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) ctors[key] = (args) => fn(name)(0, ...args);
       const originals: Originals = {};
@@ -623,7 +641,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         if (!(h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW" || h.at === "METHOD")) continue;
         if ((h as { woven?: boolean }).woven) {
           const w = wovenExports[`lmw_o${h.id}`];
-          if (w) originals[h.id] = (handle, args) => w(handle, ...args);
+          // The original's descriptor: the call's target, or the method itself.
+          const desc = h.at === "INVOKE" && h.target ? h.target.slice(h.target.indexOf("(")) : h.method.slice(h.method.indexOf("("));
+          if (w) originals[h.id] = (handle, args) => wovenFn(`lmw_o${h.id}`, desc)(handle, ...args);
         } else originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
       }
       const wovenCalls = config.table.hooks.filter((h) => (h as { woven?: boolean }).woven && h.at === "INVOKE").length;
@@ -793,14 +813,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         wovenMethod = false;
         wovenArgHook = false;
         if (argHook && value) return glue ? traced("fireArg", id, () => Number(need().fireArg(id, self, value.v, args) ?? value.v) | 0) : value.v;
-        if (method) return glue ? traced("fireMethod", id, () => Number(need().fireMethod(id, self, args) ?? 0) | 0) : 0;
+        // Values back into woven code: an int-sized value or a handle (a String: its handle).
+        const raw = (r: unknown) => (typeof r === "string" ? Number((m.game as Record<string, GameFn>).lmStr?.(r) ?? 0) : Number(r ?? 0) | 0);
+        if (method) return glue ? traced("fireMethod", id, () => raw(need().fireMethod(id, self, args))) : 0;
         if (call) {
           // A woven call site: the page makes the call (its original is the export lmw_o<id>).
           if (!glue) return 0;
           const enclosing = args.slice(0, call.at);
           const rest = args.slice(call.at);
           const recv = call.recv ? Number(rest.shift()) : 0;
-          return traced("fireCall", id, () => Number(need().fireCall(id, self, recv, rest, enclosing) ?? 0) | 0);
+          return traced("fireCall", id, () => raw(need().fireCall(id, self, recv, rest, enclosing)));
         }
         // Woven hooks sit in code that also runs before the game registers (bootstrap, the first
         // screens): nothing can be listening yet, so they do nothing until then (a value stays as it is).

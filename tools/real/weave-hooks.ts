@@ -11,7 +11,7 @@
  * What gets woven: @Inject-style hooks at HEAD and at RETURN / TAIL of void methods; and on methods that
  * return an int-sized value or an object (not String, long, float, double): cancellable HEAD (the value from
  * W::cancelInt) and RETURN / TAIL hooks that see or change the value (@ModifyReturnValue, CallbackInfoReturnable).
- * Those wrap the method: its body is copied into a new function, and a prologue on the original calls the
+ * Strings cross woven exports as handles (the page converts them with lmStr / lmStrOf). Those wrap the method: its body is copied into a new function, and a prologue on the original calls the
  * copy, then a new "post" function (the value as its first parameter) fires each hook with the value
  * pushed last (WOVEN_ARG.VALUE) and takes the page's answer as the new value, objects through W::obj / H::get. The woven code calls the build's generic
  * modlab.gen.W::fireI once per argument (ids WOVEN_ARG_*, the page stacks them) and W::fire for the hook
@@ -354,8 +354,8 @@ function main(): void {
       }
       const tStatic = javaCalls[0].opcode === 0xb8;
       const tp = parseMethodDesc(tDesc);
-      if (tp.params.includes("Ljava/lang/String;") || tp.ret === "Ljava/lang/String;" || ["J", "F", "D"].includes(tp.ret)) {
-        skip("call site: a String argument or a long/float/double/String value (not woven yet)", key);
+      if (["J", "F", "D"].includes(tp.ret)) {
+        skip("call site: a long/float/double value (not woven yet)", key);
         continue;
       }
       const isStatic = !!(c.access & ACC_STATIC);
@@ -409,8 +409,8 @@ function main(): void {
       if (builtKeys.has(key) || (!wantDesc && builtNames.has(`${r.owner}.${name}@METHOD`)) || seen.has(key)) continue;
       seen.add(key);
       const p = parseMethodDesc(c.desc);
-      if (p.params.includes("Ljava/lang/String;") || p.ret === "Ljava/lang/String;" || ["J", "F", "D"].includes(p.ret)) {
-        skip("whole method: a String argument or a long/float/double/String value (not woven yet)", key);
+      if (["J", "F", "D"].includes(p.ret)) {
+        skip("whole method: a long/float/double value (not woven yet)", key);
         continue;
       }
       const isStatic = !!(c.access & ACC_STATIC);
@@ -443,10 +443,6 @@ function main(): void {
       if (!c) continue;
       const isStatic = !!(c.access & ACC_STATIC);
       const p = parseMethodDesc(desc);
-      if (p.params.includes("Ljava/lang/String;") || p.ret === "Ljava/lang/String;") {
-        skip("bridge: a String argument or value (not woven yet)", key);
-        continue;
-      }
       const twins = (ms ?? []).filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === p.params.map(kind).join());
       if (twins.length) {
         skip("bridge: ambiguous between overloads", key);
@@ -481,10 +477,6 @@ function main(): void {
       methodsOf(owner);
       const fd = fieldsOf.get(owner)?.find((x) => x.name === name && x.desc === desc);
       if (!fd || !(fd.access & ACC_STATIC)) continue;
-      if (desc === "Ljava/lang/String;") {
-        skip("static field: a String (not woven yet)", key);
-        continue;
-      }
       const dotted = owner.replace(/\//g, ".");
       const g = [`${dotted}.${name}`, `${dotted}::${name}`].map((n) => globalByName.get(n)).find((x) => x !== undefined);
       if (g === undefined) {
