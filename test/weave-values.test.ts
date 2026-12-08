@@ -135,3 +135,34 @@ test("weave-hooks: a call site (the method's one call to its target) goes throug
   on.clear();
   assert.equal(outer(3), 31, "off: the game's own call");
 });
+
+test("weave-hooks: a whole method (@WrapMethod) goes to the page while on, with a copy of its body as the original", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([{ owner: "t/Foo", method: "calc(I)I", at: "METHOD" }]);
+  assert.equal(report.woven, 1, JSON.stringify(report));
+  const h = table.hooks.find((x) => x.at === "METHOD")!;
+  let stack: number[] = [];
+  let method = false;
+  let ex: Record<string, (...a: number[]) => number> = {};
+  const on = new Set<number>([h.id]);
+  const env = {
+    fireI: (argId: number, _s: number, x: number) => (argId === 99987 ? (method = true) : stack.push(x), 0),
+    fire: (id: number) => {
+      assert.ok(method);
+      method = false;
+      const args = stack;
+      stack = [];
+      return ex[`lmw_o${id}`](0, args[0] + 1) + 5; // wraps: the original with x + 1, plus 5
+    },
+    of: () => 0,
+    cancel: () => 0,
+    obj: () => null,
+    on: (id: number) => (on.has(id) ? 1 : 0),
+    take: () => 0,
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  ex = instance.exports as never;
+  const calc = instance.exports.calc as (x: number) => number;
+  assert.equal(calc(3), (3 + 1) * 2 + 5);
+  on.clear();
+  assert.equal(calc(3), 6);
+});

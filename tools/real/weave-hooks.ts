@@ -27,7 +27,7 @@ import { parseMethodDesc } from "../../src/runtime/values.ts";
 import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
-export const WOVEN_ARG = { CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
+export const WOVEN_ARG = { METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
 export const WOVEN_FIRST_ID = 100000;
 
 interface Req {
@@ -68,6 +68,7 @@ function main(): void {
   const allReqs = (JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[] }).hooks;
   const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
   const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
+  const methodReqs = allReqs.filter((h) => h.at === "METHOD");
   // Built call sites, by enclosing method name and target (a request may name the method without its descriptor).
   const builtCalls = new Set(table.hooks.filter((h) => h.at === "INVOKE").map((h) => `${h.owner}.${h.method.split("(")[0]} ${String(h.target)} ${Number(h.ordinal ?? 0)}`));
 
@@ -335,6 +336,47 @@ function main(): void {
     }
   }
 
+
+  // Whole methods (@WrapMethod, @Overwrite): the prologue asks the page while the hook is on; the
+  // original is a copy of the body, exported as lmw_o<id>.
+  const methodWork: { site: Site; key: string }[] = [];
+  for (const r of methodReqs) {
+    const name = r.method.split("(")[0];
+    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    const tag = `${r.owner}.${r.method}@METHOD`;
+    if (onF === undefined) {
+      skip("whole method: no W::on in this build", tag);
+      continue;
+    }
+    if (name === "<init>" || name === "<clinit>") {
+      skip("constructor or static initializer", tag);
+      continue;
+    }
+    const ms = methodsOf(r.owner);
+    if (!ms) {
+      skip("class not in the official jar", tag);
+      continue;
+    }
+    for (const c of ms.filter((x) => x.name === name && (!wantDesc || x.desc === wantDesc) && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)))) {
+      const key = `${r.owner}.${name}${c.desc}@METHOD`;
+      if (builtKeys.has(key) || (!wantDesc && builtNames.has(`${r.owner}.${name}@METHOD`)) || seen.has(key)) continue;
+      seen.add(key);
+      const p = parseMethodDesc(c.desc);
+      if (p.params.includes("Ljava/lang/String;") || p.ret === "Ljava/lang/String;" || ["J", "F", "D"].includes(p.ret)) {
+        skip("whole method: a String argument or a long/float/double/String value (not woven yet)", key);
+        continue;
+      }
+      const isStatic = !!(c.access & ACC_STATIC);
+      const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+      const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
+        continue;
+      }
+      methodWork.push({ site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, key });
+    }
+  }
+
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
   const build = (values: boolean) => {
@@ -444,6 +486,41 @@ function main(): void {
       });
       added.push({ id, owner: cs.site.owner, method: cs.site.name + cs.site.desc, at: "INVOKE", target: cs.target, ordinal: 0, cancellable: true, ...(cs.tStatic ? { targetStatic: true } : {}), ...(cs.site.isStatic ? { static: true } : {}), woven: true });
     }
+    // Whole methods: first in the prologue (they wrap the method's other hooks, as compiled METHOD hooks do).
+    const methodHeads = new Map<number, number[]>();
+    for (const { site } of values ? methodWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const res = t.results[0];
+      const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
+      if ((res && !objOk(res)) || !t.params.every(objOk)) {
+        skip("whole method: an object of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@METHOD`);
+        continue;
+      }
+      const id = id0++;
+      const copy = addCopy(m, e, site.f);
+      const rawOf = (x: number[]) => (wasmKind(x) === "ref" ? [0x7f] : x);
+      // The original for the page: (self handle, raw arguments) -> raw value.
+      const javaParams = site.isStatic ? t.params : t.params.slice(1);
+      const exBody = [
+        ...(site.isStatic ? [] : [...I.localGet(0), ...fromRaw(t.params[0])!]),
+        ...javaParams.flatMap((x, i) => (wasmKind(x) === "ref" ? [...I.localGet(i + 1), ...fromRaw(x)!] : I.localGet(i + 1))),
+        ...I.call(copy),
+        ...(res && wasmKind(res) === "ref" ? I.call(handleOf) : []),
+        0x0b,
+      ];
+      const ex = addFunc(m, e, { params: [[0x7f], ...javaParams.map(rawOf)], results: res ? [rawOf(res)] : [] }, [0], exBody);
+      exportsAdded.push({ name: `lmw_o${id}`, func: ex });
+      const code = [
+        ...args(site, site.isStatic ? 0 : 1),
+        ...[...S(WOVEN_ARG.METHOD), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...fireAt(site, id, 0),
+        ...(res ? fromRaw(res)! : [0x1a]),
+        ...I.ret,
+      ];
+      methodHeads.set(site.f, [...(methodHeads.get(site.f) ?? []), ...S(id), ...I.call(onF!), ...I.ifVoid, ...code, ...I.end]);
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: "METHOD", ...(site.isStatic ? { static: true } : {}), woven: true });
+    }
+    for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     e.newExports.push(...exportsAdded);
     for (const [f, code] of heads) e.prologue.set(f, code);
     return { e, added, wrapped: wraps.size };
@@ -471,7 +548,7 @@ function main(): void {
   const added = woven ? built.added : [];
   report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;
-  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE"].map((a) => [a, added.filter((x) => x.at === a).length]));
+  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   if (woven) {
