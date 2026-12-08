@@ -1,0 +1,1801 @@
+[
+  {
+    "id": "livemods_hello",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 22482,
+    "hooks": [
+      0,
+      397
+    ],
+    "reason": "bound to 2 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "[hello] client ticks: 22340",
+      "[hello] client ticks: 22360",
+      "[hello] client ticks: 22380",
+      "[hello] client ticks: 22400",
+      "[hello] client ticks: 22420",
+      "[hello] client ticks: 22440",
+      "[hello] client ticks: 22460",
+      "[hello] client ticks: 22480"
+    ]
+  },
+  {
+    "id": "livemods_hello_title",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 4894,
+    "hooks": [
+      1
+    ],
+    "reason": "re-enabled",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "[hello-title] drew on the title screen",
+      "[hello-title] drew on the title screen"
+    ]
+  },
+  {
+    "id": "livemods_hello_assets",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 4707,
+    "hooks": [
+      1
+    ],
+    "reason": "bound to 1 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "[hello-assets] lang: livemods.hello_assets.greeting",
+      "[hello-assets] lang: Live Mods translation works"
+    ]
+  },
+  {
+    "id": "architectury",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 3,
+    "hooks": [
+      276,
+      279,
+      358,
+      360,
+      395,
+      399,
+      400,
+      413,
+      456,
+      530
+    ],
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "partsOff": [
+      "Item.<init> (@Inject: no hook in this build)",
+      "LightningBolt.tick (@Inject: no hook in this build)",
+      "RunAroundLikeCrazyGoal.tick (@Inject: no hook in this build)",
+      "LivingEntity.die (@Inject: no hook in this build)",
+      "Player.die (@Inject: no hook in this build)",
+      "BaseSpawner.serverTick (@Redirect: no hook in this build)",
+      "BlockItem.place (@Inject: no hook in this build)",
+      "BucketItem.use (@Inject: no hook in this build)",
+      "CatSpawner.spawnCat (@Inject: no hook in this build)",
+      "Commands.finishParsing (@ModifyVariable: no hook in this build)",
+      "Commands.finishParsing (@Inject: no hook in this build)",
+      "Entity.hurtClient (@Inject: no hook in this build)",
+      "Entity.setLevelCallback (@ModifyVariable: no hook in this build)",
+      "Entity.startRiding (@Inject: no hook in this build)",
+      "Entity.removeVehicle (@Inject: no hook in this build)",
+      "FallingBlockEntity.tick (@Inject: no hook in this build)",
+      "FarmlandBlock.fallOn (@Inject: no hook in this build)",
+      "FarmlandBlock.turnToDirt (@Inject: no hook in this build)",
+      "FurnaceResultSlot.checkTakeAchievements (@Inject: no hook in this build)",
+      "ItemEntity.playerTouch (@Inject: no hook in this build)",
+      "LivingEntity.hurtServer (@Inject: no hook in this build)",
+      "LivingEntity.causeFallDamage (@WrapMethod: no hook in this build)",
+      "NaturalSpawner.spawnCategoryForPosition (@Redirect: no hook in this build)",
+      "NaturalSpawner.spawnMobsForChunkGeneration (@Redirect: no hook in this build)",
+      "Ocelot.mobInteract (@Inject: no hook in this build)",
+      "PatrolSpawner.spawnPatrolMember (@Inject: no hook in this build)",
+      "PersistentEntitySectionManager.addEntity (@Inject: no hook in this build)",
+      "PhantomSpawner.tick (@Inject: no hook in this build)",
+      "PistonBaseBlock.triggerEvent (@Inject: no hook in this build)",
+      "Player.tick (@Inject: no hook in this build)",
+      "Player.drop (@Inject: no hook in this build)",
+      "Player.interactOn (@Inject: no hook in this build)",
+      "Player.getDestroySpeed (@Inject: no hook in this build)",
+      "ResultSlot.checkTakeAchievements (@Inject: no hook in this build)",
+      "SerializableChunkData.read (@Inject: dev/architectury/mixin/fabric/MixinSerializableChunkData.load(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/ai/village/poi/PoiManager;Lnet/mi",
+      "ServerExplosion.hurtEntities (@Inject: no hook in this build)",
+      "TamableAnimal.tame (@Inject: no hook in this build)",
+      "Player.hurtServer (@Inject: no hook in this build)",
+      "RemotePlayer.hurtClient (@Inject: no hook in this build)",
+      "AbstractContainerScreen.extractContents (@Inject: no hook in this build)",
+      "ChatListener.handlePlayerChatMessage (@Inject: no hook in this build)",
+      "ChatListener.handlePlayerChatMessage (@ModifyVariable: no hook in this build)",
+      "ChatListener.handleSystemMessage (@ModifyVariable: no hook in this build)",
+      "ChatListener.handleSystemMessage (@Inject: no hook in this build)",
+      "ClientLevel.<init> (@Inject: no hook in this build)",
+      "ClientLevel.addEntity (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLogin (@Inject: no hook in this build)",
+      "ClientPacketListener.handleRespawn (@Inject: no hook in this build)",
+      "ClientPacketListener.handleUpdateRecipes (@Inject: no hook in this build)",
+      "ClientPacketListener.handleRecipeBookAdd (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGuiGraphicsExtractor.renderTooltip: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)"
+    ],
+    "log": [
+      "part off: UNSUPPORTED: dev/architectury/mixin/fabric/client/MixinMouseHandler.onRawMouseScrolled(JDDLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;DD)V: @Local D not found at this point",
+      "part off: no hook for net/minecraft/client/MouseHandler.onButton (inject)",
+      "part off: no hook for net/minecraft/client/MouseHandler.onButton (inject)",
+      "part off: no hook for net/minecraft/client/multiplayer/MultiPlayerGameMode.interact (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.init(II)V (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.init(II)V (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.rebuildWidgets (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.rebuildWidgets (inject)"
+    ]
+  },
+  {
+    "id": "badoptimizations",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 3,
+    "hooks": [
+      364
+    ],
+    "reason": "bound to 1 hook(s)",
+    "partsOff": [
+      "DebugScreenEntries.bootstrap (@Inject: no hook in this build)",
+      "DebugScreenEntries.<clinit> (@Inject: no hook in this build)",
+      "DebugRenderer.emitGizmos (@Inject: no hook in this build)",
+      "AbstractClientPlayer.getFieldOfViewModifier (@Inject: no hook in this build)",
+      "LightmapRenderStateExtractor.<init> (@Inject: no hook in this build)",
+      "LightmapRenderStateExtractor.tick (@Inject: no hook in this build)",
+      "ParticleEngine.extract (@Inject: no hook in this build)",
+      "BlockEntityRenderDispatcher.getRenderer (@Overwrite: no hook in this build)",
+      "BlockEntityRenderDispatcher.onResourceManagerReload (@Inject: no hook in this build)",
+      "Entity.<init> (@Inject: no hook in this build)",
+      "EntityRenderDispatcher.getRenderer (@Overwrite: no hook in this build)",
+      "EntityRenderDispatcher.onResourceManagerReload (@Inject: no hook in this build)",
+      "ToastManager.extractRenderState (@ModifyExpressionValue: no hook in this build)",
+      "Tutorial.tick (@Inject: no hook in this build)",
+      "MixinClientPacketListener.onLogin (needs java.lang.invoke.MethodType.methodType(Ljava.lang.Class;)Ljava.lang.invoke.MethodType;)"
+    ],
+    "errors": [
+      "UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"me.thosea.badoptimizations.platform.PlatformMethods.getConfigFolder()\" because value is null (at me.thosea.badoptimizations.config.Config.<clinit> < me.thosea.badoptimizations.screen.BOConfigScreen.init)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher.getRenderer(Lnet/minecraft/world/level/block/entity/BlockEntity;)Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderer; (overwrite)",
+      "part off: no hook for net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher.onResourceManagerReload (inject)",
+      "part off: no hook for net/minecraft/world/entity/Entity.<init> (inject)",
+      "part off: no hook for net/minecraft/client/renderer/entity/EntityRenderDispatcher.getRenderer(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/client/renderer/entity/EntityRenderer; (overwrite)",
+      "part off: no hook for net/minecraft/client/renderer/entity/EntityRenderDispatcher.onResourceManagerReload (inject)",
+      "part off: no hook for net/minecraft/client/gui/components/toasts/ToastManager.extractRenderState (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/client/gui/components/toasts/ToastManager.extractRenderState (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/client/tutorial/Tutorial.tick()V (inject)"
+    ]
+  },
+  {
+    "id": "balm",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 15611,
+    "hooks": [
+      8,
+      9,
+      54,
+      211,
+      246,
+      285,
+      369,
+      394,
+      396
+    ],
+    "reason": "bound to 9 hook(s)",
+    "partsOff": [
+      "BlockBehaviour$BlockStateBase.getDestroyProgress (@Inject: no hook in this build)",
+      "CropBlock.mayPlaceOn (@Inject: no hook in this build)",
+      "StemBlock.mayPlaceOn (@Inject: no hook in this build)",
+      "LivingEntity.causeFallDamage (@WrapOperation: no hook in this build)",
+      "DebugScreenOverlay.extractRenderState (@Inject: no hook in this build)",
+      "LevelExtractor.extractBlockOutline (@Inject: no hook in this build)",
+      "ChestRenderer.submit (@ModifyVariable: no hook in this build)",
+      "Entity.load (@Inject: no hook in this build)",
+      "Entity.saveWithoutId (@Inject: no hook in this build)",
+      "Entity.teleport (@Inject: no hook in this build)",
+      "CropBlock.getGrowthSpeed (@WrapOperation: no hook in this build)",
+      "CropBlock.randomTick (@WrapOperation: no hook in this build)",
+      "CropBlock.randomTick (@Inject: no hook in this build)",
+      "StemBlock.randomTick (@WrapOperation: no hook in this build)",
+      "StemBlock.randomTick (@Inject: no hook in this build)",
+      "Level.tickBlockEntities (@Inject: no hook in this build)",
+      "LevelChunk.registerAllBlockEntitiesAfterLevelLoad (@Inject: no hook in this build)",
+      "LevelChunk.addAndRegisterBlockEntity (@Inject: no hook in this build)",
+      "LivingEntity.actuallyHurt (@ModifyVariable: no hook in this build)",
+      "LivingEntity.heal (@ModifyVariable: no hook in this build)",
+      "LivingEntity.addEffect (@Inject: no hook in this build)",
+      "LivingEntity.addEffect (@WrapOperation: no hook in this build)",
+      "LivingEntity.removeEffect (@Inject: no hook in this build)",
+      "LivingEntity.removeAllEffects (@WrapOperation: no hook in this build)",
+      "LivingEntity.tickEffects (@WrapOperation: no hook in this build)",
+      "Player.actuallyHurt (@ModifyVariable: no hook in this build)",
+      "Player.updatePlayerPose (@Inject: no hook in this build)",
+      "ResultSlot.onTake (@Inject: no hook in this build)",
+      "ResultSlot.onQuickCraft (@Inject: no hook in this build)",
+      "Commands.performCommand (@Inject: no hook in this build)",
+      "AbstractClientPlayer.getFieldOfViewModifier (@Inject: no hook in this build)",
+      "ChatComponent.extractRenderState (@Inject: no hook in this build)",
+      "Gui.setScreen (@ModifyVariable: no hook in this build)",
+      "Hud.extractPlayerHealth (@Inject: no hook in this build)",
+      "Minecraft.startUseItem (@WrapOperation: no hook in this build)",
+      "Minecraft.clearClientLevel (@Inject: no hook in this build)",
+      "PlayerTabOverlay.extractRenderState (@Inject: no hook in this build)",
+      "BossHealthOverlay.extractRenderState (@Inject: no hook in this build)",
+      "KeyMapping.same (@Inject: no hook in this build)",
+      "KeyMapping.matches (@Inject: no hook in this build)",
+      "KeyMapping.matchesMouse (@Inject: no hook in this build)",
+      "KeyMapping.isDown (@Inject: no hook in this build)",
+      "KeyMapping.isDefault (@Inject: no hook in this build)",
+      "KeyMapping.consumeClick (@Inject: no hook in this build)",
+      "KeyBindsList$KeyEntry.<init> (@Inject: no hook in this build)",
+      "KeyBindsList$KeyEntry.refreshEntry (@WrapOperation: no hook in this build)",
+      "Options.load (@Inject: no hook in this build)",
+      "ChatComponentMixin.renderPre (needs net.minecraft.client.gui.components.ChatComponent.minecraft:Lnet.minecraft.client.Minecraft;)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint net.blay09.mods.balm.fabric.internal.FabricBalm: UNSUPPORTED: game method com/google/common/collect/Multimaps.synchronizedListMultimap(Lcom/google/common/collect/ListMultimap;)Lcom/google/common/collect/ListMultimap; is not exposed by this build (at net.blay09.mods.balm.platform.compatibility.hudinfo.internal.CommonBalmModSupportHudInfo.<init> < net.blay09.mods.balm.fabric.platform.compatibility.internal.FabricBalmModSupport.<init> < net.blay09.mods.balm.fabric.platform.runtime.internal.FabricBalmRuntime.<init> < net.blay09.mods.balm.fabric.platform.runtime.internal.FabricBalmRuntimeFactory.create)",
+      "UNCAUGHT entrypoint net.blay09.mods.balm.fabric.client.internal.FabricBalmClient: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.resources.Identifier (at net.blay09.mods.balm.fabric.platform.event.internal.FabricBalmEventMappings.mapPhase < net.blay09.mods.balm.fabric.client.internal.event.FabricBalmClientEventMappings.lambda$bind$7 < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/KeyMapping.isDown (inject)",
+      "part off: no hook for net/minecraft/client/KeyMapping.isDefault (inject)",
+      "part off: no hook for net/minecraft/client/KeyMapping.consumeClick (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry.<init> (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry.refreshEntry (wrapOperation)",
+      "skipped com/blamejared/controlling/client/NewKeyBindsList$KeyEntry.<init>: another mod's class (not loaded here)",
+      "skipped com/blamejared/controlling/client/NewKeyBindsList$KeyEntry.refreshEntry: another mod's class (not loaded here)",
+      "part off: no hook for net/minecraft/client/Options.load (inject)"
+    ]
+  },
+  {
+    "id": "bhmenu",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+    ],
+    "reason": "bound to 6 hook(s)",
+    "partsOff": [
+      "ServerSelectionList$OnlineServerEntry.swap (@ModifyArgs: no hook in this build)"
+    ],
+    "errors": [],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry.swap (modifyArgs)",
+      "INFO Reloading Configs"
+    ]
+  },
+  {
+    "id": "chatanimation",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 17121,
+    "hooks": [
+      0,
+      80,
+      86,
+      87,
+      88,
+      90,
+      92,
+      93,
+      397
+    ],
+    "reason": "bound to 9 hook(s)",
+    "partsOff": [
+      "ChatComponent.forEachLine (@ModifyVariable: com/ezzenix/chatanimation/mixin/ChatComponentMixin.modifyChatOpacity(FLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;)F: @Local Lnet/minecraft/clien",
+      "ChatScreen.extractRenderState (@WrapOperation: no hook in this build)",
+      "config screen (needs com.terraformersmc.modmenu.util.NullScreenFactory.<init>()V)"
+    ],
+    "errors": [],
+    "log": [
+      "part off: UNSUPPORTED: com/ezzenix/chatanimation/mixin/ChatComponentMixin.modifyChatOpacity(FLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;)F: @Local Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;: this build doesn't pass local variables at net/minecraft/client/gui/components/ChatComponent.forEachLine(Lnet/minecraft/client/gui/components/ChatComponent$AlphaCalculator;Lnet/minecraft/client/gui/components/ChatComponent$LineConsumer;)I (STORE)",
+      "part off: no hook for net/minecraft/client/gui/screens/ChatScreen.extractRenderState (wrapOperation)",
+      "limit: registerTypeAdapterFactory for an adapter not registered; mod objects use Gson's default field rules here"
+    ]
+  },
+  {
+    "id": "cicada",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "cloth-config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 36307,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "collective",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [],
+    "reason": "turned off: its setup needs java.util.concurrent.ThreadPoolExecutor.<init> (java.util.concurrent.ThreadPoolExecutor.<init>), which live mods block for safety",
+    "partsOff": [],
+    "errors": [
+      "SECURITY entrypoint com.natamus.collective.CollectiveFabric: SECURITY: blocked: java.util.concurrent.ThreadPoolExecutor.<init> (at com.natamus.collective_common_fabric.check.RegisterMod.createUpdateExecutor < com.natamus.collective_common_fabric.check.RegisterMod.<clinit> < com.natamus.collective_common_fabric.CollectiveCommon.init < com.natamus.collective.CollectiveFabric.onInitialize)"
+    ],
+    "log": [
+      "mixin com.natamus.collective.fabric.mixin.crop.CocoaBlockMixin not applied (its config plugin said no)",
+      "mixin com.natamus.collective.fabric.mixin.crop.CropBlockMixin not applied (its config plugin said no)",
+      "mixin com.natamus.collective.fabric.mixin.crop.GrowingPlantHeadBlockMixin not applied (its config plugin said no)",
+      "mixin com.natamus.collective.fabric.mixin.crop.NetherWartBlockMixin not applied (its config plugin said no)",
+      "mixin com.natamus.collective.fabric.mixin.crop.StemBlockMixin not applied (its config plugin said no)",
+      "mixin com.natamus.collective.fabric.mixin.crop.SugarCaneBlockMixin not applied (its config plugin said no)",
+      "mixin com.natamus.collective.fabric.mixin.crop.SweetBerryBushBlockMixin not applied (its config plugin said no)",
+      "INFO Loading Collective version 8.67."
+    ]
+  },
+  {
+    "id": "crash_assistant",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [
+      297,
+      415
+    ],
+    "reason": "bound to 2 hook(s)",
+    "partsOff": [
+      "Minecraft.stop (@Inject: no hook in this build)",
+      "Minecraft.close (@Inject: no hook in this build)",
+      "Minecraft.emergencySave (@Inject: no hook in this build)",
+      "TitleScreen.tick (@Inject: no hook in this build)",
+      "IntegratedServer.initServer (@Inject: no hook in this build)"
+    ],
+    "errors": [],
+    "log": [
+      "ERROR A critical error occurred during Crash Assistant setup: (java.lang.NullPointerException: Cannot invoke \"java.lang.String.split()\" because value is null)",
+      "mixin plugin dev.kostromdan.mods.crash_assistant.fabric.entrypoint.CrashAssistantIMixinPlugin didn't load (UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke \"java.lang.String.split()\" because value is null); its config's mixins apply as listed",
+      "part off: no hook for net/minecraft/client/Minecraft.stop (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.close (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.emergencySave (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/TitleScreen.tick (inject)",
+      "skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)",
+      "part off: no hook for net/minecraft/client/server/IntegratedServer.initServer (inject)"
+    ]
+  },
+  {
+    "id": "creativecore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 188127,
+    "hooks": [
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      142
+    ],
+    "reason": "bound to 9 hook(s)",
+    "partsOff": [
+      "GuiGraphicsExtractor.<init> (@WrapOperation: no hook in this build)",
+      "Fabric event listener (needs java.util.HexFormat.of()Ljava.util.HexFormat;)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/GuiGraphicsExtractor.<init>(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/renderer/state/gui/GuiRenderState;II)V (wrapOperation)",
+      "skipped net/minecraft/server/players/PlayerList.Lnet/minecraft/server/players/PlayerList;placeNewPlayer(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)V: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/network/ServerConfigurationPacketListenerImpl.handleConfigurationFinished(Lnet/minecraft/network/protocol/configuration/ServerboundFinishConfigurationPacket;)V: integrated-server code (not loaded here)",
+      "limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (peek, handleConfigurationFinished)",
+      "ERROR java.util.NoSuchElementException: No value present",
+      "ERROR Could not load default style"
+    ]
+  },
+  {
+    "id": "cristellib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 11483,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [
+      "PackSelectionModel.findNewPacks (@Inject: no hook in this build)",
+      "config screen (needs com.google.common.collect.ImmutableMap.of()Lcom.google.common.collect.ImmutableMap;)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/screens/packs/PackSelectionModel.findNewPacks (inject)",
+      "skipped net/minecraft/server/Bootstrap.bootStrap: integrated-server code (not loaded here)",
+      "skipped net/fabricmc/fabric/impl/resource/ResourceLoaderImpl.registerBuiltinResourcePacks: another mod's class (not loaded here)"
+    ]
+  },
+  {
+    "id": "mr_dungeons_andtaverns",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "entityculling",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 11371,
+    "hooks": [
+      10,
+      11,
+      12,
+      19,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127
+    ],
+    "reason": "disabled after 3 strikes (last: SECURITY)",
+    "partsOff": [],
+    "errors": [
+      "SECURITY ClientTickEvents.START_CLIENT_TICK listener: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension.tryGetRenderBoundingBox < dev.tr7zw.entityculling.EntityCullingMod.setupAABB)",
+      "SECURITY ClientTickEvents.START_CLIENT_TICK listener: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension.tryGetRenderBoundingBox < dev.tr7zw.entityculling.EntityCullingMod.setupAABB)",
+      "SECURITY ClientTickEvents.START_CLIENT_TICK listener: SECURITY: blocked: java.lang.Class.getMethod (at dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension$1.computeValue < dev.tr7zw.entityculling.BlockEntityRenderFabricExtension.tryGetRenderBoundingBox < dev.tr7zw.entityculling.EntityCullingMod.setupAABB)"
+    ],
+    "log": [
+      "[TRender] Initializing Client..."
+    ]
+  },
+  {
+    "id": "fabric-language-kotlin",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "fastquit",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 927,
+    "hooks": [
+      224,
+      225,
+      226,
+      227,
+      228,
+      231,
+      232,
+      233,
+      234,
+      235,
+      236,
+      237,
+      238,
+      239,
+      240,
+      241,
+      242,
+      243
+    ],
+    "reason": "bound to 18 hook(s)",
+    "partsOff": [
+      "EditWorldScreen.lambda$new$12 (@Inject: no hook in this build)",
+      "EditWorldScreen.lambda$new$7 (@Inject: no hook in this build)",
+      "LevelStorageSource.lambda$loadLevelSummaries$0 (@Inject: no hook in this build)"
+    ],
+    "errors": [],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$12 (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/worldselection/EditWorldScreen.lambda$new$7 (inject)",
+      "part off: no hook for net/minecraft/world/level/storage/LevelStorageSource.lambda$loadLevelSummaries$0 (inject)",
+      "skipped net/minecraft/server/MinecraftServer.onServerExit: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.saveAllChunks: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.saveAllChunks: integrated-server code (not loaded here)",
+      "INFO [FastQuit] Initialized"
+    ]
+  },
+  {
+    "id": "forgeconfigapiport",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [
+      "config screen (needs com.terraformersmc.modmenu.api.ModMenuApi.getModConfigScreenFactory()Lcom.terraformersmc.modmenu.api.ConfigScreenFactory;)"
+    ],
+    "errors": [
+      "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+    ],
+    "log": []
+  },
+  {
+    "id": "fzzy_config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 1,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [
+      "UNCAUGHT entrypoint me.fzzyhmstrs.fzzy_config.FC: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/IntFunction;): lambda java.util.function.IntFunction; arg 1 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod me.fzzyhmstrs.fzzy_config.util.PortingUtils$Codecs$STRING$1; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod me.fzzyhmstrs.fzzy_config.util.PortingUtils$Codecs$BOOL$1) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.ByteBufCodecs.map < me.fzzyhmstrs.fzzy_config.networking.ConfigPermissionsS2CCustomPayload.<clinit> < me.fzzyhmstrs.fzzy_config.networking.NetworkEvents.registerServer < me.fzzyhmstrs.fzzy_config.FC.onInitialize)",
+      "UNCAUGHT entrypoint me.fzzyhmstrs.fzzy_config.FCC: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.<clinit> < me.fzzyhmstrs.fzzy_config.screen.context.ContextType.<clinit> < me.fzzyhmstrs.fzzy_config.networking.NetworkEventsClient.registerClient)"
+    ],
+    "log": []
+  },
+  {
+    "id": "glitchcore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 26208,
+    "hooks": [
+      0,
+      2,
+      8,
+      279,
+      373,
+      397
+    ],
+    "reason": "bound to 6 hook(s)",
+    "partsOff": [
+      "ItemStack.use (@Inject: no hook in this build)",
+      "ItemStack.finishUsingItem (@Inject: no hook in this build)",
+      "Minecraft.startUseItem (@Redirect: no hook in this build)",
+      "Minecraft.startUseItem (@Inject: no hook in this build)",
+      "AbstractContainerScreen.extractTooltip (@Inject: no hook in this build)",
+      "Hud.extractCameraOverlays (@Inject: no hook in this build)",
+      "Hud.extractPlayerHealth (@Inject: no hook in this build)",
+      "Hud.extractAirBubbles (@ModifyVariable: no hook in this build)"
+    ],
+    "errors": [
+      "UNCAUGHT entrypoint glitchcore.fabric.core.GlitchCoreFabric: UNCAUGHT: uncaught java.lang.UnsupportedOperationException (at glitchcore.network.PacketHandler.register < glitchcore.core.GlitchCore.registerPackets < glitchcore.core.GlitchCore.init < glitchcore.fabric.core.GlitchCoreFabric.onInitialize)"
+    ],
+    "log": [
+      "skipped glitchcore/util/RenderHelper.registerEntityRenderer(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/client/renderer/entity/EntityRendererProvider;)V: another mod's class (not loaded here)",
+      "skipped glitchcore/util/RenderHelper.registerLayerDefinition(Lnet/minecraft/client/model/geom/ModelLayerLocation;Ljava/util/function/Supplier;)V: another mod's class (not loaded here)",
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractTooltip (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractTooltip (inject)",
+      "part off: no hook for net/minecraft/client/gui/Hud.extractCameraOverlays (inject)",
+      "part off: no hook for net/minecraft/client/gui/Hud.extractPlayerHealth (inject)",
+      "part off: no hook for net/minecraft/client/gui/Hud.extractAirBubbles (modifyVariable)",
+      "skipped glitchcore/network/PacketHandler.sendToServer(Lglitchcore/network/CustomPacket;)V: another mod's class (not loaded here)"
+    ]
+  },
+  {
+    "id": "iceberg",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 23675,
+    "hooks": [
+      211,
+      226,
+      274,
+      275,
+      276,
+      277,
+      278,
+      279,
+      280,
+      281,
+      282,
+      283,
+      284,
+      285,
+      286,
+      287,
+      288,
+      289,
+      290
+    ],
+    "reason": "bound to 19 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "skipped net/minecraft/server/PlayerAdvancements.award: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.createLevels: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)"
+    ]
+  },
+  {
+    "id": "imblocker",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "mixin plugin io.github.reserveword.imblocker.common.IMBlockerMixinPlugin didn't load (UNSUPPORTED: new java.io.InputStreamReader(Ljava/io/InputStream;)V is not available); its config's mixins apply as listed",
+      "WARN [IMBlocker] Class net.mehvahdjukaar.supplementaries.client.screens.TextHolderEditScreen not found, ignored.",
+      "WARN [IMBlocker] Class com.simibubi.create.content.equipment.clipboard.ClipboardScreen not found, ignored.",
+      "INFO [IMBlocker] bakelist screenWhitelist result []",
+      "WARN [IMBlocker] Class journeymap.client.ui.fullscreen.Fullscreen not found, ignored.",
+      "INFO [IMBlocker] bakelist charSimulationScreens result []"
+    ]
+  },
+  {
+    "id": "jamlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1127,
+    "hooks": [
+      6,
+      358,
+      359,
+      360,
+      361,
+      362,
+      363,
+      364,
+      365,
+      366,
+      367
+    ],
+    "reason": "bound to 11 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "skipped net/minecraft/server/MinecraftServer.runServer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/MinecraftServer.stopServer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/players/PlayerList.placeNewPlayer: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/players/PlayerList.remove: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/level/ServerPlayerGameMode.useItemOn: integrated-server code (not loaded here)",
+      "INFO Initializing JamLib on Fabric"
+    ]
+  },
+  {
+    "id": "konkrete",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 45,
+    "hooks": [
+      297,
+      368,
+      369,
+      370,
+      371,
+      415
+    ],
+    "reason": "bound to 6 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed",
+      "INFO [KONKRETE] Loading v1.11.1 in client-side mode on FABRIC!",
+      "INFO [KONKRETE] Server-side modules initialized and ready to use!"
+    ]
+  },
+  {
+    "id": "libipn",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 21114,
+    "hooks": [
+      0,
+      394,
+      395,
+      396,
+      397,
+      398,
+      399,
+      400,
+      401,
+      402,
+      403
+    ],
+    "reason": "bound to 11 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "lithostitched",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 2,
+    "hooks": [],
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "partsOff": [
+      "Beardifier.forStructuresInChunk (@WrapOperation: no hook in this build)",
+      "GameTestServer.initServer (@Inject: no hook in this build)",
+      "JigsawStructure.findGenerationPoint (@Redirect: no hook in this build)",
+      "NoiseBasedChunkGenerator.spawnOriginalMobs (@WrapOperation: no hook in this build)",
+      "PoolAliasLookup.create (@Redirect: no hook in this build)",
+      "RandomState.<init> (@Inject: no hook in this build)",
+      "NoiseBasedChunkGenerator.buildSurface (@Inject: no hook in this build)",
+      "NoiseBasedChunkGenerator.doCreateBiomes (@WrapOperation: no hook in this build)",
+      "DensityFunctions$Ap2.mapChildren (@WrapMethod: no hook in this build)",
+      "DensityFunctions$RangeChoice.mapChildren (@WrapMethod: no hook in this build)",
+      "DensityFunctions$ShiftedNoise.mapChildren (@WrapMethod: no hook in this build)",
+      "DensityFunctions$Spline.mapChildren (@WrapMethod: no hook in this build)",
+      "MultiNoiseBiomeSource.<clinit> (@Redirect: no hook in this build)",
+      "MultiNoiseBiomeSourceParameterList.<clinit> (@Redirect: no hook in this build)",
+      "RegistryLoadTask$PendingRegistration.loadFromResource (@Inject: no hook in this build)",
+      "ResourceManagerRegistryLoadTask.lambda$load$2 (@ModifyExpressionValue: no hook in this build)",
+      "EndCityPieces$EndCityPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "IglooPieces$IglooPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "NetherFossilPieces$NetherFossilPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "OceanRuinPieces$OceanRuinPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "RuinedPortalPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "ShipwreckPieces$ShipwreckPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "StructurePiece.placeBlock (@WrapOperation: no hook in this build)",
+      "StructurePiece.fillColumnDown (@WrapOperation: no hook in this build)",
+      "StructureStart.placeInChunk (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$WoodlandMansionPiece.makeSettings (@ModifyReturnValue: no hook in this build)",
+      "NetherFossilStructure.findGenerationPoint (@WrapOperation: no hook in this build)",
+      "RuinedPortalStructure.findGenerationPoint (@Redirect: no hook in this build)",
+      "ShipwreckStructure.generatePieces (@WrapOperation: no hook in this build)",
+      "WoodlandMansionPieces$MansionPiecePlacer.createMansion (@WrapOperation: no hook in this build)",
+      "WoodlandMansionPieces$WoodlandMansionPiece.makeLocation (@Inject: no hook in this build)",
+      "WoodlandMansionStructure.generatePieces (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get1x1 (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get1x1Secret (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get1x2SideEntrance (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get1x2FrontEntrance (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get1x2Secret (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get2x2 (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$FirstFloorRoomCollection.get2x2Secret (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get1x1 (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get1x1Secret (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get1x2SideEntrance (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get1x2FrontEntrance (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get1x2Secret (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get2x2 (@Inject: no hook in this build)",
+      "WoodlandMansionPieces$SecondFloorRoomCollection.get2x2Secret (@Inject: no hook in this build)",
+      "Biome.<clinit> (@ModifyExpressionValue: no hook in this build)",
+      "EnvironmentAttributeProbe.tick (@Inject: no hook in this build)",
+      "EnvironmentAttributeProbe.lambda$tick$0 (@Inject: no hook in this build)",
+      "EnvironmentAttributeSystem.addDefaultLayers (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED java.util.function.Function.apply: UNSUPPORTED: mod class dev.worldgen.apollib.codec.CommentedMapCodec extends com.mojang.serialization.MapCodec, which this build can't subclass live (at dev.worldgen.apollib.codec.CommentedMapCodec.<init> < dev.worldgen.apollib.codec.ApollibCodecs.commented < dev.worldgen.apollib.codec.ApollibCodecs.optionalCommented < dev.worldgen.lithostitched.config.ConfigState.lambda$static$0)",
+      "UNCAUGHT entrypoint dev.worldgen.lithostitched.platform.fabric.LithostitchedFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.mojang.serialization.MapCodec$MapCodecCodec; arg 0 (Lcom/mojang/serialization/DynamicOps;): game part of mod dev.worldgen.apollib.codec.Json5Ops; arg 1 (Ljava/lang/Object;): game part of mod dev.worldgen.lithostitched.config.ConfigState) (at dev.worldgen.apollib.config.ApollibConfigHolder.save < dev.worldgen.apollib.config.ApollibConfigHolder.load < dev.worldgen.lithostitched.Lithostitched.init < dev.worldgen.lithostitched.platform.fabric.LithostitchedFabric.onInitialize)",
+      "UNSUPPORTED entrypoint dev.worldgen.lithostitched.platform.fabric.LithostitchedFabricClient: UNSUPPORTED: game field net/minecraft/network/codec/ByteBufCodecs.TAG:Lnet/minecraft/network/codec/StreamCodec; is not readable in this build (at dev.worldgen.lithostitched.network.ApplyStructureAttributesPacket.<clinit> < dev.worldgen.lithostitched.platform.fabric.LithostitchedFabricClient.onInitializeClient)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/world/attribute/EnvironmentAttributeSystem.addDefaultLayers (inject)",
+      "part off: no hook for net/minecraft/world/attribute/EnvironmentAttributeSystem$ValueSampler.computeValuePositional (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/world/attribute/EnvironmentAttributeSystem$ValueSampler.computeValueNotPositional (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/world/attribute/EnvironmentAttributeSystem$ValueSampler.computeValuePositional (wrapOperation)",
+      "part off: no hook for net/minecraft/world/entity/npc/villager/VillagerType.byBiome (modifyReturnValue)",
+      "part off: no hook for net/minecraft/world/attribute/EnvironmentAttributeSystem.addDefaultLayers (inject)",
+      "part off: no hook for net/minecraft/client/server/IntegratedServer.initServer (inject)",
+      "part off: no hook for net/minecraft/client/sounds/MusicManager.tick (wrapOperation)"
+    ]
+  },
+  {
+    "id": "malilib",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1023,
+    "hooks": [
+      211,
+      297,
+      364,
+      374,
+      398,
+      415,
+      422
+    ],
+    "reason": "turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety",
+    "partsOff": [
+      "BaseContainerBlockEntity.createMenu (@Inject: no hook in this build)",
+      "BlockBehaviour$BlockStateBase.useWithoutItem (@WrapOperation: no hook in this build)",
+      "ChestBlock$2$1.createMenu (@WrapOperation: no hook in this build)",
+      "RandomizableContainerBlockEntity.createMenu (@Inject: no hook in this build)",
+      "Language.loadFromJson (@ModifyArgs: no hook in this build)",
+      "AbstractHorse.createInventory (@Inject: no hook in this build)",
+      "AbstractNautilus.createInventory (@Inject: no hook in this build)",
+      "Piglin.<init> (@Inject: no hook in this build)",
+      "ItemStack.addDetailsToTooltip (@Inject: no hook in this build)",
+      "BundleItem.getTooltipImage (@Inject: no hook in this build)",
+      "SharedConstants.<clinit> (@Inject: no hook in this build)",
+      "Minecraft.<init> (@Inject: no hook in this build)",
+      "Minecraft.doWorldLoad (@Inject: no hook in this build)",
+      "Minecraft.setLevel (@Inject: no hook in this build)",
+      "Minecraft.clearClientLevel (@Inject: no hook in this build)",
+      "Minecraft.disconnect (@Inject: no hook in this build)",
+      "LanguageManager.setSelected (@Inject: no hook in this build)",
+      "Gui.extractRenderState (@Inject: no hook in this build)",
+      "GuiGraphicsExtractor.setTooltipForNextFrame (@Inject: no hook in this build)",
+      "MouseHandler.onMove (@Inject: no hook in this build)",
+      "MouseHandler.onScroll (@Inject: no hook in this build)",
+      "MouseHandler.onButton (@Inject: no hook in this build)",
+      "ClientConfigurationPacketListenerImpl.handleConfigurationFinished (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLogin (@Inject: no hook in this build)",
+      "ClientPacketListener.handleSetTime (@Inject: no hook in this build)",
+      "ClientPacketListener.handleTickingState (@Inject: no hook in this build)",
+      "ClientPacketListener.handleOpenScreen (@WrapOperation: no hook in this build)",
+      "BindGroupLayouts.<clinit> (@Inject: no hook in this build)",
+      "GameRenderer.<init> (@Inject: no hook in this build)",
+      "LevelExtractor.extract (@Inject: no hook in this build)",
+      "LevelRenderer.render (@Inject: no hook in this build)",
+      "RenderPipelines.<clinit> (@Inject: no hook in this build)",
+      "AbstractContainerScreen.onClose (@Inject: no hook in this build)",
+      "AbstractContainerScreen.extractTooltip (@Inject: no hook in this build)",
+      "InventoryScreen.extractRenderState (@Inject: no hook in this build)",
+      "IntegratedServer.initServer (@Inject: no hook in this build)",
+      "IntegratedServer.publishServer (@Inject: no hook in this build)",
+      "MultiPlayerGameMode.startDestroyBlock (@Inject: no hook in this build)",
+      "Minecraft.stop (@Inject: no hook in this build)",
+      "Minecraft.startAttack (@Inject: no hook in this build)",
+      "Minecraft.startUseItem (@Inject: no hook in this build)",
+      "Function.apply (needs com.mojang.serialization.codecs.PrimitiveCodec.STRING:Lcom.mojang.serialization.codecs.PrimitiveCodec;)"
+    ],
+    "errors": [
+      "SECURITY entrypoint fi.dy.masa.malilib.MaLiLib: SECURITY: blocked: java.lang.System.getenv (at fi.dy.masa.malilib.MaLiLibReference.propertyCheck < fi.dy.masa.malilib.MaLiLibReference.isDebug < fi.dy.masa.malilib.MaLiLibReference.<clinit> < fi.dy.masa.malilib.util.log.AnsiLogger.<init>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractTooltip (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/InventoryScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V (inject)",
+      "part off: no hook for net/minecraft/client/server/IntegratedServer.initServer (inject)",
+      "part off: no hook for net/minecraft/client/server/IntegratedServer.publishServer(Lnet/minecraft/server/MinecraftServer$MultiplayerScope;I)Z (inject)",
+      "part off: no hook for net/minecraft/client/multiplayer/MultiPlayerGameMode.startDestroyBlock (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.stop (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.startAttack (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.startUseItem (inject)"
+    ]
+  },
+  {
+    "id": "litematica",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "mixin fi.dy.masa.litematica.mixin.render.MixinLevelRenderer not applied (its config plugin said no)",
+      "mixin plugin fi.dy.masa.litematica.compat.mixin.LitematicaMixinConfigPlugin.shouldApplyMixin failed for fi/dy/masa/litematica/mixin/screen/IMixinAbstractContainerScreen (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getService()Lorg/spongepowered/asm/service/IMixinService; is not exposed by this build); not applied",
+      "mixin fi.dy.masa.litematica.mixin.screen.IMixinAbstractContainerScreen not applied (its config plugin said no)",
+      "mixin plugin fi.dy.masa.litematica.compat.mixin.LitematicaMixinConfigPlugin.shouldApplyMixin failed for fi/dy/masa/litematica/mixin/screen/MixinVideoSettingsScreen (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getService()Lorg/spongepowered/asm/service/IMixinService; is not exposed by this build); not applied",
+      "mixin fi.dy.masa.litematica.mixin.screen.MixinVideoSettingsScreen not applied (its config plugin said no)",
+      "mixin plugin fi.dy.masa.litematica.compat.mixin.LitematicaMixinConfigPlugin.shouldApplyMixin failed for fi/dy/masa/litematica/mixin/world/MixinClientLevel (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getService()Lorg/spongepowered/asm/service/IMixinService; is not exposed by this build); not applied",
+      "mixin fi.dy.masa.litematica.mixin.world.MixinClientLevel not applied (its config plugin said no)",
+      "INFO Voxy: [N/F]"
+    ]
+  },
+  {
+    "id": "melody",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "hooks": [
+      409,
+      410
+    ],
+    "reason": "bound to 2 hook(s)",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed",
+      "INFO [MELODY] Loading v1.0.17 on FABRIC..."
+    ]
+  },
+  {
+    "id": "fancymenu",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 5130,
+    "hooks": [
+      0,
+      77,
+      79,
+      97,
+      99,
+      104,
+      106,
+      113,
+      115,
+      142,
+      232,
+      261,
+      277,
+      279,
+      286,
+      358,
+      360,
+      369,
+      371,
+      372,
+      394,
+      395,
+      397,
+      398,
+      403,
+      409,
+      413,
+      425,
+      427,
+      445,
+      510,
+      530,
+      535
+    ],
+    "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+    "partsOff": [
+      "LivingEntity.die (@Inject: no hook in this build)",
+      "Raid.<init> (@Inject: no hook in this build)",
+      "Raid.updatePlayers (@Inject: no hook in this build)",
+      "Raid.tick (@Inject: no hook in this build)",
+      "Raid.stop (@Inject: no hook in this build)",
+      "AbstractButton.extractDefaultSprite (@WrapWithCondition: no hook in this build)",
+      "AbstractContainerEventHandler.setFocused (@Inject: no hook in this build)",
+      "AbstractContainerScreen.mouseClicked (@Inject: no hook in this build)",
+      "AbstractContainerScreen.mouseDragged (@Inject: no hook in this build)",
+      "AbstractContainerScreen.extractRenderState (@Inject: no hook in this build)",
+      "AbstractSelectionList.extractListBackground (@Inject: no hook in this build)",
+      "AbstractSliderButton.setValueFromMouse (@WrapOperation: no hook in this build)",
+      "AbstractSliderButton.extractWidgetRenderState (@Inject: no hook in this build)",
+      "AbstractSliderButton.extractWidgetRenderState (@WrapWithCondition: no hook in this build)",
+      "AbstractWidget.extractRenderState (@Inject: no hook in this build)",
+      "AbstractWidget.playDownSound (@Inject: no hook in this build)",
+      "AbstractWidget.getMessage (@Inject: no hook in this build)",
+      "AbstractWidget.extractScrollingStringOverContents (@Inject: no hook in this build)",
+      "AbstractWidget.mouseClicked (@Inject: no hook in this build)",
+      "AbstractWidget.isValidClickButton (@Inject: no hook in this build)",
+      "AbstractWidget.nextFocusPath (@Inject: no hook in this build)",
+      "AbstractWidget.getX (@Inject: no hook in this build)",
+      "AbstractWidget.getY (@Inject: no hook in this build)",
+      "AbstractWidget.getWidth (@Inject: no hook in this build)",
+      "AbstractWidget.getHeight (@Inject: no hook in this build)",
+      "ChatListener.handleSystemMessage (@WrapOperation: no hook in this build)",
+      "ClientAdvancements.update (@WrapWithCondition: no hook in this build)",
+      "ClientAdvancements.update (@Inject: no hook in this build)",
+      "ClientPacketListener.sendChat (@Inject: no hook in this build)",
+      "ClientPacketListener.handlePlayerInfoUpdate (@Inject: no hook in this build)",
+      "ClientPacketListener.handlePlayerInfoRemove (@Inject: no hook in this build)",
+      "ClientPacketListener.handlePlayerCombatKill (@Inject: no hook in this build)",
+      "ConnectScreen.init (@Inject: no hook in this build)",
+      "ConnectScreen.startConnecting (@Inject: no hook in this build)",
+      "ConnectScreen.updateStatus (@Inject: no hook in this build)",
+      "ConnectScreen.extractRenderState (@WrapWithCondition: no hook in this build)",
+      "ContainerEventHandler.mouseClicked (@Inject: no hook in this build)",
+      "ContainerEventHandler.mouseReleased (@Inject: no hook in this build)",
+      "CreateWorldScreen.init (@WrapOperation: no hook in this build)",
+      "CreateWorldScreen.extractRenderState (@WrapWithCondition: no hook in this build)",
+      "CreateWorldScreen.extractRenderState (@Inject: no hook in this build)",
+      "CreateWorldScreen$GameTab.<init> (@WrapOperation: no hook in this build)",
+      "CreateWorldScreen$MoreTab.<init> (@WrapOperation: no hook in this build)",
+      "CreateWorldScreen$WorldTab.<init> (@Inject: no hook in this build)",
+      "CreativeModeInventoryScreen.mouseClicked (@Inject: no hook in this build)",
+      "DeathScreen.init (@Inject: no hook in this build)",
+      "DeathScreen.visitText (@Inject: no hook in this build)",
+      "DeathScreen.extractRenderState (@Inject: no hook in this build)",
+      "DeathScreen.mouseClicked (@Inject: no hook in this build)",
+      "DirectoryLock.create (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint de.keksuccino.fancymenu.FancyMenuFabric: UNSUPPORTED: new java.security.SecureRandom()V is not available (at de.keksuccino.fancymenu.customization.profile.ProfileStorage.<clinit> < de.keksuccino.fancymenu.customization.profile.ProfileHandler.init < de.keksuccino.fancymenu.FancyMenu.init < de.keksuccino.fancymenu.FancyMenuFabric.onInitialize)",
+      "UNCAUGHT de/keksuccino/fancymenu/mixin/mixins/common/client/MixinAbstractWidget.before_isMouseOver_FancyMenu: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"de.keksuccino.fancymenu.util.rendering.RotatedRectangleHitbox.isTransformed()\" because value is null (at de.keksuccino.fancymenu.mixin.mixins.common.client.MixinAbstractWidget.before_isMouseOver_FancyMenu)",
+      "UNCAUGHT de/keksuccino/fancymenu/mixin/mixins/common/client/MixinAbstractWidget.before_isMouseOver_FancyMenu: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"de.keksuccino.fancymenu.util.rendering.RotatedRectangleHitbox.isTransformed()\" because value is null (at de.keksuccino.fancymenu.mixin.mixins.common.client.MixinAbstractWidget.before_isMouseOver_FancyMenu)"
+    ],
+    "log": [
+      "part off: no hook for com/mojang/blaze3d/platform/Window.<init> (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry.extractContent (wrapWithCondition)",
+      "part off: no hook for net/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry.extractContent (wrapWithCondition)",
+      "part off: no hook for net/minecraft/client/KeyboardHandler.charTyped (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/TitleScreen.extractRenderState (wrapWithCondition)",
+      "mixin plugin com.llamalad7.mixinextras.platform.fabric.MixinExtrasConfigPlugin didn't load (UNSUPPORTED: game method org/spongepowered/asm/service/MixinService.getGlobalPropertyService()Lorg/spongepowered/asm/service/IGlobalPropertyService; is not exposed by this build); its config's mixins apply as listed",
+      "limit: its setup failed, so 9 hook(s) that replace or change game calls are off and the game makes its own calls (wrapRenderScreenFancyMenu, wrap_keyPressed_in_keyPress_FancyMenu, wrap_keyReleased_in_keyPress_FancyMenu, wrap_mouseScrolled_in_onScroll_FancyMenu, ...)",
+      "INFO [FANCYMENU] Reloading AudioResourceHandler after Minecraft SoundEngine reload.."
+    ]
+  },
+  {
+    "id": "mezz_config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [
+      "END_CLIENT_TICK listener (needs java.nio.charset.CharsetEncoder.canEncode(Ljava.lang.CharSequence;)Z)"
+    ],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "morechathistory",
+    "status": "rejected",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "none of its changes can hook into this build (ChatComponent.<init> (@WrapOperation: no hook in this build); ChatComponent.addMessageToDisplayQueue (@ModifyExpressionValue: no hook in this build))",
+    "partsOff": [
+      "ChatComponent.<init> (@WrapOperation: no hook in this build)",
+      "ChatComponent.addMessageToDisplayQueue (@ModifyExpressionValue: no hook in this build)",
+      "ChatComponent.addMessageToQueue (@ModifyExpressionValue: no hook in this build)",
+      "ChatComponent.addRecentChat (@ModifyExpressionValue: no hook in this build)"
+    ],
+    "errors": [],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/components/ChatComponent.<init> (wrapOperation)",
+      "part off: no hook for net/minecraft/client/gui/components/ChatComponent.addMessageToDisplayQueue (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/client/gui/components/ChatComponent.addMessageToQueue (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/client/gui/components/ChatComponent.addRecentChat (modifyExpressionValue)"
+    ]
+  },
+  {
+    "id": "mru",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "optigui",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1140,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [
+      "BookEditScreen.updatePageContent (@Inject: no hook in this build)",
+      "BookViewScreen.setPage (@Inject: no hook in this build)",
+      "BookViewScreen.pageForward (@Inject: no hook in this build)",
+      "BookViewScreen.pageBack (@Inject: no hook in this build)",
+      "GuiGraphicsExtractor.blit (@ModifyVariable: no hook in this build)",
+      "Gui.setScreen (@Inject: no hook in this build)",
+      "Screen.keyPressed (@Inject: no hook in this build)"
+    ],
+    "errors": [],
+    "log": [
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/BookEditScreen.updatePageContent (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/BookViewScreen.setPage (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/BookViewScreen.pageForward (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/inventory/BookViewScreen.pageBack (inject)",
+      "part off: no hook for net/minecraft/client/gui/GuiGraphicsExtractor.blit(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V (modifyVariable)",
+      "part off: no hook for net/minecraft/client/gui/Gui.setScreen(Lnet/minecraft/client/gui/screens/Screen;)V (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.keyPressed (inject)"
+    ]
+  },
+  {
+    "id": "player_animation_library",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [
+      257,
+      446,
+      447,
+      452
+    ],
+    "reason": "bound to 4 hook(s)",
+    "partsOff": [
+      "Avatar.tick (@Inject: no hook in this build)",
+      "Avatar.method_5773 (@Inject: no hook in this build)",
+      "CapeLayer.submit (@Inject: no hook in this build)",
+      "WingsLayer.submit (@Inject: no hook in this build)",
+      "ItemInHandLayer.submitArmWithItem (@Inject: no hook in this build)",
+      "LivingEntityRenderer.submit (@Inject: no hook in this build)",
+      "PlayerCapeModel.setupAnim (@Inject: no hook in this build)",
+      "PlayerModel.translateToHand (@WrapWithCondition: no hook in this build)",
+      "HumanoidArmorLayer.renderArmorPiece (@Inject: no hook in this build)",
+      "ItemInHandRenderer.submitHandsWithItems (@Inject: no hook in this build)",
+      "ItemInHandRenderer.tick (@Inject: no hook in this build)",
+      "ItemInHandRenderer.renderItem (@Inject: no hook in this build)",
+      "LevelExtractor.extractVisibleEntities (@ModifyExpressionValue: no hook in this build)",
+      "LevelExtractor.extractVisibleEntities (@Inject: no hook in this build)",
+      "LivingEntityRenderer.submit (@WrapWithCondition: no hook in this build)"
+    ],
+    "errors": [
+      "UNCAUGHT entrypoint com.zigythebird.playeranim.fabric.PlayerAnimLibModFabric: UNCAUGHT: uncaught java.lang.IllegalStateException: TypeToken must be created with a type argument: new TypeToken<...>() {}; When using code shrinkers (ProGuard, R8, ...) make sure that generic signatures are preserved.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#type-token-raw (at (game) java.lang.IllegalStateException in new com.google.gson.reflect.TypeToken (for com.zigythebird.playeranimcore.PlayerAnimLib$1) < com.zigythebird.playeranimcore.PlayerAnimLib$1.<init> < com.zigythebird.playeranimcore.PlayerAnimLib.<clinit>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/model/player/PlayerModel.translateToHand(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V (wrapWithCondition)",
+      "part off: no hook for net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer.renderArmorPiece (inject)",
+      "part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.submitHandsWithItems (inject)",
+      "part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.tick (inject)",
+      "part off: no hook for net/minecraft/client/renderer/ItemInHandRenderer.renderItem (inject)",
+      "part off: no hook for net/minecraft/client/renderer/extract/LevelExtractor.extractVisibleEntities (modifyExpressionValue)",
+      "part off: no hook for net/minecraft/client/renderer/extract/LevelExtractor.extractVisibleEntities (inject)",
+      "part off: no hook for net/minecraft/client/renderer/entity/LivingEntityRenderer.submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V (wrapWithCondition)"
+    ]
+  },
+  {
+    "id": "presencefootsteps",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 3418,
+    "hooks": [
+      130
+    ],
+    "reason": "bound to 1 hook(s)",
+    "partsOff": [
+      "BlockBehaviour$Properties.ofLegacyCopy (@Inject: no hook in this build)",
+      "Entity.walkingStepSound (@Inject: no hook in this build)",
+      "ClientPacketListener.handleSoundEvent (@Inject: no hook in this build)",
+      "SoundEngine.calculateVolume (@ModifyReturnValue: no hook in this build)",
+      "Minecraft.<init> (@Inject: no hook in this build)",
+      "Minecraft.resizeGui (@Inject: no hook in this build)",
+      "SkinTextureDownloader.processLegacySkin (@Inject: no hook in this build)",
+      "SkinTextureDownloader.processLegacySkin (@ModifyReturnValue: no hook in this build)",
+      "SkinTextureDownloader.processLegacySkin (@WrapOperation: no hook in this build)",
+      "Screen.init (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint eu.ha3.presencefootsteps.PresenceFootsteps: UNSUPPORTED: new net.minecraft.client.gui.components.toasts.SystemToast$SystemToastId()V is not exposed by this build (at eu.ha3.presencefootsteps.PresenceFootsteps.<clinit>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/sounds/SoundEngine.calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F (modifyReturnValue)",
+      "part off: no hook for net/minecraft/client/Minecraft.<init> (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.resizeGui()V (inject)",
+      "part off: no hook for net/minecraft/client/renderer/texture/SkinTextureDownloader.processLegacySkin(Lcom/mojang/blaze3d/platform/NativeImage;Ljava/lang/String;)Lcom/mojang/blaze3d/platform/NativeImage; (inject)",
+      "part off: no hook for net/minecraft/client/renderer/texture/SkinTextureDownloader.processLegacySkin(Lcom/mojang/blaze3d/platform/NativeImage;Ljava/lang/String;)Lcom/mojang/blaze3d/platform/NativeImage; (modifyReturnValue)",
+      "part off: no hook for net/minecraft/client/renderer/texture/SkinTextureDownloader.processLegacySkin(Lcom/mojang/blaze3d/platform/NativeImage;Ljava/lang/String;)Lcom/mojang/blaze3d/platform/NativeImage; (wrapOperation)",
+      "part off: no hook for net/minecraft/client/renderer/texture/SkinTextureDownloader.processLegacySkin(Lcom/mojang/blaze3d/platform/NativeImage;Ljava/lang/String;)Lcom/mojang/blaze3d/platform/NativeImage; (wrapOperation)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.init(II)V (inject)"
+    ]
+  },
+  {
+    "id": "prickle",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "WARN Version checker is not available. (java.io.IOException: network access is not available to mods (https://updates.blamejared.com/get?n=prickle&gv=26.2&ml=fabric))"
+    ]
+  },
+  {
+    "id": "puzzleslib",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 4,
+    "hooks": [
+      161,
+      210,
+      211,
+      246,
+      279,
+      285,
+      357,
+      377,
+      394,
+      420,
+      538
+    ],
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "partsOff": [
+      "TagsProvider.lambda$run$5 (@ModifyArg: no hook in this build)",
+      "ClientSuggestionProvider.getSelectedEntities (@ModifyReturnValue: no hook in this build)",
+      "EditBox.deleteText (@Inject: no hook in this build)",
+      "EditBox.getWordPosition (@Inject: no hook in this build)",
+      "EditBox.keyPressed (@Inject: no hook in this build)",
+      "EditBox.onClick (@Inject: no hook in this build)",
+      "EditBox.onDrag (@Inject: no hook in this build)",
+      "Minecraft.runTick (@ModifyArg: no hook in this build)",
+      "AbstractHorse.executeRidersJump (@Inject: no hook in this build)",
+      "Animal.spawnChildFromBreeding (@ModifyVariable: no hook in this build)",
+      "AnvilMenu.createResult (@Inject: no hook in this build)",
+      "BlockEntity.isValidBlockState (@Inject: no hook in this build)",
+      "Block.playerDestroy (@Inject: no hook in this build)",
+      "Block.tryDropExperience (@ModifyVariable: no hook in this build)",
+      "BoneMealItem.growCrop (@Inject: no hook in this build)",
+      "BowItem.releaseUsing (@ModifyVariable: no hook in this build)",
+      "Cat.tryToTame (@ModifyExpressionValue: no hook in this build)",
+      "CrossbowItem.performShooting (@Inject: no hook in this build)",
+      "EnderMan.isBeingStaredBy (@ModifyReturnValue: no hook in this build)",
+      "Entity.rideTick (@WrapWithCondition: no hook in this build)",
+      "Entity.rideTick (@Inject: no hook in this build)",
+      "Entity.spawnAtLocation (@Inject: no hook in this build)",
+      "Entity.startRiding (@Inject: no hook in this build)",
+      "Entity.removeVehicle (@Inject: no hook in this build)",
+      "Entity.<init> (@Inject: no hook in this build)",
+      "Entity.refreshDimensions (@ModifyVariable: no hook in this build)",
+      "Entity.isInvulnerableToBase (@ModifyReturnValue: no hook in this build)",
+      "ExperienceOrb.playerTouch (@Inject: no hook in this build)",
+      "Fox$FoxBreedGoal.breed (@ModifyVariable: no hook in this build)",
+      "GrindstoneMenu$4.getExperienceAmount (@Inject: no hook in this build)",
+      "GrindstoneMenu.createResult (@ModifyExpressionValue: no hook in this build)",
+      "ItemEntity.playerTouch (@Inject: no hook in this build)",
+      "LivingEntity.die (@Inject: no hook in this build)",
+      "LivingEntity.startUsingItem (@Inject: no hook in this build)",
+      "LivingEntity.updateUsingItem (@Inject: no hook in this build)",
+      "LivingEntity.completeUsingItem (@Inject: no hook in this build)",
+      "LivingEntity.completeUsingItem (@ModifyVariable: no hook in this build)",
+      "LivingEntity.releaseUsingItem (@Inject: no hook in this build)",
+      "LivingEntity.dropAllDeathLoot (@Inject: no hook in this build)",
+      "LivingEntity.drop (@Inject: no hook in this build)",
+      "LivingEntity.dropExperience (@Inject: no hook in this build)",
+      "LivingEntity.actuallyHurt (@ModifyVariable: no hook in this build)",
+      "LivingEntity.applyItemBlocking (@ModifyExpressionValue: no hook in this build)",
+      "LivingEntity.causeFallDamage (@Inject: no hook in this build)",
+      "LivingEntity.knockback (@Inject: no hook in this build)",
+      "LivingEntity.addEffect (@ModifyVariable: no hook in this build)",
+      "LivingEntity.canBeAffected (@Inject: no hook in this build)",
+      "LivingEntity.removeEffect (@Inject: no hook in this build)",
+      "LivingEntity.removeAllEffects (@Inject: no hook in this build)",
+      "LivingEntity.tickEffects (@ModifyExpressionValue: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED fuzs/puzzleslib/fabric/mixin/client/MinecraftFabricMixin.runTick$0: UNSUPPORTED: mod class fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$1.<init> < fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory.lambda$create$0 < fuzs.puzzleslib.fabric.mixin.client.MinecraftFabricMixin.runTick$0)",
+      "UNSUPPORTED fuzs/puzzleslib/fabric/mixin/client/MinecraftFabricMixin.runTick$1: UNSUPPORTED: mod class fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$1.<init> < fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory.lambda$create$0 < fuzs.puzzleslib.fabric.mixin.client.MinecraftFabricMixin.runTick$1)",
+      "UNSUPPORTED fuzs/puzzleslib/fabric/mixin/client/MinecraftFabricMixin.runTick$0: UNSUPPORTED: mod class fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$1.<init> < fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory.lambda$create$0 < fuzs.puzzleslib.fabric.mixin.client.MinecraftFabricMixin.runTick$0)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/Minecraft.disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.pickBlockOrEntity (inject)",
+      "part off: no hook for net/minecraft/client/MouseHandler.onButton (inject)",
+      "part off: UNSUPPORTED: fuzs/puzzleslib/fabric/mixin/client/MouseHandlerFabricMixin.onScroll(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;DDLorg/joml/Vector2i;)V: @Local D not found at this point",
+      "part off: no hook for net/minecraft/client/renderer/ScreenEffectRenderer.submit (wrapWithCondition)",
+      "part off: no hook for net/minecraft/client/renderer/ScreenEffectRenderer.submit (wrapWithCondition)",
+      "part off: no hook for net/minecraft/client/renderer/ScreenEffectRenderer.submit (wrapWithCondition)",
+      "part off: no hook for net/minecraft/client/renderer/blockentity/SkullBlockRenderer.createModel (modifyReturnValue)"
+    ]
+  },
+  {
+    "id": "resourcefullib",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [],
+    "reason": "turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety",
+    "partsOff": [
+      "Entity.updateFluidInteraction (@Inject: no hook in this build)",
+      "FogRenderer.setupFog (@Inject: no hook in this build)",
+      "FogRenderer.computeFogColor (@Inject: no hook in this build)",
+      "LevelExtractor.extractBlockOutline (@WrapOperation: no hook in this build)",
+      "LevelRenderer.submitBlockOutline (@Inject: no hook in this build)",
+      "ScreenEffectRenderer.submit (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "SECURITY entrypoint com.teamresourceful.resourcefullib.ResourcefulLib::init: SECURITY: blocked: java.lang.System.getenv (at com.teamresourceful.resourcefullib.common.utils.files.GlobalStorage.<clinit> < com.teamresourceful.resourcefullib.ResourcefulLib.init)"
+    ],
+    "log": [
+      "skipped net/minecraft/server/dedicated/DedicatedServer.initServer: integrated-server code (not loaded here)",
+      "part off: no hook for net/minecraft/world/entity/Entity.updateFluidInteraction (inject)",
+      "skipped net/minecraft/server/MinecraftServer.runServer: integrated-server code (not loaded here)",
+      "part off: no hook for net/minecraft/client/renderer/fog/FogRenderer.setupFog (inject)",
+      "part off: no hook for net/minecraft/client/renderer/fog/FogRenderer.computeFogColor (inject)",
+      "part off: no hook for net/minecraft/client/renderer/extract/LevelExtractor.extractBlockOutline (wrapOperation)",
+      "part off: no hook for net/minecraft/client/renderer/LevelRenderer.submitBlockOutline (inject)",
+      "part off: no hook for net/minecraft/client/renderer/ScreenEffectRenderer.submit (inject)"
+    ]
+  },
+  {
+    "id": "rrls",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [
+      110,
+      113,
+      115
+    ],
+    "reason": "bound to 3 hook(s)",
+    "partsOff": [
+      "Gui.extractRenderState (@Inject: no hook in this build)",
+      "Gui.overlay (@ModifyReturnValue: no hook in this build)",
+      "Gui.handleKeybinds (@WrapOperation: no hook in this build)",
+      "Gui.extractRenderState (@WrapOperation: no hook in this build)",
+      "LoadingOverlay.<init> (@Inject: no hook in this build)",
+      "LoadingOverlay.extractRenderState (@WrapOperation: no hook in this build)",
+      "LoadingOverlay.extractProgressBar (@WrapOperation: no hook in this build)",
+      "LoadingOverlay.tick (@Inject: no hook in this build)",
+      "Minecraft.<init> (@WrapOperation: no hook in this build)",
+      "Minecraft.<init> (@Inject: no hook in this build)",
+      "Minecraft.onGameLoadFinished (@WrapWithCondition: no hook in this build)",
+      "Minecraft.clearResourcePacksOnError (@Inject: no hook in this build)",
+      "Minecraft.clearResourcePacksOnError (@ModifyArg: no hook in this build)",
+      "Minecraft.tick (@WrapOperation: no hook in this build)",
+      "Minecraft.doWorldLoad (@WrapOperation: no hook in this build)",
+      "Minecraft.setScreenAndShow (@WrapOperation: no hook in this build)",
+      "Minecraft.<init> (@WrapWithCondition: no hook in this build)",
+      "LoadingOverlay.extractRenderState (@ModifyConstant: no hook in this build)",
+      "TitleScreen.<init> (@Inject: no hook in this build)",
+      "TitleScreen.extractRenderState (@ModifyConstant: no hook in this build)",
+      "CubeMap.registerTextures (@WrapOperation: no hook in this build)",
+      "ItemModelResolver.appendItemLayers (@WrapOperation: no hook in this build)",
+      "Overlay.isPausing (@ModifyReturnValue: no hook in this build)",
+      "KeyboardHandler.* (@WrapOperation: no hook in this build)",
+      "MouseHandler.* (@WrapOperation: no hook in this build)",
+      "FramerateLimitTracker.* (@WrapOperation: no hook in this build)",
+      "ServerPackManager.pushNewPack (@Inject: no hook in this build)",
+      "CommandEncoder.writeToTexture (@WrapOperation: no hook in this build)",
+      "CommandEncoder.createRenderPass (@WrapOperation: no hook in this build)",
+      "ShaderManager$CompilationCache.getOrLoadPostChain (@WrapOperation: no hook in this build)",
+      "EntityRenderDispatcher.submit (@WrapOperation: no hook in this build)",
+      "GuiGraphicsExtractor.blitSprite (@WrapOperation: no hook in this build)",
+      "TextureManager.registerForNextReload (@WrapOperation: no hook in this build)",
+      "GlCommandEncoder.trySetup (@WrapOperation: no hook in this build)",
+      "AbstractTexture.getTexture (@Inject: no hook in this build)",
+      "AbstractTexture.getTextureView (@Inject: no hook in this build)",
+      "VulkanRenderPass.setPipeline (@WrapOperation: no hook in this build)",
+      "VulkanRenderPass.drawIndexed (@WrapOperation: no hook in this build)",
+      "VulkanRenderPass.multiDrawIndexed (@WrapOperation: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint org.redlance.dima_dencep.mods.rrls.fabric.RrlsFabric: UNSUPPORTED: java.lang.Class.getModule()Ljava/lang/Module; is not available (at org.redlance.dima_dencep.mods.rrls.services.ServiceUtils.loadServices < org.redlance.dima_dencep.mods.rrls.services.ServiceUtils.loadOptionalService < org.redlance.dima_dencep.mods.rrls.services.ServiceUtils.loadService < org.redlance.dima_dencep.mods.rrls.RrlsConfig.<clinit>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/client/renderer/texture/TextureManager.registerForNextReload (wrapOperation)",
+      "part off: no hook for com/mojang/blaze3d/opengl/GlCommandEncoder.trySetup (wrapOperation)",
+      "part off: no hook for net/minecraft/client/renderer/texture/AbstractTexture.getTexture (inject)",
+      "part off: no hook for net/minecraft/client/renderer/texture/AbstractTexture.getTextureView (inject)",
+      "part off: no hook for com/mojang/blaze3d/vulkan/VulkanRenderPass.setPipeline (wrapOperation)",
+      "part off: no hook for com/mojang/blaze3d/vulkan/VulkanRenderPass.drawIndexed (wrapOperation)",
+      "part off: no hook for com/mojang/blaze3d/vulkan/VulkanRenderPass.multiDrawIndexed(Ljava/nio/IntBuffer;III)V (wrapOperation)",
+      "limit: its setup failed, so 3 hook(s) that replace or change game calls are off and the game makes its own calls (rrls$screenrender, rrls$reinitScreen)"
+    ]
+  },
+  {
+    "id": "searchables",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "shogi",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [
+      "UNSUPPORTED entrypoint net.blay09.mods.shogi.fabric.FabricShogi: UNSUPPORTED: game field net/minecraft/resources/Identifier.STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec; is not readable in this build (at net.blay09.mods.shogi.common.network.ShogiValueResultPayload.<clinit> < net.blay09.mods.shogi.fabric.FabricShogi.onInitialize)",
+      "UNSUPPORTED entrypoint net.blay09.mods.shogi.fabric.client.FabricShogiClient: UNSUPPORTED: mod class net.blay09.mods.shogi.common.ShogiClientRuleReloadListener extends net.minecraft.server.packs.resources.SimplePreparableReloadListener, which this build can't subclass live (at net.blay09.mods.shogi.common.AbstractShogiRuleReloadListener.<init> < net.blay09.mods.shogi.common.ShogiClientRuleReloadListener.<init> < net.blay09.mods.shogi.fabric.client.FabricShogiClient.onInitializeClient)"
+    ],
+    "log": [
+      "skipped net/minecraft/server/level/ServerPlayer.readAdditionalSaveData: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/level/ServerPlayer.addAdditionalSaveData: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/level/ServerPlayer.restoreFrom: integrated-server code (not loaded here)",
+      "skipped net/minecraft/server/level/ServerPlayer.tick: integrated-server code (not loaded here)"
+    ]
+  },
+  {
+    "id": "sodium",
+    "status": "rejected",
+    "verdict": "NOT_SUPPORTED",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineClass)",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "sound_physics_remastered",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 1,
+    "hooks": [
+      211
+    ],
+    "reason": "bound to 1 hook(s)",
+    "partsOff": [
+      "Entity.playSound (@ModifyArg: no hook in this build)",
+      "SoundEvent.getRange (@ModifyConstant: no hook in this build)",
+      "SoundEngine.loadLibrary (@Inject: no hook in this build)",
+      "SoundEngine.play (@Inject: no hook in this build)",
+      "SoundEngine.tickInGameSound (@Inject: no hook in this build)",
+      "Channel.setSelfPosition (@Inject: no hook in this build)",
+      "Channel.play (@Inject: no hook in this build)",
+      "Channel.linearAttenuation (@ModifyVariable: no hook in this build)",
+      "Channel.linearAttenuation (@Inject: no hook in this build)",
+      "DebugRenderer.refreshRendererList (@Inject: no hook in this build)",
+      "Library.init (@ModifyArgs: no hook in this build)",
+      "ClientLevel.tick (@Inject: no hook in this build)",
+      "LocalPlayer.playSound (@Inject: no hook in this build)",
+      "Minecraft.disconnect (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLogin (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint com.sonicether.soundphysics.FabricSoundPhysicsMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.escape < de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.escapeKey < de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.save < de.maxhenkel.sound_physics_remastered.configbuilder.CommentedPropertyConfig.saveSync)",
+      "UNSUPPORTED entrypoint com.sonicether.soundphysics.FabricSoundPhysicsMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.escape < de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.escapeKey < de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.save < de.maxhenkel.sound_physics_remastered.configbuilder.CommentedPropertyConfig.saveSync)"
+    ],
+    "log": [
+      "part off: no hook for com/mojang/blaze3d/audio/Channel.linearAttenuation (modifyVariable)",
+      "part off: no hook for com/mojang/blaze3d/audio/Channel.linearAttenuation (inject)",
+      "part off: no hook for net/minecraft/client/renderer/debug/DebugRenderer.refreshRendererList (inject)",
+      "part off: no hook for com/mojang/blaze3d/audio/Library.init (modifyArgs)",
+      "part off: no hook for net/minecraft/client/multiplayer/ClientLevel.tick(Ljava/util/function/BooleanSupplier;)V (inject)",
+      "part off: no hook for net/minecraft/client/player/LocalPlayer.playSound (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V (inject)",
+      "part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleLogin (inject)"
+    ]
+  },
+  {
+    "id": "supermartijn642configlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "tcdcommons",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1,
+    "hooks": [
+      502
+    ],
+    "reason": "bound to 1 hook(s)",
+    "partsOff": [
+      "ClientboundAwardStatsPacket.handle (@Inject: no hook in this build)",
+      "Minecraft.clearClientLevel (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLogin (@Inject: no hook in this build)",
+      "ClientLevel.<init> (@Inject: no hook in this build)",
+      "Screen.init (@Inject: no hook in this build)",
+      "Hud.extractHotbarAndDecorations (@Inject: no hook in this build)",
+      "CreativeModeTabs.tryRebuildTabContents (@Inject: no hook in this build)",
+      "Commands.<init> (@Inject: no hook in this build)",
+      "MixinGui.onPostRender (needs net.minecraft.resources.ResourceKey.createRegistryKey(Lnet.minecraft.resources.Identifier;)Lnet.minecraft.resources.ResourceKey;)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint com.thecsdev.commonmc.fabric.TCDCommonsFabric: UNSUPPORTED: game method com/google/gson/GsonBuilder.excludeFieldsWithoutExposeAnnotation()Lcom/google/gson/GsonBuilder; is not exposed by this build (at com.thecsdev.common.config.JsonConfig.<clinit> < com.thecsdev.commonmc.TCDCommons.<clinit> < com.thecsdev.commonmc.fabric.TCDCommonsFabric.onInitializeClient)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/network/protocol/game/ClientboundAwardStatsPacket.handle* (inject)",
+      "part off: no hook for net/minecraft/client/Minecraft.clearClientLevel (inject)",
+      "part off: no hook for net/minecraft/client/multiplayer/ClientPacketListener.handleLogin (inject)",
+      "part off: no hook for net/minecraft/client/multiplayer/ClientLevel.<init> (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/Screen.init(II)V (inject)",
+      "part off: no hook for net/minecraft/client/gui/Hud.extractHotbarAndDecorations (inject)",
+      "part off: no hook for net/minecraft/world/item/CreativeModeTabs.tryRebuildTabContents (inject)",
+      "part off: no hook for net/minecraft/commands/Commands.<init> (inject)"
+    ]
+  },
+  {
+    "id": "terrablender",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [
+      "BuiltInRegistries.registerSimple (@Inject: no hook in this build)",
+      "ChunkGenerator.validate (@Inject: no hook in this build)",
+      "MultiNoiseBiomeSource.getNoiseBiome (@Inject: no hook in this build)",
+      "MultiNoiseBiomeSource.addDebugInfo (@Inject: no hook in this build)",
+      "NoiseBasedChunkGenerator.doCreateBiomes (@ModifyArg: no hook in this build)",
+      "NoiseGeneratorSettings.surfaceRule (@Inject: no hook in this build)",
+      "PrimaryLevelData.worldGenSettingsLifecycle (@Inject: no hook in this build)",
+      "TheEndBiomeSource.collectPossibleBiomes (@Inject: no hook in this build)",
+      "TheEndBiomeSource.getNoiseBiome (@Inject: no hook in this build)",
+      "WorldOpenFlows.confirmWorldCreation (@Inject: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint terrablender.core.TerraBlenderFabric: UNSUPPORTED: mod class extends java.io.Reader, which can't be subclassed from mod code (at com.electronwill.nightconfig.core.utils.FastStringReader.<init> < com.electronwill.nightconfig.core.io.ConfigParser.parse < terrablender.config.Config.parse < terrablender.config.Config.<init>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/world/level/biome/MultiNoiseBiomeSource.addDebugInfo (inject)",
+      "part off: no hook for net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.doCreateBiomes (modifyArg)",
+      "part off: no hook for net/minecraft/world/level/levelgen/NoiseGeneratorSettings.surfaceRule (inject)",
+      "part off: no hook for net/minecraft/world/level/storage/PrimaryLevelData.worldGenSettingsLifecycle (inject)",
+      "part off: no hook for net/minecraft/world/level/biome/TheEndBiomeSource.collectPossibleBiomes (inject)",
+      "part off: no hook for net/minecraft/world/level/biome/TheEndBiomeSource.getNoiseBiome (inject)",
+      "part off: no hook for net/minecraft/client/gui/screens/worldselection/WorldOpenFlows.confirmWorldCreation (inject)",
+      "skipped net/minecraft/server/MinecraftServer.<init>: integrated-server code (not loaded here)"
+    ]
+  },
+  {
+    "id": "mr_trek",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  },
+  {
+    "id": "unilib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "ERROR Translations for minecraft do not exist for en_us",
+      "scheduled task ignored (no background threads in live mods)"
+    ]
+  },
+  {
+    "id": "veinminer",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "no hooks used",
+    "partsOff": [],
+    "errors": [],
+    "log": [
+      "INFO Veinminer Version: 2.12.1 (fabric)",
+      "INFO Created settings.json default config",
+      "WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/OhduvhIc/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)",
+      "WARN Error while checking for updates: network access is not available to mods (https://api.modrinth.com/v2/project/dxa0Bm8m/version?loaders=%5B%22fabric%22%5D&game_versions=%5B%2226.2%22%5D)"
+    ]
+  },
+  {
+    "id": "wover",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 8,
+    "calls": 1,
+    "hooks": [],
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "partsOff": [
+      "Minecraft.<init> (@Inject: no hook in this build)",
+      "ModelProvider$BlockStateGeneratorCollector.lambda$validate$0 (@WrapOperation: no hook in this build)",
+      "PoiManager.checkConsistencyWithBlocks (@Inject: no hook in this build)",
+      "PoiType.is (@Inject: no hook in this build)",
+      "MappedRegistry.register (@Inject: no hook in this build)",
+      "RegistryDataLoader.<clinit> (@Inject: no hook in this build)",
+      "RegistryDataLoader.load (@Inject: no hook in this build)",
+      "Registries.elementsDirPath (@Inject: no hook in this build)",
+      "ResourceManagerRegistryLoadTask.load (@Inject: no hook in this build)",
+      "ResourceManagerRegistryLoadTask.lambda$load$3 (@Inject: no hook in this build)",
+      "VanillaRegistries.<clinit> (@Inject: no hook in this build)",
+      "WorldOpenFlows.openWorldCheckWorldStemCompatibility (@ModifyExpressionValue: no hook in this build)",
+      "WorldOpenFlows.openWorld (@WrapOperation: no hook in this build)",
+      "CreateWorldScreen.createNewWorld (@ModifyArg: no hook in this build)",
+      "Gui.addInitialScreens (@Inject: no hook in this build)",
+      "WorldOpenFlows.openWorld (@ModifyExpressionValue: no hook in this build)",
+      "CreateWorldScreen.createNewWorld (@Inject: no hook in this build)",
+      "MultiNoiseBiomeSourceParameterList.<init> (@Inject: no hook in this build)",
+      "WorldSelectionList$WorldListEntry.recreateWorld (@Inject: no hook in this build)",
+      "ShapedRecipe.assemble (@Inject: no hook in this build)",
+      "ShapelessRecipe.assemble (@Inject: no hook in this build)",
+      "RepairItemRecipe.assemble (@Inject: no hook in this build)",
+      "ItemInput.createItemStack (@WrapOperation: no hook in this build)",
+      "LootItemFunction.lambda$decorate$0 (@ModifyArg: no hook in this build)",
+      "SmithingTransformRecipe.assemble (@Inject: no hook in this build)",
+      "CreateWorldScreen.openFresh (@ModifyArg: no hook in this build)",
+      "WorldCreationUiState.<init> (@Inject: no hook in this build)",
+      "WorldCreationUiState.getPresetEditor (@Inject: no hook in this build)",
+      "RecipeManager.apply (@Inject: no hook in this build)",
+      "PotionBrewing.bootstrap (@WrapOperation: no hook in this build)",
+      "AxeItem.getStripped (@Inject: no hook in this build)",
+      "BlockEntityType.isValid (@Inject: no hook in this build)",
+      "EnchantingTableBlock.isValidBookShelf (@Inject: no hook in this build)",
+      "ChestRenderer.submit (@WrapOperation: no hook in this build)",
+      "TagLoader.load (@Inject: no hook in this build)",
+      "Function.apply (needs net.minecraft.core.Vec3i.offsetCodec(I)Lcom.mojang.serialization.Codec;)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverWorldPreset: UNSUPPORTED: game method net/minecraft/resources/ResourceKey.createRegistryKey(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/resources/ResourceKey; is not exposed by this build (at de.ambertation.wover.core.api.registry.DatapackRegistryBuilder.createRegistryKey < de.ambertation.wover.preset.api.WorldPresetInfoRegistry.<clinit> < de.ambertation.wover.preset.impl.WorldPresetInfoRegistryImpl.initialize < de.ambertation.wover.entrypoint.LibWoverWorldPreset.onInitialize)",
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverStructure: UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STRUCTURE_POOL_ELEMENT:Lnet/minecraft/core/Registry; is not readable in this build (at de.ambertation.wover.structure.impl.pools.StructurePoolElementTypeManagerImpl.register < de.ambertation.wover.structure.impl.pools.StructurePoolElementTypeManagerImpl.registerLegacy < de.ambertation.wover.structure.impl.pools.StructurePoolElementTypeManagerImpl.<clinit> < de.ambertation.wover.entrypoint.LibWoverStructure.onInitialize)",
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverSurface: UNSUPPORTED: game method net/minecraft/resources/ResourceKey.createRegistryKey(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/resources/ResourceKey; is not exposed by this build (at de.ambertation.wover.core.api.registry.DatapackRegistryBuilder.createRegistryKey < de.ambertation.wover.surface.api.noise.NumericProviderRegistry.<clinit> < de.ambertation.wover.surface.impl.numeric.NumericProviderRegistryImpl.<clinit> < de.ambertation.wover.entrypoint.LibWoverSurface.onInitialize)",
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverTag: UNSUPPORTED: game method net/minecraft/core/registries/Registries.tagsDirPath(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/String; is not exposed by this build (at de.ambertation.wover.tag.impl.TagRegistryImpl$WithRegistry.<init> < de.ambertation.wover.tag.impl.TagRegistrySimple.<init> < de.ambertation.wover.tag.impl.TagManagerImpl.registerType < de.ambertation.wover.tag.impl.TagManagerImpl.<clinit>)"
+    ],
+    "log": [
+      "part off: no hook for net/minecraft/world/item/crafting/RecipeManager.apply(Lnet/minecraft/world/item/crafting/RecipeMap;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V (inject)",
+      "skipped net/minecraft/server/ServerAdvancementManager.apply(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V: integrated-server code (not loaded here)",
+      "part off: no hook for net/minecraft/world/item/alchemy/PotionBrewing.bootstrap (wrapOperation)",
+      "part off: no hook for net/minecraft/world/item/AxeItem.getStripped (inject)",
+      "part off: no hook for net/minecraft/world/level/block/entity/BlockEntityType.isValid (inject)",
+      "part off: no hook for net/minecraft/world/level/block/EnchantingTableBlock.isValidBookShelf(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Z (inject)",
+      "part off: no hook for net/minecraft/client/renderer/blockentity/ChestRenderer.submit(Lnet/minecraft/client/renderer/blockentity/state/ChestRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V (wrapOperation)",
+      "part off: no hook for net/minecraft/tags/TagLoader.load (inject)"
+    ]
+  },
+  {
+    "id": "xaeroworldmap",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 14616,
+    "hooks": [
+      0,
+      77,
+      79,
+      130,
+      211,
+      371,
+      397
+    ],
+    "reason": "bound to 7 hook(s)",
+    "partsOff": [
+      "ChatListener.handleDisguisedChatMessage (@Inject: no hook in this build)",
+      "ClientPacketListener.handleChunkBlocksUpdate (@Inject: no hook in this build)",
+      "ClientPacketListener.updateLevelChunk (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLevelChunkWithLight (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLightUpdatePacket (@Inject: no hook in this build)",
+      "ClientPacketListener.queueLightRemoval (@Inject: no hook in this build)",
+      "ClientPacketListener.handleBlockUpdate (@Inject: no hook in this build)",
+      "ClientPacketListener.handleSetSpawn (@Inject: no hook in this build)",
+      "ClientPacketListener.close (@Inject: no hook in this build)",
+      "LevelStorageSource$LevelStorageAccess.deleteLevel (@Inject: no hook in this build)",
+      "Minecraft.runTick (@ModifyVariable: no hook in this build)",
+      "Player.tick (@Inject: no hook in this build)",
+      "ClientPacketListener.handleLogin (@Inject: no hook in this build)",
+      "GameRenderer.extract (@Inject: no hook in this build)",
+      "Gui.extractRenderState (@Inject: no hook in this build)",
+      "Minecraft.disconnect (@Inject: no hook in this build)",
+      "Minecraft.runTick (@ModifyArg: no hook in this build)",
+      "TextureAtlas.upload (@Inject: no hook in this build)",
+      "Level.close (@Inject: no hook in this build)",
+      "Hud.extractCrosshair (@Inject: no hook in this build)",
+      "ClientPacketListener.handleInitializeBorder (@Inject: no hook in this build)",
+      "PreparedRenderType.drawFromBuffer (@ModifyArg: no hook in this build)"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint xaero.map.WorldMapFabric: UNSUPPORTED: game method it/unimi/dsi/fastutil/objects/Object2IntMap.clear()V is not exposed by this build (at xaero.lib.common.config.profile.ConfigProfileManager.reset < xaero.lib.common.config.profile.io.ConfigProfileManagerIO.load < xaero.lib.common.config.channel.ConfigChannelCommonInit.load < xaero.lib.client.config.channel.ConfigChannelClientInit.load)",
+      "UNSUPPORTED entrypoint xaero.lib.XaeroLibFabric: UNSUPPORTED: game method it/unimi/dsi/fastutil/objects/Object2IntMap.clear()V is not exposed by this build (at xaero.lib.common.config.profile.ConfigProfileManager.reset < xaero.lib.common.config.profile.io.ConfigProfileManagerIO.load < xaero.lib.common.config.channel.ConfigChannelCommonInit.load < xaero.lib.client.config.channel.ConfigChannelClientInit.load)"
+    ],
+    "log": [
+      "INFO Registering common data for channel xaeroworldmap:main!",
+      "INFO Registering client data for channel xaeroworldmap:main!",
+      "INFO Loading primary common config for channel xaeroworldmap:main!",
+      "INFO Loading server config profiles for channel xaeroworldmap:main!",
+      "INFO Registering common data for channel xaerolib:main!",
+      "INFO Registering client data for channel xaerolib:main!",
+      "INFO Loading primary common config for channel xaerolib:main!",
+      "INFO Loading server config profiles for channel xaerolib:main!"
+    ]
+  },
+  {
+    "id": "xaeroplus",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [],
+    "reason": "turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.lookup), which live mods block for safety",
+    "partsOff": [],
+    "errors": [
+      "SECURITY entrypoint xaeroplus.fabric.XaeroPlusFabric: SECURITY: blocked: java.lang.invoke.MethodHandles.lookup (at net.lenni0451.lambdaevents.generator.LambdaMetaFactoryGenerator.<init> < xaeroplus.XaeroPlus.<clinit> < xaeroplus.fabric.XaeroPlusFabric.initialize < xaeroplus.fabric.XaeroPlusFabric.onInitializeClient)"
+    ],
+    "log": [
+      "mixin plugin xaeroplus.fabric.util.compat.XaeroPlusCompatibleMinimapMixinPlugin.shouldApplyMixin failed for xaeroplus/fabric/mixin/client/MixinWorldMap (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"xaeroplus.fabric.util.compat.VersionCheckResult.minimapCompatible()\" because value is null); not applied",
+      "mixin xaeroplus.fabric.mixin.client.MixinWorldMap not applied (its config plugin said no)",
+      "mixin plugin xaeroplus.fabric.util.compat.XaeroPlusCompatibleMinimapMixinPlugin.shouldApplyMixin failed for xaeroplus/fabric/mixin/client/fabric/MixinFabricClientCommandSource (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"xaeroplus.fabric.util.compat.VersionCheckResult.minimapCompatible()\" because value is null); not applied",
+      "mixin xaeroplus.fabric.mixin.client.fabric.MixinFabricClientCommandSource not applied (its config plugin said no)",
+      "mixin plugin xaeroplus.fabric.util.compat.XaeroPlusCompatibleMinimapMixinPlugin.shouldApplyMixin failed for xaeroplus/fabric/mixin/client/mc/MixinGui (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"xaeroplus.fabric.util.compat.VersionCheckResult.minimapCompatible()\" because value is null); not applied",
+      "mixin xaeroplus.fabric.mixin.client.mc.MixinGui not applied (its config plugin said no)",
+      "mixin plugin xaeroplus.fabric.util.compat.XaeroPlusCompatibleMinimapMixinPlugin.shouldApplyMixin failed for xaeroplus/fabric/mixin/client/mc/MixinLevelRenderer (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"xaeroplus.fabric.util.compat.VersionCheckResult.minimapCompatible()\" because value is null); not applied",
+      "mixin xaeroplus.fabric.mixin.client.mc.MixinLevelRenderer not applied (its config plugin said no)"
+    ]
+  },
+  {
+    "id": "yet_another_config_lib_v3",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "hooks": [
+      604,
+      605
+    ],
+    "reason": "bound to 2 hook(s)",
+    "partsOff": [
+      "ContainerEventHandler.nextFocusPathVaguelyInDirection (@Redirect: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHa",
+      "ContainerEventHandler.nextFocusPathInDirection (@Redirect: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;L"
+    ],
+    "errors": [
+      "UNSUPPORTED entrypoint dev.isxander.yacl3.platform.PlatformEntrypoint: UNSUPPORTED: game method org/apache/commons/lang3/Validate.notNull(Ljava/lang/Object;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/Object; is not exposed by this build (at dev.isxander.yacl3.config.v2.impl.ConfigClassHandlerImpl$BuilderImpl.build < dev.isxander.yacl3.platform.YACLConfig.<clinit> < dev.isxander.yacl3.platform.PlatformEntrypoint.onInitializeClient)"
+    ],
+    "log": [
+      "part off: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point",
+      "part off: UNSUPPORTED: dev/isxander/yacl3/mixin/ContainerEventHandlerMixin.modifyFocusCandidates(Lnet/minecraft/client/gui/components/events/ContainerEventHandler;Lnet/minecraft/client/gui/navigation/ScreenDirection;)Ljava/util/List;: @Local Lnet/minecraft/client/gui/navigation/ScreenDirection; not found at this point",
+      "limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (modifyChildrenCall)"
+    ]
+  },
+  {
+    "id": "bclib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "hooks": [],
+    "reason": "requires mod \"wunderlib\" which this client does not provide (it loads by itself once that mod is added)",
+    "partsOff": [],
+    "errors": [],
+    "log": []
+  }
+]

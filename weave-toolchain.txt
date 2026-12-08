@@ -1,0 +1,17 @@
+work/project/wasm-toolchain/link-web-target-standalone.js:74:  obfuscated: false, // LM_KEEP_NAMES (was: !diagnostic)
+work/project/wasm-toolchain/link-web-target-standalone.js:79:  obfuscated: false, // LM_KEEP_NAMES (was: true)
+work/project/wasm-toolchain/link-web-target-standalone.js:243:        String(target.obfuscated),
+work/project/wasm-toolchain/generate-iwa-csp-runtime.mjs:250:let stackDeobfuscator = null;
+work/project/wasm-toolchain/generate-iwa-csp-runtime.mjs:264:let stackDeobfuscator = null;
+work/project/wasm-toolchain/build-single-html.js:431:  fail(`classes.wasm is ${wasm.length} bytes; release obfuscation did not strip the debug name section`);
+work/project/wasm-toolchain/link-server-standalone.js:174:          obfuscated: !diagnostic, outputDirectory, classpathFile, linkerClasses, cwd: repo,
+work/project/wasm-toolchain/generated/standalone-link-cache/client-release.json:41:        "obfuscated": false,
+work/project/wasm-toolchain/generated/standalone-link-cache/client-release.json:185:          "path": "/home/runner/.gradle/caches/modules-2/files-2.1/org.teavm/teavm-wasm-gc-deobfuscator/0.13.1/a051bbecce343f66a74739b0260abc03956ae83/teavm-wasm-gc-deobfuscator-0.13.1.jar",
+work/project/wasm-toolchain/generated/standalone-link-cache/client-release.json:186:          "resolved": "/home/runner/.gradle/caches/modules-2/files-2.1/org.teavm/teavm-wasm-gc-deobfuscator/0.13.1/a051bbecce343f66a74739b0260abc03956ae83/teavm-wasm-gc-deobfuscator-0.13.1.jar",
+work/project/wasm-toolchain/teavm-eagler-patch/src/WasmGCTarget.java:102:    private boolean obfuscated;
+work/project/wasm-toolchain/teavm-eagler-patch/src/WasmGCTarget.java:130:    public void setObfuscated(boolean obfuscated) {
+work/project/wasm-toolchain/teavm-eagler-patch/src/WasmGCTarget.java:131:        this.obfuscated = obfuscated;
+work/project/wasm-toolchain/teavm-eagler-patch/src/WasmGCTarget.java:515:        var binaryRenderer = new WasmBinaryRenderer(binaryWriter, WasmBinaryVersion.V_0x1, obfuscated,
+work/project/wasm-toolchain/StandaloneTeaVMLinker.java:31:                            + "<optimization> <obfuscated> [fast-dependency-analysis]");
+work/project/wasm-toolchain/StandaloneTeaVMLinker.java:71:        builder.setDebugInformationGenerated(false);
+work/project/wasm-toolchain/StandaloneTeaVMLinker.java:87:                + " strict=true obfuscated=" + args[5]);

@@ -1,0 +1,582 @@
+[
+  {
+    "id": "livemods_hello",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 22280,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_title",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 5677,
+    "reason": "re-enabled",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_assets",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 5466,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "architectury",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 3,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGuiGraphicsExtractor.renderTooltip: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)"
+    ]
+  },
+  {
+    "id": "balm",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 12493,
+    "reason": "bound to 9 hook(s)",
+    "errors": [
+      "UNSUPPORTED entrypoint net.blay09.mods.balm.fabric.internal.FabricBalm: UNSUPPORTED: game method com/google/common/collect/Multimaps.synchronizedListMultimap(Lcom/google/common/collect/ListMultimap;)Lcom/google/common/collect/ListMultimap; is not exposed by this build (at net.blay09.mods.balm.platform.compatibility.hudinfo.internal.CommonBalmModSupportHudInfo.<init> < net.blay09.mods.balm.fabric.platform.compatibility.internal.FabricBalmModSupport.<init> < net.blay09.mods.balm.fabric.platform.runtime.internal.FabricBalmRuntime.<init> < net.blay09.mods.balm.fabric.platform.runtime.internal.FabricBalmRuntimeFactory.create)",
+      "UNCAUGHT entrypoint net.blay09.mods.balm.fabric.client.internal.FabricBalmClient: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.resources.Identifier (at net.blay09.mods.balm.fabric.platform.event.internal.FabricBalmEventMappings.mapPhase < net.blay09.mods.balm.fabric.client.internal.event.FabricBalmClientEventMappings.lambda$bind$7 < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register)"
+    ]
+  },
+  {
+    "id": "cicada",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "cloth-config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 18521,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "collective",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: its setup needs java.util.concurrent.ThreadPoolExecutor.<init> (java.util.concurrent.ThreadPoolExecutor.<init>), which live mods block for safety",
+    "errors": [
+      "SECURITY entrypoint com.natamus.collective.CollectiveFabric: SECURITY: blocked: java.util.concurrent.ThreadPoolExecutor.<init> (at com.natamus.collective_common_fabric.check.RegisterMod.createUpdateExecutor < com.natamus.collective_common_fabric.check.RegisterMod.<clinit> < com.natamus.collective_common_fabric.CollectiveCommon.init < com.natamus.collective.CollectiveFabric.onInitialize)"
+    ]
+  },
+  {
+    "id": "comforts",
+    "status": "rejected",
+    "verdict": "NOT_SUPPORTED",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineHiddenClass)",
+    "errors": []
+  },
+  {
+    "id": "creativecore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 214975,
+    "reason": "bound to 9 hook(s)",
+    "errors": [
+      "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)",
+      "INTERNAL com.mojang.brigadier.Command.run: illegal cast"
+    ]
+  },
+  {
+    "id": "cristellib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 10530,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+    ]
+  },
+  {
+    "id": "fabric-language-kotlin",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "capes",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 182,
+    "reason": "bound to 5 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "fabrishot",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 7687,
+    "reason": "bound to 3 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "forgeconfigapiport",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 3,
+    "reason": "no hooks used",
+    "errors": [
+      "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)",
+      "UNCAUGHT client commands: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.<init> < fuzs.forgeconfigapiport.fabric.impl.client.commands.arguments.EnumArgument.enumArgument < fuzs.forgeconfigapiport.fabric.impl.client.commands.ClientConfigCommand.register)"
+    ]
+  },
+  {
+    "id": "fusion",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 98,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "fzzy_config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 1,
+    "reason": "no hooks used",
+    "errors": [
+      "UNCAUGHT entrypoint me.fzzyhmstrs.fzzy_config.FC: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/IntFunction;): lambda java.util.function.IntFunction; arg 1 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod me.fzzyhmstrs.fzzy_config.util.PortingUtils$Codecs$STRING$1; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod me.fzzyhmstrs.fzzy_config.util.PortingUtils$Codecs$BOOL$1) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.ByteBufCodecs.map < me.fzzyhmstrs.fzzy_config.networking.ConfigPermissionsS2CCustomPayload.<clinit> < me.fzzyhmstrs.fzzy_config.networking.NetworkEvents.registerServer < me.fzzyhmstrs.fzzy_config.FC.onInitialize)",
+      "UNCAUGHT entrypoint me.fzzyhmstrs.fzzy_config.FCC: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplier) (at (game) java.lang.ClassCastException in net.minecraft.util.StringRepresentable.fromEnum < me.fzzyhmstrs.fzzy_config.screen.context.ContextInput.<clinit> < me.fzzyhmstrs.fzzy_config.screen.context.ContextType.<clinit> < me.fzzyhmstrs.fzzy_config.networking.NetworkEventsClient.registerClient)"
+    ]
+  },
+  {
+    "id": "glitchcore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 26835,
+    "reason": "bound to 6 hook(s)",
+    "errors": [
+      "UNCAUGHT entrypoint glitchcore.fabric.core.GlitchCoreFabric: UNCAUGHT: uncaught java.lang.UnsupportedOperationException (at glitchcore.network.PacketHandler.register < glitchcore.core.GlitchCore.registerPackets < glitchcore.core.GlitchCore.init < glitchcore.fabric.core.GlitchCoreFabric.onInitialize)"
+    ]
+  },
+  {
+    "id": "iceberg",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 28223,
+    "reason": "bound to 19 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "advancementplaques",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: its setup needs java.lang.ThreadGroup.<init> (java.lang.ThreadGroup.<init>), which live mods block for safety",
+    "errors": [
+      "SECURITY entrypoint com.anthonyhilyard.advancementplaques.fabric.AdvancementPlaquesFabric: SECURITY: blocked: java.lang.ThreadGroup.<init> (at com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init> < com.electronwill.nightconfig.core.file.FileWatcher.<init>)"
+    ]
+  },
+  {
+    "id": "invmove",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 943,
+    "reason": "bound to 5 hook(s)",
+    "errors": [
+      "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (this: game net.minecraft.client.KeyMapping) (at (game) java.lang.ClassCastException in java.lang.Enum.ordinal < me.pieking1215.invmove.InvMoveConfig.setupCloth)"
+    ]
+  },
+  {
+    "id": "konkrete",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 42,
+    "reason": "bound to 6 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "krypton",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED entrypoint me.steinborn.krypton.mod.shared.KryptonSharedInitializer: UNSUPPORTED: game method io/netty/buffer/Unpooled.directBuffer()Lio/netty/buffer/ByteBuf; is not exposed by this build (at com.velocitypowered.natives.util.NativeConstraints.<clinit> < com.velocitypowered.natives.util.Natives.<clinit> < me.steinborn.krypton.mod.shared.KryptonSharedInitializer.onInitialize)"
+    ]
+  },
+  {
+    "id": "libipn",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 20888,
+    "reason": "bound to 11 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "lithostitched",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 2,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNSUPPORTED java.util.function.Function.apply: UNSUPPORTED: mod class dev.worldgen.apollib.codec.CommentedMapCodec extends com.mojang.serialization.MapCodec, which this build can't subclass live (at dev.worldgen.apollib.codec.CommentedMapCodec.<init> < dev.worldgen.apollib.codec.ApollibCodecs.commented < dev.worldgen.apollib.codec.ApollibCodecs.optionalCommented < dev.worldgen.lithostitched.config.ConfigState.lambda$static$0)",
+      "UNCAUGHT entrypoint dev.worldgen.lithostitched.platform.fabric.LithostitchedFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.ClassCastException: the game couldn't cast a value it was given (this: game com.mojang.serialization.MapCodec$MapCodecCodec; arg 0 (Lcom/mojang/serialization/DynamicOps;): game part of mod dev.worldgen.apollib.codec.Json5Ops; arg 1 (Ljava/lang/Object;): game part of mod dev.worldgen.lithostitched.config.ConfigState) (at dev.worldgen.apollib.config.ApollibConfigHolder.save < dev.worldgen.apollib.config.ApollibConfigHolder.load < dev.worldgen.lithostitched.Lithostitched.init < dev.worldgen.lithostitched.platform.fabric.LithostitchedFabric.onInitialize)",
+      "UNSUPPORTED entrypoint dev.worldgen.lithostitched.platform.fabric.LithostitchedFabricClient: UNSUPPORTED: game field net/minecraft/network/codec/ByteBufCodecs.TAG:Lnet/minecraft/network/codec/StreamCodec; is not readable in this build (at dev.worldgen.lithostitched.network.ApplyStructureAttributesPacket.<clinit> < dev.worldgen.lithostitched.platform.fabric.LithostitchedFabricClient.onInitializeClient)"
+    ]
+  },
+  {
+    "id": "main_menu_credits",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "malilib",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1254,
+    "reason": "turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety",
+    "errors": [
+      "SECURITY entrypoint fi.dy.masa.malilib.MaLiLib: SECURITY: blocked: java.lang.System.getenv (at fi.dy.masa.malilib.MaLiLibReference.propertyCheck < fi.dy.masa.malilib.MaLiLibReference.isDebug < fi.dy.masa.malilib.MaLiLibReference.<clinit> < fi.dy.masa.malilib.util.log.AnsiLogger.<init>)"
+    ]
+  },
+  {
+    "id": "melody",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "fancymenu",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 6905,
+    "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+    "errors": [
+      "UNSUPPORTED entrypoint de.keksuccino.fancymenu.FancyMenuFabric: UNSUPPORTED: new java.security.SecureRandom()V is not available (at de.keksuccino.fancymenu.customization.profile.ProfileStorage.<clinit> < de.keksuccino.fancymenu.customization.profile.ProfileHandler.init < de.keksuccino.fancymenu.FancyMenu.init < de.keksuccino.fancymenu.FancyMenuFabric.onInitialize)",
+      "UNCAUGHT de/keksuccino/fancymenu/mixin/mixins/common/client/MixinAbstractWidget.before_isMouseOver_FancyMenu: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"de.keksuccino.fancymenu.util.rendering.RotatedRectangleHitbox.isTransformed()\" because value is null (at de.keksuccino.fancymenu.mixin.mixins.common.client.MixinAbstractWidget.before_isMouseOver_FancyMenu)",
+      "UNCAUGHT de/keksuccino/fancymenu/mixin/mixins/common/client/MixinAbstractWidget.before_isMouseOver_FancyMenu: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"de.keksuccino.fancymenu.util.rendering.RotatedRectangleHitbox.isTransformed()\" because value is null (at de.keksuccino.fancymenu.mixin.mixins.common.client.MixinAbstractWidget.before_isMouseOver_FancyMenu)"
+    ]
+  },
+  {
+    "id": "mezz_config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "mru",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "nochatreports",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 827,
+    "reason": "bound to 27 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "particlerain",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 65,
+    "reason": "bound to 17 hook(s)",
+    "errors": [
+      "UNCAUGHT entrypoint pigcart.particlerain.loaders.fabric.FabricEntrypoint: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.core.particles.SimpleParticleType (at pigcart.particlerain.loaders.fabric.FabricEntrypoint.registerParticle < pigcart.particlerain.loaders.fabric.FabricEntrypoint.onInitializeClient)"
+    ]
+  },
+  {
+    "id": "player_animation_library",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "bound to 4 hook(s)",
+    "errors": [
+      "UNCAUGHT entrypoint com.zigythebird.playeranim.fabric.PlayerAnimLibModFabric: UNCAUGHT: uncaught java.lang.IllegalStateException: TypeToken must be created with a type argument: new TypeToken<...>() {}; When using code shrinkers (ProGuard, R8, ...) make sure that generic signatures are preserved.\nSee https://github.com/google/gson/blob/main/Troubleshooting.md#type-token-raw (at (game) java.lang.IllegalStateException in new com.google.gson.reflect.TypeToken (for com.zigythebird.playeranimcore.PlayerAnimLib$1) < com.zigythebird.playeranimcore.PlayerAnimLib$1.<init> < com.zigythebird.playeranimcore.PlayerAnimLib.<clinit>)"
+    ]
+  },
+  {
+    "id": "prickle",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "puzzleslib",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 4,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNSUPPORTED fuzs/puzzleslib/fabric/mixin/client/GuiGraphicsExtractorFabricMixin.renderTooltip: UNSUPPORTED: mod class fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$2.<init> < fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory.lambda$createResult$0 < fuzs.puzzleslib.fabric.mixin.client.GuiGraphicsExtractorFabricMixin.renderTooltip)",
+      "UNCAUGHT fuzs/puzzleslib/fabric/mixin/client/MinecraftFabricMixin.runTick$0: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"net.fabricmc.fabric.api.event.Event.invoker()\" because value is null (at fuzs.puzzleslib.fabric.mixin.client.MinecraftFabricMixin.runTick$0)",
+      "UNSUPPORTED fuzs/puzzleslib/fabric/mixin/client/GuiGraphicsExtractorFabricMixin.renderTooltip: UNSUPPORTED: mod class fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory$2.<init> < fuzs.puzzleslib.fabric.api.event.v1.core.FabricEventFactory.lambda$createResult$0 < fuzs.puzzleslib.fabric.mixin.client.GuiGraphicsExtractorFabricMixin.renderTooltip)"
+    ]
+  },
+  {
+    "id": "replaymod",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED entrypoint com.replaymod.core.ReplayModBackend: UNSUPPORTED: mod class com.replaymod.core.versions.scheduler.SchedulerImpl$ReplayModExecutor extends net.minecraft.util.thread.ReentrantBlockableEventLoop, which this build can't subclass live (at com.replaymod.core.versions.scheduler.SchedulerImpl$ReplayModExecutor.<init> < com.replaymod.core.versions.scheduler.SchedulerImpl.<init> < com.replaymod.core.ReplayMod.<init> < com.replaymod.core.ReplayModBackend.<init>)"
+    ]
+  },
+  {
+    "id": "resourcefullib",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety",
+    "errors": [
+      "SECURITY entrypoint com.teamresourceful.resourcefullib.ResourcefulLib::init: SECURITY: blocked: java.lang.System.getenv (at com.teamresourceful.resourcefullib.common.utils.files.GlobalStorage.<clinit> < com.teamresourceful.resourcefullib.ResourcefulLib.init)"
+    ]
+  },
+  {
+    "id": "searchables",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "shogi",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED entrypoint net.blay09.mods.shogi.fabric.FabricShogi: UNSUPPORTED: game field net/minecraft/resources/Identifier.STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec; is not readable in this build (at net.blay09.mods.shogi.common.network.ShogiValueResultPayload.<clinit> < net.blay09.mods.shogi.fabric.FabricShogi.onInitialize)",
+      "UNSUPPORTED entrypoint net.blay09.mods.shogi.fabric.client.FabricShogiClient: UNSUPPORTED: mod class net.blay09.mods.shogi.common.ShogiClientRuleReloadListener extends net.minecraft.server.packs.resources.SimplePreparableReloadListener, which this build can't subclass live (at net.blay09.mods.shogi.common.AbstractShogiRuleReloadListener.<init> < net.blay09.mods.shogi.common.ShogiClientRuleReloadListener.<init> < net.blay09.mods.shogi.fabric.client.FabricShogiClient.onInitializeClient)"
+    ]
+  },
+  {
+    "id": "voicechat",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 7350,
+    "reason": "bound to 3 hook(s)",
+    "errors": [
+      "UNSUPPORTED entrypoint de.maxhenkel.voicechat.FabricVoicechatMod: UNSUPPORTED: game field org/apache/logging/log4j/Level.INFO:Lorg/apache/logging/log4j/Level; is not readable in this build (at de.maxhenkel.voicechat.logging.Log4JVoicechatLogger.fromLogLevel < de.maxhenkel.voicechat.logging.Log4JVoicechatLogger.isEnabled < de.maxhenkel.voicechat.logging.Log4JVoicechatLogger.log < de.maxhenkel.voicechat.logging.VoicechatLogger.info)",
+      "UNSUPPORTED entrypoint de.maxhenkel.voicechat.FabricVoicechatClientMod: UNSUPPORTED: game field net/fabricmc/fabric/api/client/rendering/v1/hud/VanillaHudElements.MOB_EFFECTS:Lnet/minecraft/resources/Identifier; is not readable in this build (at de.maxhenkel.voicechat.intercompatibility.FabricClientCompatibilityManager.<init> < de.maxhenkel.voicechat.service.Service.get < de.maxhenkel.voicechat.intercompatibility.ClientCompatibilityManager.<clinit> < de.maxhenkel.voicechat.voice.client.KeyEvents.registerKeyBinds)"
+    ]
+  },
+  {
+    "id": "sodium",
+    "status": "rejected",
+    "verdict": "NOT_SUPPORTED",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineClass)",
+    "errors": []
+  },
+  {
+    "id": "supermartijn642configlib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "tcdcommons",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1,
+    "reason": "bound to 1 hook(s)",
+    "errors": [
+      "UNSUPPORTED entrypoint com.thecsdev.commonmc.fabric.TCDCommonsFabric: UNSUPPORTED: game method com/google/gson/GsonBuilder.excludeFieldsWithoutExposeAnnotation()Lcom/google/gson/GsonBuilder; is not exposed by this build (at com.thecsdev.common.config.JsonConfig.<clinit> < com.thecsdev.commonmc.TCDCommons.<clinit> < com.thecsdev.commonmc.fabric.TCDCommonsFabric.onInitializeClient)"
+    ]
+  },
+  {
+    "id": "betterstats",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 1,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED entrypoint com.thecsdev.betterstats.fabric.BetterStatsFabric: UNSUPPORTED: Java library field java.lang.StackWalker$Option.RETAIN_CLASS_REFERENCE is not available (at com.thecsdev.common.util.TUtils.<clinit> < com.thecsdev.betterstats.BetterStats.<init> < com.thecsdev.betterstats.client.BetterStatsClient.<init> < com.thecsdev.betterstats.fabric.client.BetterStatsFabricClient.<init>)",
+      "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.network.chat.ClickEvent$OpenUrl < com.thecsdev.betterstats.resource.BLanguage.<clinit> < com.thecsdev.betterstats.api.client.gui.screen.BetterStatsConfigScreen.<init> < com.thecsdev.betterstats.fabric.client.BetterStatsModmenu.lambda$getModConfigScreenFactory$0)"
+    ]
+  },
+  {
+    "id": "tectonic",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 2,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED java.util.function.Function.apply: UNSUPPORTED: mod class dev.worldgen.apollib.codec.CommentedMapCodec extends com.mojang.serialization.MapCodec, which this build can't subclass live (at dev.worldgen.apollib.codec.CommentedMapCodec.<init> < dev.worldgen.apollib.codec.ApollibCodecs.commented < dev.worldgen.apollib.codec.ApollibCodecs.commented < dev.worldgen.tectonic.config.ConfigState$General.lambda$static$0)",
+      "UNSUPPORTED entrypoint dev.worldgen.tectonic.platform.fabric.TectonicFabric: UNSUPPORTED: game method com/mojang/serialization/Codec.mapEither(Lcom/mojang/serialization/MapCodec;Lcom/mojang/serialization/MapCodec;)Lcom/mojang/serialization/MapCodec; is not exposed by this build (at dev.worldgen.tectonic.config.object.HeightLimits.<clinit> < dev.worldgen.tectonic.config.ConfigState$GlobalTerrain.<clinit> < dev.worldgen.tectonic.config.ConfigState.<clinit> < dev.worldgen.tectonic.Tectonic.<clinit>)"
+    ]
+  },
+  {
+    "id": "terrablender",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": [
+      "UNSUPPORTED entrypoint terrablender.core.TerraBlenderFabric: UNSUPPORTED: mod class extends java.io.Reader, which can't be subclassed from mod code (at com.electronwill.nightconfig.core.utils.FastStringReader.<init> < com.electronwill.nightconfig.core.io.ConfigParser.parse < terrablender.config.Config.parse < terrablender.config.Config.<init>)"
+    ]
+  },
+  {
+    "id": "unilib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "veinminer",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "wover",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 8,
+    "calls": 1,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverWorldPreset: UNSUPPORTED: game method net/minecraft/resources/ResourceKey.createRegistryKey(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/resources/ResourceKey; is not exposed by this build (at de.ambertation.wover.core.api.registry.DatapackRegistryBuilder.createRegistryKey < de.ambertation.wover.preset.api.WorldPresetInfoRegistry.<clinit> < de.ambertation.wover.preset.impl.WorldPresetInfoRegistryImpl.initialize < de.ambertation.wover.entrypoint.LibWoverWorldPreset.onInitialize)",
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverStructure: UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STRUCTURE_POOL_ELEMENT:Lnet/minecraft/core/Registry; is not readable in this build (at de.ambertation.wover.structure.impl.pools.StructurePoolElementTypeManagerImpl.register < de.ambertation.wover.structure.impl.pools.StructurePoolElementTypeManagerImpl.registerLegacy < de.ambertation.wover.structure.impl.pools.StructurePoolElementTypeManagerImpl.<clinit> < de.ambertation.wover.entrypoint.LibWoverStructure.onInitialize)",
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverSurface: UNSUPPORTED: game method net/minecraft/resources/ResourceKey.createRegistryKey(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/resources/ResourceKey; is not exposed by this build (at de.ambertation.wover.core.api.registry.DatapackRegistryBuilder.createRegistryKey < de.ambertation.wover.surface.api.noise.NumericProviderRegistry.<clinit> < de.ambertation.wover.surface.impl.numeric.NumericProviderRegistryImpl.<clinit> < de.ambertation.wover.entrypoint.LibWoverSurface.onInitialize)",
+      "UNSUPPORTED entrypoint de.ambertation.wover.entrypoint.LibWoverTag: UNSUPPORTED: game method net/minecraft/core/registries/Registries.tagsDirPath(Lnet/minecraft/resources/ResourceKey;)Ljava/lang/String; is not exposed by this build (at de.ambertation.wover.tag.impl.TagRegistryImpl$WithRegistry.<init> < de.ambertation.wover.tag.impl.TagRegistrySimple.<init> < de.ambertation.wover.tag.impl.TagManagerImpl.registerType < de.ambertation.wover.tag.impl.TagManagerImpl.<clinit>)"
+    ]
+  },
+  {
+    "id": "xaeroworldmap",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 2,
+    "calls": 13411,
+    "reason": "bound to 7 hook(s)",
+    "errors": [
+      "UNSUPPORTED entrypoint xaero.map.WorldMapFabric: UNSUPPORTED: game method it/unimi/dsi/fastutil/objects/Object2IntMap.clear()V is not exposed by this build (at xaero.lib.common.config.profile.ConfigProfileManager.reset < xaero.lib.common.config.profile.io.ConfigProfileManagerIO.load < xaero.lib.common.config.channel.ConfigChannelCommonInit.load < xaero.lib.client.config.channel.ConfigChannelClientInit.load)",
+      "UNSUPPORTED entrypoint xaero.lib.XaeroLibFabric: UNSUPPORTED: game method it/unimi/dsi/fastutil/objects/Object2IntMap.clear()V is not exposed by this build (at xaero.lib.common.config.profile.ConfigProfileManager.reset < xaero.lib.common.config.profile.io.ConfigProfileManagerIO.load < xaero.lib.common.config.channel.ConfigChannelCommonInit.load < xaero.lib.client.config.channel.ConfigChannelClientInit.load)"
+    ]
+  },
+  {
+    "id": "yet_another_config_lib_v3",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 0,
+    "reason": "bound to 2 hook(s)",
+    "errors": [
+      "UNSUPPORTED entrypoint dev.isxander.yacl3.platform.PlatformEntrypoint: UNSUPPORTED: game method org/apache/commons/lang3/Validate.notNull(Ljava/lang/Object;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/Object; is not exposed by this build (at dev.isxander.yacl3.config.v2.impl.ConfigClassHandlerImpl$BuilderImpl.build < dev.isxander.yacl3.platform.YACLConfig.<clinit> < dev.isxander.yacl3.platform.PlatformEntrypoint.onInitializeClient)"
+    ]
+  },
+  {
+    "id": "bclib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"wunderlib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "defaultoptions",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"balm-fabric\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "easyanvils",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "visualworkbench",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  }
+]

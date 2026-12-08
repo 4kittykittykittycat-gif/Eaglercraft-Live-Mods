@@ -1,0 +1,122 @@
+{
+  "ok": true,
+  "seconds": 732,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:44759/index.html",
+      "at": 1
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 2
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[1s] log: [modlab] page runtime installed (560 hooks, 4232 bridge methods)\n[8s] log: [modlab] peers: 190 game types mods can extend or implement\n[8s] log: [modlab] game ready: 13408 functions, 560 hooks",
+      "at": 14
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,397]}",
+      "at": 18
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[18s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)\n[18s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[18s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,397]\n[19s] log: [mod livemods_hello] [hello] client ticks: 20\n[19s] log: [mod livemods_hello] [hello] client ticks: 40",
+      "at": 19
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 20
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[20s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[114s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 115
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 127
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 130
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[130s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[130s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[130s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[130s] log: [modlab] assets: 1 files from saved mods\n[130s] log: [modlab] assets changed: reloading resources\n[139s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 139
+    },
+    {
+      "name": "real mods imported live (38/53 running); the game keeps ticking",
+      "ok": true,
+      "detail": "architectury-api.jar: WORKS_WITH_LIMITS/disabled, azurelib.jar: WORKS_WITH_LIMITS/active, balm.jar: WORKS_WITH_LIMITS/active, bclib.jar: NEEDS_CATALOG_BUILD/rejected, biomes-o-plenty.jar: WORKS_WITH_LIMITS/active, chat-heads.jar: WORKS_WITH_LIMITS/active, cicada.jar: WORKS_WITH_LIMITS/active, cloth-config.jar: WORKS_WITH_LIMITS/active, collective.jar: WORKS_WITH_LIMITS/disabled, craftpresence.jar: WORKS_WITH_LIMITS/active, creativecore.jar: WORKS_WITH_LIMITS/active, cristel-lib.jar: WORKS_WITH_LIMITS/active, drippy-loading-screen.jar: WORKS_WITH_LIMITS/active, entity-model-features.jar: NEEDS_CATALOG_BUILD/rejected, fabric-language-kotlin.jar: WORKS_WITH_LIMITS/active, fancymenu.jar: WORKS_WITH_LIMITS/active, fast-ip-ping.jar: WORKS_WITH_LIMITS/active, forge-config-api-port.jar: WORKS_WITH_LIMITS/active, fzzy-config.jar: WORKS_WITH_LIMITS/active, glitchcore.jar: WORKS_WITH_LIMITS/active, i18nupdatemod.jar: WORKS_WITH_LIMITS/active, iceberg.jar: WORKS_WITH_LIMITS/active, jade.jar: WORKS_WITH_LIMITS/disabled, konkrete.jar: WORKS_WITH_LIMITS/active, libipn.jar: WORKS_WITH_LIMITS/active, libjf.jar: NEEDS_CATALOG_BUILD/rejected, lithostitched.jar: WORKS_WITH_LIMITS/disabled, malilib.jar: WORKS_WITH_LIMITS/disabled, melody.jar: WORKS_WITH_LIMITS/active, mezzconfig.jar: WORKS_WITH_LIMITS/active, modmenu.jar: WORKS_WITH_LIMITS/active, mru.jar: WORKS_WITH_LIMITS/active, open-parties-and-claims.jar: WORKS_WITH_LIMITS/active, player-animation-library.jar: WORKS_WITH_LIMITS/active, polytone.jar: WORKS_WITH_LIMITS/disabled, prickle.jar: WORKS_WITH_LIMITS/active, puzzles-lib.jar: WORKS_WITH_LIMITS/disabled, resourceful-lib.jar: WORKS_WITH_LIMITS/disabled, respackopts.jar: NEEDS_CATALOG_BUILD/rejected, searchables.jar: WORKS/active, shogi.jar: WORKS_WITH_LIMITS/active, sodium-shadowy-path-blocks.jar: NEEDS_CATALOG_BUILD/rejected, sodium.jar: NOT_SUPPORTED/rejected, supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS/active, tcdcommons.jar: WORKS_WITH_LIMITS/active, terrablender.jar",
+      "at": 423
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[420s] error: [07:17:26][Eagler resource reload/ERROR][Minecraft]: Couldn't parse item model 'travelersbackpack:wither' from pack 'livemods': Unknown element id: travelersbackpack:backpack\n[420s] error: [07:17:26][Eagler resource reload/ERROR][Minecraft]: Couldn't parse item model 'travelersbackpack:wolf' from pack 'livemods': Unknown element id: travelersbackpack:backpack\n[421s] log: [mod livemods_hello] [hello] client ticks: 15640\n[421s] log: [mod livemods_hello] [hello] client ticks: 15660\n[422s] log: [mod livemods_hello] [hello] client ticks: 15680",
+      "at": 423
+    },
+    {
+      "name": "Mods screens open and close without errors",
+      "ok": true,
+      "detail": "[392s] log: [mod xaeroworldmap] mixin plugin xaero.lib.mixin.plugin.MixinPlugin.shouldApplyMixin failed for xaero/lib/mixin/MixinMinecraftClientFabric (UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"java.util.Map.get()\" because value is null); not applied\n[398s] log: [mod creativecore] limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (peek, handleConfigurationFinished)\n[398s] log: [mod fancymenu] limit: its setup failed, so 9 hook(s) that replace or change game calls are off and the game makes its own calls (wrapRenderScreenFancyMenu, wrap_keyPressed_in_keyPress_FancyMenu, wrap_keyReleased_in_keyPress_FancyMenu, wrap_mouseScrolled_in_onScroll_FancyMenu, ...)\n[399s] log: [mod modmenu] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (replaceInlinedConstant)\n[399s] log: [mod yet_another_config_lib_v3] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (modifyChildrenCall)",
+      "at": 462
+    },
+    {
+      "name": "mods' own settings screens open live (2/8 shown)",
+      "ok": true,
+      "detail": "[{\"id\":\"azurelib\",\"state\":\"title\",\"status\":\"active\",\"strikes\":2,\"errors\":[\"UNSUPPORTED entrypoint mod.azure.azurelib.fabric.FabricAzureLibMod: UNSUPPORTED: game method net/minecraft/core/component/DataComponentType.builder()Lnet/minecraft/core/component/DataComponentType$Builder; is not exposed by this build (at mod.azure.azurelib.fabric.platform.FabricPlatformHelper.registerDataComponent < mod.azure.azurelib.AzureLib.<clinit> < mod.azure.azurelib.fabric.FabricAzureLibMod.onInitialize)\",\"UNSUPPORTED entrypoint mod.azure.azurelib.fabric.ClientListener: UNSUPPORTED: game field net/minecraft/client/renderer/special/SpecialModelRenderers.ID_MAPPER:Lnet/minecraft/util/ExtraCodecs$LateBoundIdMapper; is not readable in this build (at mod.azure.azurelib.fabric.ClientListener.onInitializeClient)\"],\"file\":\"config-azurelib.png\"},{\"id\":\"balm\",\"state\":\"title\",\"status\":\"active\",\"strikes\":2,\"errors\":[\"UNSUPPORTED entrypoint net.blay09.mods.balm.fabric.internal.FabricBalm: UNSUPPORTED: game method com/google/common/collect/Multimaps.synchronizedListMultimap(Lcom/google/common/collect/ListMultimap;)Lcom/google/common/collect/ListMultimap; is not exposed by this build (at net.blay09.mods.balm.platform.compatibility.hudinfo.internal.CommonBalmModSupportHudInfo.<init> < net.blay09.mods.balm.fabric.platform.compatibility.internal.FabricBalmModSupport.<init> < net.blay09.mods.balm.fabric.platform.runtime.internal.FabricBalmRuntime.<init> < net.blay09.mods.balm.fabric.platform.runtime.internal.FabricBalmRuntimeFactory.create)\",\"UNCAUGHT entrypoint net.blay09.mods.balm.fabric.client.internal.FabricBalmClient: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.resources.Identifier (at net.blay09.mods.balm.fabric.platform.event.internal.FabricBalmEventMappings.mapPhase < net.blay09.mods.balm.fabric.client.internal.event.FabricBalmClientEventMappings.lambda$bind$7 < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register < net.bla",
+      "at": 570
+    },
+    {
+      "name": "a singleplayer world loads (clicked through the menus)",
+      "ok": true,
+      "detail": "title > screen > worker-booted > choice:createWorld > 402,651:screen > world",
+      "at": 694
+    },
+    {
+      "name": "client commands register and run (cmdclientconfig,cristellib_screen)",
+      "ok": true,
+      "detail": "{\"has\":true,\"names\":\"cmdclientconfig,cristellib_screen\",\"first\":\"cmdclientconfig\",\"handled\":true,\"unknown\":false}",
+      "at": 731
+    },
+    {
+      "name": "the game keeps running in the world with the mods loaded",
+      "ok": true,
+      "detail": "ticks logged 1207 -> 1242; running: livemods_hello, livemods_hello_title, livemods_hello_assets, azurelib, balm, chat_heads, cicada, cloth-config, creativecore, cristellib, fabric-language-kotlin, fastipping, forgeconfigapiport, fzzy_config, glitchcore, i18nupdatemod, iceberg, konkrete, libipn, melody, drippyloadingscreen, mezz_config, modmenu, mru, openpartiesandclaims, player_animation_library, prickle, searchables, shogi, supermartijn642configlib, tcdcommons, terrablender, biomesoplenty, travelersbackpack, unilib, craftpresence, veinminer, waystones, xaeroworldmap, yet_another_config_lib_v3",
+      "at": 731
+    },
+    {
+      "name": "no strikes on our test mods",
+      "ok": true,
+      "detail": "livemods_hello:active:0:24922 livemods_hello_title:active:0:7921 livemods_hello_assets:active:0:7723 architectury:disabled:3:3 azurelib:active:2:9236 balm:active:2:13705 chat_heads:active:0:20998 cicada:active:0:0 cloth-config:active:0:24937 collective:disabled:1:0 creativecore:active:2:310990 cristellib:active:1:10150 fabric-language-kotlin:active:0:0 fastipping:active:0:0 forgeconfigapiport:active:2:3 fzzy_config:active:2:1 glitchcore:active:1:32409 i18nupdatemod:active:0:0 iceberg:active:0:39269 jade:disabled:3:3 konkrete:active:0:39 libipn:active:0:23760 lithostitched:disabled:3:2 malilib:disabled:1:2469 melody:active:0:1 fancymenu:disabled:3:13420 drippyloadingscreen:active:0:29417 mezz_config:active:0:1 modmenu:active:1:0 mru:active:0:0 openpartiesandclaims:active:1:0 player_animation_library:active:1:0 polytone:disabled:3:4 prickle:active:0:0 puzzleslib:disabled:3:4 resourcefullib:disabled:1:0 searchables:active:0:0 shogi:active:2:0 sodium:rejected:0:0 supermartijn642configlib:active:0:0 tcdcommons:active:1:1 terrablender:active:1:0 biomesoplenty:active:0:0 travelersbackpack:active:2:391 unilib:active:0:0 craftpresence:active:2:1 veinminer:active:0:0 waystones:active:2:0 wover:disabled:8:1 xaeroworldmap:active:2:13736 yet_another_config_lib_v3:active:1:0 bclib:rejected:0:0 entity_model_features:rejected:0:0 libjf:rejected:0:0 respackopts:rejected:0:0 sspb:rejected:0:0",
+      "at": 732
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-not-title-2.png",
+    "thumb-04-not-title-3.png",
+    "thumb-05-with-mods.png"
+  ]
+}
