@@ -21,7 +21,7 @@
  * ambiguous is left out and listed in the report.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
 import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
@@ -65,7 +65,12 @@ function main(): void {
   const builtKeys = new Set(table.hooks.map((h) => `${h.owner}.${h.method}@${h.at}`));
   const builtNames = new Set(table.hooks.map((h) => `${h.owner}.${h.method.split("(")[0]}@${h.at}`));
   const nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
-  const allReqs = (JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[] }).hooks;
+  const reqDecl = JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[]; classes?: Record<string, string[]> };
+  const allReqs = reqDecl.hooks;
+  // The build's bridge (game members the page can call), next to the hook table: missing static methods
+  // (and methods nothing can override) the mods use are woven as exports lmw_b<n> and added to it.
+  const bridgePath = join(dirname(tablePath), "bridge.json");
+  const bridge = existsSync(bridgePath) ? (JSON.parse(readFileSync(bridgePath, "utf8")) as { methods: Record<string, string> }) : null;
   const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
   const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
   const methodReqs = allReqs.filter((h) => h.at === "METHOD");
@@ -74,14 +79,17 @@ function main(): void {
 
   // Official class methods, on demand.
   const classes = new Map<string, { name: string; desc: string; access: number; calls: { owner: string; name: string; desc: string; opcode: number }[] }[] | null>();
+  const classAccess = new Map<string, number>();
   const methodsOf = (owner: string) => {
     if (!classes.has(owner)) {
       const f = join(officialDir, `${owner}.class`);
       try {
+        const cf = existsSync(f) ? parseClass(new Uint8Array(readFileSync(f))) : null;
+        if (cf) classAccess.set(owner, cf.access);
         classes.set(
           owner,
-          existsSync(f)
-            ? parseClass(new Uint8Array(readFileSync(f))).methods.map((m) => ({
+          cf
+            ? cf.methods.map((m) => ({
                 name: m.name,
                 desc: m.desc,
                 access: m.access,
@@ -377,6 +385,43 @@ function main(): void {
     }
   }
 
+
+  // Bridge members the mods use that the build left out: static methods, and methods of final classes
+  // or final/private methods (no override can be missed by calling the function directly).
+  const ACC_FINAL = 0x0010;
+  const ACC_PRIVATE = 0x0002;
+  const bridgeWork: { key: string; site: Site }[] = [];
+  for (const [owner, members] of Object.entries(bridge ? (reqDecl.classes ?? {}) : {})) {
+    for (const mem of members) {
+      const paren = mem.indexOf("(");
+      if (paren <= 0 || mem.startsWith("<")) continue;
+      const name = mem.slice(0, paren);
+      const desc = mem.slice(paren);
+      const key = `${owner}.${name}${desc}`;
+      if (bridge!.methods[key]) continue;
+      const ms = methodsOf(owner);
+      const c = ms?.find((x) => x.name === name && x.desc === desc && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)));
+      if (!c) continue;
+      const isStatic = !!(c.access & ACC_STATIC);
+      if (!isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL)) {
+        skip("bridge: an instance method something may override (not woven)", key);
+        continue;
+      }
+      const p = parseMethodDesc(desc);
+      if (p.params.includes("Ljava/lang/String;") || p.ret === "Ljava/lang/String;") {
+        skip("bridge: a String argument or value (not woven yet)", key);
+        continue;
+      }
+      const fs = (byName.get(`${owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, desc));
+      const twins = (ms ?? []).filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === p.params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "bridge: ambiguous between overloads" : "bridge: not a function of its own in the module (inlined or removed)", key);
+        continue;
+      }
+      bridgeWork.push({ key, site: { f: fs[0], owner, desc, name, isStatic } });
+    }
+  }
+
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
   const build = (values: boolean) => {
@@ -521,15 +566,39 @@ function main(): void {
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: "METHOD", ...(site.isStatic ? { static: true } : {}), woven: true });
     }
     for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
+    // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
+    const bridgeAdded: Record<string, string> = {};
+    for (const { key, site } of values ? bridgeWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const res = t.results[0];
+      const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
+      if ((res && !objOk(res)) || !t.params.every(objOk)) {
+        skip("bridge: an object of an abstract Wasm type (not woven yet)", key);
+        continue;
+      }
+      const rawOf = (x: number[]) => (wasmKind(x) === "ref" ? [0x7f] : x);
+      const javaParams = site.isStatic ? t.params : t.params.slice(1);
+      const body = [
+        ...(site.isStatic ? [] : [...I.localGet(0), ...fromRaw(t.params[0])!]),
+        ...javaParams.flatMap((x, i) => (wasmKind(x) === "ref" ? [...I.localGet(i + 1), ...fromRaw(x)!] : I.localGet(i + 1))),
+        ...I.call(site.f),
+        ...(res && wasmKind(res) === "ref" ? I.call(handleOf) : []),
+        0x0b,
+      ];
+      const ex = addFunc(m, e, { params: [[0x7f], ...javaParams.map(rawOf)], results: res ? [rawOf(res)] : [] }, [0], body);
+      const name = `lmw_b${Object.keys(bridgeAdded).length}`;
+      exportsAdded.push({ name, func: ex });
+      bridgeAdded[key] = name;
+    }
     e.newExports.push(...exportsAdded);
     for (const [f, code] of heads) e.prologue.set(f, code);
-    return { e, added, wrapped: wraps.size };
+    return { e, added, wrapped: wraps.size, bridgeAdded };
   };
 
   report.requests = reqs.length;
   let woven: Uint8Array | null = null;
   let built = build(true);
-  if (built.added.length) {
+  if (built.added.length || Object.keys(built.bridgeAdded).length) {
     // Only a module the engine accepts replaces the built one; if the value wrappers break it, the
     // HEAD/void hooks alone are tried.
     for (const values of [true, false]) {
@@ -551,12 +620,18 @@ function main(): void {
   report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
+  report.bridgeMembers = woven ? Object.keys(built.bridgeAdded).length : 0;
+  report.bridgeSample = woven ? Object.keys(built.bridgeAdded).slice(0, 20) : [];
   if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));
     writeFileSync(tablePath, JSON.stringify(table));
+    if (bridge && Object.keys(built.bridgeAdded).length) {
+      Object.assign(bridge.methods, built.bridgeAdded);
+      writeFileSync(bridgePath, JSON.stringify(bridge));
+    }
     report.bytes = { before: m.bytes.length, after: woven.length };
-  } else if (built.added.length) report.error = "no woven module validated; classes.wasm left as built";
+  } else if (built.added.length || Object.keys(built.bridgeAdded).length) report.error = "no woven module validated; classes.wasm left as built";
   report.ms = Date.now() - t0;
   report.sample = added.slice(0, 20);
   writeFileSync(reportPath, JSON.stringify(report, null, 2));

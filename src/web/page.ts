@@ -176,7 +176,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   if (W && typeof W.instantiate === "function" && !(W as { __lmWoven?: boolean }).__lmWoven) {
     const take = (r: unknown) => {
       const inst = r instanceof W.Instance ? r : (r as { instance?: unknown })?.instance;
-      if (inst instanceof W.Instance) for (const [k, v] of Object.entries(inst.exports)) if (k.startsWith("lmw_o") && typeof v === "function") wovenExports[k] = v as GameFn;
+      if (inst instanceof W.Instance) for (const [k, v] of Object.entries(inst.exports)) if (k.startsWith("lmw_") && typeof v === "function") wovenExports[k] = v as GameFn;
       return r;
     };
     const inst0 = W.instantiate.bind(W);
@@ -603,7 +603,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       if (m.ready) return;
       const game = m.game;
       const fn = (name: string): GameFn => {
-        const f = game[name];
+        // Woven bridge members (lmw_b<n>, tools/real/weave-hooks.ts) come from the module's exports.
+        const f = game[name] ?? wovenExports[name];
         if (typeof f !== "function") throw new Error(`game function ${name} is not installed`);
         return f;
       };
@@ -733,7 +734,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       if (peerSpecs.length) log(`peers: ${peerSpecs.length} game types mods can extend or implement`);
       m.runtime = runtime;
       m.ready = true;
-      const missing = Object.values(config.bridge.methods).filter((n) => typeof game[n] !== "function");
+      const missing = Object.values(config.bridge.methods).filter((n) => typeof game[n] !== "function" && typeof wovenExports[n] !== "function");
       log(`game ready: ${Object.keys(game).length} functions, ${config.table.hooks.length} hooks${missing.length ? `, missing: ${missing.join(",")}` : ""}`);
       if (typeof requestAnimationFrame === "function") {
         const tick = () => {

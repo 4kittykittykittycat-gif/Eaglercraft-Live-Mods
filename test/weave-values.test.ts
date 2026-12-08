@@ -47,7 +47,7 @@ function module(): Uint8Array {
 const NAMES = { 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Foo::calc", 15: "t.Foo::inner", 16: "t.Foo::outer" };
 const FOO = "package t; public class Foo { public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } }";
 
-function weave(reqs: object[]): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
+function weave(reqs: object[], classes?: Record<string, string[]>): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
   const dir = mkdtempSync(join(tmpdir(), "weave-values-"));
   mkdirSync(join(dir, "src/t"), { recursive: true });
   writeFileSync(join(dir, "src/t/Foo.java"), FOO);
@@ -55,7 +55,8 @@ function weave(reqs: object[]): { dir: string; report: Record<string, unknown>; 
   writeFileSync(join(dir, "classes.wasm"), module());
   writeFileSync(join(dir, "names.json"), JSON.stringify(NAMES));
   writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
-  writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: reqs }));
+  writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: reqs, ...(classes ? { classes } : {}) }));
+  writeFileSync(join(dir, "bridge.json"), JSON.stringify({ methods: { "t/Foo.inner(I)I": "b0" }, fields: {} }));
   execFileSync("npx", ["tsx", join(process.cwd(), "tools/real/weave-hooks.ts"), join(dir, "classes.wasm"), join(dir, "names.json"), join(dir, "table.json"), join(dir, "req.json"), join(dir, "official"), join(dir, "report.json")], { stdio: "pipe" });
   return { dir, report: JSON.parse(readFileSync(join(dir, "report.json"), "utf8")), table: JSON.parse(readFileSync(join(dir, "table.json"), "utf8")) };
 }
@@ -165,4 +166,16 @@ test("weave-hooks: a whole method (@WrapMethod) goes to the page while on, with 
   assert.equal(calc(3), (3 + 1) * 2 + 5);
   on.clear();
   assert.equal(calc(3), 6);
+});
+
+test("weave-hooks: a static game method the mods use and the build left out is exported and added to the bridge", { skip: !javac && "no javac" }, async () => {
+  const { dir, report } = weave([], { "t/Foo": ["calc(I)I", "inner(I)I", "nothing(I)I", "x:I"] });
+  assert.equal(report.bridgeMembers, 1, JSON.stringify(report));
+  const bridge = JSON.parse(readFileSync(join(dir, "bridge.json"), "utf8")) as { methods: Record<string, string> };
+  assert.equal(bridge.methods["t/Foo.inner(I)I"], "b0", "built members stay");
+  const name = bridge.methods["t/Foo.calc(I)I"];
+  assert.equal(name, "lmw_b0");
+  const env = { fire: () => 0, fireI: () => 0, of: () => 0, cancel: () => 0, obj: () => null, on: () => 0, take: () => 0 };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  assert.equal((instance.exports[name] as (self: number, x: number) => number)(0, 4), 8);
 });
