@@ -198,3 +198,38 @@ public class Tt {
   assert.equal(got[2], "com.google.gson.reflect.TypeToken<java.util.Map<java.lang.String, java.util.List<mod.Tt$Cfg>>>");
   assert.equal(got[3], "mod.Tt$Cfg");
 });
+
+// Collectors a mod builds itself: Collector.of (both forms) and a class implementing Collector
+// (ShulkerBoxTooltip's RootConfigNode.Builder: "Stream.collect(Collector) is not available").
+const COLL = `package mod;
+import java.util.*;
+import java.util.function.*;
+import java.util.stream.*;
+public class C {
+  static final class Joiner implements Collector<String, StringBuilder, String> {
+    public Supplier<StringBuilder> supplier() { return StringBuilder::new; }
+    public BiConsumer<StringBuilder, String> accumulator() { return (b, s) -> b.append('<').append(s).append('>'); }
+    public BinaryOperator<StringBuilder> combiner() { return StringBuilder::append; }
+    public Function<StringBuilder, String> finisher() { return b -> b.toString().toUpperCase(); }
+    public Set<Characteristics> characteristics() { return Set.of(); }
+  }
+  public static String run() {
+    List<String> xs = List.of("a", "bb", "c");
+    String one = xs.stream().collect(new Joiner());
+    ArrayList<String> two = xs.stream().collect(Collector.of(ArrayList::new, ArrayList::add, (l, r) -> { l.addAll(r); return l; }));
+    Integer three = xs.stream().collect(Collector.of(() -> new int[1], (t, s) -> t[0] += s.length(), (l, r) -> l, t -> t[0]));
+    return one + "|" + two + "|" + three;
+  }
+}`;
+
+test("Collectors of a mod's own: Collector.of and a class implementing Collector, same as the JVM", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkc-"));
+  put(join(dir, "src/mod/C.java"), COLL);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/C.java")], { stdio: "ignore" });
+  put(join(dir, "h/H.java"), `public class H { public static void main(String[] a) { System.out.print(mod.C.run()); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = execFileSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/C", "run", "()Ljava/lang/String;", undefined, [])), jvm);
+});
