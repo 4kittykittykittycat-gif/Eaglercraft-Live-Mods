@@ -158,3 +158,12 @@ test("a change into a method this game version doesn't have: skipped like Fabric
   const unhooked = await setup({ table: noTail }).runtime.addJar(fixture("good-optional"), "good-optional.jar");
   if (unhooked.status === "active") assert.ok(unhooked.partsOff?.some((p) => p.includes("no hook in this build")), String(unhooked.partsOff));
 });
+
+test("a call that suspends: a handler that would run it from the page stays off, before/after changes still run", async () => {
+  const invokes = table.hooks.filter((h) => h.at === "INVOKE" && h.target).map((h) => h.target!);
+  const { runtime } = setup({ table: { ...table, suspends: invokes } });
+  const wrap = await runtime.addJar(fixture("wrap"), "wrap.jar");
+  assert.ok(wrap.partsOff?.some((p) => p.includes("can pause the game")), String(wrap.partsOff));
+  const plain = await setup().runtime.addJar(fixture("wrap"), "wrap.jar");
+  assert.ok(!plain.partsOff?.some((p) => p.includes("can pause the game")), String(plain.partsOff));
+});

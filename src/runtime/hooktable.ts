@@ -116,6 +116,8 @@ export interface HookTable {
    * from the weaver (tools/real/weave-hooks.ts). An optional injection into one is skipped, as Fabric does.
    */
   absent?: string[];
+  /** Call targets ("Lowner;name(desc)") that suspend the game's fiber: only before/after changes run live. */
+  suspends?: string[];
   /** BaseIndex: class -> member keys the bridge provides ("name(desc)" methods, "name:desc" fields). */
   classes: Record<string, string[]>;
   /**
