@@ -998,6 +998,23 @@ export class ModRuntime {
   // ------------------------------------------------------------------------------------------
   // HEAD / RETURN / TAIL
 
+  /**
+   * Hook sites made at run time (live weaving: src/weave/sites.ts) instead of by the build. They join
+   * the table, so mods loaded afterwards bind to them as to compiled hooks. Ids must be new.
+   */
+  addHooks(decls: HookDecl[]): void {
+    for (const h of decls) {
+      if (this.hooks.has(h.id)) throw new HostError("INTERNAL", `hook ${h.id} already exists`);
+      this.hooks.set(h.id, h);
+      this.opts.table.hooks.push(h);
+      if (h.at === "HEAD" || h.at === "TAIL" || h.at === "RETURN") {
+        const at = h.at === "HEAD" ? "HEAD" : "TAIL";
+        const keys = eventsForHook(h.owner, h.method, at);
+        if (keys.length) this.eventHooks.set(h.id, keys.map((key) => ({ key, at })));
+      }
+    }
+  }
+
   fire(hookId: number, self: HostRef | null, args: unknown[], ret?: unknown): FireResult {
     this.valueVm = null; // values handed back belong to this hook's handlers only (not an earlier hook's mod)
     const hook = this.hooks.get(hookId)!;
