@@ -405,6 +405,11 @@ export interface Edits {
   newTypes: FuncType[];
   /** New exports of functions. */
   newExports: { name: string; func: number }[];
+  /**
+   * Void functions only: code inserted before each `return` (returns, RETURN hooks) and before the
+   * body's final `end` (tail, TAIL hooks; also before a `return` that is the body's last instruction).
+   */
+  exits?: Map<number, { returns: number[]; tail: number[] }>;
 }
 
 export function newEdits(): Edits {
@@ -470,7 +475,7 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
     } else if (sec.id === 10) {
       const o = new Out();
       o.add(u(m.bodies.length + e.newFuncs.length));
-      const touched = new Set<number>([...e.prologue.keys(), ...e.redirects.map((r) => r.f)]);
+      const touched = new Set<number>([...e.prologue.keys(), ...e.redirects.map((r) => r.f), ...(e.exits?.keys() ?? [])]);
       // Start of the current run of untouched bodies (their size prefixes included), or -1.
       let runStart = -1;
       let runEnd = -1;
@@ -494,7 +499,16 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
         const swaps = new Map<number, [number, number]>();
         const counts = new Map<number, number>();
         const want = e.redirects.filter((r) => r.f === f);
+        const exit = e.exits?.get(f);
+        const returns: number[] = [];
+        let lastOp = -1;
+        let lastOpCode = -1;
         const exprStart = walkBody(b, bs, be, (at, op, next, imm) => {
+          if (at < be - 1) {
+            lastOp = at;
+            lastOpCode = op;
+          }
+          if (op === 0x0f) returns.push(at);
           if (op !== 0x10) return;
           const c = counts.get(imm) ?? 0;
           counts.set(imm, c + 1);
@@ -502,15 +516,30 @@ export function applyEdits(m: WasmModule, e: Edits): Uint8Array {
           if (r) swaps.set(at, [next, r.newTarget]);
         });
         if (swaps.size !== want.length) throw new Error(`function ${f}: found ${swaps.size} of ${want.length} call sites`);
+        // Inserts at a position: [position, bytes] (before the instruction there).
+        const inserts: [number, number[]][] = [];
+        if (exit) {
+          const finalReturn = lastOpCode === 0x0f ? lastOp : -1;
+          for (const at of returns) inserts.push([at, at === finalReturn ? [...exit.returns, ...exit.tail] : exit.returns]);
+          if (finalReturn < 0) inserts.push([be - 1, [...exit.returns, ...exit.tail]]);
+        }
         const body = new Out();
         body.add(b.subarray(bs, exprStart));
         body.add(e.prologue.get(f) ?? []);
         let k = exprStart;
-        for (const [at, [next, nt]] of [...swaps].sort((x, y) => x[0] - y[0])) {
-          body.add(b.subarray(k, at));
-          body.add([0x10, ...u(nt)]);
-          k = next;
-        }
+        const ops: [number, () => void][] = [
+          ...[...swaps].map(([at, [next, nt]]): [number, () => void] => [at, () => {
+            body.add(b.subarray(k, at));
+            body.add([0x10, ...u(nt)]);
+            k = next;
+          }]),
+          ...inserts.map(([at, code]): [number, () => void] => [at, () => {
+            body.add(b.subarray(k, at));
+            body.add(code);
+            k = at;
+          }]),
+        ];
+        for (const [, run] of ops.sort((x, y) => x[0] - y[0])) run();
         body.add(b.subarray(k, be));
         o.add(u(body.size));
         for (const p of body.parts) o.add(p);

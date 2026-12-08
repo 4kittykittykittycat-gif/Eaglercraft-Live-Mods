@@ -213,6 +213,39 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     const parent = (g as { parent?: { postMessage?(m: unknown, origin: string): void } }).parent;
     if (config.launcherOrigin && config.launcherOrigin !== "*" && parent && parent !== (g as unknown) && typeof parent.postMessage === "function") parent.postMessage(msg, config.launcherOrigin);
   };
+  // Woven hooks' arguments, stacked until the hook fires (fireVoid below; tools/real/weave-hooks.ts).
+  const wovenArgs: unknown[] = [];
+  let wovenLo = 0;
+  let wovenStr: ((h: number) => string | null) | null = null;
+  const f32 = new DataView(new ArrayBuffer(8));
+  const wovenArg = (id: number, x: number) => {
+    switch (id) {
+      case 99991: // long, low half
+      case 99994: // double, low half
+        wovenLo = x >>> 0;
+        return;
+      case 99992: // long, high half
+        wovenArgs.push(BigInt.asIntN(64, (BigInt(x >>> 0) << 32n) | BigInt(wovenLo)));
+        return;
+      case 99993: // float bits
+        f32.setInt32(0, x);
+        wovenArgs.push(f32.getFloat32(0));
+        return;
+      case 99995: // double, high half
+        f32.setUint32(0, x >>> 0);
+        f32.setUint32(4, wovenLo);
+        wovenArgs.push(f32.getFloat64(0));
+        return;
+      case 99996: // String (a handle)
+        wovenArgs.push(x && wovenStr ? wovenStr(x) : null);
+        return;
+      case 99997: // boolean
+        wovenArgs.push(x !== 0);
+        return;
+      default: // int-sized, or an object handle
+        wovenArgs.push(x);
+    }
+  };
   const traced = <R>(what: string, id: unknown, run: () => R): R => {
     const slot = trace.enter(what, id);
     try {
@@ -582,6 +615,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       // Strings, boxed numbers and arrays where the game takes or returns Object or an array (javagen helpers).
       if (typeof game.lmStr === "function" && typeof game.lmKind === "function" && typeof game.lmArrLen === "function") {
         const g = game as Record<string, (...a: unknown[]) => unknown>;
+        wovenStr = (h) => String(g.lmStrOf(h));
         refs.values = {
           str: (x) => Number(g.lmStr(x)),
           box: (k, v) => Number(g.lmBox(k, v)),
@@ -681,7 +715,20 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       ui?.refresh();
       return r;
     },
-    fireVoid: (id, self, ...a) => traced("fireVoid", id, () => need().fireVoid(id, self, ...a)),
+    // Hooks woven into the linked module (tools/real/weave-hooks.ts) pass their arguments first, one
+    // W.fireI(WOVEN_ARG_*, 0, x) each (longs and doubles in two 32-bit halves, objects as handles),
+    // then fire the hook through W.fire(id, self).
+    fireVoid: (id, self, ...a) => {
+      if (id >= 99990 && id <= 99999) {
+        wovenArg(id, Number(a[0]));
+        return 0;
+      }
+      if (wovenArgs.length) {
+        const args = wovenArgs.splice(0);
+        return traced("fireVoid", id, () => need().fireVoid(id, self, ...args));
+      }
+      return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
+    },
     fireValue: (id, self, v, ...a) => traced("fireValue", id, () => need().fireValue(id, self, v, ...a)),
     fireCall: (id, self, recv, a, e, l) => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l)),
     fireCallPre: (id, self, recv, a, e, l) => traced("fireCallPre", id, () => need().fireCallPre(id, self, recv, a, e, l)),

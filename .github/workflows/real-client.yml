@@ -185,6 +185,27 @@ jobs:
           { grep -rnI --include='*.js' --include='*.mjs' --include='*.java' --include='*.gradle' --include='*.json' -E "obfuscat|nameSection|debugInformation|setDebugInformation|stripName|name section" work/project/wasm-toolchain 2>/dev/null | cut -c1-300 | head -80; } > report/weave-toolchain.txt || true
           wc -l report/weave-toolchain.txt
 
+      # Post-link weaving (tools/real/weave-hooks.ts): every mod's HEAD/RETURN/TAIL hooks that the build
+      # didn't compile in are woven into the linked classes.wasm and added to the hook table, so they cost
+      # no link memory. On branches that set LM_WEAVE_HOOKS=1 (lab.env); a module that doesn't validate
+      # is never served.
+      - name: Weave the mods' missing hooks into the client
+        id: weavehooks
+        if: env.LM_WEAVE_HOOKS == '1' && (steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true')
+        continue-on-error: true
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p report work/official
+          unzip -q -o work/inputs/client-26.2.jar 'net/minecraft/*' 'com/mojang/*' -d work/official || true
+          # Every mod's requests (no core list; native code and odd injection points don't leave a mod out).
+          env -u LM_CORE_MODS LM_HARD_NATIVE_OK=1 npx tsx tools/real/decl-from-refs.ts tools/real/hooks.decl.json work/realmods/mod-refs.json work/hooks.all.decl.json work/official 2>&1 | grep -E "^decl-from-refs: [0-9]+ mods" | tee weave-hooks.log
+          node --max-old-space-size=8192 node_modules/.bin/tsx tools/real/weave-hooks.ts work/web-built/classes.wasm work/web-built/classes.names.json work/hooked/hooktable.json work/hooks.all.decl.json work/official report/weave-hooks.json 2>&1 | tee -a weave-hooks.log
+          # Served as the plain file: the compressed copies are of the unwoven module.
+          if grep -q '"after"' report/weave-hooks.json; then rm -f work/web-built/classes.wasm.br* work/web-built/classes.wasm.gz*; fi
+          ls -la work/web-built | grep classes | tee -a weave-hooks.log
+
       # The built client for the project owner to test, ENCRYPTED to tools/real/handoff.pub.pem (only the
       # owner's session holds the private key): the client itself is never published.
       - name: Encrypted build for the owner
@@ -267,7 +288,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p report/hooked
-          for f in inputs probe inspect project realmods hookgame mods weave shards; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
+          for f in inputs probe inspect project realmods hookgame mods weave weave-hooks shards; do [ -f $f.log ] && tail -n 600 $f.log > report/$f.log; done
           # In-game logs in full (one line per mod matters), capped.
           for f in ingame*.log; do [ -f "$f" ] && tail -n 6000 "$f" > "report/$f"; done
           [ -f world-count.txt ] && cp world-count.txt report/
