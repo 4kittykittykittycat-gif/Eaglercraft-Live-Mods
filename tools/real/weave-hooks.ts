@@ -24,7 +24,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
-import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
+import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
 export const WOVEN_ARG = { METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
@@ -70,7 +70,13 @@ function main(): void {
   // The build's bridge (game members the page can call), next to the hook table: missing static methods
   // (and methods nothing can override) the mods use are woven as exports lmw_b<n> and added to it.
   const bridgePath = join(dirname(tablePath), "bridge.json");
-  const bridge = existsSync(bridgePath) ? (JSON.parse(readFileSync(bridgePath, "utf8")) as { methods: Record<string, string> }) : null;
+  const bridge = existsSync(bridgePath) ? (JSON.parse(readFileSync(bridgePath, "utf8")) as { methods: Record<string, string>; fields?: Record<string, { get?: string; set?: string }> }) : null;
+  // Static fields live in Wasm globals; their names come from <names>.globals.json (spikes/wasm-weave/names.ts).
+  const globalsPath = namesPath.replace(/(\.names)?\.json$/, ".globals.json");
+  const globalByName = new Map<string, number>();
+  if (existsSync(globalsPath)) for (const [k, v] of Object.entries(JSON.parse(readFileSync(globalsPath, "utf8")) as Record<string, string>)) globalByName.set(v, Number(k));
+  report.globalNames = globalByName.size;
+  report.globalSample = [...globalByName.keys()].filter((n) => n.includes("minecraft")).slice(0, 8);
   const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
   const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
   const methodReqs = allReqs.filter((h) => h.at === "METHOD");
@@ -81,6 +87,7 @@ function main(): void {
   const classes = new Map<string, { name: string; desc: string; access: number; calls: { owner: string; name: string; desc: string; opcode: number }[] }[] | null>();
   const classAccess = new Map<string, number>();
   const superOf = new Map<string, string | null>();
+  const fieldsOf = new Map<string, { name: string; desc: string; access: number }[]>();
   const methodsOf = (owner: string) => {
     if (!classes.has(owner)) {
       const f = join(officialDir, `${owner}.class`);
@@ -89,6 +96,7 @@ function main(): void {
         if (cf) {
           classAccess.set(owner, cf.access);
           superOf.set(owner, cf.superName);
+          fieldsOf.set(owner, cf.fields.map((x) => ({ name: x.name, desc: x.desc, access: x.access })));
         }
         classes.set(
           owner,
@@ -454,9 +462,42 @@ function main(): void {
     }
   }
 
+
+  // Static fields the mods read that the build left out: a getter on the field's global (its name as
+  // TeaVM writes it: "pkg.Class.field" or "pkg.Class::field"), after the class's lazy initializer if any.
+  const staticWork: { key: string; g: number; desc: string; init: number | undefined }[] = [];
+  for (const [owner, members] of Object.entries(bridge && globalByName.size ? (reqDecl.classes ?? {}) : {})) {
+    for (const mem of members) {
+      const colon = mem.indexOf(":");
+      if (colon <= 0 || mem.includes("(")) continue;
+      const name = mem.slice(0, colon);
+      const desc = mem.slice(colon + 1);
+      const key = `${owner}.${name}:${desc}`;
+      if (bridge!.fields?.[key]?.get) continue;
+      methodsOf(owner);
+      const fd = fieldsOf.get(owner)?.find((x) => x.name === name && x.desc === desc);
+      if (!fd || !(fd.access & ACC_STATIC)) continue;
+      if (desc === "Ljava/lang/String;") {
+        skip("static field: a String (not woven yet)", key);
+        continue;
+      }
+      const dotted = owner.replace(/\//g, ".");
+      const g = [`${dotted}.${name}`, `${dotted}::${name}`].map((n) => globalByName.get(n)).find((x) => x !== undefined);
+      if (g === undefined) {
+        skip("static field: no global of that name", key);
+        continue;
+      }
+      const init = m.find(new RegExp(`^${dotted.replace(/[.$]/g, (c) => `\\${c}`)}(::)?@initializer$`)).filter(defined).find((f) => {
+        const t = m.typeOfFunc(f);
+        return t.params.length === 0 && t.results.length === 0;
+      });
+      staticWork.push({ key, g, desc, init });
+    }
+  }
+
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
-  const build = (values: boolean) => {
+  const build = (values: boolean, bridgeOn = values, statics = values) => {
     const e = newEdits();
     let id0 = firstId;
     e.exits = new Map();
@@ -600,7 +641,7 @@ function main(): void {
     for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
     const bridgeAdded: Record<string, string> = {};
-    for (const { key, site } of values ? bridgeWork : []) {
+    for (const { key, site } of bridgeOn ? bridgeWork : []) {
       const t = m.typeOfFunc(site.f);
       const res = t.results[0];
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
@@ -622,27 +663,44 @@ function main(): void {
       exportsAdded.push({ name, func: ex });
       bridgeAdded[key] = name;
     }
+    // Static field getters: (self) -> raw value.
+    const fieldsAdded: Record<string, string> = {};
+    for (const { key, g, desc, init } of statics ? staticWork : []) {
+      const k = kind(desc);
+      const res = k === "ref" ? [0x7f] : k === "i64" ? [0x7e] : k === "f32" ? [0x7d] : k === "f64" ? [0x7c] : [0x7f];
+      const body = [...(init !== undefined ? I.call(init) : []), 0x23, ...u(g), ...(k === "ref" ? I.call(handleOf) : []), 0x0b];
+      const ex = addFunc(m, e, { params: [[0x7f]], results: [res] }, [0], body);
+      const name = `lmw_g${Object.keys(fieldsAdded).length}`;
+      exportsAdded.push({ name, func: ex });
+      fieldsAdded[key] = name;
+    }
     e.newExports.push(...exportsAdded);
     for (const [f, code] of heads) e.prologue.set(f, code);
-    return { e, added, wrapped: wraps.size, bridgeAdded };
+    return { e, added, wrapped: wraps.size, bridgeAdded, fieldsAdded };
   };
 
   report.requests = reqs.length;
   let woven: Uint8Array | null = null;
-  let built = build(true);
-  if (built.added.length || Object.keys(built.bridgeAdded).length) {
-    // Only a module the engine accepts replaces the built one; if the value wrappers break it, the
-    // HEAD/void hooks alone are tried.
-    for (const values of [true, false]) {
-      if (!values) built = build(false);
+  // Most first; each try leaves out the newest kind of weaving if the module doesn't validate.
+  const levels: [string, boolean, boolean, boolean][] = [
+    ["everything", true, true, true],
+    ["without static fields", true, true, false],
+    ["without bridge members", true, false, false],
+    ["HEAD and void RETURN/TAIL only", false, false, false],
+  ];
+  let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean]));
+  if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length) {
+    for (const [i, [what, ...opts]] of levels.entries()) {
+      if (i) built = build(...(opts as [boolean, boolean, boolean]));
       try {
         const bytes = applyEdits(m, built.e);
         new WebAssembly.Module(bytes as Uint8Array<ArrayBuffer>);
         woven = bytes;
+        report.level = what;
         break;
       } catch (err) {
-        ((report.errors ??= []) as string[]).push(`${values ? "with" : "without"} value and call-site hooks: ${String(err).slice(0, 400)}`);
-        console.log(`weave-hooks: ${values ? "with" : "without"} value hooks the woven module doesn't validate: ${String(err).slice(0, 300)}`);
+        ((report.errors ??= []) as string[]).push(`${what}: ${String(err).slice(0, 400)}`);
+        console.log(`weave-hooks: ${what}: the woven module doesn't validate: ${String(err).slice(0, 300)}`);
       }
     }
   }
@@ -653,17 +711,20 @@ function main(): void {
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   report.bridgeMembers = woven ? Object.keys(built.bridgeAdded).length : 0;
+  report.staticFields = woven ? Object.keys(built.fieldsAdded).length : 0;
   report.bridgeSample = woven ? Object.keys(built.bridgeAdded).slice(0, 20) : [];
   if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));
     writeFileSync(tablePath, JSON.stringify(table));
-    if (bridge && Object.keys(built.bridgeAdded).length) {
+    if (bridge && (Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length)) {
       Object.assign(bridge.methods, built.bridgeAdded);
+      const fields = (bridge.fields ??= {});
+      for (const [k, getter] of Object.entries(built.fieldsAdded)) fields[k] = { ...fields[k], get: getter };
       writeFileSync(bridgePath, JSON.stringify(bridge));
     }
     report.bytes = { before: m.bytes.length, after: woven.length };
-  } else if (built.added.length || Object.keys(built.bridgeAdded).length) report.error = "no woven module validated; classes.wasm left as built";
+  } else if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length) report.error = "no woven module validated; classes.wasm left as built";
   report.ms = Date.now() - t0;
   report.sample = added.slice(0, 20);
   writeFileSync(reportPath, JSON.stringify(report, null, 2));

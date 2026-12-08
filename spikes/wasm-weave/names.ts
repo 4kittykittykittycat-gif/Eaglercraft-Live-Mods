@@ -34,8 +34,10 @@ if (process.argv[1]?.endsWith("names.ts")) {
     console.log(`names: ${wasmPath} has no function names; nothing to do`);
   } else {
     writeFileSync(mapPath, namesJson(m));
+    // Global names too (static fields), for weaving bridge getters: <map>.globals.json.
+    if (m.globalNames.size) writeFileSync(mapPath.replace(/(\.names)?\.json$/, ".globals.json"), JSON.stringify(Object.fromEntries(m.globalNames)));
     const lean = stripNames(m);
     writeFileSync(wasmPath, lean);
-    console.log(`names: ${m.names.size} function names -> ${mapPath}; ${wasmPath} ${m.bytes.length} -> ${lean.length} bytes`);
+    console.log(`names: ${m.names.size} function names, ${m.globalNames.size} global names -> ${mapPath}; ${wasmPath} ${m.bytes.length} -> ${lean.length} bytes; globals sample: ${[...m.globalNames.values()].slice(0, 5).join(" | ")}`);
   }
 }

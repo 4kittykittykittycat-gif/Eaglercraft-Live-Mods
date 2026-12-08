@@ -92,6 +92,8 @@ export class WasmModule {
   readonly funcTypeOf: number[] = []; // per function index (imports first)
   importedFuncs = 0;
   readonly names = new Map<number, string>();
+  /** Global names (the name section's subsection 7), by global index (imports first). */
+  readonly globalNames = new Map<number, string>();
   /** Code section: [body start, body end] per defined function. */
   readonly bodies: [number, number][] = [];
 
@@ -254,14 +256,15 @@ export class WasmModule {
       const id = b[p++];
       let size: number;
       [size, p] = readU(b, p);
-      if (id === 1) {
+      if (id === 1 || id === 7) {
+        const into = id === 1 ? this.names : this.globalNames;
         let [n, q] = readU(b, p);
         for (let i = 0; i < n; i++) {
           let idx: number;
           let len: number;
           [idx, q] = readU(b, q);
           [len, q] = readU(b, q);
-          this.names.set(idx, new TextDecoder().decode(b.subarray(q, q + len)));
+          into.set(idx, new TextDecoder().decode(b.subarray(q, q + len)));
           q += len;
         }
       }

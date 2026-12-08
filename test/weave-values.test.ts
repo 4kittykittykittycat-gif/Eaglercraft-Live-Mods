@@ -27,6 +27,7 @@ function module(): Uint8Array {
   const importTypes = [0, 1, 2, 3, 4, 5, 3];
   const imports = sec(2, [names.length, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, importTypes[i]])]);
   const funcs = sec(3, [10, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5]);
+  const globals = sec(6, [1, 0x7f, 0x00, ...I.i32(42), 0x0b]); // t.Foo.count = 42
   const exports = sec(7, [2, ...str("calc"), 0x00, 14, ...str("outer"), 0x00, 16]);
   const bodies = [
     [0, ...I.localGet(0), ...I.localGet(1), ...I.call(0), 0x0b],
@@ -41,11 +42,11 @@ function module(): Uint8Array {
     [0, ...I.localGet(0), ...I.call(15), ...I.i32(1), 0x6a, 0x0b],
   ];
   const code = sec(10, [bodies.length, ...bodies.flatMap((b) => [...u(b.length), ...b])]);
-  return Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...exports, ...code]);
+  return Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...globals, ...exports, ...code]);
 }
 
 const NAMES = { 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Foo::calc", 15: "t.Foo::inner", 16: "t.Foo::outer" };
-const FOO = "package t; public class Foo { public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } }";
+const FOO = "package t; public class Foo { public static int count = 42; public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } }";
 
 function weave(reqs: object[], classes?: Record<string, string[]>): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
   const dir = mkdtempSync(join(tmpdir(), "weave-values-"));
@@ -54,6 +55,7 @@ function weave(reqs: object[], classes?: Record<string, string[]>): { dir: strin
   execFileSync("javac", ["--release", "21", "-d", join(dir, "official"), join(dir, "src/t/Foo.java")], { stdio: "ignore" });
   writeFileSync(join(dir, "classes.wasm"), module());
   writeFileSync(join(dir, "names.json"), JSON.stringify(NAMES));
+  writeFileSync(join(dir, "names.globals.json"), JSON.stringify({ 0: "t.Foo.count" }));
   writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
   writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: reqs, ...(classes ? { classes } : {}) }));
   writeFileSync(join(dir, "bridge.json"), JSON.stringify({ methods: { "t/Foo.inner(I)I": "b0" }, fields: {} }));
@@ -169,8 +171,9 @@ test("weave-hooks: a whole method (@WrapMethod) goes to the page while on, with 
 });
 
 test("weave-hooks: a static game method the mods use and the build left out is exported and added to the bridge", { skip: !javac && "no javac" }, async () => {
-  const { dir, report } = weave([], { "t/Foo": ["calc(I)I", "inner(I)I", "nothing(I)I", "x:I"] });
+  const { dir, report } = weave([], { "t/Foo": ["calc(I)I", "inner(I)I", "nothing(I)I", "x:I", "count:I"] });
   assert.equal(report.bridgeMembers, 1, JSON.stringify(report));
+  assert.equal(report.staticFields, 1, "the static field's getter");
   const bridge = JSON.parse(readFileSync(join(dir, "bridge.json"), "utf8")) as { methods: Record<string, string> };
   assert.equal(bridge.methods["t/Foo.inner(I)I"], "b0", "built members stay");
   const name = bridge.methods["t/Foo.calc(I)I"];
@@ -178,4 +181,6 @@ test("weave-hooks: a static game method the mods use and the build left out is e
   const env = { fire: () => 0, fireI: () => 0, of: () => 0, cancel: () => 0, obj: () => null, on: () => 0, take: () => 0 };
   const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
   assert.equal((instance.exports[name] as (self: number, x: number) => number)(0, 4), 8);
+  const getter = (bridge as unknown as { fields: Record<string, { get: string }> }).fields["t/Foo.count:I"].get;
+  assert.equal((instance.exports[getter] as (self: number) => number)(0), 42);
 });
