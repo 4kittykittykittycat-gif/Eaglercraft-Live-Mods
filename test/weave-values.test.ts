@@ -265,3 +265,35 @@ test("weave-hooks: mixin method selectors (name, descriptor, wildcard, owner pre
   assert.deepEqual(selector("<init>*"), { name: "<init>", wantDesc: null });
   assert.deepEqual(selector("Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;)V"), { name: "render", wantDesc: "(Lcom/mojang/blaze3d/vertex/PoseStack;)V" });
 });
+
+test("weave-hooks: a method with both a call site and a value hook: the wrapped copy carries the redirected call", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([
+    { owner: "t/Foo", method: "outer", at: "INVOKE", target: "Lt/Foo;inner(I)I", ordinal: 0, cancellable: true },
+    { owner: "t/Foo", method: "outer(I)I", at: "RETURN", modifyReturn: true },
+  ]);
+  assert.equal(report.woven, 2, JSON.stringify(report));
+  const call = table.hooks.find((h) => h.at === "INVOKE")!;
+  let stack: number[] = [];
+  let mark = -1;
+  let value: number | null = null;
+  let ex: Record<string, (...a: number[]) => number> = {};
+  const env = {
+    fireI: (argId: number, _s: number, x: number) => (argId === 99988 || argId === 99989 ? (mark = stack.length) : argId === 99998 ? (value = x) : stack.push(x), 0),
+    fire: (id: number) => {
+      const args = stack;
+      stack = [];
+      if (id === call.id) return ex[`lmw_o${id}`](0, args[mark]) * 2;
+      const v = value!;
+      value = null;
+      return v + 1000;
+    },
+    of: () => 0,
+    cancel: () => 0,
+    obj: () => null,
+    on: () => 1,
+    take: () => 0,
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  ex = instance.exports as never;
+  assert.equal((instance.exports.outer as (x: number) => number)(3), 3 * 10 * 2 + 1 + 1000);
+});

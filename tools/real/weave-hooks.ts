@@ -566,25 +566,6 @@ function main(): void {
       }
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: isVoid || req.at === "HEAD" ? req.at : "RETURN", ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
     }
-    // The wrappers: f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
-    for (const [f, { site, ids }] of wraps) {
-      const t = m.typeOfFunc(f);
-      const ret = parseMethodDesc(site.desc).ret;
-      const copy = addCopy(m, e, f);
-      const post: number[] = [];
-      for (const id of ids) {
-        post.push(
-          ...guard(id, [
-            ...args(site, site.isStatic ? 1 : 2),
-            ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
-            ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
-          ]),
-        );
-      }
-      const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
-      const params = t.params.flatMap((_, i) => I.localGet(i));
-      heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
-    }
     // Call sites (with value hooks only: they are new too): f's call to T goes to g(T's params..., f's
     // params...), which runs T itself when the hook is off and otherwise asks the page (fireCall, the
     // original through the export lmw_o<id>); after the call, a cancel returns from f.
@@ -642,6 +623,25 @@ function main(): void {
         suffix: [...S(id), ...I.call(onF!), ...I.ifVoid, ...I.call(takeCancelF), ...I.ifVoid, ...cancelCode, ...I.end, ...I.end],
       });
       added.push({ id, owner: cs.site.owner, method: cs.site.name + cs.site.desc, at: "INVOKE", target: cs.target, ordinal: 0, cancellable: true, ...(cs.tStatic ? { targetStatic: true } : {}), ...(cs.site.isStatic ? { static: true } : {}), woven: true });
+    }
+    // The wrappers (after the call sites: a copy carries f's redirected calls): f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
+    for (const [f, { site, ids }] of wraps) {
+      const t = m.typeOfFunc(f);
+      const ret = parseMethodDesc(site.desc).ret;
+      const copy = addCopy(m, e, f);
+      const post: number[] = [];
+      for (const id of ids) {
+        post.push(
+          ...guard(id, [
+            ...args(site, site.isStatic ? 1 : 2),
+            ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
+            ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
+          ]),
+        );
+      }
+      const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
+      const params = t.params.flatMap((_, i) => I.localGet(i));
+      heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
     }
     // Parameters at entry: after whole methods, before the HEAD injects.
     const argHeads = new Map<number, number[]>();
