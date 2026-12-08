@@ -11,7 +11,7 @@
  * What gets woven: @Inject-style hooks at HEAD and at RETURN / TAIL of void methods; and on methods that
  * return an int-sized value or an object (not String, long, float, double): cancellable HEAD (the value from
  * W::cancelInt) and RETURN / TAIL hooks that see or change the value (@ModifyReturnValue, CallbackInfoReturnable).
- * Those wrap the method: its body is copied into a new function, and a prologue on the original calls the
+ * Strings cross woven exports as handles (the page converts them with lmStr / lmStrOf). Those wrap the method: its body is copied into a new function, and a prologue on the original calls the
  * copy, then a new "post" function (the value as its first parameter) fires each hook with the value
  * pushed last (WOVEN_ARG.VALUE) and takes the page's answer as the new value, objects through W::obj / H::get. The woven code calls the build's generic
  * modlab.gen.W::fireI once per argument (ids WOVEN_ARG_*, the page stacks them) and W::fire for the hook
@@ -21,13 +21,13 @@
  * ambiguous is left out and listed in the report.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
-import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, type FuncType } from "../../spikes/wasm-weave/weave.ts";
+import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
-export const WOVEN_ARG = { INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
+export const WOVEN_ARG = { ARG: 99986, METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
 export const WOVEN_FIRST_ID = 100000;
 
 interface Req {
@@ -37,6 +37,14 @@ interface Req {
   cancellable?: boolean;
   modifyReturn?: boolean;
   static?: boolean;
+  /** INVOKE: "Lowner;name(desc)ret", which call (0-based), a string constant before it, locals wanted. */
+  target?: string;
+  ordinal?: number;
+  ldc?: string;
+  locals?: boolean;
+  /** ARG: the parameter's type (the first parameter of that type) or its index. */
+  argType?: string;
+  param?: number;
 }
 interface Built {
   id: number;
@@ -49,6 +57,16 @@ const ACC_STATIC = 0x0008;
 const ACC_ABSTRACT = 0x0400;
 const ACC_NATIVE = 0x0100;
 
+/**
+ * A mixin method selector: "name", "name(desc)", "name*" (every overload), "Lowner;name(desc)" (owner
+ * prefix, dropped: the request's owner is the class).
+ */
+export function selector(method: string): { name: string; wantDesc: string | null } {
+  const m = method.replace(/^L[^;(]+;/, "");
+  const p = m.indexOf("(");
+  return { name: (p < 0 ? m : m.slice(0, p)).replace(/\*$/, ""), wantDesc: p < 0 ? null : m.slice(p) };
+}
+
 function main(): void {
   const [wasmPath, namesPath, tablePath, reqPath, officialDir, reportPath] = process.argv.slice(2);
   const report: Record<string, unknown> = {};
@@ -59,16 +77,52 @@ function main(): void {
   const table = JSON.parse(readFileSync(tablePath, "utf8")) as { hooks: (Built & Record<string, unknown>)[] };
   const builtKeys = new Set(table.hooks.map((h) => `${h.owner}.${h.method}@${h.at}`));
   const builtNames = new Set(table.hooks.map((h) => `${h.owner}.${h.method.split("(")[0]}@${h.at}`));
-  let nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
-  const reqs = (JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[] }).hooks.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
+  const nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
+  const reqDecl = JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[]; classes?: Record<string, string[]> };
+  const allReqs = reqDecl.hooks;
+  // The build's bridge (game members the page can call), next to the hook table: missing static methods
+  // (and methods nothing can override) the mods use are woven as exports lmw_b<n> and added to it.
+  const bridgePath = join(dirname(tablePath), "bridge.json");
+  const bridge = existsSync(bridgePath) ? (JSON.parse(readFileSync(bridgePath, "utf8")) as { methods: Record<string, string>; fields?: Record<string, { get?: string; set?: string }> }) : null;
+  // Static fields live in Wasm globals; their names come from <names>.globals.json (spikes/wasm-weave/names.ts).
+  const globalsPath = namesPath.replace(/(\.names)?\.json$/, ".globals.json");
+  const globalByName = new Map<string, number>();
+  if (existsSync(globalsPath)) for (const [k, v] of Object.entries(JSON.parse(readFileSync(globalsPath, "utf8")) as Record<string, string>)) globalByName.set(v, Number(k));
+  report.globalNames = globalByName.size;
+  report.globalSample = [...globalByName.keys()].filter((n) => n.includes("minecraft")).slice(0, 8);
+  const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
+  const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
+  const methodReqs = allReqs.filter((h) => h.at === "METHOD");
+  const argReqs = allReqs.filter((h) => h.at === "ARG");
+  // Built call sites, by enclosing method name and target (a request may name the method without its descriptor).
+  const builtCalls = new Set(table.hooks.filter((h) => h.at === "INVOKE").map((h) => `${h.owner}.${h.method.split("(")[0]} ${String(h.target)} ${Number(h.ordinal ?? 0)}`));
 
   // Official class methods, on demand.
-  const classes = new Map<string, { name: string; desc: string; access: number }[] | null>();
+  const classes = new Map<string, { name: string; desc: string; access: number; calls: { owner: string; name: string; desc: string; opcode: number }[] }[] | null>();
+  const classAccess = new Map<string, number>();
+  const superOf = new Map<string, string | null>();
+  const fieldsOf = new Map<string, { name: string; desc: string; access: number }[]>();
   const methodsOf = (owner: string) => {
     if (!classes.has(owner)) {
       const f = join(officialDir, `${owner}.class`);
       try {
-        classes.set(owner, existsSync(f) ? parseClass(new Uint8Array(readFileSync(f))).methods.map((m) => ({ name: m.name, desc: m.desc, access: m.access })) : null);
+        const cf = existsSync(f) ? parseClass(new Uint8Array(readFileSync(f))) : null;
+        if (cf) {
+          classAccess.set(owner, cf.access);
+          superOf.set(owner, cf.superName);
+          fieldsOf.set(owner, cf.fields.map((x) => ({ name: x.name, desc: x.desc, access: x.access })));
+        }
+        classes.set(
+          owner,
+          cf
+            ? cf.methods.map((m) => ({
+                name: m.name,
+                desc: m.desc,
+                access: m.access,
+                calls: (m.code?.refs ?? []).flatMap((r) => (r.op === "invoke" ? [{ owner: r.owner, name: r.name, desc: r.desc, opcode: r.opcode }] : [])),
+              }))
+            : null,
+        );
       } catch {
         classes.set(owner, null);
       }
@@ -89,6 +143,7 @@ function main(): void {
   const fire = one(/^modlab\.gen\.W::fire$/, (t) => t.params.length === 2 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]), "W::fire");
   const fireI = one(/^modlab\.gen\.W::fireI$/, (t) => t.params.length === 3 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]), "W::fireI");
   const handleOf = one(/^modlab\.gen\.H::of$/, (t) => t.params.length === 1 && isRef(t.params[0]) && t.results.length === 1 && isI32(t.results[0]), "H::of");
+  const takeCancelF = one(/^modlab\.gen\.W::takeCancel$/, (t) => t.params.length === 0 && t.results.length === 1 && isI32(t.results[0]), "W::takeCancel");
   const cancelInt = one(/^modlab\.gen\.W::cancelInt$/, (t) => t.params.length === 0 && t.results.length === 1 && isI32(t.results[0]), "W::cancelInt");
   // Handle -> object: W::obj (kept a function by its padding) or, in older builds, H::get if it survived inlining.
   const getObj = [/^modlab\.gen\.W::obj$/, /^modlab\.gen\.H::get$/]
@@ -115,6 +170,24 @@ function main(): void {
     if (k !== n) (byName.get(n) ?? byName.set(n, []).get(n)!).push(f);
   }
 
+  // TeaVM's virtual-call functions ("pkg.Class::name@caller", "@caller_<n>" for overloads): calling one
+  // dispatches on the receiver like the game's own virtual calls.
+  const byCaller = new Map<string, number[]>();
+  for (const [f, n] of m.names) {
+    if (!defined(f)) continue;
+    const mm = /^(.*)@caller(?:_\d+)?$/.exec(n);
+    if (mm) (byCaller.get(mm[1]) ?? byCaller.set(mm[1], []).get(mm[1])!).push(f);
+  }
+  // The class itself, then its superclasses (official class files): where a method may be declared.
+  const lineage = (owner: string): string[] => {
+    const out: string[] = [];
+    for (let o: string | null | undefined = owner; o && out.length < 12; o = superOf.get(o)) {
+      out.push(o);
+      if (!superOf.has(o)) methodsOf(o);
+    }
+    return out;
+  };
+
   // The Wasm value kind of a Java type: i32 / i64 / f32 / f64 / ref.
   const kind = (d: string) => (d === "J" ? "i64" : d === "F" ? "f32" : d === "D" ? "f64" : d.length === 1 ? "i32" : "ref");
   const wasmKind = (t: number[]) => (t[0] === 0x7f ? "i32" : t[0] === 0x7e ? "i64" : t[0] === 0x7d ? "f32" : t[0] === 0x7c ? "f64" : isRef(t) ? "ref" : "?");
@@ -138,11 +211,13 @@ function main(): void {
   const work: { site: Site; req: Req; key: string }[] = [];
   const seen = new Set<string>();
   for (const r of reqs) {
-    const name = r.method.split("(")[0];
-    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    // "<init>*": every constructor (Mixin's wildcard).
+    const { name, wantDesc } = selector(r.method);
     const tag = `${r.owner}.${r.method}@${r.at}`;
-    if (name === "<init>" || name === "<clinit>") {
-      skip("constructor or static initializer", tag);
+    // A constructor's end is a void function's exit (the object is built); its HEAD runs before
+    // super() and static initializers run once, early: those stay out.
+    if (name === "<clinit>" || (name === "<init>" && r.at === "HEAD")) {
+      skip("constructor HEAD or static initializer", tag);
       continue;
     }
     const ms = methodsOf(r.owner);
@@ -227,79 +302,493 @@ function main(): void {
     return guard(id, [...out, ...I.ifVoid, ...I.call(cancelInt), ...fromRaw(result)!, ...I.ret, ...I.end]);
   };
 
-  const e = newEdits();
-  e.exits = new Map();
-  const added: Record<string, unknown>[] = [];
-  const heads = new Map<number, number[]>();
-  // Value methods with RETURN/TAIL hooks: the hooks' ids, in order (woven as one wrapper per method).
-  const wraps = new Map<number, { site: Site; ids: number[] }>();
-  for (const { site, req } of work) {
-    const t = m.typeOfFunc(site.f);
-    const isVoid = site.desc.endsWith(")V");
-    const result = isVoid ? null : t.results[0];
-    if (!isVoid && (req.at !== "HEAD" || req.cancellable) && fromRaw(result!) === null) {
-      skip("changes an object return value of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@${req.at}`);
+
+  // Call sites (INVOKE): only a call that is the method's one call to its target, both in the official
+  // bytecode and as a direct `call` in the Wasm (inlined, virtual or repeated calls can't be told apart).
+  interface CallSite {
+    f: number;
+    site: Site;
+    T: number;
+    tOwner: string;
+    tName: string;
+    tDesc: string;
+    tStatic: boolean;
+    target: string;
+  }
+  const callWork: { cs: CallSite; key: string }[] = [];
+  const callCount = new Map<number, Map<number, number>>();
+  const callsIn = (f: number) => {
+    let c = callCount.get(f);
+    if (!c) {
+      const counts = new Map<number, number>();
+      const [bs, be] = m.bodies[f - m.importedFuncs];
+      walkBody(m.bytes, bs, be, (_at, op, _next, imm) => {
+        if (op === 0x10 || op === 0x12) counts.set(imm, (counts.get(imm) ?? 0) + (op === 0x12 ? 1000 : 1));
+      });
+      callCount.set(f, (c = counts));
+    }
+    return c;
+  };
+  const seenCalls = new Set<string>();
+  for (const r of invokeReqs) {
+    const { name, wantDesc } = selector(r.method);
+    const tag = `${r.owner}.${r.method}@INVOKE ${r.target}`;
+    if (onF === undefined) {
+      skip("call site: no W::on in this build", tag);
       continue;
     }
-    const id = nextId++;
-    const cancel = req.at === "HEAD" && !!req.cancellable;
-    if (req.at === "HEAD") heads.set(site.f, [...(heads.get(site.f) ?? []), ...headCode(site, id, cancel, result)]);
-    else if (!isVoid) (wraps.get(site.f) ?? wraps.set(site.f, { site, ids: [] }).get(site.f)!).ids.push(id);
-    else {
-      const bytes = guard(id, [...args(site, site.isStatic ? 0 : 1), ...fireAt(site, id, 0), 0x1a]);
-      const x = e.exits.get(site.f) ?? e.exits.set(site.f, { returns: [], tail: [] }).get(site.f)!;
-      if (req.at === "RETURN") x.returns.push(...bytes);
-      else x.tail.push(...bytes);
+    if (r.ldc !== undefined || r.locals) {
+      skip("call site: a string constant or locals (not woven yet)", tag);
+      continue;
     }
-    added.push({ id, owner: site.owner, method: site.name + site.desc, at: isVoid || req.at === "HEAD" ? req.at : "RETURN", ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
-  }
-  // The wrappers: f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
-  for (const [f, { site, ids }] of wraps) {
-    const t = m.typeOfFunc(f);
-    const ret = parseMethodDesc(site.desc).ret;
-    const copy = addCopy(m, e, f);
-    const post: number[] = [];
-    for (const id of ids) {
-      post.push(
-        ...guard(id, [
-          ...args(site, site.isStatic ? 1 : 2),
-          ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
-          ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
-        ]),
-      );
+    if (builtCalls.has(`${r.owner}.${name} ${r.target} ${r.ordinal ?? 0}`)) continue;
+    const tm = /^L([^;]+);([^(]+)(\(.*)$/.exec(r.target!);
+    // A call inside a constructor body is woven like any other (TeaVM's Class::<init> takes `this`);
+    // a call to a constructor (new) and static initializers are not.
+    if (!tm || name === "<clinit>" || tm[2] === "<init>") {
+      skip("call site: a constructor call or a static initializer (not woven yet)", tag);
+      continue;
     }
-    const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
-    const params = t.params.flatMap((_, i) => I.localGet(i));
-    heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
+    const [, tOwner, tName, tDesc] = tm;
+    const ms = methodsOf(r.owner);
+    if (!ms) {
+      skip("class not in the official jar", tag);
+      continue;
+    }
+    const cands = ms.filter((x) => x.name === name && (!wantDesc || x.desc === wantDesc) && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)));
+    for (const c of cands) {
+      const key = `${r.owner}.${name}${c.desc}@INVOKE ${r.target} ${r.ordinal ?? 0}`;
+      if (seenCalls.has(key)) continue;
+      seenCalls.add(key);
+      const javaCalls = c.calls.filter((x) => x.owner === tOwner && x.name === tName && x.desc === tDesc);
+      if (javaCalls.length !== 1 || (r.ordinal ?? 0) !== 0) {
+        if (javaCalls.length) skip("call site: the target is called more than once in the method", key);
+        continue;
+      }
+      const tStatic = javaCalls[0].opcode === 0xb8;
+      const tp = parseMethodDesc(tDesc);
+      if (["J", "F", "D"].includes(tp.ret)) {
+        skip("call site: a long/float/double value (not woven yet)", key);
+        continue;
+      }
+      const isStatic = !!(c.access & ACC_STATIC);
+      const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+      const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
+        continue;
+      }
+      // The function the Wasm calls: the method itself (a static or devirtualized call) or its
+      // virtual-call function, declared on the target class or a superclass.
+      const dotted = (o: string) => `${o.replace(/\//g, ".")}::${tName}`;
+      const owners = tStatic ? [tOwner] : lineage(tOwner);
+      const Ts = [...new Set(owners.flatMap((o) => [...(byName.get(dotted(o)) ?? []), ...(tStatic ? [] : (byCaller.get(dotted(o)) ?? []))]))].filter((f) => sigMatches(f, tStatic, tDesc));
+      const called = Ts.filter((f) => (callsIn(fs[0]).get(f) ?? 0) > 0);
+      if (!Ts.length) {
+        skip("call site: the target isn't a function of its own (inlined or removed)", key);
+        continue;
+      }
+      if (called.length !== 1 || callsIn(fs[0]).get(called[0]) !== 1) {
+        skip("call site: not one call in the Wasm (inlined, repeated or a tail call)", key);
+        continue;
+      }
+      callWork.push({ cs: { f: fs[0], site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, T: called[0], tOwner, tName, tDesc, tStatic, target: r.target! }, key });
+    }
   }
-  for (const [f, code] of heads) e.prologue.set(f, code);
-  report.wrapped = wraps.size;
+
+
+  // Whole methods (@WrapMethod, @Overwrite): the prologue asks the page while the hook is on; the
+  // original is a copy of the body, exported as lmw_o<id>.
+  const methodWork: { site: Site; key: string }[] = [];
+  for (const r of methodReqs) {
+    const { name, wantDesc } = selector(r.method);
+    const tag = `${r.owner}.${r.method}@METHOD`;
+    if (onF === undefined) {
+      skip("whole method: no W::on in this build", tag);
+      continue;
+    }
+    if (name === "<init>" || name === "<clinit>") {
+      skip("constructor or static initializer", tag);
+      continue;
+    }
+    const ms = methodsOf(r.owner);
+    if (!ms) {
+      skip("class not in the official jar", tag);
+      continue;
+    }
+    for (const c of ms.filter((x) => x.name === name && (!wantDesc || x.desc === wantDesc) && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)))) {
+      const key = `${r.owner}.${name}${c.desc}@METHOD`;
+      if (builtKeys.has(key) || (!wantDesc && builtNames.has(`${r.owner}.${name}@METHOD`)) || seen.has(key)) continue;
+      seen.add(key);
+      const p = parseMethodDesc(c.desc);
+      if (["J", "F", "D"].includes(p.ret)) {
+        skip("whole method: a long/float/double value (not woven yet)", key);
+        continue;
+      }
+      const isStatic = !!(c.access & ACC_STATIC);
+      const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+      const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
+        continue;
+      }
+      methodWork.push({ site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, key });
+    }
+  }
+
+
+  // Bridge members the mods use that the build left out: static methods, and methods of final classes
+  // or final/private methods (no override can be missed by calling the function directly).
+  const ACC_FINAL = 0x0010;
+  const ACC_PRIVATE = 0x0002;
+  const bridgeWork: { key: string; site: Site }[] = [];
+  for (const [owner, members] of Object.entries(bridge ? (reqDecl.classes ?? {}) : {})) {
+    for (const mem of members) {
+      const paren = mem.indexOf("(");
+      if (paren <= 0 || mem.startsWith("<")) continue;
+      const name = mem.slice(0, paren);
+      const desc = mem.slice(paren);
+      const key = `${owner}.${name}${desc}`;
+      if (bridge!.methods[key]) continue;
+      const ms = methodsOf(owner);
+      const c = ms?.find((x) => x.name === name && x.desc === desc && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)));
+      if (!c) continue;
+      const isStatic = !!(c.access & ACC_STATIC);
+      const p = parseMethodDesc(desc);
+      const twins = (ms ?? []).filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === p.params.map(kind).join());
+      if (twins.length) {
+        skip("bridge: ambiguous between overloads", key);
+        continue;
+      }
+      const dotted = (o: string) => `${o.replace(/\//g, ".")}::${name}`;
+      const direct = (byName.get(dotted(owner)) ?? []).filter((f) => sigMatches(f, isStatic, desc));
+      // An instance method something may override: through its virtual-call function only.
+      const overridable = !isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL);
+      const callers = isStatic ? [] : lineage(owner).flatMap((o) => (byCaller.get(dotted(o)) ?? []).filter((f) => sigMatches(f, false, desc)));
+      const pick = overridable ? callers : direct.length ? direct : callers;
+      if (pick.length !== 1) {
+        skip(pick.length ? "bridge: ambiguous between functions" : overridable ? "bridge: no virtual-call function for an overridable method" : "bridge: not a function of its own in the module (inlined or removed)", key);
+        continue;
+      }
+      bridgeWork.push({ key, site: { f: pick[0], owner, desc, name, isStatic } });
+    }
+  }
+
+
+  // Static fields the mods read that the build left out: a getter on the field's global (its name as
+  // TeaVM writes it: "pkg.Class.field" or "pkg.Class::field"), after the class's lazy initializer if any.
+  const staticWork: { key: string; g: number; desc: string; init: number | undefined }[] = [];
+  for (const [owner, members] of Object.entries(bridge && globalByName.size ? (reqDecl.classes ?? {}) : {})) {
+    for (const mem of members) {
+      const colon = mem.indexOf(":");
+      if (colon <= 0 || mem.includes("(")) continue;
+      const name = mem.slice(0, colon);
+      const desc = mem.slice(colon + 1);
+      const key = `${owner}.${name}:${desc}`;
+      if (bridge!.fields?.[key]?.get) continue;
+      methodsOf(owner);
+      const fd = fieldsOf.get(owner)?.find((x) => x.name === name && x.desc === desc);
+      if (!fd || !(fd.access & ACC_STATIC)) continue;
+      const dotted = owner.replace(/\//g, ".");
+      const g = [`${dotted}.${name}`, `${dotted}::${name}`].map((n) => globalByName.get(n)).find((x) => x !== undefined);
+      if (g === undefined) {
+        skip("static field: no global of that name", key);
+        continue;
+      }
+      const init = m.find(new RegExp(`^${dotted.replace(/[.$]/g, (c) => `\\${c}`)}(::)?@initializer$`)).filter(defined).find((f) => {
+        const t = m.typeOfFunc(f);
+        return t.params.length === 0 && t.results.length === 0;
+      });
+      staticWork.push({ key, g, desc, init });
+    }
+  }
+
+
+  // A parameter at method entry (@ModifyVariable argsOnly at HEAD): the page gets it and answers the
+  // value the method then uses.
+  const argWork: { site: Site; param: number; desc: string; key: string }[] = [];
+  for (const r of argReqs) {
+    const { name, wantDesc } = selector(r.method);
+    if (onF === undefined || name === "<init>" || name === "<clinit>") continue;
+    const ms = methodsOf(r.owner);
+    if (!ms) continue;
+    for (const c of ms.filter((x) => x.name === name && (!wantDesc || x.desc === wantDesc) && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)))) {
+      const params = parseMethodDesc(c.desc).params;
+      const param = r.param ?? params.indexOf(r.argType ?? "");
+      const key = `${r.owner}.${name}${c.desc}@ARG ${param}`;
+      if (param < 0 || param >= params.length || seen.has(key) || builtKeys.has(`${r.owner}.${name}${c.desc}@ARG`)) continue;
+      seen.add(key);
+      const desc = params[param];
+      if (desc === "Ljava/lang/String;" || ["J", "F", "D"].includes(desc)) {
+        skip("parameter: a String or long/float/double (not woven yet)", key);
+        continue;
+      }
+      const isStatic = !!(c.access & ACC_STATIC);
+      const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
+      const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === params.map(kind).join());
+      if (fs.length !== 1 || twins.length) {
+        skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
+        continue;
+      }
+      argWork.push({ site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, param, desc, key });
+    }
+  }
+
+  // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
+  const firstId = nextId;
+  const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
+    const e = newEdits();
+    let id0 = firstId;
+    e.exits = new Map();
+    const added: Record<string, unknown>[] = [];
+    const heads = new Map<number, number[]>();
+    // Value methods with RETURN/TAIL hooks: the hooks' ids, in order (woven as one wrapper per method).
+    const wraps = new Map<number, { site: Site; ids: number[] }>();
+    for (const { site, req } of work) {
+      const t = m.typeOfFunc(site.f);
+      const isVoid = site.desc.endsWith(")V");
+      const result = isVoid ? null : t.results[0];
+      const valueHook = !isVoid && (req.at !== "HEAD" || !!req.cancellable);
+      if (valueHook && !values) continue;
+      if (valueHook && fromRaw(result!) === null) {
+        if (values) skip("changes an object return value of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@${req.at}`);
+        continue;
+      }
+      const id = id0++;
+      const cancel = req.at === "HEAD" && !!req.cancellable;
+      if (req.at === "HEAD") heads.set(site.f, [...(heads.get(site.f) ?? []), ...headCode(site, id, cancel, result)]);
+      else if (!isVoid) (wraps.get(site.f) ?? wraps.set(site.f, { site, ids: [] }).get(site.f)!).ids.push(id);
+      else {
+        const bytes = guard(id, [...args(site, site.isStatic ? 0 : 1), ...fireAt(site, id, 0), 0x1a]);
+        const x = e.exits.get(site.f) ?? e.exits.set(site.f, { returns: [], tail: [] }).get(site.f)!;
+        if (req.at === "RETURN") x.returns.push(...bytes);
+        else x.tail.push(...bytes);
+      }
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: isVoid || req.at === "HEAD" ? req.at : "RETURN", ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
+    }
+    // The wrappers: f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
+    for (const [f, { site, ids }] of wraps) {
+      const t = m.typeOfFunc(f);
+      const ret = parseMethodDesc(site.desc).ret;
+      const copy = addCopy(m, e, f);
+      const post: number[] = [];
+      for (const id of ids) {
+        post.push(
+          ...guard(id, [
+            ...args(site, site.isStatic ? 1 : 2),
+            ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
+            ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
+          ]),
+        );
+      }
+      const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
+      const params = t.params.flatMap((_, i) => I.localGet(i));
+      heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
+    }
+    // Call sites (with value hooks only: they are new too): f's call to T goes to g(T's params..., f's
+    // params...), which runs T itself when the hook is off and otherwise asks the page (fireCall, the
+    // original through the export lmw_o<id>); after the call, a cancel returns from f.
+    const exportsAdded: { name: string; func: number }[] = [];
+    for (const { cs } of calls ? callWork : []) {
+      const tt = m.typeOfFunc(cs.T);
+      const ft = m.typeOfFunc(cs.f);
+      const tp = parseMethodDesc(cs.tDesc);
+      const fRet = parseMethodDesc(cs.site.desc).ret;
+      const tRes = tt.results[0];
+      if ((tRes && fromRaw(tRes) === null) || tt.params.some((p, i) => wasmKind(p) === "ref" && (i > 0 || cs.tStatic) && fromRaw(p) === null) || (!cs.tStatic && fromRaw(tt.params[0]) === null)) {
+        skip("call site: an object of an abstract Wasm type (not woven yet)", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
+        continue;
+      }
+      if (fRet !== "V" && fromRaw(ft.results[0]) === null) {
+        skip("call site: the method's object value is of an abstract Wasm type (not woven yet)", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
+        continue;
+      }
+      const id = id0++;
+      const nT = tt.params.length;
+      const plain = [...tt.params.flatMap((_, i) => I.localGet(i)), ...I.call(cs.T)];
+      const tSite: Site = { f: cs.T, owner: cs.tOwner, desc: cs.tDesc, name: cs.tName, isStatic: cs.tStatic };
+      const hooked = [
+        ...args(cs.site, nT + (cs.site.isStatic ? 0 : 1)),
+        ...[...S(cs.tStatic ? WOVEN_ARG.CALL_STATIC : WOVEN_ARG.CALL), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...(cs.tStatic ? [] : [...S(WOVEN_ARG.INT), ...S(0), ...I.localGet(0), ...I.call(handleOf), ...I.call(fireI), 0x1a]),
+        ...args(tSite, cs.tStatic ? 0 : 1),
+        ...fireAt(cs.site, id, nT),
+        ...(tRes ? fromRaw(tRes)! : [0x1a]),
+        ...I.ret,
+      ];
+      const g = addFunc(m, e, { params: [...tt.params, ...ft.params], results: tt.results }, [0], [...S(id), ...I.call(onF!), ...I.ifVoid, ...hooked, ...I.end, ...plain, 0x0b]);
+      // The original for the page: (receiver handle, raw arguments) -> raw value (objects as handles).
+      const rawOf = (t: number[]) => (wasmKind(t) === "ref" ? [0x7f] : t);
+      const exParams = [[0x7f], ...tp.params.map((_, i) => rawOf(tt.params[i + (cs.tStatic ? 0 : 1)]))];
+      const exBody = [
+        ...(cs.tStatic ? [] : [...I.localGet(0), ...fromRaw(tt.params[0])!]),
+        ...tp.params.flatMap((_, i) => {
+          const t = tt.params[i + (cs.tStatic ? 0 : 1)];
+          return wasmKind(t) === "ref" ? [...I.localGet(i + 1), ...fromRaw(t)!] : I.localGet(i + 1);
+        }),
+        ...I.call(cs.T),
+        ...(tRes && wasmKind(tRes) === "ref" ? I.call(handleOf) : []),
+        0x0b,
+      ];
+      const ex = addFunc(m, e, { params: exParams, results: tRes ? [rawOf(tRes)] : [] }, [0], exBody);
+      exportsAdded.push({ name: `lmw_o${id}`, func: ex });
+      const cancelCode = fRet === "V" ? I.ret : [...I.call(cancelInt), ...fromRaw(ft.results[0])!, ...I.ret];
+      e.redirects.push({
+        f: cs.f,
+        target: cs.T,
+        ordinal: 0,
+        newTarget: g,
+        prefix: ft.params.flatMap((_, i) => I.localGet(i)),
+        suffix: [...S(id), ...I.call(onF!), ...I.ifVoid, ...I.call(takeCancelF), ...I.ifVoid, ...cancelCode, ...I.end, ...I.end],
+      });
+      added.push({ id, owner: cs.site.owner, method: cs.site.name + cs.site.desc, at: "INVOKE", target: cs.target, ordinal: 0, cancellable: true, ...(cs.tStatic ? { targetStatic: true } : {}), ...(cs.site.isStatic ? { static: true } : {}), woven: true });
+    }
+    // Parameters at entry: after whole methods, before the HEAD injects.
+    const argHeads = new Map<number, number[]>();
+    for (const { site, param, desc } of values ? argWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const local = (site.isStatic ? 0 : 1) + param;
+      const pt = t.params[local];
+      if (wasmKind(pt) === "ref" && fromRaw(pt) === null) continue;
+      const id = id0++;
+      const code = [
+        ...args(site, site.isStatic ? 0 : 1),
+        ...[...S(WOVEN_ARG.ARG), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(desc, I.localGet(local)), ...I.call(fireI), 0x1a],
+        ...fireAt(site, id, 0),
+        ...fromRaw(pt)!,
+        ...I.localSet(local),
+      ];
+      argHeads.set(site.f, [...(argHeads.get(site.f) ?? []), ...guard(id, code)]);
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: "ARG", param, argType: desc, ...(site.isStatic ? { static: true } : {}), woven: true });
+    }
+    for (const [f, code] of argHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
+    // Whole methods: first in the prologue (they wrap the method's other hooks, as compiled METHOD hooks do).
+    const methodHeads = new Map<number, number[]>();
+    for (const { site } of calls ? methodWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const res = t.results[0];
+      const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
+      if ((res && !objOk(res)) || !t.params.every(objOk)) {
+        skip("whole method: an object of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@METHOD`);
+        continue;
+      }
+      const id = id0++;
+      const copy = addCopy(m, e, site.f);
+      const rawOf = (x: number[]) => (wasmKind(x) === "ref" ? [0x7f] : x);
+      // The original for the page: (self handle, raw arguments) -> raw value.
+      const javaParams = site.isStatic ? t.params : t.params.slice(1);
+      const exBody = [
+        ...(site.isStatic ? [] : [...I.localGet(0), ...fromRaw(t.params[0])!]),
+        ...javaParams.flatMap((x, i) => (wasmKind(x) === "ref" ? [...I.localGet(i + 1), ...fromRaw(x)!] : I.localGet(i + 1))),
+        ...I.call(copy),
+        ...(res && wasmKind(res) === "ref" ? I.call(handleOf) : []),
+        0x0b,
+      ];
+      const ex = addFunc(m, e, { params: [[0x7f], ...javaParams.map(rawOf)], results: res ? [rawOf(res)] : [] }, [0], exBody);
+      exportsAdded.push({ name: `lmw_o${id}`, func: ex });
+      const code = [
+        ...args(site, site.isStatic ? 0 : 1),
+        ...[...S(WOVEN_ARG.METHOD), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
+        ...fireAt(site, id, 0),
+        ...(res ? fromRaw(res)! : [0x1a]),
+        ...I.ret,
+      ];
+      methodHeads.set(site.f, [...(methodHeads.get(site.f) ?? []), ...S(id), ...I.call(onF!), ...I.ifVoid, ...code, ...I.end]);
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: "METHOD", ...(site.isStatic ? { static: true } : {}), woven: true });
+    }
+    for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
+    // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
+    const bridgeAdded: Record<string, string> = {};
+    for (const { key, site } of bridgeOn ? bridgeWork : []) {
+      const t = m.typeOfFunc(site.f);
+      const res = t.results[0];
+      const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
+      if ((res && !objOk(res)) || !t.params.every(objOk)) {
+        skip("bridge: an object of an abstract Wasm type (not woven yet)", key);
+        continue;
+      }
+      const rawOf = (x: number[]) => (wasmKind(x) === "ref" ? [0x7f] : x);
+      const javaParams = site.isStatic ? t.params : t.params.slice(1);
+      const body = [
+        ...(site.isStatic ? [] : [...I.localGet(0), ...fromRaw(t.params[0])!]),
+        ...javaParams.flatMap((x, i) => (wasmKind(x) === "ref" ? [...I.localGet(i + 1), ...fromRaw(x)!] : I.localGet(i + 1))),
+        ...I.call(site.f),
+        ...(res && wasmKind(res) === "ref" ? I.call(handleOf) : []),
+        0x0b,
+      ];
+      const ex = addFunc(m, e, { params: [[0x7f], ...javaParams.map(rawOf)], results: res ? [rawOf(res)] : [] }, [0], body);
+      const name = `lmw_b${Object.keys(bridgeAdded).length}`;
+      exportsAdded.push({ name, func: ex });
+      bridgeAdded[key] = name;
+    }
+    // Static field getters: (self) -> raw value.
+    const fieldsAdded: Record<string, string> = {};
+    for (const { key, g, desc, init } of statics ? staticWork : []) {
+      const k = kind(desc);
+      const res = k === "ref" ? [0x7f] : k === "i64" ? [0x7e] : k === "f32" ? [0x7d] : k === "f64" ? [0x7c] : [0x7f];
+      const body = [...(init !== undefined ? I.call(init) : []), 0x23, ...u(g), ...(k === "ref" ? I.call(handleOf) : []), 0x0b];
+      const ex = addFunc(m, e, { params: [[0x7f]], results: [res] }, [0], body);
+      const name = `lmw_g${Object.keys(fieldsAdded).length}`;
+      exportsAdded.push({ name, func: ex });
+      fieldsAdded[key] = name;
+    }
+    e.newExports.push(...exportsAdded);
+    for (const [f, code] of heads) e.prologue.set(f, code);
+    return { e, added, wrapped: wraps.size, bridgeAdded, fieldsAdded };
+  };
 
   report.requests = reqs.length;
+  let woven: Uint8Array | null = null;
+  // Most first; each try leaves out the newest kind of weaving if the module doesn't validate.
+  const levels: [string, boolean, boolean, boolean, boolean][] = [
+    ["everything", true, true, true, true],
+    ["without static fields", true, true, false, true],
+    ["without bridge members", true, false, false, true],
+    ["without call sites and whole methods", true, false, false, false],
+    ["HEAD and void RETURN/TAIL only", false, false, false, false],
+  ];
+  let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean, boolean]));
+  if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length) {
+    for (const [i, [what, ...opts]] of levels.entries()) {
+      if (i) built = build(...(opts as [boolean, boolean, boolean, boolean]));
+      try {
+        const bytes = applyEdits(m, built.e);
+        new WebAssembly.Module(bytes as Uint8Array<ArrayBuffer>);
+        woven = bytes;
+        report.level = what;
+        break;
+      } catch (err) {
+        ((report.errors ??= []) as string[]).push(`${what}: ${String(err).slice(0, 400)}`);
+        console.log(`weave-hooks: ${what}: the woven module doesn't validate: ${String(err).slice(0, 300)}`);
+      }
+    }
+  }
+  const added = woven ? built.added : [];
+  report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;
-  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL"].map((a) => [a, added.filter((x) => x.at === a).length]));
+  report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "ARG"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
-  if (added.length) {
-    const woven = applyEdits(m, e);
-    // Only a module the engine accepts replaces the built one.
-    try {
-      new WebAssembly.Module(woven as Uint8Array<ArrayBuffer>);
-    } catch (err) {
-      report.error = `woven module doesn't validate: ${String(err).slice(0, 400)}`;
-      writeFileSync(reportPath, JSON.stringify(report, null, 2));
-      console.log(`weave-hooks: ${report.error}; classes.wasm left as built`);
-      return;
-    }
+  report.bridgeMembers = woven ? Object.keys(built.bridgeAdded).length : 0;
+  report.staticFields = woven ? Object.keys(built.fieldsAdded).length : 0;
+  report.bridgeSample = woven ? Object.keys(built.bridgeAdded).slice(0, 20) : [];
+  if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));
     writeFileSync(tablePath, JSON.stringify(table));
+    if (bridge && (Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length)) {
+      Object.assign(bridge.methods, built.bridgeAdded);
+      const fields = (bridge.fields ??= {});
+      for (const [k, getter] of Object.entries(built.fieldsAdded)) fields[k] = { ...fields[k], get: getter };
+      writeFileSync(bridgePath, JSON.stringify(bridge));
+    }
     report.bytes = { before: m.bytes.length, after: woven.length };
-  }
+  } else if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length) report.error = "no woven module validated; classes.wasm left as built";
   report.ms = Date.now() - t0;
   report.sample = added.slice(0, 20);
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
   console.log(`weave-hooks: woven ${added.length} hooks (${JSON.stringify(report.byAt)}) of ${reqs.length} HEAD/RETURN/TAIL requests in ${report.ms} ms; skipped: ${Object.entries(skipped).map(([k, v]) => `${k} ${v.length}`).join(", ")}`);
 }
 
-main();
+if (process.argv[1]?.endsWith("weave-hooks.ts")) main();

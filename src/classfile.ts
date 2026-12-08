@@ -113,6 +113,8 @@ export interface ClassFile {
   /** All member refs in the constant pool. */
   cpMembers: MemberRef[];
   bootstrapMethods: { method: MemberRef | null; args: number[] }[];
+  /** Generic signature (type parameters, generic superclass and interfaces), when the compiler kept one. */
+  signature?: string;
   pool: CpEntry[];
   cp: ConstantPool;
 }
@@ -150,6 +152,8 @@ export function parseClass(bytes: Uint8Array, opts: ParseOptions = {}): ClassFil
   const rawFields = readMembers(r, cp);
   const rawMethods = readMembers(r, cp);
   const classAttrs = readAttributes(r, cp);
+  const sigAttr = classAttrs.get("Signature");
+  const classSig = sigAttr && sigAttr.length === 2 ? cp.utf8((sigAttr[0] << 8) | sigAttr[1]) : undefined;
 
   const bootstrapMethods: ClassFile["bootstrapMethods"] = [];
   const bsmAttr = classAttrs.get("BootstrapMethods");
@@ -198,6 +202,7 @@ export function parseClass(bytes: Uint8Array, opts: ParseOptions = {}): ClassFil
     bootstrapMethods,
     pool,
     cp,
+    ...(classSig ? { signature: classSig } : {}),
   };
 }
 

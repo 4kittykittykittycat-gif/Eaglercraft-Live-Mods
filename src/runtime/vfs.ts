@@ -372,6 +372,22 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
   const p = args.length ? pathOf(args[0], vm) : "/";
   const opts = optNames(args[args.length - 1]);
   switch (name) {
+    // A folder's entries as Paths (list: one level; walk: the folder and everything under it, depth first).
+    case "list":
+    case "walk": {
+      if (!v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      const rel = args[0] instanceof JPath ? args[0].rel : false;
+      const max = name === "walk" && typeof args[1] === "number" ? args[1] : Infinity;
+      const out: JPath[] = name === "walk" ? [new JPath(p, rel)] : [];
+      const visit = (dir: string, depth: number) => {
+        for (const c of v().list(dir)) {
+          out.push(new JPath(c, rel));
+          if (name === "walk" && depth + 1 < max && v().isDir(c)) visit(c, depth + 1);
+        }
+      };
+      if (max > 0) visit(p, 0);
+      return new JStream(out);
+    }
     case "exists":
       return v().files.has(p) || v().isDir(p) ? 1 : 0;
     case "notExists":

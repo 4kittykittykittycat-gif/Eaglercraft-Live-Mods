@@ -576,6 +576,9 @@ const kindOf = (v: unknown) => (v instanceof JObject ? v.cls.name.replace(/\//g,
  * would read as a null or trap in the Wasm build; throws UNSUPPORTED instead.
  */
 export function checkedRaw(desc: string, raw: unknown, from: unknown = raw): unknown {
+  // A long where the game takes an int-sized value (a handler typed long for an int slot, PacketFixer's
+  // NbtAccounter quota): its low 32 bits, as the JVM's l2i.
+  if (typeof raw === "bigint" && (desc === "I" || desc === "S" || desc === "B" || desc === "C")) raw = Number(BigInt.asIntN(32, raw));
   let ok: boolean;
   if (desc === "V") ok = true;
   else if (desc === STRING) ok = raw === null || raw === undefined || typeof raw === "string";

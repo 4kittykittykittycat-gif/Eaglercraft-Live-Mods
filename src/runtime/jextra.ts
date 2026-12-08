@@ -1368,6 +1368,9 @@ export function extraInvokeStatic(owner: string, name: string, desc: string, arg
       return undefined;
     case "java/lang/Runtime.getRuntime()Ljava/lang/Runtime;":
       return RUNTIME;
+    // No garbage-collector beans to report here (BetterF3's system module sums their counts).
+    case "java/lang/management/ManagementFactory.getGarbageCollectorMXBeans()Ljava/util/List;":
+      return vm.newList([]);
     case "java/nio/ByteOrder.nativeOrder()Ljava/nio/ByteOrder;":
       return LITTLE;
     case "java/lang/Byte.parseByte(Ljava/lang/String;)B":

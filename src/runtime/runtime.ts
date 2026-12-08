@@ -352,7 +352,12 @@ export class ModRuntime {
         return null;
       }
     };
-    mod.vm.serviceProviders = (svc) => (this.services.get(svc) ?? []).filter((p) => p.mod === mod || p.mod.status === "active").map((p) => p.cls);
+    // One provider per class: a library bundled in several jars (JEI's MezzConfig) is one library on
+    // Fabric, which loads one copy; the asking mod's own copy first.
+    mod.vm.serviceProviders = (svc) => {
+      const list = (this.services.get(svc) ?? []).filter((p) => p.mod === mod || p.mod.status === "active");
+      return [...new Set([...list.filter((p) => p.mod === mod), ...list.filter((p) => p.mod !== mod)].map((p) => p.cls))];
+    };
 
     if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
       mod.reason = `a mod with id "${id}" is already loaded`;

@@ -10,7 +10,7 @@
  *  - Engine errors (HostError) cannot be caught by mod code.
  */
 import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
-import { JParamType } from "./reflect.ts";
+import { JParamType, genericSuperclass } from "./reflect.ts";
 import { fabricOnGameObject, isRenderStateData, NOT_FABRIC } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
@@ -235,7 +235,11 @@ interface IndySite {
   consts?: unknown[];
 }
 
+const TYPE_TOKEN = "com/google/gson/reflect/TypeToken";
+
 export class Interp implements lib.VM {
+  /** Mod TypeToken subclasses (`new TypeToken<X>() {}`) and their X. */
+  private readonly typeTokens = new WeakMap<JObject, unknown>();
   private readonly classes = new ClassTable(this);
   private readonly builtins = new Map<string, RClass>();
   private readonly mixins = new Map<string, MixinView>();
@@ -1074,6 +1078,14 @@ export class Interp implements lib.VM {
     if (self instanceof JObject && self.cls.cf) {
       const t = this.findMethod(self.cls, name + desc, true);
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+      const tt = this.typeTokens.get(self);
+      if (tt !== undefined) {
+        if (name === "getType") return tt;
+        if (name === "getRawType") return tt instanceof JParamType ? new JClassRef(tt.raw) : tt;
+        if (name === "hashCode") return lib.javaHash(tt, this);
+        if (name === "equals") return args[0] instanceof JObject && this.typeTokens.get(args[0]) === tt ? 1 : 0;
+        if (name === "toString") return tt instanceof JClassRef ? tt.name.replace(/\//g, ".") : String(lib.invokeVirtual(tt, "java/lang/reflect/Type", "getTypeName", "()Ljava/lang/String;", [], this));
+      }
     }
     if (self instanceof JLambda && name === self.sam) return this.callLambda(self, args);
     if (self instanceof JLambda && !isJdk(self.iface)) {
@@ -1120,8 +1132,38 @@ export class Interp implements lib.VM {
       const p = this.peerCall(self, owner, name, desc, args, true);
       if (p !== PEER_NONE) return p;
     }
+    if (self instanceof JObject && self.cls.cf) {
+      const d = this.jdkDefault(self, name, desc, args);
+      if (d !== NO) return d;
+    }
     this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+  }
+
+  /**
+   * Default methods of JDK interfaces a mod class implements without declaring them (e4mc's config
+   * keys: Iterable.forEach), built on the object's own methods as the JDK's defaults are.
+   */
+  private jdkDefault(self: JObject, name: string, desc: string, args: unknown[]): unknown {
+    const has = (k: string) => !!this.findMethod(self.cls, k, true);
+    const drain = (it: unknown, fn: unknown) => {
+      while (this.invokeVirtual("java/util/Iterator", "hasNext", "()Z", it, []) === 1) this.callLambda(fn, [this.invokeVirtual("java/util/Iterator", "next", "()Ljava/lang/Object;", it, [])]);
+    };
+    if (name === "forEach" && desc === "(Ljava/util/function/Consumer;)V" && has("iterator()Ljava/util/Iterator;")) {
+      if (args[0] === null) this.throwJava("java/lang/NullPointerException", null);
+      drain(this.invokeVirtual("java/lang/Iterable", "iterator", "()Ljava/util/Iterator;", self, []), args[0]);
+      return undefined;
+    }
+    if (name === "forEachRemaining" && desc === "(Ljava/util/function/Consumer;)V" && has("hasNext()Z") && has("next()Ljava/lang/Object;")) {
+      drain(self, args[0]);
+      return undefined;
+    }
+    if (name === "getOrDefault" && desc === "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" && has("get(Ljava/lang/Object;)Ljava/lang/Object;")) {
+      const v = this.invokeVirtual("java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", self, [args[0]]);
+      if (v !== null && v !== undefined) return v;
+      return has("containsKey(Ljava/lang/Object;)Z") && this.invokeVirtual("java/util/Map", "containsKey", "(Ljava/lang/Object;)Z", self, [args[0]]) === 1 ? v : args[1];
+    }
+    return NO;
   }
 
   /**
@@ -1250,8 +1292,38 @@ export class Interp implements lib.VM {
     }
     const r = lib.invokeVirtual(self, owner, name, desc, args, this);
     if (r !== NO) return r;
+    if (self instanceof JObject && self.cls.cf) {
+      const d = this.jdkDefault(self, name, desc, args);
+      if (d !== NO) return d;
+    }
     this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
+  }
+
+  /**
+   * Default methods of JDK interfaces a mod class implements without declaring them (e4mc's config
+   * keys: Iterable.forEach), built on the object's own methods as the JDK's defaults are.
+   */
+  private jdkDefault(self: JObject, name: string, desc: string, args: unknown[]): unknown {
+    const has = (k: string) => !!this.findMethod(self.cls, k, true);
+    const drain = (it: unknown, fn: unknown) => {
+      while (this.invokeVirtual("java/util/Iterator", "hasNext", "()Z", it, []) === 1) this.callLambda(fn, [this.invokeVirtual("java/util/Iterator", "next", "()Ljava/lang/Object;", it, [])]);
+    };
+    if (name === "forEach" && desc === "(Ljava/util/function/Consumer;)V" && has("iterator()Ljava/util/Iterator;")) {
+      if (args[0] === null) this.throwJava("java/lang/NullPointerException", null);
+      drain(this.invokeVirtual("java/lang/Iterable", "iterator", "()Ljava/util/Iterator;", self, []), args[0]);
+      return undefined;
+    }
+    if (name === "forEachRemaining" && desc === "(Ljava/util/function/Consumer;)V" && has("hasNext()Z") && has("next()Ljava/lang/Object;")) {
+      drain(self, args[0]);
+      return undefined;
+    }
+    if (name === "getOrDefault" && desc === "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" && has("get(Ljava/lang/Object;)Ljava/lang/Object;")) {
+      const v = this.invokeVirtual("java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", self, [args[0]]);
+      if (v !== null && v !== undefined) return v;
+      return has("containsKey(Ljava/lang/Object;)Z") && this.invokeVirtual("java/util/Map", "containsKey", "(Ljava/lang/Object;)Z", self, [args[0]]) === 1 ? v : args[1];
+    }
+    return NO;
   }
 
   /**
@@ -2013,6 +2085,17 @@ export class Interp implements lib.VM {
       if (!m?.code) throw new HostError("INTERNAL", `no constructor ${owner}${desc}`);
       this.execute(rc, m, this.makeLocals(m, self, args));
       return;
+    }
+    // Gson's `new TypeToken<List<Foo>>() {}`: the type argument from the mod class's generic superclass,
+    // kept here (a game TypeToken can't read a mod class's signature; Player Animation Library's config).
+    if (owner === TYPE_TOKEN && desc === "()V") {
+      let rc: RClass | undefined = self.cls;
+      while (rc && rc.superName !== TYPE_TOKEN) rc = rc.superName ? this.classes.get(rc.superName) : undefined;
+      const sup = rc ? genericSuperclass(rc) : null;
+      if (sup instanceof JParamType && sup.args.length === 1) {
+        this.typeTokens.set(self, sup.args[0]);
+        return;
+      }
     }
     if (!lib.initSuper(owner, desc, self, args, this)) {
       if (this.bridge.peer && !isJdk(owner)) {

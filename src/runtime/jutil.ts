@@ -2595,6 +2595,12 @@ function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm:
     case "sorted":
       return new JStream(p ? [...xs].sort((x, y) => ((x as number) < (y as number) ? -1 : (x as number) > (y as number) ? 1 : 0)) : sortItems(xs, vm, a.length ? a[0] : null), p);
     case "collect":
+      // collect(supplier, accumulator, combiner): a container from the supplier, each item added to it.
+      if (a.length === 3 && !p) {
+        const box = call(vm, a[0], "Supplier", []);
+        for (const x of xs) call(vm, a[1], "BiConsumer", [box, x]);
+        return box;
+      }
       if (a.length !== 1 || !(a[0] instanceof JCollector)) return NOT_UTIL;
       return collect(a[0], xs, vm);
     case "toList":
