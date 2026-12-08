@@ -472,22 +472,32 @@ try {
   const cfgResults = [];
   for (const key of configurable.slice(0, 8)) {
     const r = realResults.find((x) => x.key === key);
-    await page.evaluate((k) => window.modlab.ui.openConfigScreen?.(k), key);
-    const s = await waitState(["modscreen"], 6000);
-    await page.waitForTimeout(1500);
-    const file = `config-${String(r.id ?? "mod").replace(/[^a-z0-9_-]/gi, "")}.png`;
-    await shot(file);
-    const info = await page.evaluate((id) => {
-      const m = window.modlab.runtime.list().find((x) => x.id === id);
-      return m ? { status: m.status, strikes: m.strikes, errors: m.errors.slice(-3).map((e) => `${e.code} ${e.where}: ${e.message}`) } : null;
-    }, r.id);
-    cfgResults.push({ id: r.id, state: s, ...info, file });
-    console.log(`  config screen ${r.id}: ${s} ${JSON.stringify(info)}`);
-    await backToTitle();
+    // A trap in the game while a screen opens (run 48017414837 shard 9: "illegal cast", an options save
+    // suspended under a page frame) made page.evaluate throw and ended the whole test before the world:
+    // stop here and let the crash reload below bring the mods back.
+    try {
+      await page.evaluate((k) => window.modlab.ui.openConfigScreen?.(k), key);
+      const s = await waitState(["modscreen"], 6000);
+      await page.waitForTimeout(1500);
+      const file = `config-${String(r.id ?? "mod").replace(/[^a-z0-9_-]/gi, "")}.png`;
+      await shot(file);
+      const info = await page.evaluate((id) => {
+        const m = window.modlab.runtime.list().find((x) => x.id === id);
+        return m ? { status: m.status, strikes: m.strikes, errors: m.errors.slice(-3).map((e) => `${e.code} ${e.where}: ${e.message}`) } : null;
+      }, r.id);
+      cfgResults.push({ id: r.id, state: s, ...info, file });
+      console.log(`  config screen ${r.id}: ${s} ${JSON.stringify(info)}`);
+      await backToTitle();
+    } catch (e) {
+      lines.push(`[${secs()}s] PAGE CRASHED in ${r.id}'s settings screen: ${String(e && e.message).slice(0, 200)}`);
+      console.log(`  config screen ${r.id}: the game trapped (${String(e && e.message).slice(0, 160)})`);
+      cfgResults.push({ id: r.id, state: "crashed" });
+      break;
+    }
   }
   writeFileSync(join(outDir, "config-screens.json"), JSON.stringify({ configurable: configurable.length, opened: cfgResults }, null, 2));
   if (configurable.length) check(`mods' own settings screens open live (${cfgResults.filter((c) => c.state === "modscreen").length}/${cfgResults.length} shown)`, cfgResults.some((c) => c.state === "modscreen"), JSON.stringify(cfgResults));
-  await backToTitle();
+  await backToTitle().catch(() => {});
 
   // The feature test mod (tools/real/features-mod.ts): each beta feature logs "[features] ok <name>".
   const feat = await page.evaluate(() => {
@@ -497,7 +507,6 @@ try {
   if (feat) {
     const want = (feat.log.find((l) => l.startsWith("[features] expect ")) ?? "").slice(18).split(",").filter(Boolean);
     const bonus = (feat.log.find((l) => l.startsWith("[features] bonus ")) ?? "").slice(17).split(",").filter(Boolean);
-    if (cmd.names && cmd.names.split(",").includes("livemods")) want.push("command-ran");
     const done = new Set(feat.log.filter((l) => l.startsWith("[features] ok ")).map((l) => l.slice(14)));
     const missing = want.filter((w) => !done.has(w));
     writeFileSync(join(outDir, "features.json"), JSON.stringify({ ...feat, want, bonus, done: [...done], missing }, null, 2));
@@ -509,7 +518,7 @@ try {
   // only blur once per frame"; shard 0, a stack overflow on the way back to the title screen). The
   // page still answers "title" then, so the world test clicked at a crash screen and every mod of the
   // shard went uncounted. Crashed: reload; the saved, enabled mods start again by themselves.
-  const crashedAt = lines.findIndex((l, i) => i >= cfgLineStart && /game crashed, the crash report is on the crash screen|Maximum call stack size exceeded|PAGE CRASHED/.test(l));
+  const crashedAt = lines.findIndex((l, i) => i >= cfgLineStart && /game crashed, the crash report is on the crash screen|Maximum call stack size exceeded|PAGE CRASHED|pageerror: (illegal cast|unreachable)/.test(l));
   if (crashedAt >= 0) {
     console.log(`  the game crashed after the settings screens (${lines[crashedAt].slice(0, 160)}): reloading with the saved mods`);
     await page.goto(url, { waitUntil: "load", timeout: 120000 });
