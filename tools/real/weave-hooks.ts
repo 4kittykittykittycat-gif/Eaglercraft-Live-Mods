@@ -172,8 +172,13 @@ function main(): void {
   // only while the fiber runs normally: otherwise HEAD hooks fired again on every resume and exit hooks
   // during a suspension, calling the page (and the page the game) with the fiber half unwound: traps in
   // H::of, "illegal cast", then Fiber::popInt <-> aiiobe until the stack ran out (runs 48030396557,
-  // 48040785592). And a function that can suspend must never run under a JS frame (as compiled call
-  // hooks: javagen's split path), so call sites, whole methods and bridge members on one are left out.
+  // 48040785592). A call site or whole method also goes straight to the original while the fiber
+  // resumes (the original restores itself). TeaVM marks most game methods async (773 of 818 hooked
+  // methods in run 48050685376), so call sites, whole methods and bridge members on them stay woven,
+  // as compiled hooks call them from the page too; LM_WEAVE_ASYNC_STRICT=1 leaves them out (a call
+  // that really suspends under the page breaks the fiber: javagen's split path).
+  const asyncStrict = process.env.LM_WEAVE_ASYNC_STRICT === "1";
+  report.asyncStrict = asyncStrict;
   const fiberFns = new Set(m.find(/^org\.teavm\.runtime\.Fiber::/).filter(defined));
   const asyncCache = new Map<number, boolean>();
   const isAsync = (f: number): boolean => {
@@ -213,6 +218,9 @@ function main(): void {
     if (onF === undefined) return idle.length ? [...idle, ...I.ifVoid, ...code, ...I.end] : code;
     return [...I.i32(id), ...I.call(onF), ...(idle.length ? [...idle, 0x71 /* i32.and */] : []), ...I.ifVoid, ...code, ...I.end];
   };
+  // W.on(id), and the fiber idle when its state is readable: an i32 condition.
+  const onIdle = (id: number) => [...I.i32(id), ...I.call(onF!), ...(fiberIdle === undefined ? [] : [...I.call(fiberIdle), 0x71])];
+  const asyncCount: Record<string, number> = { calls: 0, methods: 0, bridge: 0 };
 
   // Functions by name ("pkg.Class::name", also TeaVM's "name_<n>" overload spellings), defined only.
   const byName = new Map<string, number[]>();
@@ -637,6 +645,7 @@ function main(): void {
     let id0 = firstId;
     e.exits = new Map();
     fiberIdle = fiberIdleFunc(e);
+    for (const k of Object.keys(asyncCount)) asyncCount[k] = 0;
     // Without TeaVM's fiber state, no hook in a method that can suspend (they'd fire on resume / suspend).
     const asyncOff = (f: number, what: string) => {
       if (fiberIdle !== undefined || !isAsync(f)) return false;
@@ -675,7 +684,7 @@ function main(): void {
     // original through the export lmw_o<id>); after the call, a cancel returns from f.
     const exportsAdded: { name: string; func: number }[] = [];
     for (const { cs } of calls ? callWork : []) {
-      if (isAsync(cs.T)) {
+      if (isAsync(cs.T) && (asyncCount.calls++, asyncStrict)) {
         skip("call site: the call can suspend (TeaVM async), so it can't run under the page", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
         continue;
       }
@@ -706,7 +715,7 @@ function main(): void {
         ...(tRes ? fromRaw(tRes)! : [0x1a]),
         ...I.ret,
       ];
-      const g = addFunc(m, e, { params: [...tt.params, ...ft.params], results: tt.results }, [0], [...S(id), ...I.call(onF!), ...I.ifVoid, ...hooked, ...I.end, ...plain, 0x0b]);
+      const g = addFunc(m, e, { params: [...tt.params, ...ft.params], results: tt.results }, [0], [...onIdle(id), ...I.ifVoid, ...hooked, ...I.end, ...plain, 0x0b]);
       // The original for the page: (receiver handle, raw arguments) -> raw value (objects as handles).
       const rawOf = (t: number[]) => (wasmKind(t) === "ref" ? [0x7f] : t);
       const exParams = [[0x7f], ...tp.params.map((_, i) => rawOf(tt.params[i + (cs.tStatic ? 0 : 1)]))];
@@ -729,7 +738,7 @@ function main(): void {
         ordinal: 0,
         newTarget: g,
         prefix: ft.params.flatMap((_, i) => I.localGet(i)),
-        suffix: [...S(id), ...I.call(onF!), ...I.ifVoid, ...I.call(takeCancelF), ...I.ifVoid, ...cancelCode, ...I.end, ...I.end],
+        suffix: [...onIdle(id), ...I.ifVoid, ...I.call(takeCancelF), ...I.ifVoid, ...cancelCode, ...I.end, ...I.end],
       });
       added.push({ id, owner: cs.site.owner, method: cs.site.name + cs.site.desc, at: "INVOKE", target: cs.target, ordinal: 0, cancellable: true, ...(cs.tStatic ? { targetStatic: true } : {}), ...(cs.site.isStatic ? { static: true } : {}), woven: true });
     }
@@ -776,7 +785,7 @@ function main(): void {
     // Whole methods: first in the prologue (they wrap the method's other hooks, as compiled METHOD hooks do).
     const methodHeads = new Map<number, number[]>();
     for (const { site } of calls ? methodWork : []) {
-      if (isAsync(site.f)) {
+      if (isAsync(site.f) && (asyncCount.methods++, asyncStrict)) {
         skip("whole method: it can suspend (TeaVM async), so it can't run under the page", `${site.owner}.${site.name}${site.desc}@METHOD`);
         continue;
       }
@@ -808,14 +817,14 @@ function main(): void {
         ...(res ? fromRaw(res)! : [0x1a]),
         ...I.ret,
       ];
-      methodHeads.set(site.f, [...(methodHeads.get(site.f) ?? []), ...S(id), ...I.call(onF!), ...I.ifVoid, ...code, ...I.end]);
+      methodHeads.set(site.f, [...(methodHeads.get(site.f) ?? []), ...onIdle(id), ...I.ifVoid, ...code, ...I.end]);
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: "METHOD", ...(site.isStatic ? { static: true } : {}), woven: true });
     }
     for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
     const bridgeAdded: Record<string, string> = {};
     for (const { key, site } of bridgeOn ? bridgeWork : []) {
-      if (isAsync(site.f)) {
+      if (isAsync(site.f) && (asyncCount.bridge++, asyncStrict)) {
         skip("bridge: it can suspend (TeaVM async), so it can't run under the page", key);
         continue;
       }
@@ -901,7 +910,7 @@ function main(): void {
       }
     }
   }
-  (report.fiber as Record<string, unknown>).idleGuard = fiberIdle !== undefined;
+  Object.assign(report.fiber as Record<string, unknown>, { idleGuard: fiberIdle !== undefined, asyncWoven: asyncCount });
   const added = woven ? built.added : [];
   report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;

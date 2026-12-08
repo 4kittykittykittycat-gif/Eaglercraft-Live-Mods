@@ -353,7 +353,7 @@ test("weave-hooks: an instance field the build left out gets a getter and a sett
   assert.equal(get(1), 42);
 });
 
-test("weave-hooks: in a method that can suspend (TeaVM async), hooks fire only while the fiber runs; it never runs under the page", { skip: !javac && "no javac" }, async () => {
+test("weave-hooks: in a method that can suspend (TeaVM async), hooks fire only while the fiber runs", { skip: !javac && "no javac" }, async () => {
   const { dir, report, table } = weave([{ owner: "t/Foo", method: "calc(I)I", at: "HEAD" }, { owner: "t/Foo", method: "calc(I)I", at: "RETURN", modifyReturn: true }], undefined, true);
   assert.equal(report.woven, 2, JSON.stringify(report));
   const fiber = report.fiber as Record<string, unknown>;
@@ -393,11 +393,32 @@ test("weave-hooks: in a method that can suspend (TeaVM async), hooks fire only w
     assert.equal(stack.length, 0);
   }
 
-  // A whole method or a bridge member on it would run it under the page: left out.
-  const w = weave([{ owner: "t/Foo", method: "calc(I)I", at: "METHOD" }], { "t/Foo": ["calc(I)I"] }, true);
-  assert.equal(w.report.woven, 0, JSON.stringify(w.report));
-  assert.equal(w.report.bridgeMembers, 0);
-  const skipped = Object.keys(w.report.skipped as Record<string, unknown>);
-  assert.ok(skipped.some((k) => k.startsWith("whole method: it can suspend")), skipped.join(" | "));
-  assert.ok(skipped.some((k) => k.startsWith("bridge: it can suspend")), skipped.join(" | "));
+  // A whole method on it: woven, and while the fiber resumes it goes straight to the original (which
+  // restores itself), never to the page. LM_WEAVE_ASYNC_STRICT=1 leaves it (and bridge members) out.
+  const wm = weave([{ owner: "t/Foo", method: "calc(I)I", at: "METHOD" }], { "t/Foo": ["calc(I)I"] }, true);
+  assert.equal(wm.report.woven, 1, JSON.stringify(wm.report));
+  assert.equal(wm.report.bridgeMembers, 1);
+  assert.deepEqual((wm.report.fiber as Record<string, unknown>).asyncWoven, { calls: 0, methods: 1, bridge: 1 });
+  const mh = wm.table.hooks.find((h) => h.at === "METHOD")!;
+  let asked = 0;
+  let mex: Record<string, (...a: number[]) => number> = {};
+  const menv = { ...env, fireI: () => 0, fire: (id: number) => (asked++, mex[`lmw_o${id}`](0, 10) + 1) };
+  const mi = (await WebAssembly.instantiate(readFileSync(join(wm.dir, "classes.wasm")), { env: menv })).instance;
+  mex = mi.exports as never;
+  const mcalc = mi.exports.calc as (x: number) => number;
+  assert.equal(mcalc(3), 21, "running: the page wraps it");
+  (mi.exports.fstate as WebAssembly.Global).value = 2;
+  assert.equal(mcalc(3), 6, "resuming: the original, not the page");
+  assert.equal(asked, 1);
+  process.env.LM_WEAVE_ASYNC_STRICT = "1";
+  try {
+    const w = weave([{ owner: "t/Foo", method: "calc(I)I", at: "METHOD" }], { "t/Foo": ["calc(I)I"] }, true);
+    assert.equal(w.report.woven, 0, JSON.stringify(w.report));
+    assert.equal(w.report.bridgeMembers, 0);
+    const skipped = Object.keys(w.report.skipped as Record<string, unknown>);
+    assert.ok(skipped.some((k) => k.startsWith("whole method: it can suspend")), skipped.join(" | "));
+    assert.ok(skipped.some((k) => k.startsWith("bridge: it can suspend")), skipped.join(" | "));
+  } finally {
+    delete process.env.LM_WEAVE_ASYNC_STRICT;
+  }
 });
