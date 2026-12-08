@@ -1,0 +1,78 @@
+{
+  "configurable": 10,
+  "opened": [
+    {
+      "id": "bettercombat",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint net.bettercombat.fabric.FabricMod: UNSUPPORTED: mod class net.bettercombat.particle.BetterCombatParticles$1 extends net.minecraft.core.particles.ParticleType, which this build can't subclass live (at net.bettercombat.particle.BetterCombatParticles$1.<init> < net.bettercombat.particle.BetterCombatParticles.createParticle < net.bettercombat.particle.BetterCombatParticles$Entry.<init> < net.bettercombat.particle.BetterCombatParticles$Entry.<init>)",
+        "UNSUPPORTED entrypoint net.bettercombat.fabric.client.FabricClientMod: UNSUPPORTED: new it.unimi.dsi.fastutil.objects.ObjectArrayList(I)V is not exposed by this build (at com.zigythebird.playeranimcore.animation.keyframe.Keyframe.<init> < com.zigythebird.playeranimcore.animation.keyframe.Keyframe.<init> < com.zigythebird.playeranimcore.animation.keyframe.Keyframe.<init> < com.zigythebird.playeranimcore.animation.AnimationController.<clinit>)"
+      ],
+      "file": "config-bettercombat.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "dynamiccrosshair",
+      "state": "title",
+      "status": "disabled",
+      "strikes": 3,
+      "errors": [
+        "UNSUPPORTED entrypoint mod.crend.dynamiccrosshair.DynamicCrosshairMod: UNSUPPORTED: mod class mod.crend.libbamboo.event.ClientEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at mod.crend.libbamboo.event.ClientEventFactory$1.<init> < mod.crend.libbamboo.event.ClientEventFactory.lambda$createArrayBacked$0 < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.update < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.<init>)",
+        "UNSUPPORTED entrypoint mod.crend.libbamboo.LibBamboo: UNSUPPORTED: mod class mod.crend.libbamboo.event.ClientEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at mod.crend.libbamboo.event.ClientEventFactory$1.<init> < mod.crend.libbamboo.event.ClientEventFactory.lambda$createArrayBacked$0 < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.update < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.<init>)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException (at mod.crend.dynamiccrosshair.compat.ModMenuIntegration.getModConfigScreenFactory)"
+      ],
+      "file": "config-dynamiccrosshair.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    },
+    {
+      "id": "impact-frames",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-impact-frames.png"
+    },
+    {
+      "id": "libipn",
+      "state": "crashed"
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+[
+  {
+    "id": "livemods_hello",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 7724,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_title",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 147,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "livemods_hello_assets",
+    "status": "active",
+    "verdict": "WORKS",
+    "strikes": 0,
+    "calls": 147,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "architectury",
+    "status": "disabled",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 3,
+    "calls": 3,
+    "reason": "disabled after 3 strikes (last: UNSUPPORTED)",
+    "errors": [
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)",
+      "UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)"
+    ]
+  },
+  {
+    "id": "balm",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 1,
+    "calls": 1106,
+    "reason": "bound to 39 hook(s)",
+    "errors": [
+      "UNCAUGHT net/blay09/mods/balm/fabric/internal/mixin/LevelMixin.tickBlockEntities: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"java.util.List.iterator()\" because value is null (at net.blay09.mods.balm.fabric.internal.mixin.LevelMixin.tickBlockEntities)"
+    ]
+  },
+  {
+    "id": "bookshelf",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "chunky",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "cicada",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "cloth-config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "collective",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "creativecore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "bound to 4 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "cristellib",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "dynamiccrosshair",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "euphoria_patcher",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 1,
+    "reason": "bound to 2 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "fabric-language-kotlin",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "forgeconfigapiport",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "freecam",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 32035,
+    "reason": "bound to 20 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "fzzy_config",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "no hooks used",
+    "errors": []
+  },
+  {
+    "id": "glitchcore",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 2465,
+    "reason": "bound to 9 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "iceberg",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 628,
+    "reason": "bound to 19 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "impact-frames",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 16511,
+    "reason": "bound to 27 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "jecharacters",
+    "status": "active",
+    "verdict": "WORKS_WITH_LIMITS",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "bound to 1 hook(s)",
+    "errors": []
+  },
+  {
+    "id": "bclib",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"wunderlib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "bettercombat",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"player_animation_library\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  },
+  {
+    "id": "cutthrough",
+    "status": "rejected",
+    "verdict": "NEEDS_CATALOG_BUILD",
+    "strikes": 0,
+    "calls": 0,
+    "reason": "requires mod \"puzzleslib\" which this client does not provide (it loads by itself once that mod is added)",
+    "errors": []
+  }
+]

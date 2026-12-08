@@ -1,0 +1,600 @@
+=== carpet.jar (carpet): WORKS_WITH_LIMITS — 9 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.core.dispenser.OptionalDispenseItemBehavior, net.minecraft.server.level.ServerPlayer, net.minecraft.network.Connection); the features using them won't work
+game: 1975 methods, 754 fields, 297 classes; mixin shadows/accessors: 196; fabric api: 0; other libs: 16
+=== carry-on.jar (carryon): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/attachment/v1/AttachmentRegistry$Builder.initializer)
+game: 379 methods, 98 fields, 51 classes; mixin shadows/accessors: 7; fabric api: 34; other libs: 4
+=== chat-heads.jar (chat_heads): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.Screen); the features using them won't work
+game: 93 methods, 12 fields, 17 classes; mixin shadows/accessors: 4; fabric api: 0; other libs: 2
+=== chatanimation.jar (chatanimation): WORKS_WITH_LIMITS — 11 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.components.Button$Plain, net.minecraft.client.gui.components.EditBox, net.minecraft.client.gui.components.ContainerObjectSelectionList$Entry); the features using them won't work
+game: 153 methods, 18 fields, 12 classes; mixin shadows/accessors: 2; fabric api: 0; other libs: 3
+=== cherished-worlds.jar (cherishedworlds): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/networking/v1/ClientPlayConnectionEvents.DISCONNECT)
+game: 190 methods, 31 fields, 30 classes; mixin shadows/accessors: 21; fabric api: 12; other libs: 11
+=== chloride.jar (chloride): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/glfw/GLFW.glfwExtensionSupported)
+game: 417 methods, 199 fields, 58 classes; mixin shadows/accessors: 70; fabric api: 4; other libs: 19
+=== chunky.jar (chunky): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/image/IndexColorModel)
+game: 148 methods, 24 fields, 17 classes; mixin shadows/accessors: 22; fabric api: 4; other libs: 5
+=== cicada.jar (cicada): WORKS_WITH_LIMITS — makes its own network connections; these are blocked (java/net/URL.openConnection)
+game: 57 methods, 3 fields, 9 classes; mixin shadows/accessors: 6; fabric api: 0; other libs: 5
+=== cloth-config.jar (cloth-config): WORKS_WITH_LIMITS — 19 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.Screen, net.minecraft.client.gui.components.Button, net.minecraft.client.gui.components.AbstractButton); the features using them won't work
+game: 294 methods, 67 fields, 25 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 3
+=== clumps.jar (clumps): WORKS — No problems found by static scan.
+game: 23 methods, 2 fields, 3 classes; mixin shadows/accessors: 9; fabric api: 2; other libs: 2
+=== collective.jar (collective): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents.SERVER_STARTING)
+game: 765 methods, 265 fields, 145 classes; mixin shadows/accessors: 24; fabric api: 39; other libs: 11
+=== comforts.jar (comforts): NOT_SUPPORTED — defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineHiddenClass)
+game: 468 methods, 111 fields, 63 classes; mixin shadows/accessors: 20; fabric api: 71; other libs: 18
+=== continuity.jar (continuity): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/v1/ResourceLoader.get)
+game: 226 methods, 34 fields, 34 classes; mixin shadows/accessors: 3; fabric api: 73; other libs: 3
+=== controlify.jar (controlify): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (java/lang/foreign/MemorySegment)
+game: 952 methods, 187 fields, 116 classes; mixin shadows/accessors: 160; fabric api: 37; other libs: 23
+=== controlling.jar (controlling): WORKS_WITH_LIMITS — 6 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.options.controls.KeyBindsList, net.minecraft.client.gui.screens.options.controls.KeyBindsList$Entry, net.minecraft.client.gui.screens.options.controls.KeyBindsScreen); the features using them won't work
+game: 119 methods, 27 fields, 10 classes; mixin shadows/accessors: 15; fabric api: 2; other libs: 2
+=== craftpresence.jar (craftpresence): NOT_SUPPORTED — loads a native library (java/lang/System.load)
+game: 109 methods, 24 fields, 22 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== crash-assistant.jar (crash_assistant): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/Library)
+game: 91 methods, 10 fields, 16 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 10
+=== creativecore.jar (creativecore): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents.SERVER_STARTING)
+game: 698 methods, 138 fields, 97 classes; mixin shadows/accessors: 28; fabric api: 27; other libs: 3
+=== cristel-lib.jar (cristellib): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback.EVENT)
+game: 164 methods, 14 fields, 20 classes; mixin shadows/accessors: 2; fabric api: 9; other libs: 18
+=== cubes-without-borders.jar (cwb): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/Callback)
+game: 34 methods, 9 fields, 8 classes; mixin shadows/accessors: 10; fabric api: 0; other libs: 39
+=== customskinloader.jar (customskinloader-bootstrap): NEEDS_CATALOG_BUILD — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/launch/FabricLauncherBase.getLauncher)
+game: 8 methods, 0 fields, 2 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 8
+=== cut-through.jar (cutthrough): WORKS — No problems found by static scan.
+game: 12 methods, 8 fields, 3 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== debugify.jar (debugify): NEEDS_CATALOG_BUILD — @WrapWithCondition at MIXINEXTRAS:EXPRESSION is not supported live yet
+game: 181 methods, 59 fields, 30 classes; mixin shadows/accessors: 37; fabric api: 0; other libs: 12
+=== default-options.jar (defaultoptions): NEEDS_CATALOG_BUILD — requires mod "balm-fabric" which this client does not provide
+game: 49 methods, 14 fields, 13 classes; mixin shadows/accessors: 4; fabric api: 0; other libs: 0
+=== diagonal-fences.jar (diagonalfences): WORKS_WITH_LIMITS — 4 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.world.level.block.FenceBlock, net.minecraft.world.level.block.IronBarsBlock, net.minecraft.world.level.block.CrossCollisionBlock); the features using them won't work
+game: 248 methods, 53 fields, 40 classes; mixin shadows/accessors: 3; fabric api: 0; other libs: 0
+=== distanthorizons.jar (distanthorizons): NOT_SUPPORTED — loads a native library (java/lang/System.loadLibrary)
+game: 729 methods, 152 fields, 97 classes; mixin shadows/accessors: 5; fabric api: 27; other libs: 272
+=== do-a-barrel-roll.jar (do_a_barrel_roll): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/networking/v1/ClientPlayConnectionEvents.DISCONNECT)
+game: 176 methods, 46 fields, 25 classes; mixin shadows/accessors: 16; fabric api: 25; other libs: 12
+=== drippy-loading-screen.jar (drippyloadingscreen): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/glfw/GLFW.glfwInitHint)
+game: 36 methods, 8 fields, 4 classes; mixin shadows/accessors: 16; fabric api: 1; other libs: 12
+=== dungeons-and-taverns.jar (mr_dungeons_andtaverns): WORKS_WITH_LIMITS — 7272 data file(s) (recipes, tags, worldgen, loot) won't load: data packs run with the integrated server
+game: 0 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== durability-tooltip.jar (durabilitytooltip): WORKS — No problems found by static scan.
+game: 13 methods, 5 fields, 1 classes; mixin shadows/accessors: 0; fabric api: 2; other libs: 2
+=== dynamic-fps.jar (dynamic_fps): NOT_SUPPORTED — loads a native library (java/lang/System.load)
+game: 104 methods, 30 fields, 14 classes; mixin shadows/accessors: 11; fabric api: 2; other libs: 29
+=== dynamiccrosshair.jar (dynamiccrosshair): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/image/BufferedImage)
+game: 314 methods, 210 fields, 76 classes; mixin shadows/accessors: 74; fabric api: 42; other libs: 7
+=== e4mc.jar (e4mc): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/platform/win32/Guid$GUID)
+game: 50 methods, 7 fields, 9 classes; mixin shadows/accessors: 8; fabric api: 3; other libs: 6
+=== easy-anvils.jar (easyanvils): WORKS_WITH_LIMITS — access widener makes 10 game class(es)/method(s) extendable; 10 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/EditBox getWordPosition (II)I), so subclasses relying on those fail
+game: 277 methods, 97 fields, 26 classes; mixin shadows/accessors: 1; fabric api: 0; other libs: 0
+=== easy-magic.jar (easymagic): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/client/gui/screens/inventory/EnchantmentScreen extractBook (Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V), so subclasses relying on those fail
+game: 263 methods, 82 fields, 39 classes; mixin shadows/accessors: 1; fabric api: 0; other libs: 0
+=== enchantment-descriptions.jar (enchdesc): WORKS — No problems found by static scan.
+game: 24 methods, 7 fields, 6 classes; mixin shadows/accessors: 2; fabric api: 0; other libs: 0
+=== enhancedvisuals.jar (enhancedvisuals): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/Dimension)
+game: 124 methods, 63 fields, 25 classes; mixin shadows/accessors: 13; fabric api: 0; other libs: 2
+=== entity-model-features.jar (entity_model_features): WORKS_WITH_LIMITS — access widener makes 3 game class(es)/method(s) extendable; 3 aren't extendable in this build (e.g. class net/minecraft/client/model/geom/ModelPart), so subclasses relying on those fail
+game: 316 methods, 121 fields, 74 classes; mixin shadows/accessors: 69; fabric api: 0; other libs: 0
+=== entityculling.jar (entityculling): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl.SERVERBOUND_PLAY)
+game: 349 methods, 102 fields, 59 classes; mixin shadows/accessors: 25; fabric api: 14; other libs: 8
+=== entitytexturefeatures.jar (entity_texture_features): WORKS_WITH_LIMITS — 12 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.Screen, net.minecraft.client.gui.components.Button$Plain, net.minecraft.client.renderer.entity.layers.RenderLayer); the features using them won't work
+game: 445 methods, 95 fields, 92 classes; mixin shadows/accessors: 30; fabric api: 0; other libs: 6
+=== essential.jar (essential-container): WORKS_WITH_LIMITS — makes its own network connections; these are blocked (java/net/URL.openStream)
+game: 0 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 3
+=== euphoria-patches.jar (euphoria_patcher): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/event/MouseAdapter)
+game: 28 methods, 9 fields, 6 classes; mixin shadows/accessors: 10; fabric api: 0; other libs: 15
+=== explorers-compass.jar (explorerscompass): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/creativetab/v1/CreativeModeTabEvents.modifyOutputEvent)
+game: 254 methods, 45 fields, 24 classes; mixin shadows/accessors: 5; fabric api: 13; other libs: 5
+=== fabric-language-kotlin.jar (fabric-language-kotlin): WORKS_WITH_LIMITS — wants fabricloader >=0.19.5, have 0.19.3
+game: 0 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 5
+=== fabrishot.jar (fabrishot): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/stb/STBIWriteCallback.<init>)
+game: 58 methods, 16 fields, 4 classes; mixin shadows/accessors: 0; fabric api: 4; other libs: 9
+=== fallingleaves.jar (fallingleaves): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/system/MemoryUtil.memGetInt)
+game: 127 methods, 44 fields, 21 classes; mixin shadows/accessors: 18; fabric api: 7; other libs: 8
+=== fallingtree.jar (fallingtree): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/networking/v1/ClientPlayConnectionEvents.DISCONNECT)
+game: 108 methods, 20 fields, 21 classes; mixin shadows/accessors: 0; fabric api: 14; other libs: 2
+=== fancymenu.jar (fancymenu): NOT_SUPPORTED — calls Vulkan directly (no browser equivalent) (org/lwjgl/vulkan/VkQueue)
+game: 1685 methods, 383 fields, 212 classes; mixin shadows/accessors: 246; fabric api: 22; other libs: 90
+=== farmers-delight-refabricated.jar (farmersdelight): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/core/dispenser/DefaultDispenseItemBehavior dispense (Lnet/minecraft/core/dispenser/BlockSource;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;), so subclasses relying on those fail
+game: 1360 methods, 955 fields, 158 classes; mixin shadows/accessors: 27; fabric api: 137; other libs: 8
+=== fast-ip-ping.jar (fastipping): WORKS_WITH_LIMITS — mixes into me/fallenbreath/fastipping/utils/DummyClass, which is not Minecraft (another mod or library)
+game: 2 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== fastquit.jar (fastquit): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.GenericMessageScreen); the features using them won't work
+game: 41 methods, 8 fields, 4 classes; mixin shadows/accessors: 34; fabric api: 0; other libs: 5
+=== ferrite-core.jar (ferritecore): WORKS_WITH_LIMITS — uses reflection; works on the mod's own classes (fields, annotations, methods), game classes stay unreachable (java/lang/Class.getDeclaredField)
+game: 20 methods, 1 fields, 9 classes; mixin shadows/accessors: 67; fabric api: 0; other libs: 11
+=== first-person-model.jar (firstperson): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl.SERVERBOUND_PLAY)
+game: 308 methods, 89 fields, 50 classes; mixin shadows/accessors: 22; fabric api: 14; other libs: 8
+=== forge-config-api-port.jar (forgeconfigapiport): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/networking/v1/ServerConfigurationConnectionEvents.CONFIGURE)
+game: 152 methods, 28 fields, 21 classes; mixin shadows/accessors: 0; fabric api: 29; other libs: 10
+=== freecam.jar (freecam): WORKS_WITH_LIMITS — 3 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.GenericMessageScreen, net.minecraft.client.KeyMapping, net.minecraft.client.player.AbstractClientPlayer); the features using them won't work
+game: 396 methods, 97 fields, 39 classes; mixin shadows/accessors: 8; fabric api: 3; other libs: 4
+=== friends-and-foes.jar (friendsandfoes): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. class net/minecraft/world/level/levelgen/structure/structures/JigsawStructure), so subclasses relying on those fail
+game: 1544 methods, 527 fields, 158 classes; mixin shadows/accessors: 59; fabric api: 20; other libs: 2
+=== fusion-connected-textures.jar (fusion): WORKS_WITH_LIMITS — access widener makes 3 game class(es)/method(s) extendable; 3 aren't extendable in this build (e.g. class net/minecraft/client/resources/model/cuboid/CuboidModel), so subclasses relying on those fail
+game: 638 methods, 114 fields, 105 classes; mixin shadows/accessors: 24; fabric api: 50; other libs: 6
+=== fzzy-config.jar (fzzy_config): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/networking/v1/ServerPlayNetworking.canSend)
+game: 627 methods, 109 fields, 108 classes; mixin shadows/accessors: 0; fabric api: 46; other libs: 20
+=== gamma-utils.jar (gammautils): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.world.effect.MobEffect); the features using them won't work
+game: 42 methods, 16 fields, 6 classes; mixin shadows/accessors: 2; fabric api: 7; other libs: 2
+=== geckolib.jar (geckolib): WORKS_WITH_LIMITS — access widener makes 2 game class(es)/method(s) extendable; 2 aren't extendable in this build (e.g. method net/minecraft/client/renderer/entity/EntityRenderer createRenderState (Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;), so subclasses relying on those fail
+game: 556 methods, 239 fields, 95 classes; mixin shadows/accessors: 6; fabric api: 15; other libs: 3
+=== glitchcore.jar (glitchcore): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerTickEvents.START_LEVEL_TICK)
+game: 69 methods, 16 fields, 17 classes; mixin shadows/accessors: 11; fabric api: 29; other libs: 6
+=== globalpacks.jar (globalpacks): WORKS_WITH_LIMITS — makes its own network connections; these are blocked (java/net/URL.openStream)
+game: 24 methods, 5 fields, 7 classes; mixin shadows/accessors: 4; fabric api: 0; other libs: 0
+=== i18nupdatemod.jar (i18nupdatemod): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. com.google.gson.reflect.TypeToken); the features using them won't work
+game: 28 methods, 0 fields, 5 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 2
+=== iceberg.jar (iceberg): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/rendering/v1/ClientTooltipComponentCallback.EVENT)
+game: 266 methods, 80 fields, 54 classes; mixin shadows/accessors: 14; fabric api: 7; other libs: 10
+=== imblocker-original.jar (imblocker): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/Platform)
+game: 59 methods, 7 fields, 8 classes; mixin shadows/accessors: 112; fabric api: 3; other libs: 34
+=== immediatelyfast.jar (immediatelyfast): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/system/MathUtil.mathIsPoT)
+game: 132 methods, 35 fields, 18 classes; mixin shadows/accessors: 20; fabric api: 0; other libs: 8
+=== immersive-aircraft.jar (immersive_aircraft): WORKS_WITH_LIMITS — wants fabricloader >=0.19.5, have 0.19.3
+game: 718 methods, 169 fields, 56 classes; mixin shadows/accessors: 28; fabric api: 38; other libs: 4
+=== impact-frames-pvp.jar (impact-frames): NEEDS_CATALOG_BUILD — @ModifyExpressionValue at MIXINEXTRAS:EXPRESSION:FIRST is not supported live yet
+game: 202 methods, 82 fields, 23 classes; mixin shadows/accessors: 24; fabric api: 11; other libs: 2
+=== inventory-profiles-next.jar (inventoryprofilesnext): WORKS_WITH_LIMITS — mixes into dev/isxander/controlify/virtualmouse/VirtualMouseHandler, which is not Minecraft (another mod or library)
+game: 230 methods, 98 fields, 88 classes; mixin shadows/accessors: 29; fabric api: 0; other libs: 3
+=== invmove.jar (invmove): WORKS_WITH_LIMITS — uses reflection; works on the mod's own classes (fields, annotations, methods), game classes stay unreachable (java/lang/Class.getDeclaredFields)
+game: 76 methods, 26 fields, 16 classes; mixin shadows/accessors: 4; fabric api: 1; other libs: 11
+=== iris.jar (iris): NEEDS_CATALOG_BUILD — @ModifyExpressionValue at MIXINEXTRAS:EXPRESSION is not supported live yet
+game: 1162 methods, 335 fields, 150 classes; mixin shadows/accessors: 157; fabric api: 1; other libs: 210
+=== item-highlighter.jar (highlighter): WORKS — No problems found by static scan.
+game: 31 methods, 8 fields, 5 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== ixeris.jar (ixeris): NOT_SUPPORTED — defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineHiddenClass)
+game: 69 methods, 5 fields, 10 classes; mixin shadows/accessors: 8; fabric api: 0; other libs: 463
+=== jade.jar (jade): WORKS_WITH_LIMITS — access widener makes 2 game class(es)/method(s) extendable; 2 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/EditBox updateTextPosition ()V), so subclasses relying on those fail
+game: 1167 methods, 379 fields, 221 classes; mixin shadows/accessors: 13; fabric api: 51; other libs: 23
+=== jamlib.jar (jamlib): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/command/v2/CommandRegistrationCallback.EVENT)
+game: 130 methods, 26 fields, 19 classes; mixin shadows/accessors: 3; fabric api: 20; other libs: 10
+=== jei.jar (jei): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/transfer/v1/fluid/FluidVariant.of)
+game: 913 methods, 285 fields, 158 classes; mixin shadows/accessors: 7; fabric api: 61; other libs: 13
+=== journeymap.jar (journeymap): WORKS_WITH_LIMITS — access widener makes 3 game class(es)/method(s) extendable; 3 aren't extendable in this build (e.g. method net/minecraft/client/gui/screens/Screen init (II)V), so subclasses relying on those fail
+game: 1618 methods, 273 fields, 208 classes; mixin shadows/accessors: 95; fabric api: 49; other libs: 26
+=== justenoughcharacters.jar (jecharacters): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.searchtree.SuffixArray); the features using them won't work
+game: 74 methods, 3 fields, 20 classes; mixin shadows/accessors: 0; fabric api: 2; other libs: 4
+=== kiwi.jar (kiwi): NEEDS_CATALOG_BUILD — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/gui/FabricGuiEntry.open)
+game: 1211 methods, 616 fields, 164 classes; mixin shadows/accessors: 28; fabric api: 92; other libs: 32
+=== konkrete.jar (konkrete): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/image/BufferedImage)
+game: 51 methods, 2 fields, 6 classes; mixin shadows/accessors: 6; fabric api: 0; other libs: 10
+=== krypton.jar (krypton): NOT_SUPPORTED — loads a native library (java/lang/System.load)
+game: 13 methods, 0 fields, 4 classes; mixin shadows/accessors: 2; fabric api: 0; other libs: 0
+=== lambdynamiclights.jar (lambdynlights): NOT_SUPPORTED — defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineHiddenClass)
+game: 495 methods, 108 fields, 85 classes; mixin shadows/accessors: 44; fabric api: 9; other libs: 34
+=== language-reload.jar (languagereload): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/AbstractSelectionList getEntryAtPosition (DD)Lnet/minecraft/client/gui/components/AbstractSelectionList$Entry;), so subclasses relying on those fail
+game: 126 methods, 20 fields, 23 classes; mixin shadows/accessors: 44; fabric api: 1; other libs: 2
+=== leaves-be-gone.jar (leavesbegone): WORKS_WITH_LIMITS — 11 data file(s) (recipes, tags, worldgen, loot) won't load: data packs run with the integrated server
+game: 40 methods, 8 fields, 7 classes; mixin shadows/accessors: 3; fabric api: 0; other libs: 0
+=== libipn.jar (libipn): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/geom/Line2D$Double)
+game: 147 methods, 34 fields, 20 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 9
+=== libjf.jar (libjf): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (java/lang/foreign/Arena)
+game: 214 methods, 39 fields, 26 classes; mixin shadows/accessors: 16; fabric api: 33; other libs: 52
+=== litematica.jar (litematica): WORKS_WITH_LIMITS — 7 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.renderer.block.FluidRenderer, it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap, it.unimi.dsi.fastutil.longs.Long2FloatLinkedOpenHashMap); the features using them won't work
+game: 1178 methods, 519 fields, 194 classes; mixin shadows/accessors: 86; fabric api: 0; other libs: 8
+=== lithium.jar (lithium): NOT_SUPPORTED — declares native method canPassThroughWall
+game: 770 methods, 111 fields, 138 classes; mixin shadows/accessors: 297; fabric api: 2; other libs: 19
+=== lithostitched.jar (lithostitched): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. class net/minecraft/world/attribute/EnvironmentAttributeLayer), so subclasses relying on those fail
+game: 775 methods, 210 fields, 136 classes; mixin shadows/accessors: 100; fabric api: 15; other libs: 3
+=== livemods-features.jar (livemods_features): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. class net/minecraft/client/renderer/chunk/TranslucencyPointOfView), so subclasses relying on those fail
+game: 9 methods, 3 fields, 3 classes; mixin shadows/accessors: 0; fabric api: 4; other libs: 0
+=== lootr.jar (lootr): NEEDS_CATALOG_BUILD — @ModifyExpressionValue at MIXINEXTRAS:EXPRESSION is not supported live yet
+game: 1244 methods, 317 fields, 116 classes; mixin shadows/accessors: 49; fabric api: 32; other libs: 9
+=== macaws-windows.jar (mcwwindows): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/creativetab/v1/FabricCreativeModeTab.builder)
+game: 104 methods, 73 fields, 14 classes; mixin shadows/accessors: 0; fabric api: 1; other libs: 0
+=== main-menu-credits.jar (main_menu_credits): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.components.StringWidget); the features using them won't work
+game: 30 methods, 5 fields, 4 classes; mixin shadows/accessors: 6; fabric api: 0; other libs: 7
+=== make_bubbles_pop.jar (make_bubbles_pop): WORKS — No problems found by static scan.
+game: 32 methods, 22 fields, 6 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 2
+=== malilib.jar (malilib): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. class net/minecraft/client/gui/GuiGraphicsExtractor), so subclasses relying on those fail
+game: 1208 methods, 521 fields, 242 classes; mixin shadows/accessors: 146; fabric api: 7; other libs: 15
+=== melody.jar (melody): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/openal/AL10.alGenBuffers)
+game: 11 methods, 2 fields, 3 classes; mixin shadows/accessors: 7; fabric api: 0; other libs: 25
+=== mezzconfig.jar (mezz_config): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents.SERVER_STARTED)
+game: 53 methods, 9 fields, 7 classes; mixin shadows/accessors: 0; fabric api: 12; other libs: 4
+=== midnightlib.jar (midnightlib): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/Rectangle)
+game: 160 methods, 26 fields, 19 classes; mixin shadows/accessors: 1; fabric api: 2; other libs: 12
+=== modernfix-mvus.jar (modernfix): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/stb/STBRPRect.malloc)
+game: 389 methods, 60 fields, 84 classes; mixin shadows/accessors: 108; fabric api: 3; other libs: 30
+=== modmenu.jar (modmenu): NEEDS_CATALOG_BUILD — @Inject at MIXINEXTRAS:EXPRESSION is not supported live yet
+game: 546 methods, 102 fields, 83 classes; mixin shadows/accessors: 1; fabric api: 5; other libs: 53
+=== morechathistory.jar (morechathistory): WORKS — No problems found by static scan.
+game: 0 methods, 0 fields, 1 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== moreculling.jar (moreculling): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/impl/client/indigo/renderer/mesh/MutableQuadViewImpl.<init>)
+game: 266 methods, 68 fields, 38 classes; mixin shadows/accessors: 43; fabric api: 3; other libs: 14
+=== mouse-tweaks.jar (mousetweaks): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.Screen); the features using them won't work
+game: 31 methods, 16 fields, 8 classes; mixin shadows/accessors: 15; fabric api: 5; other libs: 0
+=== mru.jar (mru): WORKS_WITH_LIMITS — wants fabricloader >=0.19.5, have 0.19.3
+game: 106 methods, 24 fields, 24 classes; mixin shadows/accessors: 7; fabric api: 28; other libs: 10
+=== naturalist.jar (naturalist): WORKS_WITH_LIMITS — wants fabricloader >=0.19.5, have 0.19.3
+game: 2009 methods, 640 fields, 157 classes; mixin shadows/accessors: 16; fabric api: 11; other libs: 3
+=== natures-compass.jar (naturescompass): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/creativetab/v1/CreativeModeTabEvents.modifyOutputEvent)
+game: 233 methods, 41 fields, 17 classes; mixin shadows/accessors: 5; fabric api: 13; other libs: 5
+=== no-chat-reports.jar (nochatreports): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/WidgetTooltipHolder createTooltipPositioner (Lnet/minecraft/client/gui/navigation/ScreenRectangle;ZZ)Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;), so subclasses relying on those fail
+game: 168 methods, 41 fields, 31 classes; mixin shadows/accessors: 18; fabric api: 3; other libs: 4
+=== not-enough-animations.jar (notenoughanimations): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl.SERVERBOUND_PLAY)
+game: 376 methods, 145 fields, 61 classes; mixin shadows/accessors: 11; fabric api: 14; other libs: 8
+=== notenoughcrashes.jar (notenoughcrashes): NEEDS_CATALOG_BUILD — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/impl/game/minecraft/Hooks.startClient)
+game: 179 methods, 28 fields, 24 classes; mixin shadows/accessors: 2; fabric api: 0; other libs: 20
+=== nuit.jar (nuit): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/system/MemoryUtil.memPutFloat)
+game: 296 methods, 63 fields, 41 classes; mixin shadows/accessors: 7; fabric api: 9; other libs: 3
+=== open-parties-and-claims.jar (openpartiesandclaims): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/player/AttackBlockCallback.EVENT)
+game: 645 methods, 119 fields, 118 classes; mixin shadows/accessors: 21; fabric api: 34; other libs: 8
+=== optigui.jar (optigui): NEEDS_CATALOG_BUILD — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/api/metadata/version/VersionComparisonOperator.values)
+game: 87 methods, 28 fields, 39 classes; mixin shadows/accessors: 6; fabric api: 15; other libs: 15
+=== owo-lib.jar (owo): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/ptr/IntByReference)
+game: 1184 methods, 202 fields, 158 classes; mixin shadows/accessors: 190; fabric api: 76; other libs: 44
+=== packet-fixer.jar (packetfixer): WORKS_WITH_LIMITS — mixes into net/fabricmc/fabric/impl/networking/payload/PayloadHelper, which is not Minecraft (another mod or library)
+game: 1 methods, 0 fields, 0 classes; mixin shadows/accessors: 3; fabric api: 0; other libs: 5
+=== paginatedadvancements.jar (paginatedadvancements): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/v1/ResourceLoader.get)
+game: 115 methods, 27 fields, 9 classes; mixin shadows/accessors: 22; fabric api: 2; other libs: 0
+=== particle-core.jar (particle_core): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. com.google.common.collect.AbstractIterator); the features using them won't work
+game: 77 methods, 22 fields, 13 classes; mixin shadows/accessors: 23; fabric api: 0; other libs: 8
+=== particle-rain.jar (particlerain): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/system/MemoryUtil.memIntBuffer)
+game: 334 methods, 88 fields, 40 classes; mixin shadows/accessors: 28; fabric api: 8; other libs: 3
+=== pick-up-notifier.jar (pickupnotifier): WORKS — No problems found by static scan.
+game: 90 methods, 16 fields, 9 classes; mixin shadows/accessors: 1; fabric api: 1; other libs: 0
+=== ping-wheel.jar (pingwheel): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/v1/ResourceLoader.get)
+game: 219 methods, 64 fields, 27 classes; mixin shadows/accessors: 7; fabric api: 23; other libs: 8
+=== placeholder-api.jar (placeholder-api): WORKS — No problems found by static scan.
+game: 310 methods, 61 fields, 61 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 10
+=== player-animation-library.jar (player_animation_library): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. class net/minecraft/client/model/geom/ModelPart), so subclasses relying on those fail
+game: 227 methods, 66 fields, 34 classes; mixin shadows/accessors: 4; fabric api: 4; other libs: 7
+=== polytone.jar (polytone): NEEDS_CATALOG_BUILD — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/fabric/impl/tag/client/ClientTagsImpl.getOrCreatePartiallySyncedTag)
+game: 1532 methods, 613 fields, 239 classes; mixin shadows/accessors: 104; fabric api: 22; other libs: 44
+=== presence-footsteps.jar (presencefootsteps): WORKS_WITH_LIMITS — access widener makes 2 game class(es)/method(s) extendable; 2 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/WidgetTooltipHolder createTooltipPositioner (Lnet/minecraft/client/gui/navigation/ScreenRectangle;ZZ)Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;), so subclasses relying on those fail
+game: 513 methods, 115 fields, 62 classes; mixin shadows/accessors: 11; fabric api: 7; other libs: 13
+=== prickle.jar (prickle): WORKS_WITH_LIMITS — makes its own network connections; these are blocked (java/net/HttpURLConnection)
+game: 46 methods, 13 fields, 9 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 2
+=== prism-lib.jar (prism): WORKS_WITH_LIMITS — access widener makes 3 game class(es)/method(s) extendable; 3 aren't extendable in this build (e.g. class net/minecraft/network/chat/TextColor), so subclasses relying on those fail
+game: 44 methods, 4 fields, 5 classes; mixin shadows/accessors: 2; fabric api: 0; other libs: 0
+=== puzzle.jar (puzzle): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (javax/swing/UIManager)
+game: 187 methods, 36 fields, 27 classes; mixin shadows/accessors: 9; fabric api: 4; other libs: 4
+=== puzzles-lib.jar (puzzleslib): WORKS_WITH_LIMITS — access widener makes 19 game class(es)/method(s) extendable; 19 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/AbstractSelectionList getFirstEntryY ()I), so subclasses relying on those fail
+game: 1369 methods, 493 fields, 287 classes; mixin shadows/accessors: 69; fabric api: 290; other libs: 27
+=== reeses-sodium-options.jar (reeses-sodium-options): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.screens.Screen); the features using them won't work
+game: 143 methods, 31 fields, 18 classes; mixin shadows/accessors: 4; fabric api: 0; other libs: 1
+=== rei.jar (roughlyenoughitems): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/client/gui/screens/Screen init (II)V), so subclasses relying on those fail
+game: 1009 methods, 244 fields, 174 classes; mixin shadows/accessors: 4; fabric api: 14; other libs: 29
+=== replaymod.jar (replaymod): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/image/BufferedImage)
+game: 739 methods, 173 fields, 111 classes; mixin shadows/accessors: 128; fabric api: 6; other libs: 66
+=== resource-pack-overrides.jar (resourcepackoverrides): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/impl/resource/pack/FabricPack.fabric$isHidden)
+game: 104 methods, 19 fields, 15 classes; mixin shadows/accessors: 4; fabric api: 6; other libs: 2
+=== resourceful-config.jar (resourcefulconfig): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents.SERVER_STARTED)
+game: 345 methods, 46 fields, 27 classes; mixin shadows/accessors: 9; fabric api: 4; other libs: 6
+=== resourceful-lib.jar (resourcefullib): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/opengl/GL11.glGetString)
+game: 456 methods, 68 fields, 63 classes; mixin shadows/accessors: 6; fabric api: 24; other libs: 20
+=== resourcify.jar (resourcify): NOT_SUPPORTED — calls Vulkan directly (no browser equivalent) (org/lwjgl/vulkan/VkBufferImageCopy$Buffer)
+game: 420 methods, 104 fields, 71 classes; mixin shadows/accessors: 7; fabric api: 2; other libs: 72
+=== respackopts.jar (respackopts): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents.SERVER_STARTED)
+game: 68 methods, 4 fields, 14 classes; mixin shadows/accessors: 20; fabric api: 10; other libs: 8
+=== rrls.jar (rrls): WORKS_WITH_LIMITS — access widener makes 16 game class(es)/method(s) extendable; 16 aren't extendable in this build (e.g. method net/minecraft/client/gui/GuiGraphicsExtractor innerFill (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/gui/render/TextureSetup;IIIIILjava/lang/Integer;)V), so subclasses relying on those fail
+game: 85 methods, 19 fields, 22 classes; mixin shadows/accessors: 20; fabric api: 1; other libs: 13
+=== scalablelux.jar (scalablelux): WORKS_WITH_LIMITS — access widener makes 3 game class(es)/method(s) extendable; 3 aren't extendable in this build (e.g. method net/minecraft/server/level/ThreadedLevelLightEngine runUpdate ()V), so subclasses relying on those fail
+game: 173 methods, 15 fields, 27 classes; mixin shadows/accessors: 15; fabric api: 0; other libs: 14
+=== searchables.jar (searchables): WORKS_WITH_LIMITS — 2 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.components.AbstractWidget, net.minecraft.client.gui.components.EditBox); the features using them won't work
+game: 55 methods, 3 fields, 3 classes; mixin shadows/accessors: 2; fabric api: 0; other libs: 0
+=== shatterbyte-lib.jar (shatterlib): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/Rectangle)
+game: 308 methods, 60 fields, 31 classes; mixin shadows/accessors: 26; fabric api: 17; other libs: 10
+=== shogi.jar (shogi): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry.clientboundPlay)
+game: 327 methods, 54 fields, 36 classes; mixin shadows/accessors: 4; fabric api: 15; other libs: 2
+=== shoulder-surfing-reloaded.jar (shouldersurfing): WORKS_WITH_LIMITS — 1 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.player.AbstractClientPlayer); the features using them won't work
+game: 293 methods, 102 fields, 26 classes; mixin shadows/accessors: 29; fabric api: 3; other libs: 12
+=== shulkerboxtooltip.jar (shulkerboxtooltip): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/rendering/v1/ClientTooltipComponentCallback.EVENT)
+game: 345 methods, 107 fields, 42 classes; mixin shadows/accessors: 9; fabric api: 22; other libs: 7
+=== simple-voice-chat.jar (voicechat): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/Platform)
+game: 364 methods, 62 fields, 33 classes; mixin shadows/accessors: 9; fabric api: 24; other libs: 54
+=== skyboxify.jar (skyboxify): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/v1/ResourceLoader.get)
+game: 194 methods, 56 fields, 22 classes; mixin shadows/accessors: 1; fabric api: 8; other libs: 12
+=== smooth-scroll.jar (smoothscroll): WORKS_WITH_LIMITS — 2 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.gui.components.AbstractSliderButton, net.minecraft.client.gui.screens.Screen); the features using them won't work
+game: 103 methods, 12 fields, 16 classes; mixin shadows/accessors: 31; fabric api: 0; other libs: 5
+=== sodium-extra.jar (sodium-extra): NOT_SUPPORTED — calls Vulkan directly (no browser equivalent) (org/lwjgl/vulkan/VkImageBlit$Buffer)
+game: 177 methods, 62 fields, 41 classes; mixin shadows/accessors: 33; fabric api: 0; other libs: 30
+=== sodium-shadowy-path-blocks.jar (sspb): WORKS_WITH_LIMITS — mixes into net/caffeinemc/mods/sodium/client/model/light/smooth/SmoothLightPipeline, which is not Minecraft (another mod or library)
+game: 22 methods, 2 fields, 8 classes; mixin shadows/accessors: 1; fabric api: 0; other libs: 2
+=== sodium.jar (sodium): NOT_SUPPORTED — defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineClass)
+game: 1081 methods, 195 fields, 123 classes; mixin shadows/accessors: 143; fabric api: 45; other libs: 136
+=== sound-physics-remastered.jar (sound_physics_remastered): WORKS_WITH_LIMITS — calls LWJGL directly (GL, OpenAL, native memory...) beyond the GLFW input queries the page answers (org/lwjgl/openal/AL11.alGetError)
+game: 129 methods, 136 fields, 18 classes; mixin shadows/accessors: 7; fabric api: 0; other libs: 28
+=== sound.jar (sounds): NEEDS_CATALOG_BUILD — @ModifyExpressionValue at MIXINEXTRAS:EXPRESSION is not supported live yet
+game: 197 methods, 518 fields, 35 classes; mixin shadows/accessors: 17; fabric api: 23; other libs: 1
+=== spark.jar (spark): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/Library)
+game: 220 methods, 19 fields, 23 classes; mixin shadows/accessors: 16; fabric api: 17; other libs: 14
+=== subtle-effects.jar (subtle_effects): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer renderArmorPiece (Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V), so subclasses relying on those fail
+game: 1051 methods, 576 fields, 175 classes; mixin shadows/accessors: 112; fabric api: 16; other libs: 8
+=== supermartijn642s-config-lib.jar (supermartijn642configlib): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents.SERVER_STARTING)
+game: 41 methods, 0 fields, 6 classes; mixin shadows/accessors: 0; fabric api: 9; other libs: 3
+=== supermartijn642s-core-lib.jar (supermartijn642corelib): NEEDS_CATALOG_BUILD — uses a part of Fabric API / Fabric Loader not provided live yet (net/fabricmc/loader/api/metadata/ModDependency.getModId)
+game: 692 methods, 248 fields, 110 classes; mixin shadows/accessors: 13; fabric api: 71; other libs: 16
+=== tcdcommons.jar (tcdcommons): NOT_SUPPORTED — calls native code through JNA/JNR/FFM (com/sun/jna/Platform)
+game: 269 methods, 94 fields, 53 classes; mixin shadows/accessors: 49; fabric api: 0; other libs: 9
+=== tectonic.jar (tectonic): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/conditions/v1/ResourceConditionType.create)
+game: 244 methods, 47 fields, 26 classes; mixin shadows/accessors: 12; fabric api: 7; other libs: 4
+=== terrablender.jar (terrablender): WORKS_WITH_LIMITS — access widener makes 5 game class(es)/method(s) extendable; 5 aren't extendable in this build (e.g. class net/minecraft/world/level/biome/OverworldBiomeBuilder), so subclasses relying on those fail
+game: 160 methods, 107 fields, 25 classes; mixin shadows/accessors: 10; fabric api: 3; other libs: 4
+=== terralith.jar (terralith): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/conditions/v1/ResourceConditionType.create)
+game: 61 methods, 14 fields, 7 classes; mixin shadows/accessors: 0; fabric api: 2; other libs: 2
+=== toms-storage.jar (toms_storage): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/networking/v1/PayloadTypeRegistry.clientboundPlay)
+game: 966 methods, 233 fields, 91 classes; mixin shadows/accessors: 0; fabric api: 92; other libs: 5
+=== towns-and-towers.jar (t_and_t): WORKS_WITH_LIMITS — 1203 data file(s) (recipes, tags, worldgen, loot) won't load: data packs run with the integrated server
+game: 0 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== travelersbackpack.jar (travelersbackpack): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/world/inventory/AbstractContainerMenu doClick (IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V), so subclasses relying on those fail
+game: 1191 methods, 506 fields, 150 classes; mixin shadows/accessors: 9; fabric api: 166; other libs: 5
+=== trek.jar (mr_trek): WORKS_WITH_LIMITS — 1804 data file(s) (recipes, tags, worldgen, loot) won't load: data packs run with the integrated server
+game: 0 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== ukulib.jar (ukulib): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/resource/v1/ResourceLoader.get)
+game: 199 methods, 37 fields, 24 classes; mixin shadows/accessors: 3; fabric api: 4; other libs: 11
+=== unilib.jar (unilib): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/AbstractButton handleCursor (Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V), so subclasses relying on those fail
+game: 221 methods, 51 fields, 44 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 5
+=== veinminer-client.jar (veinminer_client): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/networking/v1/ClientPlayConnectionEvents.JOIN)
+game: 178 methods, 45 fields, 27 classes; mixin shadows/accessors: 0; fabric api: 12; other libs: 6
+=== veinminer-enchantment.jar (veinminer_enchantment): WORKS — No problems found by static scan.
+game: 2 methods, 0 fields, 1 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== veinminer.jar (veinminer): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/player/AttackBlockCallback.EVENT)
+game: 144 methods, 20 fields, 38 classes; mixin shadows/accessors: 0; fabric api: 21; other libs: 7
+=== villager-names-serilum.jar (villagernames): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents.ENTITY_LOAD)
+game: 39 methods, 5 fields, 8 classes; mixin shadows/accessors: 0; fabric api: 4; other libs: 0
+=== visual-workbench.jar (visualworkbench): WORKS_WITH_LIMITS — 4 class(es) extend game classes this client can't subclass live (e.g. net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState, net.minecraft.world.inventory.CraftingMenu, net.minecraft.world.level.block.BaseEntityBlock); the features using them won't work
+game: 128 methods, 29 fields, 18 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== visuality.jar (visuality): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/client/particle/v1/ParticleProviderRegistry.getInstance)
+game: 113 methods, 54 fields, 14 classes; mixin shadows/accessors: 3; fabric api: 4; other libs: 0
+=== vmp-fabric.jar (vmp): WORKS_WITH_LIMITS — access widener makes 2 game class(es)/method(s) extendable; 2 aren't extendable in this build (e.g. class net/minecraft/server/level/Ticket), so subclasses relying on those fail
+game: 253 methods, 43 fields, 45 classes; mixin shadows/accessors: 104; fabric api: 0; other libs: 15
+=== wavey-capes.jar (waveycapes): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/impl/networking/PayloadTypeRegistryImpl.SERVERBOUND_PLAY)
+game: 322 methods, 81 fields, 52 classes; mixin shadows/accessors: 7; fabric api: 14; other libs: 8
+=== waystones.jar (waystones): WORKS_WITH_LIMITS — uses Fabric API parts that are accepted but do nothing here (events that don't fire, content registries) (net/fabricmc/fabric/api/datagen/v1/provider/FabricTagsProvider.<init>)
+game: 924 methods, 334 fields, 96 classes; mixin shadows/accessors: 11; fabric api: 10; other libs: 0
+=== worldweaver.jar (wover): WORKS_WITH_LIMITS — access widener makes 1 game class(es)/method(s) extendable; 1 aren't extendable in this build (e.g. class net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator), so subclasses relying on those fail
+game: 1466 methods, 740 fields, 252 classes; mixin shadows/accessors: 89; fabric api: 73; other libs: 17
+=== xaeroplus.jar (xaeroplus): NOT_SUPPORTED — loads a native library (java/lang/System.load)
+game: 532 methods, 127 fields, 62 classes; mixin shadows/accessors: 86; fabric api: 5; other libs: 13
+=== xaeros-minimap.jar (xaerominimap): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/image/BufferedImage)
+game: 966 methods, 233 fields, 227 classes; mixin shadows/accessors: 24; fabric api: 18; other libs: 31
+=== xaeros-world-map.jar (xaeroworldmap): WORKS_WITH_LIMITS — uses desktop UI classes (AWT/Swing/JavaFX) (java/awt/image/BufferedImage)
+game: 796 methods, 169 fields, 113 classes; mixin shadows/accessors: 21; fabric api: 15; other libs: 25
+=== yacl.jar (yet_another_config_lib_v3): WORKS_WITH_LIMITS — access widener makes 2 game class(es)/method(s) extendable; 2 aren't extendable in this build (e.g. method net/minecraft/client/gui/components/AbstractSelectionList children ()Ljava/util/List;), so subclasses relying on those fail
+game: 335 methods, 73 fields, 26 classes; mixin shadows/accessors: 15; fabric api: 2; other libs: 4
+=== yeetus-experimentus.jar (yeetusexperimentus): WORKS — No problems found by static scan.
+game: 1 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 0
+=== yosbr.jar (yosbr): WORKS — No problems found by static scan.
+game: 0 methods, 0 fields, 0 classes; mixin shadows/accessors: 0; fabric api: 0; other libs: 3
+=== zoomify.jar (zoomify): WORKS — No problems found by static scan.
+game: 36 methods, 16 fields, 6 classes; mixin shadows/accessors: 1; fabric api: 4; other libs: 2
+=== java library calls not found in the runtime's class library, by number of mods (2149)
+decl-from-refs: official locals: 51 capture sites lined up, 13 STORE/LOAD locals named
+decl-from-refs: 161 mods -> 592 new hook points, 5793 bridge entries in 1163 classes, 170 peers
+  mod left out of the build: axiom (unsupported CLASS_DEFINITION, unsupported NATIVE_LOAD, unsupported NATIVE_METHOD, unsupported VULKAN)
+  mod left out of the build: betterstats (unsupported NATIVE_BRIDGE)
+  mod left out of the build: betterf3 (tools/real/build-skip.txt)
+  mod left out of the build: boatiview (tools/real/build-skip.txt)
+  mod left out of the build: bookshelf (tools/real/build-skip.txt)
+  mod left out of the build: c2me (unsupported CLASS_DEFINITION, unsupported NATIVE_BRIDGE, unsupported NATIVE_METHOD)
+  mod left out of the build: cardinal-components (unsupported CLASS_DEFINITION)
+  mod left out of the build: cherishedworlds (tools/real/build-skip.txt)
+  mod left out of the build: comforts (unsupported CLASS_DEFINITION)
+  mod left out of the build: controlify (unsupported NATIVE_BRIDGE, unsupported NATIVE_LOAD)
+  mod left out of the build: craftpresence (unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: crash_assistant (unsupported NATIVE_BRIDGE)
+  mod left out of the build: creativecore (tools/real/build-skip.txt)
+  mod left out of the build: cristellib (tools/real/build-skip.txt)
+  mod left out of the build: cwb (unsupported NATIVE_BRIDGE)
+  mod left out of the build: distanthorizons (unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: dynamic_fps (unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: e4mc (unsupported NATIVE_BRIDGE, unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: enhancedvisuals (tools/real/build-skip.txt)
+  mod left out of the build: fancymenu (unsupported VULKAN)
+  mod left out of the build: globalpacks (tools/real/build-skip.txt)
+  mod left out of the build: imblocker (unsupported NATIVE_BRIDGE, unsupported NATIVE_METHOD)
+  mod left out of the build: highlighter (tools/real/build-skip.txt)
+  mod left out of the build: ixeris (unsupported CLASS_DEFINITION)
+  mod left out of the build: jade (tools/real/build-skip.txt)
+  mod left out of the build: krypton (unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: lambdynlights (unsupported CLASS_DEFINITION)
+  mod left out of the build: libjf (unsupported NATIVE_BRIDGE, unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: lithium (unsupported NATIVE_METHOD)
+  mod left out of the build: main_menu_credits (tools/real/build-skip.txt)
+  mod left out of the build: make_bubbles_pop (tools/real/build-skip.txt)
+  mod left out of the build: mru (tools/real/build-skip.txt)
+  mod left out of the build: notenoughcrashes (tools/real/build-skip.txt)
+  mod left out of the build: nuit (tools/real/build-skip.txt)
+  mod left out of the build: owo (unsupported NATIVE_BRIDGE, unsupported NATIVE_LOAD)
+  mod left out of the build: pickupnotifier (tools/real/build-skip.txt)
+  mod left out of the build: puzzleslib (tools/real/build-skip.txt)
+  mod left out of the build: resourcify (unsupported VULKAN)
+  mod left out of the build: voicechat (unsupported NATIVE_BRIDGE, unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: sodium-extra (unsupported VULKAN)
+  mod left out of the build: sodium (unsupported CLASS_DEFINITION, unsupported NATIVE_BRIDGE, unsupported VULKAN)
+  mod left out of the build: sound_physics_remastered (tools/real/build-skip.txt)
+  mod left out of the build: spark (unsupported NATIVE_BRIDGE, unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+  mod left out of the build: tcdcommons (unsupported NATIVE_BRIDGE)
+  mod left out of the build: visuality (tools/real/build-skip.txt)
+  mod left out of the build: xaeroplus (unsupported NATIVE_LOAD, unsupported NATIVE_METHOD)
+decl-from-refs: 93 mods tested with the build's existing hooks and members only (not in LM_CORE_MODS): advancementplaques, architectury, azurelib, badoptimizations, balm, bclib, betterblockentities, bettercombat, bettergrass, betternether, biomesoplenty, bobby, carpet, carryon, chloride, clumps, collective, continuity, customskinloader-bootstrap, cutthrough, debugify, defaultoptions, diagonalfences, do_a_barrel_roll, mr_dungeons_andtaverns, dynamiccrosshair, easyanvils, easymagic, entity_model_features, essential-container, euphoria_patcher, explorerscompass, fallingtree, farmersdelight, ferritecore, freecam, friendsandfoes, fusion, geckolib, glitchcore, immersive_aircraft, inventoryprofilesnext, iris, jei, journeymap, jecharacters, kiwi, leavesbegone, litematica, lithostitched, lootr, malilib, modernfix, modmenu, morechathistory, moreculling, naturalist, naturescompass, openpartiesandclaims, optigui, particle_core, player_animation_library, polytone, presencefootsteps, reeses-sodium-options, roughlyenoughitems, resourcepackoverrides, resourcefullib, respackopts, rrls, shogi, shouldersurfing, shulkerboxtooltip, sspb, sounds, subtle_effects, supermartijn642corelib, tectonic, terrablender, toms_storage, t_and_t, travelersbackpack, mr_trek, veinminer_client, veinminer_enchantment, villagernames, visualworkbench, vmp, waystones, wover, xaerominimap, xaeroworldmap, zoomify
+  left out: skinlayers3d: traben/entity_model_features/models/parts/EMFModelPart render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V @HEAD (not client-side Minecraft)
+  left out: skinlayers3d: peer java/lang/Object&com/mojang/math/Axis (not a client-side game type)
+  left out: skinlayers3d: peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntIterator (not a client-side game type)
+  left out: skinlayers3d: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: skinlayers3d: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: skinlayers3d: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: skinlayers3d: peer java/lang/Object&net/minecraft/world/Container (not a client-side game type)
+  left out: skinlayers3d: peer net/minecraft/world/inventory/AbstractContainerMenu (not a client-side game type)
+  left out: skinlayers3d: peer net/minecraft/world/inventory/Slot (not a client-side game type)
+  left out: appleskin: mezz/jei/fabric/platform/RenderHelper renderTooltip @HEAD (not client-side Minecraft)
+  left out: appleskin: net/minecraft/server/level/ServerPlayer tick @HEAD (not client-side Minecraft)
+  left out: appleskin: net/minecraft/server/players/PlayerList placeNewPlayer @TAIL (not client-side Minecraft)
+  left out: appleskin: peer java/lang/Object&net/minecraft/network/chat/Component (not a client-side game type)
+  left out: appleskin: peer java/lang/Object&net/minecraft/network/chat/Component&net/minecraft/util/FormattedCharSequence (not a client-side game type)
+  left out: appleskin: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: appleskin: peer java/lang/Object&net/minecraft/network/codec/StreamMemberEncoder (not a client-side game type)
+  left out: appleskin: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: chat_heads: me/shedaniel/clothconfig2/gui/AbstractConfigScreen$QuitSaveConsumer accept @HEAD (not client-side Minecraft)
+  left out: chat_heads: me/shedaniel/clothconfig2/gui/ClothConfigScreen extractRenderState @HEAD (not client-side Minecraft)
+  left out: chat_heads: me/shedaniel/clothconfig2/gui/ClothConfigScreen extractRenderState @RETURN (not client-side Minecraft)
+  left out: chat_heads: obro1961/chatpatches/util/ChatUtil modifyMessage @INVOKE Lobro1961/chatpatches/ChatLog;addMessage(Lnet/minecraft/network/chat/Component;)V (not client-side Minecraft)
+  left out: chunky: net/minecraft/server/MinecraftServer tickServer @INVOKE Lnet/minecraft/server/MinecraftServer;tickConnection()V (not client-side Minecraft)
+  left out: chunky: net/minecraft/server/level/ChunkHolder updateFutures @INVOKE Lnet/minecraft/server/level/ChunkHolder$LevelChangeListener;onLevelChange(Lnet/minecraft/world/level/ChunkPos;Ljava/util/function/IntSupplier;ILjava/util/function/IntConsumer;)V (not client-side Minecraft)
+  left out: chunky: net/minecraft/server/level/ChunkMap onLevelChange @INVOKE Lnet/minecraft/server/level/ChunkTaskDispatcher;onLevelChange(Lnet/minecraft/world/level/ChunkPos;Ljava/util/function/IntSupplier;ILjava/util/function/IntConsumer;)V (not client-side Minecraft)
+  left out: drippyloadingscreen: com/mojang/blaze3d/platform/GLX _initGlfw @INVOKE Lorg/lwjgl/glfw/GLFW;glfwInit()Z (call to a non-Minecraft method)
+  left out: drippyloadingscreen: com/mojang/blaze3d/platform/Window createGlfwWindow @INVOKE Lorg/lwjgl/glfw/GLFW;glfwCreateWindow(IILjava/lang/CharSequence;JJ)J (call to a non-Minecraft method)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/ScreenCustomization init @INVOKE Lde/keksuccino/fancymenu/customization/layout/LayoutHandler;init()V (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/background/MenuBackgroundBuilder shouldShowUpInEditorBackgroundMenu @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/background/backgrounds/image/ImageMenuBackground extractRenderState @INVOKE Lde/keksuccino/fancymenu/util/resource/ResourceSupplier;get()Lde/keksuccino/fancymenu/util/resource/Resource; (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/element/ElementBuilder shouldShowUpInEditorElementMenu @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/element/editor/AbstractEditorElement init @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/element/elements/image/ImageElement extractRenderState @INVOKE Lde/keksuccino/fancymenu/customization/element/elements/image/ImageElement;getTextureResource()Lde/keksuccino/fancymenu/util/resource/resources/texture/ITexture; (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/element/elements/image/ImageElement extractRenderState @INVOKE Lde/keksuccino/fancymenu/util/rendering/SmoothImageRectangleRenderer;renderSmoothImageRectRoundAllCornersScaled(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;FFFFFFFFIF)V (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/element/elements/playerentity/PlayerEntityElement extractRenderState @HEAD (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/element/elements/progressbar/ProgressBarElement extractRenderState @INVOKE Lde/keksuccino/fancymenu/customization/element/elements/progressbar/ProgressBarElement;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layer/ScreenCustomizationLayer onInitOrResizeScreenPre @INVOKE Lde/keksuccino/fancymenu/customization/layout/LayoutHandler;getEnabledLayoutsForScreenIdentifier(Ljava/lang/String;Z)Ljava/util/List; (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layer/ScreenCustomizationLayer onInitOrResizeScreenPre @INVOKE Lnet/minecraft/client/Minecraft;getWindow()Lcom/mojang/blaze3d/platform/Window; (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layout/Layout convertLegacyElements @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layout/Layout convertLegacyVanillaButtonCustomizations @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layout/editor/LayoutEditorScreen init @INVOKE Lde/keksuccino/fancymenu/customization/layout/editor/LayoutEditorScreen;serializeElementInstancesToLayoutInstance()V (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layout/editor/LayoutEditorUI buildDecorationOverlaysMenu @INVOKE Ljava/util/List;sort(Ljava/util/Comparator;)V (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layout/editor/LayoutEditorUI buildElementContextMenu @INVOKE Lde/keksuccino/fancymenu/customization/element/ElementRegistry;getBuilders()Ljava/util/List; (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/layout/editor/LayoutEditorUI buildRightClickContextMenu @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/overlay/CustomizationOverlay isOverlayVisible @HEAD (not client-side Minecraft)
+  left out: drippyloadingscreen: de/keksuccino/fancymenu/customization/overlay/CustomizationOverlayUI buildMenuBar @RETURN (not client-side Minecraft)
+  left out: drippyloadingscreen: net/minecraft/client/Minecraft <init> @INVOKE Lorg/lwjgl/glfw/GLFW;glfwShowWindow(J)V (call to a non-Minecraft method)
+  left out: entityculling: peer java/lang/Object&com/mojang/math/Axis (not a client-side game type)
+  left out: entityculling: peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntIterator (not a client-side game type)
+  left out: entityculling: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: entityculling: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: entityculling: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: entityculling: peer java/lang/Object&net/minecraft/world/Container (not a client-side game type)
+  left out: entityculling: peer net/minecraft/world/inventory/AbstractContainerMenu (not a client-side game type)
+  left out: entityculling: peer net/minecraft/world/inventory/Slot (not a client-side game type)
+  left out: fabrishot: dev/zelo/renderscale/RenderScale setShouldScale @HEAD (not client-side Minecraft)
+  left out: fallingleaves: net/minecraft/world/level/block/LeavesBlock randomTick @INVOKE Lnet/minecraft/server/level/ServerLevel;removeBlock(Lnet/minecraft/core/BlockPos;Z)Z (call to a non-Minecraft method)
+  left out: fallingleaves: peer java/lang/Object&net/minecraft/server/packs/resources/ResourceManagerReloadListener (not a client-side game type)
+  left out: fastquit: net/minecraft/server/MinecraftServer onServerExit @RETURN (not client-side Minecraft)
+  left out: fastquit: net/minecraft/server/MinecraftServer saveAllChunks @INVOKE Ljava/util/Iterator;next()Ljava/lang/Object; (not client-side Minecraft)
+  left out: fastquit: net/minecraft/server/MinecraftServer saveAllChunks @INVOKE Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;saveDataTag(Lnet/minecraft/world/level/storage/WorldData;Ljava/util/UUID;)V (not client-side Minecraft)
+  left out: fastquit: net/minecraft/server/MinecraftServer stopServer @INVOKE Lnet/minecraft/server/players/PlayerList;saveAll()V (not client-side Minecraft)
+  left out: fastquit: net/minecraft/world/level/storage/LevelStorageSource lambda$loadLevelSummaries$0 @INVOKE Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V (call to a non-Minecraft method)
+  left out: firstperson: peer java/lang/Object&com/mojang/math/Axis (not a client-side game type)
+  left out: firstperson: peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntIterator (not a client-side game type)
+  left out: firstperson: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: firstperson: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: firstperson: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: firstperson: peer java/lang/Object&net/minecraft/world/Container (not a client-side game type)
+  left out: firstperson: peer net/minecraft/world/inventory/AbstractContainerMenu (not a client-side game type)
+  left out: firstperson: peer net/minecraft/world/inventory/Slot (not a client-side game type)
+  left out: forgeconfigapiport: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: forgeconfigapiport: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: forgeconfigapiport: peer java/lang/Object&net/minecraft/server/network/ConfigurationTask (not a client-side game type)
+  left out: forgeconfigapiport: peer net/minecraft/commands/arguments/StringRepresentableArgument (not a client-side game type)
+  left out: fzzy_config: peer java/lang/Object&com/mojang/serialization/DynamicOps (not a client-side game type)
+  left out: fzzy_config: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: fzzy_config: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: fzzy_config: peer java/lang/Object&net/minecraft/network/codec/StreamMemberEncoder (not a client-side game type)
+  left out: fzzy_config: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: i18nupdatemod: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: i18nupdatemod: peer java/lang/Object&net/minecraft/launchwrapper/ITweaker (not a client-side game type)
+  left out: iceberg: net/minecraft/server/MinecraftServer createLevels @INVOKE Ljava/util/Map;put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object; (not client-side Minecraft)
+  left out: iceberg: net/minecraft/server/MinecraftServer stopServer @INVOKE Lnet/minecraft/server/level/ServerLevel;close()V (not client-side Minecraft)
+  left out: iceberg: net/minecraft/server/PlayerAdvancements award @TAIL +locals (not client-side Minecraft)
+  left out: iceberg: peer java/lang/Object&net/minecraft/server/packs/PackResources (not a client-side game type)
+  left out: iceberg: peer java/lang/Object&net/minecraft/world/level/entity/LevelEntityGetter (not a client-side game type)
+  left out: iceberg: peer java/lang/Object&net/minecraft/world/level/storage/WritableLevelData (not a client-side game type)
+  left out: iceberg: peer net/minecraft/world/entity/player/Player (not a client-side game type)
+  left out: iceberg: peer net/minecraft/world/level/Level (not a client-side game type)
+  left out: immediatelyfast: com/mojang/blaze3d/opengl/GlDebug printDebugLog @INVOKE Lorg/slf4j/Logger;info(Ljava/lang/String;Ljava/lang/Object;)V (call to a non-Minecraft method)
+  left out: immediatelyfast: peer java/lang/Object&net/minecraft/server/packs/resources/ResourceManagerReloadListener (not a client-side game type)
+  left out: impact-frames: net/minecraft/client/renderer/GameRenderer bobHurt @MIXINEXTRAS:EXPRESSION (position not generated yet)
+  left out: impact-frames: net/minecraft/client/renderer/GameRenderer bobHurt @MIXINEXTRAS:EXPRESSION:LAST (position not generated yet)
+  left out: impact-frames: net/minecraft/client/renderer/GameRenderer bobView @MIXINEXTRAS:EXPRESSION:FIRST (position not generated yet)
+  left out: impact-frames: net/minecraft/client/renderer/GameRenderer bobView @MIXINEXTRAS:EXPRESSION:LAST (position not generated yet)
+  left out: impact-frames: net/minecraft/client/renderer/ItemInHandRenderer submitHandsWithItems @INVOKE:FIRST Lnet/minecraft/client/renderer/ItemInHandRenderer;submitArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V (position not generated yet)
+  left out: impact-frames: net/minecraft/client/renderer/ItemInHandRenderer submitHandsWithItems @INVOKE:LAST Lnet/minecraft/client/renderer/ItemInHandRenderer;submitArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V (position not generated yet)
+  left out: jamlib: net/minecraft/server/MinecraftServer runServer @INVOKE Lnet/minecraft/server/MinecraftServer;buildServerStatus()Lnet/minecraft/network/protocol/status/ServerStatus; (not client-side Minecraft)
+  left out: jamlib: net/minecraft/server/MinecraftServer stopServer @HEAD (not client-side Minecraft)
+  left out: jamlib: net/minecraft/server/MinecraftServer stopServer @TAIL (not client-side Minecraft)
+  left out: jamlib: net/minecraft/server/level/ServerPlayerGameMode useItemOn @HEAD (not client-side Minecraft)
+  left out: jamlib: net/minecraft/server/players/PlayerList placeNewPlayer @RETURN (not client-side Minecraft)
+  left out: jamlib: net/minecraft/server/players/PlayerList remove @HEAD (not client-side Minecraft)
+  left out: jamlib: peer java/lang/Object&net/minecraft/commands/SharedSuggestionProvider (not a client-side game type)
+  left out: jamlib: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: jamlib: peer java/lang/Object&net/minecraft/network/codec/StreamEncoder (not a client-side game type)
+  left out: jamlib: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: mcwwindows: peer java/lang/Object&net/minecraft/world/item/CreativeModeTab$DisplayItemsGenerator (not a client-side game type)
+  left out: mcwwindows: peer net/minecraft/world/level/block/Block (not a client-side game type)
+  left out: mcwwindows: peer net/minecraft/world/level/block/HalfTransparentBlock (not a client-side game type)
+  left out: mcwwindows: peer net/minecraft/world/level/block/HorizontalDirectionalBlock (not a client-side game type)
+  left out: mcwwindows: peer net/minecraft/world/level/block/StainedGlassBlock&net/minecraft/world/level/block/BeaconBeamBlock (not a client-side game type)
+  left out: mezz_config: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: mezz_config: peer java/lang/Object&net/minecraft/network/codec/StreamMemberEncoder (not a client-side game type)
+  left out: mezz_config: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: nochatreports: net/minecraft/server/network/ServerCommonPacketListenerImpl Lnet/minecraft/server/network/ServerCommonPacketListenerImpl;send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V @HEAD (not client-side Minecraft)
+  left out: nochatreports: net/minecraft/server/network/ServerCommonPacketListenerImpl send(Lnet/minecraft/network/protocol/Packet;)V @HEAD (not client-side Minecraft)
+  left out: nochatreports: net/minecraft/server/players/PlayerList verifyChatTrusted @HEAD (not client-side Minecraft)
+  left out: notenoughanimations: peer java/lang/Object&com/mojang/math/Axis (not a client-side game type)
+  left out: notenoughanimations: peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntIterator (not a client-side game type)
+  left out: notenoughanimations: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: notenoughanimations: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: notenoughanimations: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: notenoughanimations: peer java/lang/Object&net/minecraft/world/Container (not a client-side game type)
+  left out: notenoughanimations: peer net/minecraft/world/inventory/AbstractContainerMenu (not a client-side game type)
+  left out: notenoughanimations: peer net/minecraft/world/inventory/Slot (not a client-side game type)
+  left out: packetfixer: net/fabricmc/fabric/impl/networking/payload/PayloadHelper assertSize @HEAD (not client-side Minecraft)
+  left out: packetfixer: net/minecraft/server/MinecraftServer playerIdleTimeout @FIELD Lnet/minecraft/server/MinecraftServer;playerIdleTimeout:I (not client-side Minecraft)
+  left out: packetfixer: net/minecraft/server/network/ServerCommonPacketListenerImpl checkIfClosed @CONSTANT long=15000 (not client-side Minecraft)
+  left out: packetfixer: net/minecraft/server/network/ServerCommonPacketListenerImpl keepConnectionAlive @CONSTANT long=15000 (not client-side Minecraft)
+  left out: packetfixer: net/minecraft/server/network/ServerConnectionListener$1 initChannel @CONSTANT int=30 (not client-side Minecraft)
+  left out: packetfixer: net/minecraft/server/network/ServerLoginPacketListenerImpl tick @CONSTANT int=600 (not client-side Minecraft)
+  left out: particlerain: net/fabricmc/fabric/impl/registry/sync/RegistrySyncManager configureClient @HEAD (not client-side Minecraft)
+  left out: particlerain: net/minecraft/client/renderer/texture/SpriteLoader stitch @NEW (NEW without a target)
+  left out: pingwheel: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: pingwheel: peer java/lang/Object&net/minecraft/network/codec/StreamMemberEncoder (not a client-side game type)
+  left out: pingwheel: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: placeholder-api: peer java/lang/Object&com/mojang/serialization/DynamicOps (not a client-side game type)
+  left out: placeholder-api: peer java/lang/Object&net/minecraft/CharPredicate (not a client-side game type)
+  left out: prism: peer net/minecraft/network/chat/TextColor (not a client-side game type)
+  left out: puzzle: peer java/lang/Object&net/minecraft/server/packs/resources/ResourceManagerReloadListener (not a client-side game type)
+  left out: replaymod: peer com/google/common/collect/Ordering (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/CrashReportDetail (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/network/UnconfiguredPipelineHandler$InboundConfigurationTask (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/network/chat/FormattedText$ContentConsumer (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/network/codec/StreamEncoder (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/network/protocol/Packet (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: replaymod: peer java/lang/Object&net/minecraft/server/packs/resources/IoSupplier (not a client-side game type)
+  left out: replaymod: peer net/minecraft/network/Connection (not a client-side game type)
+  left out: replaymod: peer net/minecraft/server/packs/AbstractPackResources (not a client-side game type)
+  left out: replaymod: peer net/minecraft/server/packs/PathPackResources (not a client-side game type)
+  left out: replaymod: peer net/minecraft/util/thread/ReentrantBlockableEventLoop (not a client-side game type)
+  left out: scalablelux: net/minecraft/server/level/ChunkMap <init> @NEW (Lnet/minecraft/world/level/chunk/LightChunkGetter;Lnet/minecraft/server/level/ChunkMap;ZLnet/minecraft/util/thread/ConsecutiveExecutor;Lnet/minecraft/server/level/ChunkTaskDispatcher;)Lnet/minecraft/server/level/ThreadedLevelLightEngine; (not client-side Minecraft)
+  left out: scalablelux: net/minecraft/server/level/ThreadedLevelLightEngine runUpdate @INVOKE Lnet/minecraft/world/level/lighting/LevelLightEngine;runLightUpdates()I (not client-side Minecraft)
+  left out: scalablelux: net/minecraft/server/level/ThreadedLevelLightEngine tryScheduleUpdate @INVOKE Lnet/minecraft/world/level/lighting/LevelLightEngine;hasLightWork()Z (not client-side Minecraft)
+  left out: scalablelux: peer it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap (not a client-side game type)
+  left out: scalablelux: peer it/unimi/dsi/fastutil/objects/Object2ReferenceLinkedOpenHashMap (not a client-side game type)
+  left out: scalablelux: peer it/unimi/dsi/fastutil/objects/Object2ReferenceOpenHashMap (not a client-side game type)
+  left out: scalablelux: peer it/unimi/dsi/fastutil/objects/ReferenceArrayList (not a client-side game type)
+  left out: scalablelux: peer java/lang/Object&net/minecraft/world/level/lighting/LayerLightEventListener (not a client-side game type)
+  left out: scalablelux: peer net/minecraft/server/level/ThreadedLevelLightEngine (not a client-side game type)
+  left out: scalablelux: peer net/minecraft/world/level/lighting/LevelLightEngine (not a client-side game type)
+  left out: shatterlib: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: shatterlib: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: shatterlib: peer java/lang/Object&net/minecraft/network/codec/StreamMemberEncoder (not a client-side game type)
+  left out: shatterlib: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: skyboxify: peer java/lang/Object&net/minecraft/server/packs/PackResources$ResourceOutput (not a client-side game type)
+  left out: supermartijn642configlib: peer java/lang/Object&net/minecraft/network/codec/StreamDecoder (not a client-side game type)
+  left out: supermartijn642configlib: peer java/lang/Object&net/minecraft/network/codec/StreamEncoder (not a client-side game type)
+  left out: supermartijn642configlib: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: ukulib: peer java/lang/Object&net/minecraft/server/packs/resources/IoSupplier (not a client-side game type)
+  left out: ukulib: peer java/lang/Object&net/minecraft/server/packs/resources/ResourceManagerReloadListener (not a client-side game type)
+  left out: unilib: peer java/lang/Object&net/minecraft/server/packs/resources/ResourceManagerReloadListener (not a client-side game type)
+  left out: veinminer: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: veinminer: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: waveycapes: peer java/lang/Object&com/mojang/math/Axis (not a client-side game type)
+  left out: waveycapes: peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntIterator (not a client-side game type)
+  left out: waveycapes: peer java/lang/Object&java/util/concurrent/Callable (not a client-side game type)
+  left out: waveycapes: peer java/lang/Object&net/minecraft/network/codec/StreamCodec (not a client-side game type)
+  left out: waveycapes: peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload (not a client-side game type)
+  left out: waveycapes: peer java/lang/Object&net/minecraft/world/Container (not a client-side game type)
+  left out: waveycapes: peer net/minecraft/world/inventory/AbstractContainerMenu (not a client-side game type)
+  left out: waveycapes: peer net/minecraft/world/inventory/Slot (not a client-side game type)
+  left out: yet_another_config_lib_v3: peer java/lang/Object&com/mojang/serialization/Codec (not a client-side game type)
+  left out: yet_another_config_lib_v3: peer java/lang/Object&net/minecraft/util/FormattedCharSequence (not a client-side game type)

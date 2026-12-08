@@ -1,0 +1,132 @@
+▲ [WARNING] This case clause will never be evaluated because it duplicates an earlier case clause [duplicate-case]
+
+    src/runtime/classlib.ts:2039:9:
+      2039 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  The earlier case clause is here:
+
+    src/runtime/classlib.ts:2033:9:
+      2033 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+web-inject: work/web-built/index.html already has the scripts
+web-inject: 1472 hooks, 4980 bridge methods, 1556 bridge fields
+  ok   [1s] client page loads
+  ok   [2s] page runtime installed before the game
+  ok   [9s] game registered with the page runtime (first hooked call ran)
+  ok   [18s] hello.jar loads live: WORKS, active
+  ok   [19s] tick mod runs inside Minecraft.tick
+  ok   [19s] hello-title.jar loads live: active
+  ok   [120s] title mod runs inside TitleScreen.extractRenderState
+  ok   [134s] the mod's yellow text is on screen, and goes away when the mod is switched off
+  ok   [137s] hello-assets.jar loads live: active
+  ok   [146s] mod assets load: the game translates the mod's key from its lang file (built-in resource pack)
+  real mod architectury-api.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[267,270,349,351,386,390,391,404,447,521,100000,100001,100002,100003,100004,100005,100006,100007,100008,100009,100010,100011,100012,100013,100014,100015,100016,100017,100797,100860,100881] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod balm.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[8,9,54,202,237,276,360,385,387,100027,100028,100029,100030,100031,100032,100033,100034,100035,100036,100037,100038,100039,100040,100041,100042,100043,100044,100045,100046,100047,100048,100049,100050,100051,100052,100053,100798,100799,100800] (bound to 39 hook(s))
+  real mod bclib.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "wunderlib" which this client does not provide (it loads by itself once that mod is added))
+  real mod better-combat.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[0,2,251,388,100075,100076,100077,100078,100079,100080,100081,100082,100083,100084] (bound to 14 hook(s))
+  real mod bookshelf-lib.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[100419] (bound to 1 hook(s))
+  real mod chunky.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[94] (bound to 1 hook(s))
+  real mod cicada.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod cloth-config.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod collective.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[] (turned off: its setup needs java.util.concurrent.ThreadPoolExecutor.<init> (java.util.concurrent.ThreadPoolExecutor.<init>), which live mods block for safety)
+  real mod creativecore.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[133,100223,100224,100883] (bound to 4 hook(s))
+  real mod cristel-lib.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod cut-through.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "puzzleslib" which this client does not provide (it loads by itself once that mod is added))
+  real mod dynamiccrosshair.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[] (no hooks used)
+  real mod euphoria-patches.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[100261,100264] (bound to 2 hook(s))
+  real mod fabric-language-kotlin.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod fancymenu.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[0,77,79,95,97,104,106,133,223,252,268,270,277,349,351,360,362,363,385,386,388,389,394,400,404,416,418,436,501,521,526,100032,100210,100223,100247,100248,100284,100379,100440,100464,100492,100493,100503,100615,100621,100654] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod forge-config-api-port.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod freecam.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[100075,100076,100134,100281,100282,100283,100284,100285,100286,100287,100288,100289,100290,100291,100292,100293,100294,100295,100867,100890] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod fzzy-config.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[] (no hooks used)
+  real mod glitchcore.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[0,2,8,270,364,388,100327,100328,100329] (bound to 9 hook(s))
+  real mod iceberg.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[202,217,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281] (bound to 19 hook(s))
+  real mod impact-frames-pvp.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[133,237,316,317,318,319,320,321,323,325,326,327,328,329,330,331,332,333,334,335,336,338,339,340,341,342,343] (bound to 27 hook(s))
+  real mod justenoughcharacters.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[100002] (turned off: its setup needs reflection into Java or the game (java.lang.invoke.MethodHandles.publicLookup), which live mods block for safety)
+  real mod konkrete.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[288,359,360,361,362,406] (bound to 6 hook(s))
+  real mod libipn.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,385,386,387,388,389,390,391,392,393,394] (bound to 11 hook(s))
+  real mod lithostitched.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[100481,100482,100834] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod lootr.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[501,100488,100489,100490,100491,100835,100908,100909] (bound to 8 hook(s))
+  real mod malilib.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[202,288,355,365,389,406,413,100032,100076,100077,100284,100328,100381,100464,100492,100493,100495,100496,100497,100498,100499,100500,100501,100502,100836] (turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety)
+  real mod melody.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[400,401] (bound to 2 hook(s))
+  real mod mezzconfig.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod mru.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod naturalist.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[438,100090,100339,100522,100523,100524,100525,100526,100527,100528,100529,100530,100531,100532,100533,100534,100535,100536,100537,100538,100539] (bound to 21 hook(s))
+  real mod paginatedadvancements.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[30,474] (bound to 2 hook(s))
+  real mod player-animation-library.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[248,437,438,443,100594] (bound to 5 hook(s))
+  real mod prickle.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod puzzles-lib.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[152,201,202,237,270,276,348,368,385,411,529,100002,100008,100010,100013,100026,100029,100046,100064,100208,100209,100210,100212,100213,100285,100315,100544,100565,100650,100652,100653,100654,100656,100657,100658,100659,100664,100665,100824,100846] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod reeses-sodium-options.jar: NEEDS_CATALOG_BUILD rejected strikes=0 hooks=[] (requires mod "sodium" which this client does not provide (it loads by itself once that mod is added))
+  real mod resourceful-lib.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[100058,100422,100674,100675] (turned off: its setup needs java.lang.System.getenv (java.lang.System.getenv), which live mods block for safety)
+  real mod searchables.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  real mod shogi.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[] (no hooks used)
+  real mod shoulder-surfing-reloaded.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[0,143,241,242,281,348,388,532,100005,100085,100238,100241,100335,100682,100683,100685,100686,100687,100688,100689,100690,100691,100824,100876] (bound to 24 hook(s))
+  real mod sodium.jar: NOT_SUPPORTED rejected strikes=0 hooks=[] (defines classes at runtime (java/lang/invoke/MethodHandles$Lookup.defineClass))
+  real mod subtle-effects.jar: WORKS_WITH_LIMITS disabled strikes=1 hooks=[145,211,235,594,100589,100675,100715,100716,100717,100718,100719,100720,100721,100722,100724,100725,100726,100728,100729,100730,100731,100732,100733,100734,100735,100737,100738,100739,100741,100742,100743,100744,100745,100746,100748,100749,100750,100751,100752,100753,100754,100755,100855,100856,100857,100858] (turned off: it adds items or blocks, which live mods can't add to a running game yet)
+  real mod supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod tcdcommons.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[493,100001,100348] (bound to 3 hook(s))
+  real mod terrablender.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[100759,100760,100761] (bound to 3 hook(s))
+  real mod unilib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod veinminer-enchantment.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod veinminer.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod worldweaver.jar: WORKS_WITH_LIMITS disabled strikes=8 hooks=[100085,100245,100757,100780,100781,100782,100783,100784,100785,100786,100838] (disabled after 3 strikes (last: UNSUPPORTED))
+  real mod xaeros-world-map.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[0,77,79,121,202,362,388,100241,100383,100416,100788,100792,100795,100796,100859,100880] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod yacl.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[595,596] (bound to 2 hook(s))
+  real mod yosbr.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  ok   [341s] real mods imported live (36/53 running); the game keeps ticking
+  ok   [342s] built-in Mods menu is in the game (title screen hook ran)
+  ok   [392s] Mods screens open and close without errors
+  mod resource packs: {"n":12,"ids":["livemods/impact-frames/black_flash","livemods/impact-frames/collapse","livemods/impact-frames/dismantle","livemods/impact-frames/dragoni_style","livemods/impact-frames/karu_impact","livemods/impact-frames/karu_impact_old","livemods/impact-frames/runic_flash","livemods/impact-frames/star_flash","livemods/lootr/lootr_no_advancements","livemods/lootr/lootr_no_suspicious_blocks","livemods/naturalist/custom_spawn_eggs","livemods/subtle_effects/biome_color_water_particles"],"offered":12}
+  ok   [392s] mods' built-in resource packs are in the Resource Packs list (12/12)
+  config screen bettercombat: modscreen {"status":"active","strikes":2,"errors":["UNSUPPORTED entrypoint net.bettercombat.fabric.FabricMod: UNSUPPORTED: mod class net.bettercombat.particle.BetterCombatParticles$1 extends net.minecraft.core.particles.ParticleType, which this build can't subclass live (at net.bettercombat.particle.BetterCombatParticles$1.<init> < net.bettercombat.particle.BetterCombatParticles.createParticle < net.bettercombat.particle.BetterCombatParticles$Entry.<init> < net.bettercombat.particle.BetterCombatParticles$Entry.<init>)","UNSUPPORTED entrypoint net.bettercombat.fabric.client.FabricClientMod: UNSUPPORTED: new it.unimi.dsi.fastutil.objects.ObjectArrayList(I)V is not exposed by this build (at com.zigythebird.playeranimcore.animation.keyframe.Keyframe.<init> < com.zigythebird.playeranimcore.animation.keyframe.Keyframe.<init> < com.zigythebird.playeranimcore.animation.keyframe.Keyframe.<init> < com.zigythebird.playeranimcore.animation.AnimationController.<clinit>)"]}
+  config screen cloth-config: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen creativecore: title {"status":"active","strikes":1,"errors":["UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"]}
+  config screen cristellib: title {"status":"active","strikes":1,"errors":["UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"]}
+  config screen dynamiccrosshair: title {"status":"disabled","strikes":3,"errors":["UNSUPPORTED entrypoint mod.crend.dynamiccrosshair.DynamicCrosshairMod: UNSUPPORTED: mod class mod.crend.libbamboo.event.ClientEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at mod.crend.libbamboo.event.ClientEventFactory$1.<init> < mod.crend.libbamboo.event.ClientEventFactory.lambda$createArrayBacked$0 < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.update < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.<init>)","UNSUPPORTED entrypoint mod.crend.libbamboo.LibBamboo: UNSUPPORTED: mod class mod.crend.libbamboo.event.ClientEventFactory$1 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at mod.crend.libbamboo.event.ClientEventFactory$1.<init> < mod.crend.libbamboo.event.ClientEventFactory.lambda$createArrayBacked$0 < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.update < mod.crend.libbamboo.event.ClientEventFactory$ArrayBackedClientEvent.<init>)","UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException (at mod.crend.dynamiccrosshair.compat.ModMenuIntegration.getModConfigScreenFactory)"]}
+  config screen forgeconfigapiport: title {"status":"active","strikes":1,"errors":["UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"]}
+  config screen impact-frames: modscreen {"status":"active","strikes":0,"errors":[]}
+  back to title through the Mods screen: error: illegal cast
+  config screen libipn: the game trapped (page.evaluate: RuntimeError: illegal cast
+    at http://127.0.0.1:46549/classes.wasm?v=0f5bf5d5167b9cbf:wasm-function[18950]:0x1e5f853
+    at LiveModsUi$registe)
+  ok   [525s] mods' own settings screens open live (3/8 shown)
+  back to title through the Mods screen: error: Maximum call stack size exceeded
+  the game crashed after the settings screens ([511s] pageerror: illegal cast
+    at classes.wasm?v=0f5bf5d5167b9cbf:wasm-function[127] org.teavm.backend.wasm.runtime.gc.WasmGCSupport::npe:0x767f37
+    at cl): reloading with the saved mods
+  reloaded: ready=true state=title active mods=13
+  ok   [800s] a singleplayer world loads (clicked through the menus)
+  in world: livemods_hello active strikes=0 calls=7718 partsOff=0
+  in world: livemods_hello_title active strikes=0 calls=147 partsOff=0
+  in world: livemods_hello_assets active strikes=0 calls=147 partsOff=0
+  in world: architectury disabled strikes=3 calls=3 partsOff=47 [LightningBolt.tick (@Inject: no hook in this build); RunAroundLikeCrazyGoal.tick (@Inject: no hook in this build); BaseSpawner.serverTick (@Redirect: no hook in this build); BlockItem.place (@Inject: no hook in this build)] errors: UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker) | UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker) | UNSUPPORTED dev/architectury/mixin/fabric/client/MixinGui.wrapRenderScreen: UNSUPPORTED: mod class dev.architectury.event.EventFactory$2 extends com.google.common.reflect.AbstractInvocationHandler, which this build can't subclass live (at dev.architectury.event.EventFactory$2.<init> < dev.architectury.event.EventFactory.lambda$createEventResult$0 < dev.architectury.event.EventFactory$EventImpl.update < dev.architectury.event.EventFactory$EventImpl.invoker)
+  in world: balm active strikes=1 calls=1096 partsOff=27 [BlockBehaviour$BlockStateBase.getDestroyProgress (@Inject: no hook in this build); LivingEntity.causeFallDamage (@WrapOperation: no hook in this build); ChestRenderer.submit (@ModifyVariable: no hook in this build); CropBlock.getGrowthSpeed (@WrapOperation: no hook in this build)] errors: UNCAUGHT net/blay09/mods/balm/fabric/internal/mixin/LevelMixin.tickBlockEntities: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.List.iterator()" because value is null (at net.blay09.mods.balm.fabric.internal.mixin.LevelMixin.tickBlockEntities)
+  in world: bookshelf active strikes=0 calls=0 partsOff=9 [DecoratedPotRenderer.getSideSprite (@Inject: no hook in this build); LightningBolt.powerLightningRod (@Inject: no hook in this build); LivingEntity.hurtServer (@Inject: no hook in this build); CreativeModeTab.buildContents (@Inject: no hook in this build)]
+  in world: chunky active strikes=0 calls=0 partsOff=0
+  in world: cicada active strikes=0 calls=0 partsOff=0
+  in world: cloth-config active strikes=0 calls=0 partsOff=0
+  in world: collective active strikes=0 calls=0 partsOff=0
+  in world: creativecore active strikes=0 calls=1 partsOff=6 [Shapes.joinUnoptimized (@Inject: no hook in this build); Shapes.joinIsNotEmpty (@Inject: no hook in this build); GuiGraphicsExtractor.<init> (@WrapOperation: no hook in this build); Connection.setupInboundProtocol (@Inject: no hook in this build)]
+  in world: cristellib active strikes=0 calls=0 partsOff=1 [PackSelectionModel.findNewPacks (@Inject: no hook in this build)]
+  in world: dynamiccrosshair active strikes=0 calls=0 partsOff=2 [Hud.extractCrosshair (@ModifyExpressionValue: no hook in this build); Hud.extractCrosshair (@WrapOperation: no hook in this build)]
+  in world: euphoria_patcher active strikes=0 calls=1 partsOff=2 [RenderType.draw (@Inject: no hook in this build); RenderTypeMixin.euphoriaPatcher$captureNameOnPrepare (needs net.minecraft.client.renderer.rendertype.RenderType.name:Ljava.lang.String;)]
+  in world: fabric-language-kotlin active strikes=0 calls=0 partsOff=0
+  in world: forgeconfigapiport active strikes=0 calls=0 partsOff=0
+  in world: freecam active strikes=0 calls=31600 partsOff=21 [AvatarRenderer.submitNameDisplay (@Inject: no hook in this build); BlockBehaviour$BlockStateBase.getCollisionShape (@Inject: no hook in this build); Camera.setEntity (@Inject: no hook in this build); LevelExtractor.extractVisibleEntities (@Inject: no hook in this build)]
+  in world: fzzy_config active strikes=0 calls=0 partsOff=0
+  in world: glitchcore active strikes=0 calls=2455 partsOff=6 [ItemStack.finishUsingItem (@Inject: no hook in this build); Minecraft.startUseItem (@Redirect: no hook in this build); Minecraft.startUseItem (@Inject: no hook in this build); Hud.extractCameraOverlays (@Inject: no hook in this build)]
+  in world: iceberg active strikes=0 calls=627 partsOff=0
+  in world: impact-frames active strikes=0 calls=16433 partsOff=7 [ClientLevel.doAnimateTick (@Inject: fox/impact_frames/client/mixin/renderMixins/ClientLevelMixin.cancelRandom(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft; GameRenderer.bobView (@ModifyExpressionValue: no hook in this build); GameRenderer.bobHurt (@ModifyExpressionValue: no hook in this build); GameRenderer.render (@ModifyExpressionValue: fox/impact_frames/client/mixin/renderMixins/GameRendererMixin.cancelLevel(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/DeltaTracker;]
+  in world: jecharacters active strikes=0 calls=0 partsOff=0
+  in world: bclib rejected strikes=0 calls=0 partsOff=0
+  in world: bettercombat rejected strikes=0 calls=0 partsOff=0
+  in world: cutthrough rejected strikes=0 calls=0 partsOff=0
+  WORLD COUNT: 18 real mods running in the world (9 fully, 9 with parts off or strikes) of 22 loaded
+  mods called in the world: livemods_hello +4528, livemods_hello_title +144, livemods_hello_assets +144, balm +1087, freecam +31600, glitchcore +2455, iceberg +627, impact-frames +16433
+  client commands: {"has":false,"names":"","handled":null,"unknown":false}
+  ok   [834s] the game keeps running in the world with the mods loaded
+  final: 21 active of 25
+  ok   [834s] no strikes on our test mods
+in-game test: PASS (838s)

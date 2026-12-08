@@ -1,0 +1,120 @@
+{
+  "ok": true,
+  "seconds": 633,
+  "checks": [
+    {
+      "name": "client page loads",
+      "ok": true,
+      "detail": "http://127.0.0.1:43671/index.html",
+      "at": 1
+    },
+    {
+      "name": "page runtime installed before the game",
+      "ok": true,
+      "detail": "",
+      "at": 2
+    },
+    {
+      "name": "game registered with the page runtime (first hooked call ran)",
+      "ok": true,
+      "detail": "[1s] log: [modlab] page runtime installed (1472 hooks, 4980 bridge methods)\n[8s] log: [modlab] woven call sites: 63, originals found for 1074\n[8s] log: [modlab] peers: 182 game types mods can extend or implement\n[8s] log: [modlab] game ready: 12919 functions, 1472 hooks",
+      "at": 14
+    },
+    {
+      "name": "hello.jar loads live: WORKS, active",
+      "ok": true,
+      "detail": "{\"key\":\"9ff887f7f9318c3c216450948321852828c8add2a6d78a3b5e47fdd2f9b06977\",\"id\":\"livemods_hello\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 2 hook(s)\",\"hooks\":[0,388]}",
+      "at": 19
+    },
+    {
+      "name": "tick mod runs inside Minecraft.tick",
+      "ok": true,
+      "detail": "[19s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)\n[19s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized\n[19s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,388]\n[19s] log: [mod livemods_hello] [hello] client ticks: 20\n[20s] log: [mod livemods_hello] [hello] client ticks: 40",
+      "at": 20
+    },
+    {
+      "name": "hello-title.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"7a8fe917bfef9d74c91fd430750e87868d0c39704fefaf0cd62a37a1f0ad8403\",\"id\":\"livemods_hello_title\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 20
+    },
+    {
+      "name": "title mod runs inside TitleScreen.extractRenderState",
+      "ok": true,
+      "detail": "[20s] log: [modlab] hello-title.jar: livemods_hello_title WORKS active (bound to 1 hook(s)) hooks=[1]\n[37s] log: [mod livemods_hello_title] [hello-title] drew on the title screen",
+      "at": 37
+    },
+    {
+      "name": "the mod's yellow text is on screen, and goes away when the mod is switched off",
+      "ok": true,
+      "detail": "yellow pixels on=3537 off=0 (before any mod: 0)",
+      "at": 46
+    },
+    {
+      "name": "hello-assets.jar loads live: active",
+      "ok": true,
+      "detail": "{\"key\":\"2236cabe20f1009955c28226049780faa07197ab3176620f983aa3f9bed2dde9\",\"id\":\"livemods_hello_assets\",\"verdict\":\"WORKS\",\"status\":\"active\",\"reason\":\"bound to 1 hook(s)\",\"hooks\":[1]}",
+      "at": 48
+    },
+    {
+      "name": "mod assets load: the game translates the mod's key from its lang file (built-in resource pack)",
+      "ok": true,
+      "detail": "[48s] log: [modlab] livemods_hello_assets: loaded bound to 1 hook(s)\n[48s] log: [mod livemods_hello_assets] [hello-assets] lang: livemods.hello_assets.greeting\n[48s] log: [modlab] hello-assets.jar: livemods_hello_assets WORKS active (bound to 1 hook(s)) hooks=[1]\n[48s] log: [modlab] assets: 1 files from saved mods\n[48s] log: [modlab] assets changed: reloading resources\n[57s] log: [mod livemods_hello_assets] [hello-assets] lang: Live Mods translation works",
+      "at": 57
+    },
+    {
+      "name": "real mods imported live (39/53 running); the game keeps ticking",
+      "ok": true,
+      "detail": "architectury-api.jar: WORKS_WITH_LIMITS/disabled, badoptimizations.jar: WORKS_WITH_LIMITS/active, balm.jar: WORKS_WITH_LIMITS/active, bclib.jar: NEEDS_CATALOG_BUILD/rejected, bisect-mod.jar: WORKS_WITH_LIMITS/active, chatanimation.jar: WORKS_WITH_LIMITS/active, cicada.jar: WORKS_WITH_LIMITS/active, cloth-config.jar: WORKS_WITH_LIMITS/active, collective.jar: WORKS_WITH_LIMITS/disabled, crash-assistant.jar: WORKS_WITH_LIMITS/active, creativecore.jar: WORKS_WITH_LIMITS/active, cristel-lib.jar: WORKS_WITH_LIMITS/active, dungeons-and-taverns.jar: WORKS_WITH_LIMITS/active, entityculling.jar: WORKS_WITH_LIMITS/active, fabric-language-kotlin.jar: WORKS_WITH_LIMITS/active, fancymenu.jar: WORKS_WITH_LIMITS/disabled, fastquit.jar: WORKS_WITH_LIMITS/active, forge-config-api-port.jar: WORKS_WITH_LIMITS/active, fzzy-config.jar: WORKS_WITH_LIMITS/active, glitchcore.jar: WORKS_WITH_LIMITS/active, iceberg.jar: WORKS_WITH_LIMITS/active, imblocker-original.jar: WORKS_WITH_LIMITS/active, jamlib.jar: WORKS_WITH_LIMITS/active, konkrete.jar: WORKS_WITH_LIMITS/active, libipn.jar: WORKS_WITH_LIMITS/active, litematica.jar: WORKS_WITH_LIMITS/active, lithostitched.jar: WORKS_WITH_LIMITS/disabled, malilib.jar: WORKS_WITH_LIMITS/disabled, melody.jar: WORKS_WITH_LIMITS/active, mezzconfig.jar: WORKS_WITH_LIMITS/disabled, morechathistory.jar: WORKS_WITH_LIMITS/rejected, mru.jar: WORKS_WITH_LIMITS/active, optigui.jar: WORKS_WITH_LIMITS/active, player-animation-library.jar: WORKS_WITH_LIMITS/active, presence-footsteps.jar: WORKS_WITH_LIMITS/active, prickle.jar: WORKS_WITH_LIMITS/active, puzzles-lib.jar: WORKS_WITH_LIMITS/disabled, resourceful-lib.jar: WORKS_WITH_LIMITS/disabled, rrls.jar: WORKS_WITH_LIMITS/active, searchables.jar: WORKS/active, shogi.jar: WORKS_WITH_LIMITS/active, sodium.jar: NOT_SUPPORTED/rejected, sound-physics-remastered.jar: WORKS_WITH_LIMITS/active, supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS/active, tcdcommons.jar: WORKS_WITH_LIMITS/active, terrablender.jar: WORKS_WITH_L",
+      "at": 242
+    },
+    {
+      "name": "built-in Mods menu is in the game (title screen hook ran)",
+      "ok": true,
+      "detail": "[239s] log: [mod livemods_hello] [hello] client ticks: 8300\n[240s] log: [mod livemods_hello] [hello] client ticks: 8320\n[240s] log: [mod livemods_hello] [hello] client ticks: 8340\n[241s] log: [mod livemods_hello] [hello] client ticks: 8360\n[242s] log: [mod livemods_hello] [hello] client ticks: 8380",
+      "at": 242
+    },
+    {
+      "name": "Mods screens open and close without errors",
+      "ok": true,
+      "detail": "[216s] log: [mod creativecore] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (peek)\n[216s] log: [mod lithostitched] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (init)\n[217s] log: [mod wover] limit: its setup failed, so 2 hook(s) that replace or change game calls are off and the game makes its own calls (wover_captureStorage, wover_createNewWorld)\n[217s] log: [mod rrls] limit: its setup failed, so 5 hook(s) that replace or change game calls are off and the game makes its own calls (rrls$screenrender, rrls$reinitScreen, rrls$removeTick, rrls$fixPanorama)\n[217s] log: [mod yet_another_config_lib_v3] limit: its setup failed, so 1 hook(s) that replace or change game calls are off and the game makes its own calls (modifyChildrenCall)",
+      "at": 289
+    },
+    {
+      "name": "mods' own settings screens open live (4/8 shown)",
+      "ok": true,
+      "detail": "[{\"id\":\"badoptimizations\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \\\"me.thosea.badoptimizations.platform.PlatformMethods.getConfigFolder()\\\" because value is null (at me.thosea.badoptimizations.config.Config.<clinit> < me.thosea.badoptimizations.screen.BOConfigScreen.init)\"],\"file\":\"config-badoptimizations.png\"},{\"id\":\"chatanimation\",\"state\":\"title\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-chatanimation.png\"},{\"id\":\"cloth-config\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-cloth-config.png\"},{\"id\":\"creativecore\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)\"],\"file\":\"config-creativecore.png\"},{\"id\":\"cristellib\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"errors\":[\"UNSUPPORTED entrypoint de.cristelknight.cristellib.CristelLibFabric: UNSUPPORTED: game method net/minecraft/WorldVersion.packVersion(Lnet/minecraft/server/packs/PackType;)Lnet/minecraft/server/packs/metadata/pack/PackFormat; is not exposed by this build (at de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)\"],\"file\":\"config-cristellib.png\"},{\"id\":\"entityculling\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-entityculling.png\"},{\"id\":\"fastquit\",\"state\":\"modscreen\",\"status\":\"active\",\"strikes\":0,\"errors\":[],\"file\":\"config-fastquit.png\"},{\"id\":\"forgeconfigapiport\",\"state\":\"title\",\"status\":\"active\",\"strikes\":1,\"er",
+      "at": 450
+    },
+    {
+      "name": "a singleplayer world loads (clicked through the menus)",
+      "ok": true,
+      "detail": "title > screen > worker-booted > choice:createWorld > 402,651:screen > world",
+      "at": 592
+    },
+    {
+      "name": "client commands register and run (cmdclientconfig,cristellib_screen)",
+      "ok": true,
+      "detail": "{\"has\":true,\"names\":\"cmdclientconfig,cristellib_screen\",\"first\":\"cmdclientconfig\",\"handled\":true,\"unknown\":false}",
+      "at": 632
+    },
+    {
+      "name": "the game keeps running in the world with the mods loaded",
+      "ok": true,
+      "detail": "ticks logged 964 -> 987; running: livemods_hello, livemods_hello_title, livemods_hello_assets, badoptimizations, bhmenu, chatanimation, cicada, cloth-config, crash_assistant, creativecore, cristellib, mr_dungeons_andtaverns, fabric-language-kotlin, fastquit, forgeconfigapiport, fzzy_config, glitchcore, iceberg, imblocker, jamlib, konkrete, libipn, litematica, melody, mru, optigui, player_animation_library, presencefootsteps, prickle, rrls, searchables, shogi, sound_physics_remastered, supermartijn642configlib, tcdcommons, terrablender, mr_trek, unilib, veinminer, yet_another_config_lib_v3",
+      "at": 632
+    },
+    {
+      "name": "no strikes on our test mods",
+      "ok": true,
+      "detail": "livemods_hello:active:0:19812 livemods_hello_title:active:0:4715 livemods_hello_assets:active:0:4456 architectury:disabled:3:3 badoptimizations:active:1:8 balm:disabled:3:35019 bhmenu:active:0:0 chatanimation:active:0:17638 cicada:active:0:0 cloth-config:active:0:24710 collective:disabled:1:0 crash_assistant:active:0:0 creativecore:active:1:24833 cristellib:active:1:12416 mr_dungeons_andtaverns:active:0:0 entityculling:disabled:3:12824 fabric-language-kotlin:active:0:0 fastquit:active:0:1621 forgeconfigapiport:active:2:3 fzzy_config:active:2:1 glitchcore:active:1:23846 iceberg:active:0:7129 imblocker:active:0:0 jamlib:active:0:784 konkrete:active:0:45 libipn:active:0:22323 lithostitched:disabled:3:2 malilib:disabled:1:971 litematica:active:0:0 melody:active:0:1 fancymenu:disabled:3:14 mezz_config:disabled:3:3 morechathistory:rejected:0:0 mru:active:0:0 optigui:active:0:1004 player_animation_library:active:1:0 presencefootsteps:active:1:3383 prickle:active:0:0 puzzleslib:disabled:3:4 resourcefullib:disabled:1:0 rrls:active:1:105937 searchables:active:0:0 shogi:active:2:0 sodium:rejected:0:0 sound_physics_remastered:active:2:1 supermartijn642configlib:active:0:0 tcdcommons:active:2:3 terrablender:active:1:0 mr_trek:active:0:0 unilib:active:0:0 veinminer:active:0:0 wover:disabled:8:1 xaeroworldmap:disabled:3:11 yet_another_config_lib_v3:active:1:0 bclib:rejected:0:0 xaeroplus:rejected:0:0",
+      "at": 633
+    }
+  ],
+  "thumbs": [
+    "thumb-00-wait0s.png",
+    "thumb-01-ready.png",
+    "thumb-02-not-title-1.png",
+    "thumb-03-with-mods.png"
+  ]
+}

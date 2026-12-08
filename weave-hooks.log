@@ -1,0 +1,11 @@
+official classes: 31821
+decl-from-refs: 164 mods -> 3232 new hook points, 25413 bridge entries in 3747 classes, 387 peers
+weave-hooks: woven 920 hooks ({"HEAD":448,"RETURN":214,"TAIL":135,"INVOKE":63,"METHOD":39,"ARG":21}) of 1707 HEAD/RETURN/TAIL requests in 5191 ms; skipped: not a separate function in the module (inlined or removed) 585, changes a f32 return value (not woven yet) 20, ambiguous between overloads 97, constructor HEAD or static initializer 12, no such method 20, changes a f64 return value (not woven yet) 3, changes a String return value (not woven yet) 19, class not in the official jar 11, call site: not one call in the Wasm (inlined, repeated or a tail call) 159, call site: a string constant or locals (not woven yet) 240, call site: the target is called more than once in the method 105, call site: the target isn't a function of its own (inlined or removed) 136, call site: a long/float/double value (not woven yet) 34, call site: a constructor call or a static initializer (not woven yet) 27, whole method: a long/float/double value (not woven yet) 1, bridge: not a function of its own in the module (inlined or removed) 2347, bridge: no virtual-call function for an overridable method 2942, bridge: ambiguous between overloads 558, bridge: ambiguous between functions 407, parameter: a String or long/float/double (not woven yet) 8
+-rw-r--r--  1 runner runner  18690999 Dec  8 09:26 classes.names.json
+-rw-r--r--  1 runner runner 136870490 Dec  8 15:25 classes.wasm
+-rw-r--r--  1 runner runner     13984 Dec  8 09:26 classes.wasm-runtime.js
+-rw-r--r--  1 runner runner      4344 Dec  8 09:26 classes.wasm-runtime.js.br
+-rw-r--r--  1 runner runner        11 Dec  8 09:26 classes.wasm-runtime.js.br.meta
+-rw-r--r--  1 runner runner       130 Dec  8 09:26 classes.wasm-runtime.js.br.sha256
+-rw-r--r--  1 runner runner      4785 Dec  8 09:26 classes.wasm-runtime.js.gz
+-rw-r--r--  1 runner runner       130 Dec  8 09:26 classes.wasm-runtime.js.gz.sha256
