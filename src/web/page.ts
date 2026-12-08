@@ -723,8 +723,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         wovenArg(id, Number(a[0]));
         return 0;
       }
-      if (wovenArgs.length) {
+      if (wovenArgs.length || id >= 100000) {
         const args = wovenArgs.splice(0);
+        // Woven hooks sit in code that also runs before the game registers (bootstrap, the first
+        // screens): nothing can be listening yet, so they do nothing until then.
+        if (!glue) return 0;
         return traced("fireVoid", id, () => need().fireVoid(id, self, ...args));
       }
       return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
@@ -736,7 +739,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     fireConst: (id, self, v, e, l) => traced("fireConst", id, () => need().fireConst(id, self, v, e, l)),
     fireArg: (id, self, v, e) => traced("fireArg", id, () => need().fireArg(id, self, v, e)),
     fireMethod: (id, self, a) => traced("fireMethod", id, () => need().fireMethod(id, self, a)),
-    takeCancel: () => need().takeCancel(),
+    takeCancel: () => (glue ? glue.takeCancel() : 0),
     cancelValue: () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue()),
     peerCall: (o, k, args) => traced("peerCall", k, () => (peers ? peers.call(o, k, args) : 0)),
     peerMask: (o) => peers?.mask(o) ?? "",
