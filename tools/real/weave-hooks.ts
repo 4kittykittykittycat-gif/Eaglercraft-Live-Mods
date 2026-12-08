@@ -503,6 +503,35 @@ function main(): void {
   const ACC_FINAL = 0x0010;
   const ACC_PRIVATE = 0x0002;
   const bridgeWork: { key: string; site: Site }[] = [];
+  // Every official game class under the given packages (redirect slots, export-all).
+  const gameClassNames = (tops: string[]): string[] => {
+    const owners: string[] = [];
+    const walkDir = (d: string, rel: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walkDir(p, `${rel}/${n}`);
+        else if (n.endsWith(".class")) owners.push(`${rel}/${n.slice(0, -6)}`);
+      }
+    };
+    for (const top of tops) if (existsSync(join(officialDir, top))) walkDir(join(officialDir, top), top);
+    return owners.sort();
+  };
+  const gamePrefixes = (process.env.LM_REDIRECT_PREFIXES ?? "net/minecraft,com/mojang").split(",").filter(Boolean);
+  // Export-all (live weaving B7, LM_EXPORT_ALL=1): every method and field of every game class is a bridge
+  // member, so woven game code and mod code reach the whole game, not only what mods asked for.
+  if (process.env.LM_EXPORT_ALL === "1" && bridge) {
+    const all = (reqDecl.classes ??= {});
+    let n = 0;
+    for (const owner of gameClassNames(gamePrefixes)) {
+      const ms = methodsOf(owner);
+      if (!ms) continue;
+      const list = new Set(all[owner] ?? []);
+      for (const c of ms) if (c.name !== "<clinit>" && c.name !== "<init>" && !(c.access & (ACC_ABSTRACT | ACC_NATIVE)) && !list.has(c.name + c.desc)) (list.add(c.name + c.desc), n++);
+      for (const f of fieldsOf.get(owner) ?? []) if (!list.has(`${f.name}:${f.desc}`)) (list.add(`${f.name}:${f.desc}`), n++);
+      all[owner] = [...list];
+    }
+    report.exportAllRequested = n;
+  }
   for (const [owner, members] of Object.entries(bridge ? (reqDecl.classes ?? {}) : {})) {
     for (const mem of members) {
       const paren = mem.indexOf("(");
@@ -646,16 +675,7 @@ function main(): void {
   const redirWork: { site: Site; key: string; suspends: boolean }[] = [];
   let redirOn = true;
   if (process.env.LM_REDIRECT === "1" && onF !== undefined) {
-    const owners: string[] = [];
-    const walkDir = (d: string, rel: string) => {
-      for (const n of readdirSync(d)) {
-        const p = join(d, n);
-        if (statSync(p).isDirectory()) walkDir(p, rel ? `${rel}/${n}` : n);
-        else if (n.endsWith(".class")) owners.push(`${rel}/${n.slice(0, -6)}`);
-      }
-    };
-    const tops = (process.env.LM_REDIRECT_PREFIXES ?? "net/minecraft,com/mojang").split(",").filter(Boolean);
-    for (const top of tops) if (existsSync(join(officialDir, top))) walkDir(join(officialDir, top), top);
+    const owners = gameClassNames(gamePrefixes);
     const redirKeys = new Set<string>();
     for (const owner of owners.sort()) {
       const ms = methodsOf(owner);

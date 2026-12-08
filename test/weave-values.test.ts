@@ -462,3 +462,24 @@ test("weave-hooks: redirect slots (LM_REDIRECT=1): while its flag is on, a game 
   assert.equal(calc(3), 6, "flag off: the game's own method");
   assert.equal(stack.length, 0);
 });
+
+test("weave-hooks: export-all (LM_EXPORT_ALL=1): every game method and static field becomes a bridge member, asked for or not", { skip: !javac && "no javac" }, async () => {
+  process.env.LM_EXPORT_ALL = "1";
+  process.env.LM_REDIRECT_PREFIXES = "t";
+  let w: ReturnType<typeof weave>;
+  try {
+    w = weave([]);
+  } finally {
+    delete process.env.LM_EXPORT_ALL;
+    delete process.env.LM_REDIRECT_PREFIXES;
+  }
+  const bridge = JSON.parse(readFileSync(join(w.dir, "bridge.json"), "utf8")) as { methods: Record<string, string>; fields: Record<string, { get: string }> };
+  assert.ok((w.report.exportAllRequested as number) >= 4, JSON.stringify(w.report));
+  // calc and outer were never asked for: exported now (inner was built in).
+  for (const k of ["t/Foo.calc(I)I", "t/Foo.outer(I)I"]) assert.ok(bridge.methods[k], `${k}: ${JSON.stringify(bridge.methods)}`);
+  assert.equal(bridge.methods["t/Foo.inner(I)I"], "b0", "built members stay");
+  const env = { fire: () => 0, fireI: () => 0, of: () => 0, cancel: () => 0, obj: () => null, on: () => 0, take: () => 0 };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(w.dir, "classes.wasm")), { env });
+  assert.equal((instance.exports[bridge.methods["t/Foo.outer(I)I"]] as (self: number, x: number) => number)(0, 4), 41);
+  assert.equal((instance.exports[bridge.fields["t/Foo.count:I"].get] as (self: number) => number)(0), 42);
+});
