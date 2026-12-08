@@ -24,7 +24,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
-import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
+import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, s as sleb, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
 export const WOVEN_ARG = { ARG: 99986, METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
@@ -89,6 +89,12 @@ function main(): void {
   const globalByName = new Map<string, number>();
   if (existsSync(globalsPath)) for (const [k, v] of Object.entries(JSON.parse(readFileSync(globalsPath, "utf8")) as Record<string, string>)) globalByName.set(v, Number(k));
   report.globalNames = globalByName.size;
+  // Instance fields live in the class's struct; names from <names>.fields.json (spikes/wasm-weave/names.ts).
+  const fieldsPath = namesPath.replace(/(\.names)?\.json$/, ".fields.json");
+  const structByName = new Map<string, { type: number; fields: Record<string, string> }>();
+  if (existsSync(fieldsPath)) for (const [k, v] of Object.entries(JSON.parse(readFileSync(fieldsPath, "utf8")) as Record<string, { type: number; fields: Record<string, string> }>)) structByName.set(k, v);
+  report.structNames = structByName.size;
+  report.structSample = [...structByName.keys()].filter((n) => n.includes("minecraft")).slice(0, 5);
   report.globalSample = [...globalByName.keys()].filter((n) => n.includes("minecraft")).slice(0, 8);
   const reqs = allReqs.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
   const invokeReqs = allReqs.filter((h) => h.at === "INVOKE" && h.target);
@@ -534,6 +540,47 @@ function main(): void {
     }
   }
 
+
+  // Instance fields the mods use that the build left out: struct.get / struct.set on the class's struct
+  // (declared on the class or a superclass), found by the names TeaVM gave the struct and its fields.
+  const instWork: { key: string; type: number; index: number; desc: string; mutable: boolean; valType: number[] }[] = [];
+  for (const [owner, members] of Object.entries(bridge && structByName.size ? (reqDecl.classes ?? {}) : {})) {
+    for (const mem of members) {
+      const colon = mem.indexOf(":");
+      if (colon <= 0 || mem.includes("(")) continue;
+      const name = mem.slice(0, colon);
+      const desc = mem.slice(colon + 1);
+      const key = `${owner}.${name}:${desc}`;
+      if (bridge!.fields?.[key]?.get) continue;
+      let found: { owner: string; access: number } | null = null;
+      for (const o of lineage(owner)) {
+        const fd = fieldsOf.get(o)?.find((x) => x.name === name && x.desc === desc);
+        if (fd) {
+          found = { owner: o, access: fd.access };
+          break;
+        }
+      }
+      if (!found || found.access & ACC_STATIC) continue;
+      const dotted = found.owner.replace(/\//g, ".");
+      const st = structByName.get(dotted) ?? structByName.get(found.owner);
+      const entry = st ? Object.entries(st.fields).find(([, n]) => n === name || n.endsWith(`.${name}`)) : undefined;
+      const fields = st ? m.structs.get(st.type) : undefined;
+      if (!st || !entry || !fields) {
+        skip("instance field: no struct field of that name", key);
+        continue;
+      }
+      const index = Number(entry[0]);
+      const f = fields[index];
+      const k = kind(desc);
+      const wk = f.type[0] === 0x78 || f.type[0] === 0x77 ? "i32" : wasmKind(f.type);
+      if (!f || wk !== k) {
+        skip("instance field: the struct field's type doesn't match", key);
+        continue;
+      }
+      instWork.push({ key, type: st.type, index, desc, mutable: f.mutable, valType: f.type });
+    }
+  }
+
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
   const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
@@ -733,9 +780,28 @@ function main(): void {
       exportsAdded.push({ name, func: ex });
       fieldsAdded[key] = name;
     }
+    // Instance field getters (self) -> raw, setters (self, raw) on mutable fields.
+    const instAdded: Record<string, { get: string; set?: string }> = {};
+    for (const { key, type, index, desc, mutable, valType } of statics ? instWork : []) {
+      const k = kind(desc);
+      const packed = valType[0] === 0x78 || valType[0] === 0x77;
+      const self = [...I.localGet(0), ...I.call(getObj!), ...I.refCastNull([0x63, ...sleb(type)])];
+      const get = [0xfb, ...u(packed ? (desc === "C" || desc === "Z" ? 4 : 3) : 2), ...u(type), ...u(index)];
+      const raw = k === "ref" ? [0x7f] : k === "i64" ? [0x7e] : k === "f32" ? [0x7d] : k === "f64" ? [0x7c] : [0x7f];
+      const g = addFunc(m, e, { params: [[0x7f]], results: [raw] }, [0], [...self, ...get, ...(k === "ref" ? I.call(handleOf) : []), 0x0b]);
+      const gName = `lmw_f${Object.keys(instAdded).length}`;
+      exportsAdded.push({ name: gName, func: g });
+      instAdded[key] = { get: gName };
+      const conv = k === "ref" ? fromRaw(valType) : [];
+      if (mutable && conv !== null && getObj !== undefined) {
+        const sf = addFunc(m, e, { params: [[0x7f], raw], results: [] }, [0], [...self, ...I.localGet(1), ...conv, 0xfb, ...u(5), ...u(type), ...u(index), 0x0b]);
+        exportsAdded.push({ name: `${gName}s`, func: sf });
+        instAdded[key].set = `${gName}s`;
+      }
+    }
     e.newExports.push(...exportsAdded);
     for (const [f, code] of heads) e.prologue.set(f, code);
-    return { e, added, wrapped: wraps.size, bridgeAdded, fieldsAdded };
+    return { e, added, wrapped: wraps.size, bridgeAdded, fieldsAdded, instAdded };
   };
 
   report.requests = reqs.length;
@@ -749,7 +815,7 @@ function main(): void {
     ["HEAD and void RETURN/TAIL only", false, false, false, false],
   ];
   let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean, boolean]));
-  if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length) {
+  if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length || Object.keys(built.instAdded).length) {
     for (const [i, [what, ...opts]] of levels.entries()) {
       if (i) built = build(...(opts as [boolean, boolean, boolean, boolean]));
       try {
@@ -772,15 +838,17 @@ function main(): void {
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   report.bridgeMembers = woven ? Object.keys(built.bridgeAdded).length : 0;
   report.staticFields = woven ? Object.keys(built.fieldsAdded).length : 0;
+  report.instanceFields = woven ? Object.keys(built.instAdded).length : 0;
   report.bridgeSample = woven ? Object.keys(built.bridgeAdded).slice(0, 20) : [];
   if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));
     writeFileSync(tablePath, JSON.stringify(table));
-    if (bridge && (Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length)) {
+    if (bridge && (Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length || Object.keys(built.instAdded).length)) {
       Object.assign(bridge.methods, built.bridgeAdded);
       const fields = (bridge.fields ??= {});
       for (const [k, getter] of Object.entries(built.fieldsAdded)) fields[k] = { ...fields[k], get: getter };
+      for (const [k, gs] of Object.entries(built.instAdded)) fields[k] = { ...fields[k], ...gs };
       writeFileSync(bridgePath, JSON.stringify(bridge));
     }
     report.bytes = { before: m.bytes.length, after: woven.length };

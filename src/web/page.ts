@@ -247,6 +247,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let wovenCall: { at: number; recv: boolean } | null = null;
   let wovenMethod = false;
   let wovenArgHook = false;
+  let wovenFallback = 0;
   let wovenStr: ((h: number) => string | null) | null = null;
   const f32 = new DataView(new ArrayBuffer(8));
   const wovenArg = (id: number, x: number) => {
@@ -299,6 +300,24 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     } catch (e) {
       trace.leave(slot, "threw");
       throw e;
+    }
+  };
+
+  // The game's calls into the page must never throw back: a JS exception crossing into the Wasm can't
+  // become a Java one (TeaVM's wrapException trapped with "illegal cast", then its runtime recursed
+  // until the stack ran out: run 48030396557, a mod's third strike in a woven GuiRenderer.render hook).
+  // The hook answers what changes nothing (the value it was given, or 0/null) and the error is logged.
+  const reported = new Set<string>();
+  const safe = <R>(what: string, id: unknown, fallback: () => R, run: () => R): R => {
+    try {
+      return run();
+    } catch (e) {
+      const k = `${what} ${String(id)}`;
+      if (reported.size < 200 && !reported.has(k)) {
+        reported.add(k);
+        log(`${what} hook ${String(id)} failed; the game goes on as if no mod were there (${String((e as Error)?.message ?? e).slice(0, 200)})`);
+      }
+      return fallback();
     }
   };
 
@@ -632,7 +651,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const fields: NonNullable<BridgeSpec["fields"]> = {};
       for (const [key, f] of Object.entries(config.bridge.fields)) {
         const wovenString = !(f.get in game) && !!wovenExports[f.get] && key.endsWith(":Ljava/lang/String;");
-        fields[key] = { get: (self) => (wovenString ? lmStrOf(fn(f.get)(self)) : fn(f.get)(self)), set: f.set ? (self, v) => void fn(f.set!)(self, v) : undefined };
+        fields[key] = { get: (self) => (wovenString ? lmStrOf(fn(f.get)(self)) : fn(f.get)(self)), set: f.set ? (self, v) => void fn(f.set!)(self, wovenString ? lmStr(v) : v) : undefined };
       }
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
       for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) ctors[key] = (args) => fn(name)(0, ...args);
@@ -797,7 +816,9 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     // Hooks woven into the linked module (tools/real/weave-hooks.ts) pass their arguments first, one
     // W.fireI(WOVEN_ARG_*, 0, x) each (longs and doubles in two 32-bit halves, objects as handles),
     // then fire the hook through W.fire(id, self).
-    fireVoid: (id, self, ...a) => {
+    fireVoid: (id, self, ...a) =>
+      safe("fireVoid", id, () => wovenFallback, (): number => {
+      wovenFallback = 0;
       if (id >= 99986 && id <= 99999) {
         wovenArg(id, Number(a[0]));
         return 0;
@@ -805,6 +826,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       if (wovenArgs.length || wovenValue || wovenCall || wovenMethod || wovenArgHook || id >= 100000) {
         const args = wovenArgs.splice(0);
         const value = wovenValue;
+        // A failing woven value or parameter hook leaves the value as it was.
+        wovenFallback = value ? value.v : 0;
         const call = wovenCall;
         const method = wovenMethod;
         const argHook = wovenArgHook;
@@ -831,16 +854,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         return traced("fireVoid", id, () => need().fireVoid(id, self, ...args));
       }
       return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
-    },
-    fireValue: (id, self, v, ...a) => traced("fireValue", id, () => need().fireValue(id, self, v, ...a)),
-    fireCall: (id, self, recv, a, e, l) => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l)),
-    fireCallPre: (id, self, recv, a, e, l) => traced("fireCallPre", id, () => need().fireCallPre(id, self, recv, a, e, l)),
-    fireCallPost: (id, self, v, e, l) => traced("fireCallPost", id, () => need().fireCallPost(id, self, v, e, l)),
-    fireConst: (id, self, v, e, l) => traced("fireConst", id, () => need().fireConst(id, self, v, e, l)),
-    fireArg: (id, self, v, e) => traced("fireArg", id, () => need().fireArg(id, self, v, e)),
-    fireMethod: (id, self, a) => traced("fireMethod", id, () => need().fireMethod(id, self, a)),
-    takeCancel: () => (glue ? glue.takeCancel() : 0),
-    cancelValue: () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue()),
+    }),
+    fireValue: (id, self, v, ...a) => safe("fireValue", id, () => v, () => traced("fireValue", id, () => need().fireValue(id, self, v, ...a))),
+    fireCall: (id, self, recv, a, e, l) => safe("fireCall", id, () => 0, () => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l))),
+    fireCallPre: (id, self, recv, a, e, l) => safe("fireCallPre", id, () => 0, () => traced("fireCallPre", id, () => need().fireCallPre(id, self, recv, a, e, l))),
+    fireCallPost: (id, self, v, e, l) => safe("fireCallPost", id, () => v, () => traced("fireCallPost", id, () => need().fireCallPost(id, self, v, e, l))),
+    fireConst: (id, self, v, e, l) => safe("fireConst", id, () => v, () => traced("fireConst", id, () => need().fireConst(id, self, v, e, l))),
+    fireArg: (id, self, v, e) => safe("fireArg", id, () => v, () => traced("fireArg", id, () => need().fireArg(id, self, v, e))),
+    fireMethod: (id, self, a) => safe("fireMethod", id, () => 0, () => traced("fireMethod", id, () => need().fireMethod(id, self, a))),
+    takeCancel: () => safe("takeCancel", "", () => 0, () => (glue ? glue.takeCancel() : 0)),
+    cancelValue: () => safe("cancelValue", "", () => 0, () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue())),
     peerCall: (o, k, args) => traced("peerCall", k, () => (peers ? peers.call(o, k, args) : 0)),
     peerMask: (o) => peers?.mask(o) ?? "",
     callTrace: () => trace.lines(),
