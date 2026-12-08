@@ -1,0 +1,84 @@
+{
+  "configurable": 12,
+  "opened": [
+    {
+      "id": "azurelib",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint mod.azure.azurelib.fabric.FabricAzureLibMod: UNSUPPORTED: game field net/minecraft/core/UUIDUtil.STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec; is not readable in this build (at mod.azure.azurelib.AzureLib.lambda$static$0 < mod.azure.azurelib.fabric.platform.FabricPlatformHelper.registerDataComponent < mod.azure.azurelib.AzureLib.<clinit> < mod.azure.azurelib.fabric.FabricAzureLibMod.onInitialize)",
+        "UNCAUGHT entrypoint mod.azure.azurelib.fabric.ClientListener: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod mod.azure.azurelib.util.codec.AzListStreamCodec; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Ljava/util/function/Function;): lambda java.util.function.Function) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < mod.azure.azurelib.animation.dispatch.command.AzCommand.<clinit> < mod.azure.azurelib.network.packet.AzEntityDispatchCommandPacket.<clinit> < mod.azure.azurelib.fabric.ClientListener.onInitializeClient)"
+      ],
+      "file": "config-azurelib.png"
+    },
+    {
+      "id": "balm",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint net.blay09.mods.balm.fabric.internal.FabricBalm: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.fabricmc.fabric.api.lookup.v1.block.BlockApiLookup (at net.blay09.mods.balm.fabric.platform.capabilities.internal.FabricBalmCapabilities.registerFallbackBlockEntityProvider < net.blay09.mods.balm.platform.capabilities.internal.CommonCapabilitiesImpl.registerCapabilities < net.blay09.mods.balm.platform.module.internal.InternalsModule.registerCapabilities < net.blay09.mods.balm.platform.runtime.internal.BalmRuntime.initializeModule)",
+        "UNCAUGHT entrypoint net.blay09.mods.balm.fabric.client.internal.FabricBalmClient: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.resources.Identifier (at net.blay09.mods.balm.fabric.platform.event.internal.FabricBalmEventMappings.mapPhase < net.blay09.mods.balm.fabric.client.internal.event.FabricBalmClientEventMappings.lambda$bind$7 < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register < net.blay09.mods.balm.platform.event.internal.EventMapperImpl.register)"
+      ],
+      "file": "config-balm.png"
+    },
+    {
+      "id": "chat_heads",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-chat_heads.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "craftpresence",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint com.gitlab.cdagaming.craftpresence.fabric.CraftPresenceFabric: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.DefaultUncaughtExceptionHandler < com.gitlab.cdagaming.craftpresence.utils.server.ServerUtils.<clinit> < com.gitlab.cdagaming.craftpresence.CraftPresence.<clinit> < com.gitlab.cdagaming.craftpresence.fabric.CraftPresenceFabric.onInitializeClient)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.gitlab.cdagaming.craftpresence.core.config.Config.getDefaults()\" because value is null (at com.gitlab.cdagaming.craftpresence.config.gui.MainGui.<init>)"
+      ],
+      "file": "config-craftpresence.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.server.packs.PackLocationInfo < de.cristelknight.cristellib.builtinpacks.RuntimePack.<init> < de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    }
+  ]
+}

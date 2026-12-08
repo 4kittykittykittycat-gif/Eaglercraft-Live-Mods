@@ -1,0 +1,67 @@
+{
+  "launcherOrigin": "http://127.0.0.1:41543",
+  "game": "http://127.0.0.1:46045/index.html",
+  "lm": {
+    "ready": true,
+    "sent": true,
+    "states": [
+      {
+        "type": "lm-state",
+        "mods": [
+          {
+            "id": "livemods_hello",
+            "status": "active",
+            "verdict": "WORKS",
+            "strikes": 0
+          }
+        ]
+      }
+    ],
+    "dropped": 0
+  },
+  "console": [
+    "[981s] warning: Unrecognized feature: 'pointer-lock'.",
+    "[981s] warning: An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing.",
+    "[981s] log: [modlab] page runtime installed (898 hooks, 6784 bridge methods)",
+    "[983s] log: ClientMain: [INFO] eaglercraftx is starting...",
+    "[983s] log: ClientMain: [INFO] configuration was successful",
+    "[983s] log: ClientMain: [INFO] registering crash handlers",
+    "[983s] log: ClientMain: [INFO] initializing eaglercraftx runtime",
+    "[983s] log: [10:53:11+601][main/INFO][EagRuntime]: Version: EagRuntimeX 1.0",
+    "[983s] log: [10:53:11+603][main/INFO][TeaVMBlobURLManager]: Note: Blob urls have been disabled, client will use data: urls instead",
+    "[983s] log: [10:53:11+604][main/INFO][BrowserRuntime]: Creating main game canvas",
+    "[983s] log: [10:53:11+615][main/INFO][BrowserRuntime]: Endianness: this CPU is little endian",
+    "[983s] log: [10:53:11+626][main/INFO][BrowserRuntime]: Downloading: assets.epk?v=a0f9444bc4e9db43",
+    "[983s] log: [10:53:11+653][main/INFO][BrowserRuntime]: Decompressing: assets.epk?v=a0f9444bc4e9db43",
+    "[983s] log: [10:53:12+045][main/INFO][BrowserRuntime]: Downloading: sounds.epk?v=a0f9444bc4e9db43",
+    "[983s] log: [10:53:12+102][main/INFO][BrowserRuntime]: Decompressing: sounds.epk?v=a0f9444bc4e9db43",
+    "[984s] log: [10:53:12+589][main/INFO][BrowserRuntime]: Loaded 24288 resources from EPKs",
+    "[984s] log: [10:53:12+590][main/INFO][BrowserRuntime]: Initializing filesystem...",
+    "[984s] log: [10:53:12+613][main/INFO][BrowserRuntime]: Game directory filesystem mounted: indexeddb:_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_1_8_8_worlds",
+    "[984s] log: [10:53:12+614][main/INFO][BrowserRuntime]: Platform initialization complete",
+    "[984s] log: [10:53:12+616][main/INFO][ClientMain]: eagler: web boot OK",
+    "[984s] log: [10:53:12+616][main/INFO][ClientMain]: eagler: 24288 resources loaded from EPK",
+    "[984s] log: eagler: web boot OK (24288 assets)",
+    "[984s] log: eagler-gzip-selftest: OK (48 bytes compressed, round-trip verified)",
+    "[984s] log: [MeshWorkerPool] bridge installed (meshWorkers enabled)",
+    "[984s] log: ClientMain: [INFO] handing off to net.minecraft.client.main.Main",
+    "[984s] log: [modlab] peers: 279 game types mods can extend or implement",
+    "[984s] log: [modlab] game ready: 21066 functions, 898 hooks",
+    "[988s] log: [modlab] livemods_hello: loaded bound to 2 hook(s)",
+    "[988s] log: [mod livemods_hello] [hello] Live Mods hello mod initialized",
+    "[988s] log: [modlab] active hooks: 0,296",
+    "[988s] log: [modlab] hello.jar: livemods_hello WORKS active (bound to 2 hook(s)) hooks=[0,296]",
+    "[988s] log: [22:53:17][Render thread/INFO][com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]",
+    "[988s] log: [22:53:17][Render thread/INFO][Minecraft]: Setting user: ViggYeeish1907",
+    "[988s] log: [22:53:17][Render thread/INFO][Minecraft]: Backend library: LWJGL version 3.4.1 eagler-web-stub",
+    "[988s] log: [10:53:17+253][main/INFO][BrowserRuntime]: Loading keyboard layout data",
+    "[989s] log: [22:53:17][Render thread/INFO][Minecraft]: Using graphics backend WebGL2, using drivers: WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "[989s] log: [22:53:17][Render thread/INFO][Minecraft]: Using graphics device: WebKit WebGL (WebKit)",
+    "[989s] log: [22:53:17][Render thread/INFO][Minecraft]: Using graphics device extensions: EXT_color_buffer_float, EXT_texture_filter_anisotropic",
+    "[989s] log: [22:53:17][Render thread/INFO][Minecraft]: Reloading ResourceManager: vanilla",
+    "[989s] log: [22:53:17][Render thread/INFO][Minecraft]: Optional music pack is not installed; background music and music discs are disabled",
+    "[991s] log: [22:53:19][Render thread/INFO][Minecraft]: Found unifont_pua-17.0.01.hex, loading",
+    "[991s] log: [22:53:19][Render thread/INFO][Minecraft]: Found unifont_all_no_pua-17.0.01.hex, loading",
+    "[991s] log: [22:53:19][Render thread/INFO][Minecraft]: Found eagler_server_symbols.hex, loading"
+  ]
+}

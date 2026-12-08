@@ -1,0 +1,80 @@
+{
+  "configurable": 15,
+  "opened": [
+    {
+      "id": "bettergrass",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-bettergrass.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "controlify",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint dev.isxander.controlify.fabric.impl.ControlifyBootstrap: UNSUPPORTED: Java library method java.time.format.DateTimeFormatter.ofPattern(Ljava/lang/String;)Ljava/time/format/DateTimeFormatter; is not available (at dev.isxander.controlify.impl.utils.log.LogMessage.<clinit> < dev.isxander.controlify.impl.utils.log.AbstractControlifyLogger.log0 < dev.isxander.controlify.impl.utils.log.ControlifyMasterLogger.log0 < dev.isxander.controlify.impl.utils.log.AbstractControlifyLogger.log)"
+      ],
+      "file": "config-controlify.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.server.packs.PackLocationInfo < de.cristelknight.cristellib.builtinpacks.RuntimePack.<init> < de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "distanthorizons",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint com.seibel.distanthorizons.fabric.FabricMain: UNCAUGHT: uncaught java.lang.LinkageError: Unknown platform: browser (at com.seibel.distanthorizons.core.jar.EPlatform.<clinit> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<init> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<clinit> < com.seibel.distanthorizons.common.wrappers.DependencySetup.createClientBindings)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.seibel.distanthorizons.core.wrapperInterfaces.config.ILangWrapper.langExists()\" because value is null (at com.seibel.distanthorizons.common.wrappers.gui.classicConfig.DhConfigScreen.<init> < com.seibel.distanthorizons.common.wrappers.gui.classicConfig.ClassicConfigGUI.getScreen < com.seibel.distanthorizons.common.wrappers.gui.GetConfigScreen.getScreen < com.seibel.distanthorizons.fabric.wrappers.config.ModMenuIntegration.lambda$getModConfigScreenFactory$0)"
+      ],
+      "file": "config-distanthorizons.png"
+    },
+    {
+      "id": "fallingtree",
+      "state": "title",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-fallingtree.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    }
+  ]
+}

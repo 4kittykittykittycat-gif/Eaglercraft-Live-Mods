@@ -1,0 +1,83 @@
+{
+  "configurable": 9,
+  "opened": [
+    {
+      "id": "carryon",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint tschipp.carryon.CarryOnFabricMod: UNSUPPORTED: new net.minecraft.core.RegistrySetBuilder()V is not exposed by this build (at tschipp.carryon.CarryOnCommon.<clinit> < tschipp.carryon.CarryOnFabricMod.onInitialize)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ArrayIndexOutOfBoundsException: Index 1 out of bounds for length 0 (at tschipp.carryon.compat.ModMenuCompat.lambda$getModConfigScreenFactory$1)"
+      ],
+      "file": "config-carryon.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: Java library method java.text.DecimalFormatSymbols.getInstance(Ljava/util/Locale;)Ljava/text/DecimalFormatSymbols; is not available (at team.creative.creativecore.common.config.event.ConfigEventHandler.generateFormat < team.creative.creativecore.common.config.event.ConfigEventHandler.<init> < team.creative.creativecore.CreativeCore.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.server.packs.PackLocationInfo < de.cristelknight.cristellib.builtinpacks.RuntimePack.<init> < de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "do_a_barrel_roll",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint nl.enjarai.doabarrelroll.DoABarrelRollInitializer: UNSUPPORTED: game method net/minecraft/network/codec/StreamCodec.composite(Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Lcom/mojang/datafixers/util/Function5;)Lnet/minecraft/network/codec/StreamCodec; is not exposed by this build (at nl.enjarai.doabarrelroll.config.ModConfigServer.<clinit> < nl.enjarai.doabarrelroll.net.ServerNetworking.<clinit> < nl.enjarai.doabarrelroll.DoABarrelRoll.init < nl.enjarai.doabarrelroll.DoABarrelRollInitializer.onInitialize)",
+        "UNSUPPORTED entrypoint nl.enjarai.doabarrelroll.DoABarrelRollInitializer: UNSUPPORTED: new net.minecraft.util.SmoothDouble()V is not exposed by this build (at nl.enjarai.doabarrelroll.DoABarrelRollClient.<clinit> < nl.enjarai.doabarrelroll.DoABarrelRollInitializer.onInitializeClient)"
+      ],
+      "file": "config-do_a_barrel_roll.png"
+    },
+    {
+      "id": "forgeconfigapiport",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/network/codec/StreamCodec;): game net.minecraft.network.codec.ByteBufCodecs$20; arg 1 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 2 (Lnet/minecraft/network/codec/StreamCodec;): game part of mod fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload$1; arg 3 (Ljava/util/function/Function;): lambda java.util.function.Function; arg 4 (Ljava/util/function/BiFunction;): lambda java.util.function.BiFunction) (at (game) java.lang.ClassCastException in net.minecraft.network.codec.StreamCodec.composite < fuzs.forgeconfigapiport.fabric.impl.network.payload.ConfigFilePayload.<clinit> < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.registerMessages < fuzs.forgeconfigapiport.fabric.impl.ForgeConfigAPIPortFabric.onInitialize)"
+      ],
+      "file": "config-forgeconfigapiport.png"
+    },
+    {
+      "id": "libipn",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-libipn.png"
+    },
+    {
+      "id": "resourcify",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint dev.dediamondpro.resourcify.Resourcify: UNSUPPORTED: mod class dev.dediamondpro.resourcify.platform.ThemeReloadListener extends net.minecraft.server.packs.resources.SimplePreparableReloadListener, which this build can't subclass live (at dev.dediamondpro.resourcify.platform.ThemeReloadListener.<init> < dev.dediamondpro.resourcify.platform.ThemeReloadListener.<clinit> < dev.dediamondpro.resourcify.Resourcify.onInitializeClient)"
+      ],
+      "file": "config-resourcify.png"
+    }
+  ]
+}

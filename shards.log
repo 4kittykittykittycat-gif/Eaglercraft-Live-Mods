@@ -1,0 +1,31 @@
+shard 0: 54 jars (36 libraries + 18)
+shard 1: 53 jars (36 libraries + 17)
+shard 2: 53 jars (36 libraries + 17)
+shard 3: 53 jars (36 libraries + 17)
+shard 4: 53 jars (36 libraries + 17)
+shard 5: 53 jars (36 libraries + 17)
+shard 6: 53 jars (36 libraries + 17)
+shard 7: 53 jars (36 libraries + 17)
+shard 8: 53 jars (36 libraries + 17)
+shard 9: 53 jars (36 libraries + 17)
+libraries in every shard: architectury-api.jar, balm.jar, bclib.jar, cicada.jar, cloth-config.jar, collective.jar, creativecore.jar, cristel-lib.jar, fabric-language-kotlin.jar, fancymenu.jar, forge-config-api-port.jar, fzzy-config.jar, glitchcore.jar, iceberg.jar, konkrete.jar, libipn.jar, lithostitched.jar, malilib.jar, melody.jar, mezzconfig.jar, mru.jar, player-animation-library.jar, prickle.jar, puzzles-lib.jar, resourceful-lib.jar, searchables.jar, shogi.jar, sodium.jar, supermartijn642s-config-lib.jar, tcdcommons.jar, terrablender.jar, unilib.jar, veinminer.jar, worldweaver.jar, xaeros-world-map.jar, yacl.jar
+== shard 0 (22:36:48) free 14426 MiB
+shard 0: in-game test failed (exit 1); the next shard still runs
+== shard 1 (22:57:27) free 14900 MiB
+shard 1: in-game test failed (exit 1); the next shard still runs
+== shard 2 (23:13:45) free 14888 MiB
+shard 2: in-game test failed (exit 1); the next shard still runs
+== shard 3 (23:30:33) free 14866 MiB
+shard 3: in-game test failed (exit 1); the next shard still runs
+== shard 4 (23:49:46) free 14880 MiB
+shard 4: in-game test failed (exit 1); the next shard still runs
+== shard 5 (00:05:45) free 14856 MiB
+shard 5: in-game test failed (exit 1); the next shard still runs
+== shard 6 (00:21:08) free 14875 MiB
+shard 6: in-game test failed (exit 1); the next shard still runs
+== shard 7 (00:37:24) free 14849 MiB
+shard 7: in-game test failed (exit 1); the next shard still runs
+== shard 8 (00:53:57) free 14854 MiB
+shard 8: in-game test failed (exit 1); the next shard still runs
+== shard 9 (00:59:41) free 14829 MiB
+shard 9: in-game test failed (exit 1); the next shard still runs
