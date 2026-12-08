@@ -497,7 +497,7 @@ function main(): void {
 
   // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
   const firstId = nextId;
-  const build = (values: boolean, bridgeOn = values, statics = values) => {
+  const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
     const e = newEdits();
     let id0 = firstId;
     e.exits = new Map();
@@ -550,7 +550,7 @@ function main(): void {
     // params...), which runs T itself when the hook is off and otherwise asks the page (fireCall, the
     // original through the export lmw_o<id>); after the call, a cancel returns from f.
     const exportsAdded: { name: string; func: number }[] = [];
-    for (const { cs } of values ? callWork : []) {
+    for (const { cs } of calls ? callWork : []) {
       const tt = m.typeOfFunc(cs.T);
       const ft = m.typeOfFunc(cs.f);
       const tp = parseMethodDesc(cs.tDesc);
@@ -606,7 +606,7 @@ function main(): void {
     }
     // Whole methods: first in the prologue (they wrap the method's other hooks, as compiled METHOD hooks do).
     const methodHeads = new Map<number, number[]>();
-    for (const { site } of values ? methodWork : []) {
+    for (const { site } of calls ? methodWork : []) {
       const t = m.typeOfFunc(site.f);
       const res = t.results[0];
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
@@ -682,16 +682,17 @@ function main(): void {
   report.requests = reqs.length;
   let woven: Uint8Array | null = null;
   // Most first; each try leaves out the newest kind of weaving if the module doesn't validate.
-  const levels: [string, boolean, boolean, boolean][] = [
-    ["everything", true, true, true],
-    ["without static fields", true, true, false],
-    ["without bridge members", true, false, false],
-    ["HEAD and void RETURN/TAIL only", false, false, false],
+  const levels: [string, boolean, boolean, boolean, boolean][] = [
+    ["everything", true, true, true, true],
+    ["without static fields", true, true, false, true],
+    ["without bridge members", true, false, false, true],
+    ["without call sites and whole methods", true, false, false, false],
+    ["HEAD and void RETURN/TAIL only", false, false, false, false],
   ];
-  let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean]));
+  let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean, boolean]));
   if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length) {
     for (const [i, [what, ...opts]] of levels.entries()) {
-      if (i) built = build(...(opts as [boolean, boolean, boolean]));
+      if (i) built = build(...(opts as [boolean, boolean, boolean, boolean]));
       try {
         const bytes = applyEdits(m, built.e);
         new WebAssembly.Module(bytes as Uint8Array<ArrayBuffer>);
