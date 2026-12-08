@@ -436,7 +436,30 @@ export function addFunc(m: WasmModule, e: Edits, type: FuncType, locals: number[
  */
 export function addCopy(m: WasmModule, e: Edits, f: number): number {
   const [bs, be] = m.bodies[f - m.importedFuncs];
-  e.newFuncs.push({ type: m.funcTypeOf[f], locals: [], expr: [...m.bytes.subarray(bs, be)] });
+  // The call-site redirects already set for f apply to its copy too (the copy is the code that runs).
+  const want = e.redirects.filter((r) => r.f === f);
+  let expr: number[];
+  if (!want.length) expr = [...m.bytes.subarray(bs, be)];
+  else {
+    const counts = new Map<number, number>();
+    const swaps: [number, number, number[]][] = [];
+    walkBody(m.bytes, bs, be, (at, op, next, imm) => {
+      if (op !== 0x10) return;
+      const c = counts.get(imm) ?? 0;
+      counts.set(imm, c + 1);
+      const r = want.find((x) => x.target === imm && x.ordinal === c);
+      if (r) swaps.push([at, next, [...(r.prefix ?? []), 0x10, ...u(r.newTarget), ...(r.suffix ?? [])]]);
+    });
+    if (swaps.length !== want.length) throw new Error(`function ${f}: copy found ${swaps.length} of ${want.length} call sites`);
+    expr = [];
+    let k = bs;
+    for (const [at, next, code] of swaps) {
+      expr.push(...m.bytes.subarray(k, at), ...code);
+      k = next;
+    }
+    expr.push(...m.bytes.subarray(k, be));
+  }
+  e.newFuncs.push({ type: m.funcTypeOf[f], locals: [], expr });
   return m.importedFuncs + m.bodies.length + e.newFuncs.length - 1;
 }
 
