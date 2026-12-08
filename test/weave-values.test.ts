@@ -399,7 +399,7 @@ test("weave-hooks: in a method that can suspend (TeaVM async), hooks fire only w
   assert.equal(wm.report.woven, 1, JSON.stringify(wm.report));
   assert.equal(wm.report.bridgeMembers, 1);
   assert.deepEqual((wm.report.fiber as Record<string, unknown>).asyncWoven, { calls: 0, methods: 1, bridge: 1 });
-  const mh = wm.table.hooks.find((h) => h.at === "METHOD")!;
+  assert.ok(wm.table.hooks.some((h) => h.at === "METHOD"));
   let asked = 0;
   let mex: Record<string, (...a: number[]) => number> = {};
   const menv = { ...env, fireI: () => 0, fire: (id: number) => (asked++, mex[`lmw_o${id}`](0, 10) + 1) };
