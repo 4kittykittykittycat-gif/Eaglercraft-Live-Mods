@@ -15,7 +15,7 @@ import { Interp } from "../src/runtime/interp.ts";
 import { ModRuntime } from "../src/runtime/runtime.ts";
 import type { HookTable } from "../src/runtime/hooktable.ts";
 import { HostError, type HostRef } from "../src/runtime/values.ts";
-import { weaveHeadReturn } from "../src/weave/sites.ts";
+import { weaveCalls, weaveHeadReturn } from "../src/weave/sites.ts";
 import { ENV, javaAvailable } from "./helpers.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -91,4 +91,56 @@ test("live weaving: HEAD/RETURN/TAIL sites woven at run time; a real mixin binds
   assert.equal(vm.getStaticField("lm/ToyMixin", "log"), "head-1;ret:neg;head3;ret:v3;tail;head5;head7;ret:v7;");
   // k = 7: the RETURN handler's setReturnValue returns at once, so the TAIL callback after it at the
   // same return doesn't run (as Mixin: callbacks at one point run in apply order; a cancel returns).
+});
+
+const CALC_SRC: Record<string, string> = {
+  "net/minecraft/client/Calc.java": `package net.minecraft.client; public class Calc { public static int helper(int x) { return x * 2; } public static int calc(int k) { return helper(k) + helper(k + 1); } }`,
+  "lm/CalcMixin.java": `package lm;
+import net.minecraft.client.Calc;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+@Mixin(Calc.class)
+public class CalcMixin {
+  public static String log = "";
+  @Redirect(method = "calc(I)I", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;helper(I)I", ordinal = 0))
+  private static int lm$first(int x) { log += "redirect " + x + ";"; return 100; }
+  @ModifyExpressionValue(method = "calc(I)I", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;helper(I)I", ordinal = 1))
+  private static int lm$second(int v) { log += "value " + v + ";"; return v + 5; }
+}`,
+};
+
+test("live weaving: call sites woven at run time (@Redirect on the first call, @ModifyExpressionValue on the second)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wcalls-"));
+  for (const [p, t] of Object.entries(CALC_SRC)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "calcmod", version: "1.0.0", environment: "client", mixins: ["calcmod.mixins.json"] }));
+  put(join(jarDir, "calcmod.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["CalcMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "calcmod.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+
+  const CALC = "net/minecraft/client/Calc";
+  const target = `L${CALC};helper(I)I`;
+  const table: HookTable = { schema: 1, kind: "hooktable", baseBuildId: "weave-test", minecraftVersion: "26.2", hooks: [], classes: { [CALC]: [] } };
+  const rt = new ModRuntime({ table, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  rt.addHooks([0, 1].map((ordinal) => ({ id: 2_000_000 + ordinal, owner: CALC, method: "calc(I)I", at: "INVOKE" as const, target, ordinal, targetStatic: true, static: true, cancellable: true })));
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "calcmod.jar"))), "calcmod.jar");
+  assert.equal(info.status, "active", `${info.reason} ${JSON.stringify(info.partsOff)}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+
+  const cf = parseClass(new Uint8Array(readFileSync(join(dir, "out", `${CALC}.class`))));
+  const calc = cf.methods.find((m) => m.name === "calc")!;
+  const game = new Interp({ invoke: no, getField: no, setField: no });
+  const w = weaveCalls(cf, calc, true, [0, 1].map((ordinal) => ({ id: 2_000_000 + ordinal, target, ordinal })), {
+    fireCall: (id, self, recv, args, enc, original, locals) => rt.fireCall(id, self as HostRef | null, recv, args, enc, original, locals),
+    invoke: (owner, name, desc, _kind, _recv, args) => game.call(owner, name, desc, undefined, args),
+  });
+  Object.assign(calc.code!, { bytes: w.bytes, handlers: w.handlers, length: w.bytes.length });
+  Object.assign(calc, { weave: w.actions });
+  game.addClass(cf);
+  assert.equal(game.call(CALC, "calc", "(I)I", undefined, [3]), 100 + (8 + 5), "first call redirected, second call's value changed");
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/CalcMixin", "log"), "redirect 3;value 8;");
 });
