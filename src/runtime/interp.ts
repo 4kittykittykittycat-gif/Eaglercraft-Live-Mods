@@ -10,6 +10,7 @@
  *  - Engine errors (HostError) cannot be caught by mod code.
  */
 import { NOT_GSON, gsonInvoke } from "./gsonshim.ts";
+import type { WovenCode } from "../weave/code.ts";
 import { JParamType, genericSuperclass } from "./reflect.ts";
 import { fabricOnGameObject, isRenderStateData, NOT_FABRIC } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
@@ -1680,6 +1681,14 @@ export class Interp implements lib.VM {
                   }
                 }
                 pc = target;
+                break;
+              }
+              case 0xfe: { // impdep1 here: a live-weaving action of this method (src/weave/code.ts)
+                const act = (m as Member & WovenCode).weave?.[u2(pc + 1)];
+                if (!act) throw new HostError("INTERNAL", `${dotted(rc.name)}.${m.name}: weave action ${u2(pc + 1)} missing`);
+                const r = act({ stack: st, locals });
+                pc += 3;
+                if (r && r.ret) return r.value;
                 break;
               }
               case 0xac: case 0xae: case 0xb0: return st.pop(); // ireturn freturn areturn

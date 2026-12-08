@@ -1,0 +1,140 @@
+/**
+ * Live weaving B3 (docs/TASKS-90.md): hook sites made in a game method's bytecode at run time. Each site
+ * is a WEAVE action calling the same runtime entry points the build's compiled hooks call
+ * (ModRuntime.fire...), so every injector's semantics (priorities, cancels, @Local, @Share, wraps) come
+ * from the runtime as they do for compiled hooks: the weaver only places the sites.
+ */
+import type { ExceptionHandler, Member } from "../classfile.ts";
+import { TOP as TOP_SLOT, parseMethodDesc } from "../runtime/values.ts";
+import { CodeEditor, decode, weaveInsn, type WeaveAction } from "./code.ts";
+
+export interface FireApi {
+  fire(hookId: number, self: unknown, args: unknown[], ret?: unknown): { cancel: boolean; value: unknown };
+}
+
+export interface HeadReturnSite {
+  id: number;
+  at: "HEAD" | "RETURN" | "TAIL";
+}
+
+const RETURNS = new Set([0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1]);
+const wide = (d: string) => d === "J" || d === "D";
+
+/** The method's arguments from its locals (longs and doubles take two slots). */
+export function argsOf(locals: unknown[], desc: string, isStatic: boolean): unknown[] {
+  const out: unknown[] = [];
+  let slot = isStatic ? 0 : 1;
+  for (const p of parseMethodDesc(desc).params) {
+    out.push(locals[slot]);
+    slot += wide(p) ? 2 : 1;
+  }
+  return out;
+}
+
+/**
+ * Weaves HEAD / RETURN / TAIL sites into a method. HEAD runs before the first instruction (a cancel
+ * returns the cancel value); RETURN before every return, TAIL before the last one (the handlers see the
+ * return value and may change it: CallbackInfoReturnable.setReturnValue, @ModifyReturnValue).
+ */
+export function weaveHeadReturn(m: Member, isStatic: boolean, sites: HeadReturnSite[], api: FireApi): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ret = parseMethodDesc(m.desc).ret;
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  const actions: WeaveAction[] = [];
+  const insns = decode(m.code.bytes);
+  const returns = insns.filter((x) => RETURNS.has(x.op));
+  for (const s of sites) {
+    if (s.at === "HEAD") {
+      actions.push((f) => {
+        const r = api.fire(s.id, isStatic ? null : f.locals[0], argsOf(f.locals, m.desc, isStatic));
+        if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.value };
+      });
+      ed.insertBefore(0, weaveInsn(actions.length - 1));
+      continue;
+    }
+    for (const x of s.at === "TAIL" ? returns.slice(-1) : returns) {
+      actions.push((f) => {
+        const top = ret === "V" ? -1 : f.stack.length - (wide(ret) ? 2 : 1);
+        const value = top < 0 ? undefined : f.stack[top];
+        const r = api.fire(s.id, isStatic ? null : f.locals[0], argsOf(f.locals, m.desc, isStatic), value);
+        if (top >= 0 && r.value !== undefined) f.stack[top] = r.value;
+        if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.value };
+      });
+      ed.insertBefore(x.pc, weaveInsn(actions.length - 1));
+    }
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}
+
+export interface CallApi {
+  fireCall(id: number, self: unknown, receiver: unknown, args: unknown[], enclosing: unknown[], original: (receiver: unknown, args: unknown[]) => unknown, locals: unknown[]): { value: unknown; cancel: boolean; cancelValue?: unknown };
+  /** The game's own call (what the site replaced): virtual/interface/special with a receiver, or static. */
+  invoke(owner: string, name: string, desc: string, kind: "virtual" | "special" | "static" | "interface", receiver: unknown, args: unknown[]): unknown;
+}
+
+export interface CallSite {
+  id: number;
+  /** "Lowner;name(desc)ret" as in the hook table. */
+  target: string;
+  /** Which call to that target in the method (0-based, in code order, as Mixin counts). */
+  ordinal: number;
+}
+
+const INVOKES: Record<number, "virtual" | "special" | "static" | "interface"> = { 0xb6: "virtual", 0xb7: "special", 0xb8: "static", 0xb9: "interface" };
+
+/** Pops n argument values of these types from the stack top (longs/doubles: value + TOP). */
+function popArgs(stack: unknown[], params: string[]): unknown[] {
+  const out: unknown[] = new Array(params.length);
+  for (let i = params.length - 1; i >= 0; i--) {
+    if (wide(params[i])) stack.pop();
+    out[i] = stack.pop();
+  }
+  return out;
+}
+
+/**
+ * Call sites (INVOKE): the matching call is replaced by a weave action that hands the receiver, the
+ * arguments and the original call to the runtime (ModRuntime.fireCall: @Redirect, @WrapOperation,
+ * @ModifyArg(s), @WrapWithCondition, @ModifyExpressionValue, @Inject at INVOKE, in Mixin's order). A
+ * cancel returns from the method with the cancel value.
+ */
+export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: CallSite[], api: CallApi): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const code = m.code.bytes;
+  const ret = parseMethodDesc(m.desc).ret;
+  const ed = new CodeEditor(code, m.code.handlers);
+  const actions: WeaveAction[] = [];
+  const seen = new Map<string, number>();
+  const calls: { pc: number; key: string; owner: string; name: string; desc: string; kind: "virtual" | "special" | "static" | "interface"; ordinal: number }[] = [];
+  for (const x of decode(code)) {
+    const kind = INVOKES[x.op];
+    if (!kind) continue;
+    const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+    const key = `L${ref.owner};${ref.name}${ref.desc}`;
+    const ordinal = seen.get(key) ?? 0;
+    seen.set(key, ordinal + 1);
+    calls.push({ pc: x.pc, key, owner: ref.owner, name: ref.name, desc: ref.desc, kind, ordinal });
+  }
+  for (const s of sites) {
+    const c = calls.find((x) => x.key === s.target && x.ordinal === s.ordinal);
+    if (!c) throw new Error(`weave: no call ${s.target} #${s.ordinal} in ${m.name}${m.desc}`);
+    const sig = parseMethodDesc(c.desc);
+    actions.push((f) => {
+      const args = popArgs(f.stack, sig.params);
+      const receiver = c.kind === "static" ? null : f.stack.pop();
+      const r = api.fireCall(s.id, isStatic ? null : f.locals[0], receiver, args, argsOf(f.locals, m.desc, isStatic), (rc, xs) => api.invoke(c.owner, c.name, c.desc, c.kind, rc, xs), f.locals);
+      if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.cancelValue };
+      if (sig.ret !== "V") {
+        f.stack.push(r.value);
+        if (wide(sig.ret)) f.stack.push(TOP_SLOT);
+      }
+    });
+    const insn = weaveInsn(actions.length - 1);
+    // invokeinterface is 5 bytes: pad the rest with nops so offsets stay simple.
+    const len = c.kind === "interface" ? 5 : 3;
+    ed.replace(c.pc, [...insn, ...new Array(len - 3).fill(0)]);
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}

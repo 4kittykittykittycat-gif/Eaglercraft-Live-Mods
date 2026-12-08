@@ -212,6 +212,21 @@ jobs:
           if grep -q '"after"' report/weave-hooks.json; then rm -f work/web-built/classes.wasm.br* work/web-built/classes.wasm.gz*; fi
           ls -la work/web-built | grep classes | tee -a weave-hooks.log
 
+      # The patched game's compiled classes (hooks included) next to the client, for live weaving
+      # (docs/PLAN-90-7DAYS.md §1): the page reads them lazily. Part of the client, never published.
+      - name: Pack the game classes for live weaving
+        if: steps.client.outcome == 'success' || steps.built.outputs.cache-hit == 'true'
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          cls=$(find work/project/game/build -type d -path '*classes/java/main' | head -1)
+          if [ -n "$cls" ] && [ -d work/web-built ]; then
+            node tools/real/pack-classes.mjs "$cls" work/web-built/game-classes.bin 2>&1 | tee -a weave-hooks.log
+          else
+            echo "pack-classes: no compiled game classes ($cls) or no client" | tee -a weave-hooks.log
+          fi
+
       # The built client for the project owner to test, ENCRYPTED to tools/real/handoff.pub.pem (only the
       # owner's session holds the private key): the client itself is never published.
       - name: Encrypted build for the owner
@@ -298,6 +313,9 @@ jobs:
           # In-game logs in full (one line per mod matters), capped.
           for f in ingame*.log; do [ -f "$f" ] && tail -n 6000 "$f" > "report/$f"; done
           [ -f world-count.txt ] && cp world-count.txt report/
+          # Every mod's blockers (docs/TASKS-90.md A1/A4): the work list for the next run.
+          python3 -I tools/real/target80.py --all --md report/blockers.md report > report/score.txt 2>&1 || true
+          python3 -I tools/real/target80.py report >> report/score.txt 2>&1 || true
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json work/hooked/javac-all.log work/hooked/excluded-bridge.txt report/hooked/ 2>/dev/null || true
           cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true
