@@ -332,8 +332,10 @@ function main(): void {
     }
     if (builtCalls.has(`${r.owner}.${name} ${r.target} ${r.ordinal ?? 0}`)) continue;
     const tm = /^L([^;]+);([^(]+)(\(.*)$/.exec(r.target!);
-    if (!tm || name === "<init>" || name === "<clinit>" || tm[2] === "<init>") {
-      skip("call site: a constructor (not woven yet)", tag);
+    // A call inside a constructor body is woven like any other (TeaVM's Class::<init> takes `this`);
+    // a call to a constructor (new) and static initializers are not.
+    if (!tm || name === "<clinit>" || tm[2] === "<init>") {
+      skip("call site: a constructor call or a static initializer (not woven yet)", tag);
       continue;
     }
     const [, tOwner, tName, tDesc] = tm;

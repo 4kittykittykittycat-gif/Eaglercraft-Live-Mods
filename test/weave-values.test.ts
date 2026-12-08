@@ -22,13 +22,13 @@ const javac = (() => {
 function module(): Uint8Array {
   const sec = (id: number, body: number[]) => [id, ...u(body.length), ...body];
   const str = (s: string) => [...u(s.length), ...[...s].map((c) => c.charCodeAt(0))];
-  const types = sec(1, [6, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x6e, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f]);
+  const types = sec(1, [7, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x6e, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x6e, 0x7f, 0]);
   const names = ["fire", "fireI", "of", "cancel", "obj", "on", "take"];
   const importTypes = [0, 1, 2, 3, 4, 5, 3];
   const imports = sec(2, [names.length, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, importTypes[i]])]);
-  const funcs = sec(3, [10, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5]);
+  const funcs = sec(3, [11, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5, 6]);
   const globals = sec(6, [1, 0x7f, 0x00, ...I.i32(42), 0x0b]); // t.Foo.count = 42
-  const exports = sec(7, [2, ...str("calc"), 0x00, 14, ...str("outer"), 0x00, 16]);
+  const exports = sec(7, [3, ...str("calc"), 0x00, 14, ...str("outer"), 0x00, 16, ...str("init"), 0x00, 17]);
   const bodies = [
     [0, ...I.localGet(0), ...I.localGet(1), ...I.call(0), 0x0b],
     [0, ...I.localGet(0), ...I.localGet(1), ...I.localGet(2), ...I.call(1), 0x0b],
@@ -40,13 +40,14 @@ function module(): Uint8Array {
     [0, ...I.localGet(0), ...I.i32(2), 0x6c, 0x0b],
     [0, ...I.localGet(0), ...I.i32(10), 0x6c, 0x0b],
     [0, ...I.localGet(0), ...I.call(15), ...I.i32(1), 0x6a, 0x0b],
+    [0, ...I.localGet(1), ...I.call(15), 0x1a, 0x0b], // new Foo(x): inner(x), dropped
   ];
   const code = sec(10, [bodies.length, ...bodies.flatMap((b) => [...u(b.length), ...b])]);
   return Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...globals, ...exports, ...code]);
 }
 
-const NAMES = { 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Foo::calc", 15: "t.Foo::inner", 16: "t.Foo::outer" };
-const FOO = "package t; public class Foo { public static int count = 42; public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } }";
+const NAMES = { 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Foo::calc", 15: "t.Foo::inner", 16: "t.Foo::outer", 17: "t.Foo::<init>" };
+const FOO = "package t; public class Foo { public static int count = 42; public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } public Foo(int x) { inner(x); } }";
 
 function weave(reqs: object[], classes?: Record<string, string[]>): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
   const dir = mkdtempSync(join(tmpdir(), "weave-values-"));
@@ -207,4 +208,29 @@ test("weave-hooks: a parameter at entry (@ModifyVariable at HEAD) is replaced by
   };
   const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
   assert.equal((instance.exports.calc as (x: number) => number)(3), (3 + 100) * 2);
+});
+
+test("weave-hooks: a call inside a constructor body is woven (ScalableLux's ClientChunkCache.<init> @Redirect)", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([{ owner: "t/Foo", method: "<init>(I)V", at: "INVOKE", target: "Lt/Foo;inner(I)I", ordinal: 0, cancellable: true }]);
+  assert.equal(report.woven, 1, JSON.stringify(report));
+  const site = table.hooks.find((h) => h.at === "INVOKE")!;
+  const seen: number[] = [];
+  let stack: number[] = [];
+  const env = {
+    fireI: (argId: number, _s: number, x: number) => (argId === 99988 || argId === 99989 ? 0 : stack.push(x), 0),
+    fire: (id: number) => {
+      assert.equal(id, site.id);
+      seen.push(...stack);
+      stack = [];
+      return 0;
+    },
+    of: () => 9,
+    cancel: () => 0,
+    obj: () => null,
+    on: () => 1,
+    take: () => 0,
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  (instance.exports.init as (self: unknown, x: number) => void)(null, 4);
+  assert.deepEqual(seen, [4, 4], "the constructor's argument, then the call's");
 });
