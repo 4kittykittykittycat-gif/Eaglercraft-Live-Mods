@@ -1141,32 +1141,6 @@ export class Interp implements lib.VM {
   }
 
   /**
-   * Default methods of JDK interfaces a mod class implements without declaring them (e4mc's config
-   * keys: Iterable.forEach), built on the object's own methods as the JDK's defaults are.
-   */
-  private jdkDefault(self: JObject, name: string, desc: string, args: unknown[]): unknown {
-    const has = (k: string) => !!this.findMethod(self.cls, k, true);
-    const drain = (it: unknown, fn: unknown) => {
-      while (this.invokeVirtual("java/util/Iterator", "hasNext", "()Z", it, []) === 1) this.callLambda(fn, [this.invokeVirtual("java/util/Iterator", "next", "()Ljava/lang/Object;", it, [])]);
-    };
-    if (name === "forEach" && desc === "(Ljava/util/function/Consumer;)V" && has("iterator()Ljava/util/Iterator;")) {
-      if (args[0] === null) this.throwJava("java/lang/NullPointerException", null);
-      drain(this.invokeVirtual("java/lang/Iterable", "iterator", "()Ljava/util/Iterator;", self, []), args[0]);
-      return undefined;
-    }
-    if (name === "forEachRemaining" && desc === "(Ljava/util/function/Consumer;)V" && has("hasNext()Z") && has("next()Ljava/lang/Object;")) {
-      drain(self, args[0]);
-      return undefined;
-    }
-    if (name === "getOrDefault" && desc === "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;" && has("get(Ljava/lang/Object;)Ljava/lang/Object;")) {
-      const v = this.invokeVirtual("java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", self, [args[0]]);
-      if (v !== null && v !== undefined) return v;
-      return has("containsKey(Ljava/lang/Object;)Z") && this.invokeVirtual("java/util/Map", "containsKey", "(Ljava/lang/Object;)Z", self, [args[0]]) === 1 ? v : args[1];
-    }
-    return NO;
-  }
-
-  /**
    * Fabric's render-state data on a game render state (FabricRenderState.setData/getData...): kept
    * in this mod's side table for that object (freed with forget(handle), like mixin fields).
    */
