@@ -8,8 +8,12 @@
  * Rewrites classes.wasm in place (only after the woven module validates) and appends the woven hooks to
  * hooktable.json, so the page binds mods to them like compiled hooks.
  *
- * What gets woven: @Inject-style hooks at HEAD (any method; cancellable only when it returns void) and at
- * RETURN / TAIL of void methods, not modifying a return value. The woven code calls the build's generic
+ * What gets woven: @Inject-style hooks at HEAD and at RETURN / TAIL of void methods; and on methods that
+ * return an int-sized value or an object (not String, long, float, double): cancellable HEAD (the value from
+ * W::cancelInt) and RETURN / TAIL hooks that see or change the value (@ModifyReturnValue, CallbackInfoReturnable).
+ * Those wrap the method: its body is copied into a new function, and a prologue on the original calls the
+ * copy, then a new "post" function (the value as its first parameter) fires each hook with the value
+ * pushed last (WOVEN_ARG.VALUE) and takes the page's answer as the new value, objects through W::obj / H::get. The woven code calls the build's generic
  * modlab.gen.W::fireI once per argument (ids WOVEN_ARG_*, the page stacks them) and W::fire for the hook
  * itself; objects go through modlab.gen.H::of (a handle), longs and doubles as two 32-bit halves.
  * The game method is found by name in the module ("pkg.Class::name", TeaVM's names) and told apart from
@@ -20,10 +24,10 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
-import { I, WasmModule, applyEdits, newEdits, type FuncType } from "../../spikes/wasm-weave/weave.ts";
+import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
-export const WOVEN_ARG = { INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997 } as const;
+export const WOVEN_ARG = { INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
 export const WOVEN_FIRST_ID = 100000;
 
 interface Req {
@@ -85,6 +89,22 @@ function main(): void {
   const fire = one(/^modlab\.gen\.W::fire$/, (t) => t.params.length === 2 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]), "W::fire");
   const fireI = one(/^modlab\.gen\.W::fireI$/, (t) => t.params.length === 3 && t.params.every(isI32) && t.results.length === 1 && isI32(t.results[0]), "W::fireI");
   const handleOf = one(/^modlab\.gen\.H::of$/, (t) => t.params.length === 1 && isRef(t.params[0]) && t.results.length === 1 && isI32(t.results[0]), "H::of");
+  const cancelInt = one(/^modlab\.gen\.W::cancelInt$/, (t) => t.params.length === 0 && t.results.length === 1 && isI32(t.results[0]), "W::cancelInt");
+  // Handle -> object: W::obj (kept a function by its padding) or, in older builds, H::get if it survived inlining.
+  const getObj = [/^modlab\.gen\.W::obj$/, /^modlab\.gen\.H::get$/]
+    .map((re) => m.find(re).filter(defined).find((f) => {
+      const t = m.typeOfFunc(f);
+      return t.params.length === 1 && isI32(t.params[0]) && t.results.length === 1 && isRef(t.results[0]);
+    }))
+    .find((f) => f !== undefined);
+  report.getObj = getObj === undefined ? null : m.names.get(getObj);
+  // W::on(id): woven hooks no mod listens to stay in Wasm (builds from before it: every call goes to the page).
+  const onF = m.find(/^modlab\.gen\.W::on$/).filter(defined).find((f) => {
+    const t = m.typeOfFunc(f);
+    return t.params.length === 1 && isI32(t.params[0]) && t.results.length === 1 && isI32(t.results[0]);
+  });
+  report.guarded = onF !== undefined;
+  const guard = (id: number, code: number[]) => (onF === undefined ? code : [...I.i32(id), ...I.call(onF), ...I.ifVoid, ...code, ...I.end]);
 
   // Functions by name ("pkg.Class::name", also TeaVM's "name_<n>" overload spellings), defined only.
   const byName = new Map<string, number[]>();
@@ -121,10 +141,6 @@ function main(): void {
     const name = r.method.split("(")[0];
     const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
     const tag = `${r.owner}.${r.method}@${r.at}`;
-    if (r.modifyReturn) {
-      skip("changes the return value", tag);
-      continue;
-    }
     if (name === "<init>" || name === "<clinit>") {
       skip("constructor or static initializer", tag);
       continue;
@@ -144,8 +160,11 @@ function main(): void {
       if (builtKeys.has(key) || (!wantDesc && builtNames.has(`${r.owner}.${name}@${r.at}`)) || seen.has(key)) continue;
       seen.add(key);
       const isStatic = !!(c.access & ACC_STATIC);
-      if (r.at !== "HEAD" && !c.desc.endsWith(")V")) {
-        skip("RETURN/TAIL of a method that returns a value", key);
+      // A value the page can hand back through the int channel: int-sized, or an object (as a handle).
+      const ret = parseMethodDesc(c.desc).ret;
+      const valueOk = ret === "V" || (kind(ret) === "i32") || (kind(ret) === "ref" && ret !== "Ljava/lang/String;" && !!getObj);
+      if ((r.at !== "HEAD" || r.cancellable || r.modifyReturn) && !valueOk) {
+        skip(`changes a ${ret === "Ljava/lang/String;" ? "String" : kind(ret) === "ref" ? "object (no W::obj / H::get in the module)" : kind(ret)} return value (not woven yet)`, key);
         continue;
       }
       const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
@@ -164,12 +183,24 @@ function main(): void {
     }
   }
 
-  // Code for one hook: push the arguments, fire, cancel or drop.
+  // The Java value of a raw int from the page, as the method's Wasm result type (objects: handle -> cast).
+  const fromRaw = (t: number[]): number[] | null => {
+    if (wasmKind(t) === "i32") return [];
+    if (getObj === undefined) return null;
+    const got = m.typeOfFunc(getObj).results[0];
+    if (got.join() === t.join()) return I.call(getObj);
+    if (t[0] !== 0x63 && t[0] !== 0x64) return null; // an abstract ref type other than H::get's: leave out
+    return [...I.call(getObj), ...I.refCastNull(t)];
+  };
+  // Raw int of a Wasm value of Java type d (objects as handles).
+  const toRaw = (d: string, value: number[]) => (kind(d) === "ref" ? [...value, ...I.call(handleOf)] : value);
+
+  // Code for one hook: push the arguments (locals from `base`; `self` the receiver's local), then fire.
   const S = (v: number) => I.i32(v);
-  const code = (s: Site, id: number, cancel: boolean): number[] => {
+  const args = (s: Site, base: number): number[] => {
     const out: number[] = [];
     const { params } = parseMethodDesc(s.desc);
-    let local = s.isStatic ? 0 : 1;
+    let local = base;
     const push = (argId: number, value: number[]) => out.push(...S(argId), ...S(0), ...value, ...I.call(fireI), 0x1a);
     for (const p of params) {
       const L = I.localGet(local++);
@@ -184,32 +215,70 @@ function main(): void {
       else if (p.length === 1) push(WOVEN_ARG.INT, L);
       else push(p === "Ljava/lang/String;" ? WOVEN_ARG.STRING : WOVEN_ARG.INT, [...L, ...I.call(handleOf)]);
     }
-    out.push(...S(id), ...(s.isStatic ? S(0) : [...I.localGet(0), ...I.call(handleOf)]), ...I.call(fire));
-    if (cancel) out.push(...I.ifVoid, ...I.ret, ...I.end);
-    else out.push(0x1a);
     return out;
+  };
+  const fireAt = (s: Site, id: number, selfLocal: number) => [...S(id), ...(s.isStatic ? S(0) : [...I.localGet(selfLocal), ...I.call(handleOf)]), ...I.call(fire)];
+
+  // A HEAD hook in the method itself: args, fire; cancellable: return (void) or return the cancel value.
+  const headCode = (s: Site, id: number, cancel: boolean, result: number[] | null): number[] => {
+    const out = [...args(s, s.isStatic ? 0 : 1), ...fireAt(s, id, 0)];
+    if (!cancel) return guard(id, [...out, 0x1a]);
+    if (!result) return guard(id, [...out, ...I.ifVoid, ...I.ret, ...I.end]);
+    return guard(id, [...out, ...I.ifVoid, ...I.call(cancelInt), ...fromRaw(result)!, ...I.ret, ...I.end]);
   };
 
   const e = newEdits();
   e.exits = new Map();
   const added: Record<string, unknown>[] = [];
+  const heads = new Map<number, number[]>();
+  // Value methods with RETURN/TAIL hooks: the hooks' ids, in order (woven as one wrapper per method).
+  const wraps = new Map<number, { site: Site; ids: number[] }>();
   for (const { site, req } of work) {
-    const id = nextId++;
+    const t = m.typeOfFunc(site.f);
     const isVoid = site.desc.endsWith(")V");
-    const cancel = req.at === "HEAD" && isVoid && !!req.cancellable;
-    const bytes = code(site, id, cancel);
-    if (req.at === "HEAD") e.prologue.set(site.f, [...(e.prologue.get(site.f) ?? []), ...bytes]);
+    const result = isVoid ? null : t.results[0];
+    if (!isVoid && (req.at !== "HEAD" || req.cancellable) && fromRaw(result!) === null) {
+      skip("changes an object return value of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@${req.at}`);
+      continue;
+    }
+    const id = nextId++;
+    const cancel = req.at === "HEAD" && !!req.cancellable;
+    if (req.at === "HEAD") heads.set(site.f, [...(heads.get(site.f) ?? []), ...headCode(site, id, cancel, result)]);
+    else if (!isVoid) (wraps.get(site.f) ?? wraps.set(site.f, { site, ids: [] }).get(site.f)!).ids.push(id);
     else {
+      const bytes = guard(id, [...args(site, site.isStatic ? 0 : 1), ...fireAt(site, id, 0), 0x1a]);
       const x = e.exits.get(site.f) ?? e.exits.set(site.f, { returns: [], tail: [] }).get(site.f)!;
       if (req.at === "RETURN") x.returns.push(...bytes);
       else x.tail.push(...bytes);
     }
-    added.push({ id, owner: site.owner, method: site.name + site.desc, at: req.at, ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
+    added.push({ id, owner: site.owner, method: site.name + site.desc, at: isVoid || req.at === "HEAD" ? req.at : "RETURN", ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
   }
+  // The wrappers: f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
+  for (const [f, { site, ids }] of wraps) {
+    const t = m.typeOfFunc(f);
+    const ret = parseMethodDesc(site.desc).ret;
+    const copy = addCopy(m, e, f);
+    const post: number[] = [];
+    for (const id of ids) {
+      post.push(
+        ...guard(id, [
+          ...args(site, site.isStatic ? 1 : 2),
+          ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
+          ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
+        ]),
+      );
+    }
+    const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
+    const params = t.params.flatMap((_, i) => I.localGet(i));
+    heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
+  }
+  for (const [f, code] of heads) e.prologue.set(f, code);
+  report.wrapped = wraps.size;
 
   report.requests = reqs.length;
   report.woven = added.length;
   report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL"].map((a) => [a, added.filter((x) => x.at === a).length]));
+  report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
   if (added.length) {
     const woven = applyEdits(m, e);

@@ -416,6 +416,24 @@ export function newEdits(): Edits {
   return { prologue: new Map(), redirects: [], newFuncs: [], newTypes: [], newExports: [] };
 }
 
+/** A new function (its own new func type); returns its function index. Locals as raw entries ([0]: none). */
+export function addFunc(m: WasmModule, e: Edits, type: FuncType, locals: number[], expr: number[]): number {
+  e.newTypes.push(type);
+  e.newFuncs.push({ type: m.types.length + e.newTypes.length - 1, locals, expr });
+  return m.importedFuncs + m.bodies.length + e.newFuncs.length - 1;
+}
+
+/**
+ * A copy of defined function f's body as built (prologues and other edits to f don't reach it), same
+ * type; returns its index. With a prologue on f that calls the copy and returns, f becomes a wrapper:
+ * code before and after the original (woven hooks that change a method's value).
+ */
+export function addCopy(m: WasmModule, e: Edits, f: number): number {
+  const [bs, be] = m.bodies[f - m.importedFuncs];
+  e.newFuncs.push({ type: m.funcTypeOf[f], locals: [], expr: [...m.bytes.subarray(bs, be)] });
+  return m.importedFuncs + m.bodies.length + e.newFuncs.length - 1;
+}
+
 
 /** Output built from chunks: untouched ranges are views of the input (no per-byte copying). */
 class Out {
@@ -563,6 +581,8 @@ export const I = {
   i32: (v: number) => [0x41, ...s(v)],
   call: (f: number) => [0x10, ...u(f)],
   ifVoid: [0x04, 0x40],
+  localSet: (i: number) => [0x21, ...u(i)],
+  drop: [0x1a],
   end: [0x0b],
   ret: [0x0f],
   refCastNull: (t: ValType) => {

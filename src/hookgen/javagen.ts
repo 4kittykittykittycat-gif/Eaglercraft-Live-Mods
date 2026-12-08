@@ -391,9 +391,9 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         hooks.push(
           `    if (!ON[${id}] || sp == 0) { ${realCall}; return; }`,
           `    if (SPLIT[${id}]) {`,
-          `      N.${preNat}(${callArgs});`,
+          `      final int pre = N.${preNat}(${callArgs});`,
           `      if (N.takeCancel() != 0) throw HookCancel.I;`,
-          `      ${realCall};`,
+          `      if (pre != 2) ${realCall};`,
           `      N.${postNat}(${postArgs(null)});`,
           `      if (N.takeCancel() != 0) throw HookCancel.I;`,
           `      return;`,
@@ -506,6 +506,8 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
   // Game control + the hand-written entry's functions. Exports is the TeaVM main class.
   exports.push(...exportFn(backend, "setHook", "V", ["int id", "int on"], "Hooks.ON[id] = on != 0"));
   exports.push(...exportFn(backend, "setSplit", "V", ["int id", "int on"], "Hooks.SPLIT[id] = on != 0"));
+  // Woven hooks' on/off (ids from 100000; modlab.gen.W, teavm builds only).
+  if (backend === "teavm") exports.push(...exportFn(backend, "setWoven", "V", ["int id", "int on"], "W.setOn(id, on)"));
   // Text readers/writers for game methods taking java.io.Reader/Writer (Gson's JsonReader, toJson(o, w)):
   // the page hands over a mod file's text, and copies written text back into the mod's file.
   exports.push(...exportFn(backend, "lmReader", "Ljava/io/Reader;", ["String s"], "new java.io.StringReader(s)"));
@@ -901,9 +903,29 @@ ${pad}
     return cancelIntN();
   }
 
+  /** Woven hooks on (ids from 100000, set by the page through setWoven): woven code skips the page otherwise. */
+  static final boolean[] ON = new boolean[1 << 16];
+
+  public static boolean on(int id) {
+${pad}
+    final int i = id - 100000;
+    return i >= 0 && i < ON.length && ON[i];
+  }
+
+  public static void setOn(int id, int on) {
+    final int i = id - 100000;
+    if (i >= 0 && i < ON.length) ON[i] = on != 0;
+  }
+
+  /** A handle's object (a woven hook's changed return value). */
+  public static Object obj(int h) {
+${pad}
+    return H.get(h);
+  }
+
   /** Keeps every function above in the module (called on a path TeaVM can't prove dead). */
   static void keep() {
-    sink += fire(sink, sink) + fireI(sink, sink, sink) + takeCancel() + cancelInt();
+    sink += fire(sink, sink) + fireI(sink, sink, sink) + takeCancel() + cancelInt() + (on(sink) ? 1 : 0) + (obj(sink) != null ? 1 : 0);
   }
 }
 `;

@@ -80,7 +80,21 @@ page.on("worker", (w) => {
   w.on("console", (m) => workerLines.push(`[${secs()}s] ${m.type()}: ${m.text()}`));
   w.on("close", () => workerLines.push(`[${secs()}s] worker closed`));
 });
-page.on("pageerror", (e) => lines.push(`[${secs()}s] pageerror: ${e.message}`));
+// Page errors with their stack, wasm frames named from TeaVM's names file when it is served (a trap
+// such as "illegal cast" says nothing on its own).
+let wasmNames = null;
+const nameFrames = (stack) => {
+  if (wasmNames === null) {
+    const f = join(root, "classes.names.json");
+    try { wasmNames = existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {}; } catch { wasmNames = {}; }
+  }
+  return stack.replace(/wasm-function\[(\d+)\]/g, (all, n) => (wasmNames[n] ? `${all} ${wasmNames[n]}` : all));
+};
+const errorLine = (e) => {
+  const stack = String(e.stack ?? "").split("\n").slice(1, 16).map((l) => l.replace(/https?:\/\/[^ )]*\//g, "")).join("\n");
+  return `[${secs()}s] pageerror: ${e.message}${stack ? `\n${nameFrames(stack)}` : ""}`;
+};
+page.on("pageerror", (e) => lines.push(errorLine(e)));
 page.on("crash", () => lines.push(`[${secs()}s] PAGE CRASHED`));
 
 const thumbs = [];
