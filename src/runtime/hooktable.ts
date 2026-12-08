@@ -111,6 +111,11 @@ export interface HookTable {
   baseBuildId: string;
   minecraftVersion: string;
   hooks: HookDecl[];
+  /**
+   * Hook targets that don't exist in this game version ("owner.name", "owner.*" for a whole class),
+   * from the weaver (tools/real/weave-hooks.ts). An optional injection into one is skipped, as Fabric does.
+   */
+  absent?: string[];
   /** BaseIndex: class -> member keys the bridge provides ("name(desc)" methods, "name:desc" fields). */
   classes: Record<string, string[]>;
   /**

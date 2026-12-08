@@ -143,3 +143,18 @@ test("partial loading: a handler reaching a game member the build lacks goes off
   assert.ok(m.partsOff?.some((p) => p.includes("onRenderTail")), String(m.partsOff));
   assert.equal(m.partsOff?.filter((p) => p.includes("onRenderTail")).length, 1, "recorded once");
 });
+
+test("a change into a method this game version doesn't have: skipped like Fabric when optional, not a part off", async () => {
+  const noTail: HookTable = { ...table, hooks: table.hooks.filter((h) => h.at !== "TAIL") };
+  const gone = { ...noTail, absent: ["net/minecraft/client/gui/Gui.render"] };
+  // good-optional.jar: good.jar with its config's injectors.defaultRequire 0 (Mixin's own default).
+  const optional = await setup({ table: gone }).runtime.addJar(fixture("good-optional"), "good-optional.jar");
+  assert.equal(optional.status, "active");
+  assert.ok(!optional.partsOff?.some((p) => p.startsWith("Gui.render")), String(optional.partsOff));
+  // good.jar requires its injections (defaultRequire 1): Fabric would refuse it, so it is a part off.
+  const required = await setup({ table: gone }).runtime.addJar(fixture("good"), "good.jar");
+  assert.ok(required.partsOff?.some((p) => p.includes("required, not in this game version")), String(required.partsOff));
+  // A method of this version that the build didn't hook is still a plain part off.
+  const unhooked = await setup({ table: noTail }).runtime.addJar(fixture("good-optional"), "good-optional.jar");
+  if (unhooked.status === "active") assert.ok(unhooked.partsOff?.some((p) => p.includes("no hook in this build")), String(unhooked.partsOff));
+});

@@ -921,6 +921,25 @@ function main(): void {
   report.staticFields = woven ? Object.keys(built.fieldsAdded).length : 0;
   report.instanceFields = woven ? Object.keys(built.instAdded).length : 0;
   report.bridgeSample = woven ? Object.keys(built.bridgeAdded).slice(0, 20) : [];
+  // Targets that don't exist in this game version (no class, or no method of that name): real Fabric
+  // skips an optional injection into them silently, so the runtime doesn't count those as parts off
+  // (src/runtime/runtime.ts, table.absent). Keys "owner.name" and "owner.*".
+  const absent = new Set<string>();
+  for (const r of allReqs) {
+    if (r.owner.startsWith("net/minecraft/server/")) continue;
+    const ms = methodsOf(r.owner);
+    if (!ms) absent.add(`${r.owner}.*`);
+    else {
+      const { name } = selector(r.method);
+      if (!name.includes("*") && !ms.some((x) => x.name === name)) absent.add(`${r.owner}.${name}`);
+    }
+  }
+  report.absent = absent.size;
+  report.absentSample = [...absent].slice(0, 20);
+  (table as Record<string, unknown>).absent = [...absent].sort();
+  // Every skip, not only samples: what each mod still misses (docs/PLAN-80.md).
+  if (reportPath) writeFileSync(reportPath.replace(/\.json$/, "") + ".skipped.json", JSON.stringify(skipped, null, 1));
+  if (!woven) writeFileSync(tablePath, JSON.stringify(table));
   if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));

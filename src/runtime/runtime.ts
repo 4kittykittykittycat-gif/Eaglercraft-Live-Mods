@@ -518,6 +518,8 @@ export class ModRuntime {
         }
       }
       const mixinNames = new Map<string, MixinPlugin | null>();
+      const defaultRequire = new Map<string, number | undefined>();
+      const absent = new Set(this.opts.table.absent ?? []);
       for (const cfg of jar.mixinConfigs) {
         if (cfg.environment === "server") continue;
         let plugin: MixinPlugin | null = null;
@@ -530,7 +532,11 @@ export class ModRuntime {
           }
           plugin = this.mixinPlugin(mod, cfg.plugin, cfg.package, [...targets]);
         }
-        for (const simple of [...cfg.common, ...cfg.client, ...(plugin?.extra ?? [])]) mixinNames.set((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"), plugin);
+        for (const simple of [...cfg.common, ...cfg.client, ...(plugin?.extra ?? [])]) {
+          const n = (cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/");
+          mixinNames.set(n, plugin);
+          defaultRequire.set(n, cfg.defaultRequire);
+        }
       }
       for (const name of mixinNames.keys()) {
         const cf = mod.vm.ownClass(name)?.cf;
@@ -558,6 +564,19 @@ export class ModRuntime {
                   const clientGame = (target.startsWith("net/minecraft/") || target.startsWith("com/mojang/")) && !target.startsWith("net/minecraft/server/");
                   if (!clientGame) {
                     this.log(mod, `skipped ${target}.${sel.raw}: ${target.startsWith("net/minecraft/server/") ? "integrated-server code" : "another mod's class"} (not loaded here)`);
+                    continue;
+                  }
+                  // Not in this game version: Fabric skips an optional injection (require 0: the
+                  // injector's own, else its config's defaultRequire, else Mixin's default 0) without a
+                  // word, so the mod works fully there; a required one is a real part off.
+                  if (absent.has(`${target}.${sel.name}`) || absent.has(`${target}.*`)) {
+                    const req = inj.extra.require !== undefined ? Number(inj.extra.require) : (defaultRequire.get(cf.name) ?? 0);
+                    if (!(req > 0)) {
+                      this.log(mod, `skipped ${target}.${sel.raw}: not in this game version (an optional injection, skipped as Fabric does)`);
+                      continue;
+                    }
+                    partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: required, not in this game version)`);
+                    this.log(mod, `part off: ${target}.${sel.raw} is required by the mod and not in this game version`);
                     continue;
                   }
                   if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
