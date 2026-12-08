@@ -59,7 +59,7 @@ function main(): void {
   const table = JSON.parse(readFileSync(tablePath, "utf8")) as { hooks: (Built & Record<string, unknown>)[] };
   const builtKeys = new Set(table.hooks.map((h) => `${h.owner}.${h.method}@${h.at}`));
   const builtNames = new Set(table.hooks.map((h) => `${h.owner}.${h.method.split("(")[0]}@${h.at}`));
-  let nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
+  const nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
   const reqs = (JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[] }).hooks.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL");
 
   // Official class methods, on demand.
@@ -227,75 +227,92 @@ function main(): void {
     return guard(id, [...out, ...I.ifVoid, ...I.call(cancelInt), ...fromRaw(result)!, ...I.ret, ...I.end]);
   };
 
-  const e = newEdits();
-  e.exits = new Map();
-  const added: Record<string, unknown>[] = [];
-  const heads = new Map<number, number[]>();
-  // Value methods with RETURN/TAIL hooks: the hooks' ids, in order (woven as one wrapper per method).
-  const wraps = new Map<number, { site: Site; ids: number[] }>();
-  for (const { site, req } of work) {
-    const t = m.typeOfFunc(site.f);
-    const isVoid = site.desc.endsWith(")V");
-    const result = isVoid ? null : t.results[0];
-    if (!isVoid && (req.at !== "HEAD" || req.cancellable) && fromRaw(result!) === null) {
-      skip("changes an object return value of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@${req.at}`);
-      continue;
+  // values = false: only what the first weaving did (HEAD hooks, void RETURN/TAIL), the fallback.
+  const firstId = nextId;
+  const build = (values: boolean) => {
+    const e = newEdits();
+    let id0 = firstId;
+    e.exits = new Map();
+    const added: Record<string, unknown>[] = [];
+    const heads = new Map<number, number[]>();
+    // Value methods with RETURN/TAIL hooks: the hooks' ids, in order (woven as one wrapper per method).
+    const wraps = new Map<number, { site: Site; ids: number[] }>();
+    for (const { site, req } of work) {
+      const t = m.typeOfFunc(site.f);
+      const isVoid = site.desc.endsWith(")V");
+      const result = isVoid ? null : t.results[0];
+      const valueHook = !isVoid && (req.at !== "HEAD" || !!req.cancellable);
+      if (valueHook && !values) continue;
+      if (valueHook && fromRaw(result!) === null) {
+        if (values) skip("changes an object return value of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@${req.at}`);
+        continue;
+      }
+      const id = id0++;
+      const cancel = req.at === "HEAD" && !!req.cancellable;
+      if (req.at === "HEAD") heads.set(site.f, [...(heads.get(site.f) ?? []), ...headCode(site, id, cancel, result)]);
+      else if (!isVoid) (wraps.get(site.f) ?? wraps.set(site.f, { site, ids: [] }).get(site.f)!).ids.push(id);
+      else {
+        const bytes = guard(id, [...args(site, site.isStatic ? 0 : 1), ...fireAt(site, id, 0), 0x1a]);
+        const x = e.exits.get(site.f) ?? e.exits.set(site.f, { returns: [], tail: [] }).get(site.f)!;
+        if (req.at === "RETURN") x.returns.push(...bytes);
+        else x.tail.push(...bytes);
+      }
+      added.push({ id, owner: site.owner, method: site.name + site.desc, at: isVoid || req.at === "HEAD" ? req.at : "RETURN", ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
     }
-    const id = nextId++;
-    const cancel = req.at === "HEAD" && !!req.cancellable;
-    if (req.at === "HEAD") heads.set(site.f, [...(heads.get(site.f) ?? []), ...headCode(site, id, cancel, result)]);
-    else if (!isVoid) (wraps.get(site.f) ?? wraps.set(site.f, { site, ids: [] }).get(site.f)!).ids.push(id);
-    else {
-      const bytes = guard(id, [...args(site, site.isStatic ? 0 : 1), ...fireAt(site, id, 0), 0x1a]);
-      const x = e.exits.get(site.f) ?? e.exits.set(site.f, { returns: [], tail: [] }).get(site.f)!;
-      if (req.at === "RETURN") x.returns.push(...bytes);
-      else x.tail.push(...bytes);
+    // The wrappers: f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
+    for (const [f, { site, ids }] of wraps) {
+      const t = m.typeOfFunc(f);
+      const ret = parseMethodDesc(site.desc).ret;
+      const copy = addCopy(m, e, f);
+      const post: number[] = [];
+      for (const id of ids) {
+        post.push(
+          ...guard(id, [
+            ...args(site, site.isStatic ? 1 : 2),
+            ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
+            ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
+          ]),
+        );
+      }
+      const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
+      const params = t.params.flatMap((_, i) => I.localGet(i));
+      heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
     }
-    added.push({ id, owner: site.owner, method: site.name + site.desc, at: isVoid || req.at === "HEAD" ? req.at : "RETURN", ...(cancel ? { cancellable: true } : {}), ...(site.isStatic ? { static: true } : {}), woven: true });
-  }
-  // The wrappers: f's prologue runs its HEAD hooks, calls the copy of f, then post(value, params...).
-  for (const [f, { site, ids }] of wraps) {
-    const t = m.typeOfFunc(f);
-    const ret = parseMethodDesc(site.desc).ret;
-    const copy = addCopy(m, e, f);
-    const post: number[] = [];
-    for (const id of ids) {
-      post.push(
-        ...guard(id, [
-          ...args(site, site.isStatic ? 1 : 2),
-          ...[...S(WOVEN_ARG.VALUE), ...S(0), ...toRaw(ret, I.localGet(0)), ...I.call(fireI), 0x1a],
-          ...[...fireAt(site, id, 1), ...fromRaw(t.results[0])!, ...I.localSet(0)],
-        ]),
-      );
-    }
-    const postF = addFunc(m, e, { params: [t.results[0], ...t.params], results: [t.results[0]] }, [0], [...post, ...I.localGet(0), 0x0b]);
-    const params = t.params.flatMap((_, i) => I.localGet(i));
-    heads.set(f, [...(heads.get(f) ?? []), ...params, ...I.call(copy), ...params, ...I.call(postF), ...I.ret]);
-  }
-  for (const [f, code] of heads) e.prologue.set(f, code);
-  report.wrapped = wraps.size;
+    for (const [f, code] of heads) e.prologue.set(f, code);
+    return { e, added, wrapped: wraps.size };
+  };
 
   report.requests = reqs.length;
+  let woven: Uint8Array | null = null;
+  let built = build(true);
+  if (built.added.length) {
+    // Only a module the engine accepts replaces the built one; if the value wrappers break it, the
+    // HEAD/void hooks alone are tried.
+    for (const values of [true, false]) {
+      if (!values) built = build(false);
+      const bytes = applyEdits(m, built.e);
+      try {
+        new WebAssembly.Module(bytes as Uint8Array<ArrayBuffer>);
+        woven = bytes;
+        break;
+      } catch (err) {
+        ((report.errors ??= []) as string[]).push(`${values ? "with" : "without"} value hooks: woven module doesn't validate: ${String(err).slice(0, 400)}`);
+        console.log(`weave-hooks: ${values ? "with" : "without"} value hooks the woven module doesn't validate: ${String(err).slice(0, 300)}`);
+      }
+    }
+  }
+  const added = woven ? built.added : [];
+  report.wrapped = woven ? built.wrapped : 0;
   report.woven = added.length;
   report.byAt = Object.fromEntries(["HEAD", "RETURN", "TAIL"].map((a) => [a, added.filter((x) => x.at === a).length]));
   report.valueHooks = added.filter((x) => !String(x.method).endsWith(")V") && (x.at !== "HEAD" || x.cancellable)).length;
   report.skipped = Object.fromEntries(Object.entries(skipped).map(([k, v]) => [k, { count: v.length, sample: v.slice(0, 12) }]));
-  if (added.length) {
-    const woven = applyEdits(m, e);
-    // Only a module the engine accepts replaces the built one.
-    try {
-      new WebAssembly.Module(woven as Uint8Array<ArrayBuffer>);
-    } catch (err) {
-      report.error = `woven module doesn't validate: ${String(err).slice(0, 400)}`;
-      writeFileSync(reportPath, JSON.stringify(report, null, 2));
-      console.log(`weave-hooks: ${report.error}; classes.wasm left as built`);
-      return;
-    }
+  if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));
     writeFileSync(tablePath, JSON.stringify(table));
     report.bytes = { before: m.bytes.length, after: woven.length };
-  }
+  } else if (built.added.length) report.error = "no woven module validated; classes.wasm left as built";
   report.ms = Date.now() - t0;
   report.sample = added.slice(0, 20);
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
