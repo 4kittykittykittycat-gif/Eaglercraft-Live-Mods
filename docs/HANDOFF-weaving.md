@@ -5,6 +5,53 @@ and what to do next. **Owner rules still apply:** jars are untrusted data; never
 blocks (`java/lang/reflect/` stays blocked, so no `Proxy`); never commit Minecraft code; the client
 leaves CI only encrypted.
 
+## Update, 2026-12-08 afternoon (read this first)
+
+**The weave-lab crash is fixed** (§3 item 1 below is done). Cause: TeaVM fibers. An async method is
+re-entered when its fiber resumes (to restore its locals) and returns through its exits while
+suspending; woven code sits outside TeaVM's async transformation, so woven HEAD hooks fired again on
+every resume and exit/RETURN hooks fired during suspensions, calling the page (and the page the game)
+with the fiber half unwound. Symptoms: "illegal cast" in `H::of` directly under `Minecraft::runTick` /
+`Main::main` on `Fiber::resume` paths, FancyMenu's `Minecraft.getInstance()` bridge call trapping
+"unreachable", then the `Fiber::popInt` <-> `aiiobe` recursion.
+
+Fix (`tools/real/weave-hooks.ts`): a woven `fiberIdle()` (TeaVM's own `Fiber::current` / `isResuming` /
+`isSuspending`) guards every woven hook, the call-site redirect (while resuming it calls the original,
+which restores itself) and the whole-method prologue. Report: `report.fiber` (`idleGuard`, `asyncHooked`,
+`asyncWoven`). TeaVM marks most game methods async (773 of 818 hooked methods), so async call sites,
+whole methods and bridge members stay woven, as compiled hooks call them from the page too;
+`LM_WEAVE_ASYNC_STRICT=1` leaves them out (a call that really suspends under a page frame still breaks
+the fiber, see main shard 9 below). Test: `test/weave-values.test.ts` "...can suspend...".
+
+Results: lab run 48050685376 (strict skip, all shards into a world): shards 0-7 **115 in a world, 34
+fully: exactly main's numbers** (main 48017414837 also only counted shards 0-7), same fully list;
+weaving gains clumps, ferritecore, xaerominimap, loses carpet, drippyloadingscreen, mezz_config.
+Lab run 48068642023 (async sites woven again, harness fixes in): **117 in a world, 34 fully over 9
+counted shards** (shard 8 stuck at "world+screen", fixed since in 04c62e7; shard 9 counted after a
+settings-screen trap and reload, but only 21 of its mods came back). On shards 0-7 it is 111/33: it
+loses entityculling (its tick listener now reaches `Class.getMethod`: blocked, stays blocked),
+fallingleaves (now reaches particle registration: frozen registries, §3 item 5) and shulkerboxtooltip
+(`Stream.collect(Collector)`: fixed on ui-dev after this run). No crash came from weaving.
+**Not promoted**: the lab isn't better than main yet (rule in §3 item 2). Next: rerun the lab with
+ui-dev's later fixes, and rerun main with the harness fixes for a 10-shard baseline.
+
+Other fixes on `ui-dev` this session:
+- `ci` was red (duplicate `jdkDefault` in interp.ts, a TS2774 in page.ts): green again.
+- In-game test: main lost shards 8 and 9 before the world step. Shard 8: `cmd is not defined` (the
+  features block read the client-commands result before it existed); shard 9: an "illegal cast" that
+  `page.evaluate` threw while a settings screen opened (an options save suspended under a page frame,
+  then `Fiber::start` NPE on the IndexedDB resume). A trap in a settings screen now goes through the
+  crash reload. So main's 115/34 is 8 shards out of 10.
+- Runtime: `Stream.collect` with a mod's own `Collector` (a class implementing it, `Collector.of`):
+  ShulkerBoxTooltip's entrypoint.
+- Tests run locally without npm: `node --experimental-transform-types --test test/*.test.ts` (195 pass).
+
+Regressions to know about before promoting ui-dev: **mezz_config** goes from "parts off" to disabled
+because ui-dev's `CharsetEncoder.canEncode` lets its tick listener get further, into the security
+block on `ScheduledThreadPoolExecutor` (DelayedExecutor), then NPEs. **carpet**: newly woven hooks run
+its `onGameJoined` mixin, whose `@Shadow ClientPacketListener.minecraft` instance field reads null
+(instance-field weaving needs `classes.fields.json`: next full build).
+
 ## 0. Where things stand
 
 | Lane | Branch / run | Result |
