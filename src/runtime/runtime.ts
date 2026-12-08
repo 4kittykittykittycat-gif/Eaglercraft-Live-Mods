@@ -1462,7 +1462,9 @@ export function cancelReturn(desc: string, rv: unknown, vm: Interp): unknown {
 export function setupStopReason(err: unknown): string | null {
   if (err instanceof HostError && err.code === "SECURITY") {
     const what = /blocked: ([^ (]+)/.exec(err.message)?.[1] ?? "something";
-    const plain = /Unsafe|getDeclared|reflect|MethodHandle|Lookup|setAccessible/.test(what)
+    const plain = /the player's account/.test(err.message)
+      ? "access to the player's account"
+      : /Unsafe|getDeclared|reflect|MethodHandle|Lookup|setAccessible/.test(what)
       ? "reflection into Java or the game"
       : /Process/.test(what)
         ? "starting programs"
