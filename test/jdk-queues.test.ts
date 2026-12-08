@@ -97,3 +97,74 @@ public class Io {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Io", "run", "()Ljava/lang/String;", undefined, []), jvm);
 });
+
+test("Files.list / Files.walk, Stream.collect(supplier, accumulator, combiner), GC beans: same as the JVM (owo, Xaero's Minimap, BetterF3)", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "jdkfl-"));
+  put(
+    join(dir, "src/mod/Fl.java"),
+    `package mod;
+import java.nio.file.*;
+import java.util.*;
+import java.util.stream.*;
+public class Fl {
+  public static String run() throws Exception {
+    Path root = Paths.get("cfgl");
+    Files.createDirectories(root.resolve("sub"));
+    Files.writeString(root.resolve("a.json"), "1");
+    Files.writeString(root.resolve("sub/b.json"), "2");
+    String listed;
+    try (Stream<Path> s = Files.list(root)) { listed = s.map(p -> p.getFileName().toString()).sorted().collect(Collectors.joining(",")); }
+    String walked;
+    try (Stream<Path> s = Files.walk(root)) { walked = s.map(Path::toString).map(x -> x.replace('\\\\', '/')).sorted().collect(Collectors.joining(",")); }
+    ArrayList<String> got = Stream.of("x", "y", "z").collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
+    int beans = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans().size() >= 0 ? 1 : 0;
+    return listed + "|" + walked + "|" + got + "|" + beans;
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Fl.java")], { stdio: "ignore" });
+  put(join(dir, "h/H.java"), `public class H { public static void main(String[] a) throws Exception { String r = mod.Fl.run(); System.err.print(r); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = spawnSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8", cwd: dir }).stderr.replace(/^Picked up .*\n/gm, "");
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Fl", "run", "()Ljava/lang/String;", undefined, []), jvm);
+});
+
+test("a long handed to the game where it takes an int: its low 32 bits (PacketFixer's NbtAccounter quota)", async () => {
+  const { checkedRaw } = await import("../src/runtime/handles.ts");
+  assert.equal(checkedRaw("I", 2097152n), 2097152);
+  assert.equal(checkedRaw("I", (1n << 32n) + 5n), 5);
+  assert.equal(checkedRaw("J", 7n), 7n);
+});
+
+test("JDK interface defaults on a mod class that doesn't declare them: Iterable.forEach, Iterator.forEachRemaining (e4mc's config keys)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkdef-"));
+  put(
+    join(dir, "src/mod/It.java"),
+    `package mod;
+import java.util.*;
+public class It {
+  interface Key extends Iterable<String> {}
+  static class K implements Key { public Iterator<String> iterator() { return List.of("a", "b").iterator(); } }
+  static class Two implements Iterator<String> {
+    int i;
+    public boolean hasNext() { return i < 2; }
+    public String next() { return "n" + (i++); }
+  }
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    Key k = new K();
+    k.forEach(o::append);
+    new Two().forEachRemaining(o::append);
+    return o.toString();
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/It.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/It", "run", "()Ljava/lang/String;", undefined, []), "abn0n1");
+});
