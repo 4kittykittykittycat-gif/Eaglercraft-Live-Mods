@@ -294,6 +294,12 @@ try {
         st = await waitState(["world"], 60000);
         if (st === "world") break;
         await thumb(`world-wait-${Math.round((Date.now() - t0) / 1000)}s`);
+        // In the world with a screen over it for a minute (lab run 48068642023 shard 8: "world+screen"
+        // until the timeout): a mod's screen opened on joining. Close it, as a player would.
+        if (st === "world+screen") {
+          trail.push("world+screen:Escape");
+          await page.keyboard.press("Escape").catch(() => {});
+        }
         workerLines.push(`[${secs()}s] (test) still not in a world: state=${st}; worker lines so far: ${workerLines.length}`);
       }
       trail.push(st);
