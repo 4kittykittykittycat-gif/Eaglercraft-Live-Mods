@@ -80,12 +80,16 @@ function main(): void {
   // Official class methods, on demand.
   const classes = new Map<string, { name: string; desc: string; access: number; calls: { owner: string; name: string; desc: string; opcode: number }[] }[] | null>();
   const classAccess = new Map<string, number>();
+  const superOf = new Map<string, string | null>();
   const methodsOf = (owner: string) => {
     if (!classes.has(owner)) {
       const f = join(officialDir, `${owner}.class`);
       try {
         const cf = existsSync(f) ? parseClass(new Uint8Array(readFileSync(f))) : null;
-        if (cf) classAccess.set(owner, cf.access);
+        if (cf) {
+          classAccess.set(owner, cf.access);
+          superOf.set(owner, cf.superName);
+        }
         classes.set(
           owner,
           cf
@@ -143,6 +147,24 @@ function main(): void {
     (byName.get(k) ?? byName.set(k, []).get(k)!).push(f);
     if (k !== n) (byName.get(n) ?? byName.set(n, []).get(n)!).push(f);
   }
+
+  // TeaVM's virtual-call functions ("pkg.Class::name@caller", "@caller_<n>" for overloads): calling one
+  // dispatches on the receiver like the game's own virtual calls.
+  const byCaller = new Map<string, number[]>();
+  for (const [f, n] of m.names) {
+    if (!defined(f)) continue;
+    const mm = /^(.*)@caller(?:_\d+)?$/.exec(n);
+    if (mm) (byCaller.get(mm[1]) ?? byCaller.set(mm[1], []).get(mm[1])!).push(f);
+  }
+  // The class itself, then its superclasses (official class files): where a method may be declared.
+  const lineage = (owner: string): string[] => {
+    const out: string[] = [];
+    for (let o: string | null | undefined = owner; o && out.length < 12; o = superOf.get(o)) {
+      out.push(o);
+      if (!superOf.has(o)) methodsOf(o);
+    }
+    return out;
+  };
 
   // The Wasm value kind of a Java type: i32 / i64 / f32 / f64 / ref.
   const kind = (d: string) => (d === "J" ? "i64" : d === "F" ? "f32" : d === "D" ? "f64" : d.length === 1 ? "i32" : "ref");
@@ -331,16 +353,21 @@ function main(): void {
         skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
         continue;
       }
-      const Ts = (byName.get(`${tOwner.replace(/\//g, ".")}::${tName}`) ?? []).filter((f) => sigMatches(f, tStatic, tDesc));
-      if (Ts.length !== 1) {
-        skip(Ts.length ? "call site: the target is ambiguous between overloads" : "call site: the target isn't a function of its own (virtual, inlined or removed)", key);
+      // The function the Wasm calls: the method itself (a static or devirtualized call) or its
+      // virtual-call function, declared on the target class or a superclass.
+      const dotted = (o: string) => `${o.replace(/\//g, ".")}::${tName}`;
+      const owners = tStatic ? [tOwner] : lineage(tOwner);
+      const Ts = [...new Set(owners.flatMap((o) => [...(byName.get(dotted(o)) ?? []), ...(tStatic ? [] : (byCaller.get(dotted(o)) ?? []))]))].filter((f) => sigMatches(f, tStatic, tDesc));
+      const called = Ts.filter((f) => (callsIn(fs[0]).get(f) ?? 0) > 0);
+      if (!Ts.length) {
+        skip("call site: the target isn't a function of its own (inlined or removed)", key);
         continue;
       }
-      if ((callsIn(fs[0]).get(Ts[0]) ?? 0) !== 1) {
-        skip("call site: not one direct call in the Wasm (inlined, virtual or a tail call)", key);
+      if (called.length !== 1 || callsIn(fs[0]).get(called[0]) !== 1) {
+        skip("call site: not one call in the Wasm (inlined, repeated or a tail call)", key);
         continue;
       }
-      callWork.push({ cs: { f: fs[0], site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, T: Ts[0], tOwner, tName, tDesc, tStatic, target: r.target! }, key });
+      callWork.push({ cs: { f: fs[0], site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, T: called[0], tOwner, tName, tDesc, tStatic, target: r.target! }, key });
     }
   }
 
@@ -403,22 +430,27 @@ function main(): void {
       const c = ms?.find((x) => x.name === name && x.desc === desc && !(x.access & (ACC_ABSTRACT | ACC_NATIVE)));
       if (!c) continue;
       const isStatic = !!(c.access & ACC_STATIC);
-      if (!isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL)) {
-        skip("bridge: an instance method something may override (not woven)", key);
-        continue;
-      }
       const p = parseMethodDesc(desc);
       if (p.params.includes("Ljava/lang/String;") || p.ret === "Ljava/lang/String;") {
         skip("bridge: a String argument or value (not woven yet)", key);
         continue;
       }
-      const fs = (byName.get(`${owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, desc));
       const twins = (ms ?? []).filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === p.params.map(kind).join());
-      if (fs.length !== 1 || twins.length) {
-        skip(fs.length ? "bridge: ambiguous between overloads" : "bridge: not a function of its own in the module (inlined or removed)", key);
+      if (twins.length) {
+        skip("bridge: ambiguous between overloads", key);
         continue;
       }
-      bridgeWork.push({ key, site: { f: fs[0], owner, desc, name, isStatic } });
+      const dotted = (o: string) => `${o.replace(/\//g, ".")}::${name}`;
+      const direct = (byName.get(dotted(owner)) ?? []).filter((f) => sigMatches(f, isStatic, desc));
+      // An instance method something may override: through its virtual-call function only.
+      const overridable = !isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL);
+      const callers = isStatic ? [] : lineage(owner).flatMap((o) => (byCaller.get(dotted(o)) ?? []).filter((f) => sigMatches(f, false, desc)));
+      const pick = overridable ? callers : direct.length ? direct : callers;
+      if (pick.length !== 1) {
+        skip(pick.length ? "bridge: ambiguous between functions" : overridable ? "bridge: no virtual-call function for an overridable method" : "bridge: not a function of its own in the module (inlined or removed)", key);
+        continue;
+      }
+      bridgeWork.push({ key, site: { f: pick[0], owner, desc, name, isStatic } });
     }
   }
 
