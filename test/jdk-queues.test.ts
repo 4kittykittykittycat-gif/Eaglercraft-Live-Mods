@@ -168,3 +168,33 @@ public class It {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/It", "run", "()Ljava/lang/String;", undefined, []), "abn0n1");
 });
+
+test("Gson's new TypeToken<X>() {} in a mod: getType() is X from the class's generic signature, also its generic superclass", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "tt-"));
+  // A stand-in for Gson's TypeToken to compile against (the runtime never runs it).
+  put(join(dir, "stub/com/google/gson/reflect/TypeToken.java"), `package com.google.gson.reflect;
+public class TypeToken<T> { protected TypeToken() { throw new IllegalStateException("game TypeToken"); } public java.lang.reflect.Type getType() { return null; } public Class<? super T> getRawType() { return null; } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubout"), join(dir, "stub/com/google/gson/reflect/TypeToken.java")], { stdio: "ignore" });
+  put(
+    join(dir, "src/mod/Tt.java"),
+    `package mod;
+import java.util.*;
+import com.google.gson.reflect.TypeToken;
+public class Tt {
+  static class Cfg { int a; }
+  public static String run() {
+    TypeToken<Map<String, List<Cfg>>> t = new TypeToken<Map<String, List<Cfg>>>() {};
+    java.lang.reflect.Type type = t.getType();
+    return type.getTypeName() + "|" + t.getRawType().getName() + "|" + t.getClass().getGenericSuperclass().getTypeName() + "|" + new TypeToken<Cfg>() {}.getType().getTypeName();
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubout"), "-d", join(dir, "out"), join(dir, "src/mod/Tt.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  const got = String(vm.call("mod/Tt", "run", "()Ljava/lang/String;", undefined, [])).split("|");
+  assert.equal(got[0], "java.util.Map<java.lang.String, java.util.List<mod.Tt$Cfg>>");
+  assert.equal(got[1], "java.util.Map");
+  assert.equal(got[2], "com.google.gson.reflect.TypeToken<java.util.Map<java.lang.String, java.util.List<mod.Tt$Cfg>>>");
+  assert.equal(got[3], "mod.Tt$Cfg");
+});

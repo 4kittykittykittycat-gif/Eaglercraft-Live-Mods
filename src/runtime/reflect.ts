@@ -58,6 +58,28 @@ export class JParamType {
 
 export const isReflectObject = (v: unknown): boolean => v instanceof JField || v instanceof JMethod || v instanceof JCtor || v instanceof JAnnotation || v instanceof JParamType;
 
+/** A class's generic superclass from its signature (TypeToken<List<Foo>> for `new TypeToken<List<Foo>>() {}`), else its raw superclass. */
+export function genericSuperclass(rc: RClass): unknown {
+  const sig = rc.cf?.signature;
+  if (!rc.superName) return null;
+  if (!sig) return new JClassRef(rc.superName);
+  let i = 0;
+  if (sig[0] === "<") {
+    // Skip the formal type parameters (<T:Ljava/lang/Object;>), nested brackets included.
+    let depth = 0;
+    do {
+      if (sig[i] === "<") depth++;
+      else if (sig[i] === ">") depth--;
+      i++;
+    } while (depth > 0 && i < sig.length);
+  }
+  try {
+    return parseGenericType(sig, i)[0];
+  } catch {
+    return new JClassRef(rc.superName);
+  }
+}
+
 /** One type from a generic signature at s[i]: a JClassRef, a JParamType, or Object for type variables/wildcards. */
 export function parseGenericType(s: string, i = 0): [unknown, number] {
   const c = s[i];
@@ -181,7 +203,7 @@ export function reflectClassMethod(c: JClassRef, rc: RClass, name: string, desc:
     case "getGenericInterfaces()[Ljava/lang/reflect/Type;":
       return new JArray("[Ljava/lang/Class;", rc.interfaces.map((i) => new JClassRef(i)));
     case "getGenericSuperclass()Ljava/lang/reflect/Type;":
-      return rc.superName ? new JClassRef(rc.superName) : null;
+      return genericSuperclass(rc);
     case "getDeclaredFields()[Ljava/lang/reflect/Field;":
       return new JArray("[Ljava/lang/reflect/Field;", cf.fields.map((f) => new JField(rc, f)));
     case "getFields()[Ljava/lang/reflect/Field;":
