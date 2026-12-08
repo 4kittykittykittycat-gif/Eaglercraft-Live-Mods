@@ -1,0 +1,22 @@
+# The 80 mods the plan (docs/PLAN-80.md) makes fully work from one build: active in a world, 0 strikes,
+# 0 parts off. Mod ids (as in in-world.json). Tier = blockers left on 2026-12-08 (runs 48017414837,
+# 48050685376, 48068642023). tools/real/target80.py scores a run against this list.
+# T0: already fully working (35)
+appleskin betteradvancements bettermounthud capes chunky cicada cloth-config collective controlling
+durabilitytooltip entityculling fabric-language-kotlin fabrishot forgeconfigapiport fzzy_config gammautils
+i18nupdatemod iceberg imblocker jamlib konkrete libipn litematica melody mr_dungeons_andtaverns mr_trek mru
+placeholder-api prickle prism searchables supermartijn642configlib t_and_t unilib veinminer
+# T1: one blocker (17)
+bhmenu biomesoplenty boatiview cristellib fallingtree fastipping invmove main_menu_credits mcwwindows
+mezz_config moreculling notenoughanimations replaymod scalablelux terralith villagernames waveycapes
+# T2: two blockers (11)
+betterstats craftpresence dynamiccrosshair euphoria_patcher explorerscompass highlighter naturescompass
+shogi skinlayers3d skyboxify xaeroworldmap
+# T3: three blockers (8)
+bettergrass chatanimation clumps fastquit optigui particlerain ukulib yet_another_config_lib_v3
+# T4: five to seven blockers (9, the last to reach 80)
+crash_assistant resourcify waystones creativecore enhancedvisuals fallingleaves glitchcore modmenu impact-frames
+# RESERVE (not counted in the 80; replaces any target that proves impossible)
+# puzzleslib (+7 dependents: cutthrough diagonalfences easyanvils easymagic leavesbegone pickupnotifier
+# visualworkbench), ferritecore, nochatreports, voicechat, shulkerboxtooltip, krypton,
+# terrablender, drippyloadingscreen (needs fancymenu)
