@@ -201,11 +201,14 @@ function main(): void {
   const work: { site: Site; req: Req; key: string }[] = [];
   const seen = new Set<string>();
   for (const r of reqs) {
-    const name = r.method.split("(")[0];
-    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    // "<init>*": every constructor (Mixin's wildcard).
+    const name = r.method.split("(")[0].replace(/\*$/, "");
+    const wantDesc = r.method.includes("(") ? r.method.slice(r.method.indexOf("(")) : null;
     const tag = `${r.owner}.${r.method}@${r.at}`;
-    if (name === "<init>" || name === "<clinit>") {
-      skip("constructor or static initializer", tag);
+    // A constructor's end is a void function's exit (the object is built); its HEAD runs before
+    // super() and static initializers run once, early: those stay out.
+    if (name === "<clinit>" || (name === "<init>" && r.at === "HEAD")) {
+      skip("constructor HEAD or static initializer", tag);
       continue;
     }
     const ms = methodsOf(r.owner);

@@ -234,3 +234,26 @@ test("weave-hooks: a call inside a constructor body is woven (ScalableLux's Clie
   (instance.exports.init as (self: unknown, x: number) => void)(null, 4);
   assert.deepEqual(seen, [4, 4], "the constructor's argument, then the call's");
 });
+
+test("weave-hooks: the end of every constructor (\"<init>*\" at TAIL) is woven, its HEAD is not", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([
+    { owner: "t/Foo", method: "<init>*", at: "TAIL" },
+    { owner: "t/Foo", method: "<init>(I)V", at: "HEAD", cancellable: true },
+  ]);
+  assert.equal(report.woven, 1, JSON.stringify(report));
+  assert.equal(table.hooks[0].at, "TAIL");
+  const fired: number[] = [];
+  let stack: number[] = [];
+  const env = {
+    fireI: (_a: number, _s: number, x: number) => (stack.push(x), 0),
+    fire: () => (fired.push(...stack), (stack = []), 0),
+    of: () => 9,
+    cancel: () => 0,
+    obj: () => null,
+    on: () => 1,
+    take: () => 0,
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  (instance.exports.init as (self: unknown, x: number) => void)(null, 5);
+  assert.deepEqual(fired, [5], "after the constructor ran, with its argument");
+});
