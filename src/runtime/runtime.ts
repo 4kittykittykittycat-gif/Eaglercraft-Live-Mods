@@ -609,6 +609,17 @@ export class ModRuntime {
                     this.log(mod, `part off: ${err.message}`);
                     continue;
                   }
+                  // A call that suspends (TeaVM async: it waits for the next frame, IndexedDB...) can only
+                  // run in the game itself (split path): a handler that runs it from the page (wrap,
+                  // redirect, an original call) broke the game's fiber for every mod (lab/eighty run
+                  // 48108208550: Minecraft.runTick -> renderFrame, "illegal cast"; main 48017414837
+                  // shard 9: Options.save). That handler stays off; the rest of the mod runs.
+                  if (hook.at === "INVOKE" && hook.target && suspends(hook.target, this.opts.table) && !SPLIT_ROLES.has(shaped.role) && !(shaped.role === "wrapWithCondition" && parseMethodDesc(callShape(hook).desc).ret === "V")) {
+                    if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `${hook.target} can suspend; only changes before or after it run live`);
+                    partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: the call it changes can pause the game; only changes before or after it run live)`.slice(0, 200));
+                    this.log(mod, `part off: ${hook.target} can suspend (it waits for the browser); a ${shaped.role} handler can't run it from the page`);
+                    continue;
+                  }
                   bindings.push(shaped);
                 }
               }
@@ -1409,6 +1420,17 @@ export class ModRuntime {
 
 /** Roles a split call site can run (none of them needs the original call inside the page). */
 const SPLIT_ROLES: ReadonlySet<Role> = new Set<Role>(["injectBefore", "injectAfter", "modifyExpressionValue"]);
+/**
+ * Calls seen to suspend the game's fiber (TeaVM async) when run from a page frame; plus the hook
+ * table's own list ("suspends": call targets, "Lowner;name(desc)"), when the build provides one.
+ */
+const SUSPENDING_CALLS: ReadonlySet<string> = new Set([
+  "Lnet/minecraft/client/Minecraft;renderFrame(Z)V",
+  "Lnet/minecraft/client/Options;save()V",
+]);
+function suspends(target: string, table: HookTable): boolean {
+  return SUSPENDING_CALLS.has(target) || (table.suspends ?? []).includes(target);
+}
 /**
  * The value a cancelled hook returns from a method of type `desc`. A cancel with no return value set
  * returns the default, as Mixin's getReturnValueZ/I/... do: false/0 for primitives, null for objects
