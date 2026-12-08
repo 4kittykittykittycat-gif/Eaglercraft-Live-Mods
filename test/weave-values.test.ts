@@ -19,16 +19,18 @@ const javac = (() => {
  * A linked-client stand-in: W/H wrappers over imports (the page), t.Foo::calc(int) = x * 2,
  * t.Foo::inner(int) = x * 10 and t.Foo::outer(int) = inner(x) + 1.
  */
-function module(): Uint8Array {
+function module(fiber = false): Uint8Array {
   const sec = (id: number, body: number[]) => [id, ...u(body.length), ...body];
   const str = (s: string) => [...u(s.length), ...[...s].map((c) => c.charCodeAt(0))];
-  const types = sec(1, [7, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x6e, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x6e, 0x7f, 0]);
+  // With fiber: TeaVM's Fiber::current / isResuming / isSuspending (18-20; the state in the exported
+  // global "fstate": 0 running, 1 suspending, 2 resuming), and calc can suspend (it calls current()).
+  const types = sec(1, [fiber ? 8 : 7, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x6e, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x6e, 0x7f, 0, ...(fiber ? [0x60, 0, 1, 0x6e] : [])]);
   const names = ["fire", "fireI", "of", "cancel", "obj", "on", "take"];
   const importTypes = [0, 1, 2, 3, 4, 5, 3];
   const imports = sec(2, [names.length, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, importTypes[i]])]);
-  const funcs = sec(3, [11, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5, 6]);
-  const globals = sec(6, [1, 0x7f, 0x00, ...I.i32(42), 0x0b]); // t.Foo.count = 42
-  const exports = sec(7, [3, ...str("calc"), 0x00, 14, ...str("outer"), 0x00, 16, ...str("init"), 0x00, 17]);
+  const funcs = sec(3, fiber ? [14, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5, 6, 7, 2, 2] : [11, 0, 1, 2, 3, 4, 5, 3, 5, 5, 5, 6]);
+  const globals = sec(6, [fiber ? 2 : 1, 0x7f, 0x00, ...I.i32(42), 0x0b, ...(fiber ? [0x7f, 0x01, ...I.i32(0), 0x0b] : [])]); // t.Foo.count = 42
+  const exports = sec(7, [fiber ? 4 : 3, ...str("calc"), 0x00, 14, ...str("outer"), 0x00, 16, ...str("init"), 0x00, 17, ...(fiber ? [...str("fstate"), 0x03, 1] : [])]);
   const bodies = [
     [0, ...I.localGet(0), ...I.localGet(1), ...I.call(0), 0x0b],
     [0, ...I.localGet(0), ...I.localGet(1), ...I.localGet(2), ...I.call(1), 0x0b],
@@ -37,25 +39,33 @@ function module(): Uint8Array {
     [0, ...I.localGet(0), ...I.call(4), 0x0b],
     [0, ...I.localGet(0), ...I.call(5), 0x0b],
     [0, ...I.call(6), 0x0b],
-    [0, ...I.localGet(0), ...I.i32(2), 0x6c, 0x0b],
+    [0, ...(fiber ? [...I.call(18), 0x1a] : []), ...I.localGet(0), ...I.i32(2), 0x6c, 0x0b],
     [0, ...I.localGet(0), ...I.i32(10), 0x6c, 0x0b],
     [0, ...I.localGet(0), ...I.call(15), ...I.i32(1), 0x6a, 0x0b],
     [0, ...I.localGet(1), ...I.call(15), 0x1a, 0x0b], // new Foo(x): inner(x), dropped
+    ...(fiber
+      ? [
+          [0, ...I.i32(1), 0xfb, 0x1c, 0x0b], // current(): a non-null ref (ref.i31)
+          [0, 0x23, 1, ...I.i32(2), 0x46, 0x0b], // isResuming: fstate == 2
+          [0, 0x23, 1, ...I.i32(1), 0x46, 0x0b], // isSuspending: fstate == 1
+        ]
+      : []),
   ];
   const code = sec(10, [bodies.length, ...bodies.flatMap((b) => [...u(b.length), ...b])]);
   return Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...globals, ...exports, ...code]);
 }
 
+const FIBER_NAMES = { 18: "org.teavm.runtime.Fiber::current", 19: "org.teavm.runtime.Fiber::isResuming", 20: "org.teavm.runtime.Fiber::isSuspending" };
 const NAMES = { 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Foo::calc", 15: "t.Foo::inner", 16: "t.Foo::outer", 17: "t.Foo::<init>" };
 const FOO = "package t; public class Foo { public static int count = 42; public static int calc(int x) { return x * 2; } public static int inner(int x) { return x * 10; } public static int outer(int x) { return inner(x) + 1; } public Foo(int x) { inner(x); } }";
 
-function weave(reqs: object[], classes?: Record<string, string[]>): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
+function weave(reqs: object[], classes?: Record<string, string[]>, fiber = false): { dir: string; report: Record<string, unknown>; table: { hooks: { id: number; at: string; cancellable?: boolean }[] } } {
   const dir = mkdtempSync(join(tmpdir(), "weave-values-"));
   mkdirSync(join(dir, "src/t"), { recursive: true });
   writeFileSync(join(dir, "src/t/Foo.java"), FOO);
   execFileSync("javac", ["--release", "21", "-d", join(dir, "official"), join(dir, "src/t/Foo.java")], { stdio: "ignore" });
-  writeFileSync(join(dir, "classes.wasm"), module());
-  writeFileSync(join(dir, "names.json"), JSON.stringify(NAMES));
+  writeFileSync(join(dir, "classes.wasm"), module(fiber));
+  writeFileSync(join(dir, "names.json"), JSON.stringify(fiber ? { ...NAMES, ...FIBER_NAMES } : NAMES));
   writeFileSync(join(dir, "names.globals.json"), JSON.stringify({ 0: "t.Foo.count" }));
   writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
   writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: reqs, ...(classes ? { classes } : {}) }));
@@ -341,4 +351,53 @@ test("weave-hooks: an instance field the build left out gets a getter and a sett
   assert.equal(get(1), 7);
   (instance.exports[f.set] as (h: number, v: number) => void)(1, 42);
   assert.equal(get(1), 42);
+});
+
+test("weave-hooks: in a method that can suspend (TeaVM async), hooks fire only while the fiber runs; it never runs under the page", { skip: !javac && "no javac" }, async () => {
+  const { dir, report, table } = weave([{ owner: "t/Foo", method: "calc(I)I", at: "HEAD" }, { owner: "t/Foo", method: "calc(I)I", at: "RETURN", modifyReturn: true }], undefined, true);
+  assert.equal(report.woven, 2, JSON.stringify(report));
+  const fiber = report.fiber as Record<string, unknown>;
+  assert.equal(fiber.idleGuard, true, JSON.stringify(fiber));
+  assert.equal(fiber.asyncHooked, 2);
+  const head = table.hooks.find((h) => h.at === "HEAD")!;
+  let stack: number[] = [];
+  let value: number | null = null;
+  const fired: number[] = [];
+  const env = {
+    fireI: (argId: number, _s: number, x: number) => (argId === 99998 ? (value = x) : stack.push(x), 0),
+    fire: (id: number) => {
+      fired.push(id);
+      const args = stack;
+      stack = [];
+      if (id === head.id) return 0;
+      const v = value!;
+      value = null;
+      return v + 1000 + args[0];
+    },
+    of: () => 0,
+    cancel: () => 0,
+    obj: () => null,
+    on: () => 1,
+    take: () => 0,
+  };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  const calc = instance.exports.calc as (x: number) => number;
+  const state = instance.exports.fstate as WebAssembly.Global;
+  assert.equal(calc(3), 6 + 1000 + 3, "running: HEAD and RETURN fire");
+  assert.equal(fired.length, 2);
+  fired.length = 0;
+  for (const s of [1, 2]) {
+    state.value = s;
+    assert.equal(calc(3), 6, s === 1 ? "suspending: the copy's early return goes back untouched" : "resuming: the copy restores itself, no hook fires again");
+    assert.deepEqual(fired, []);
+    assert.equal(stack.length, 0);
+  }
+
+  // A whole method or a bridge member on it would run it under the page: left out.
+  const w = weave([{ owner: "t/Foo", method: "calc(I)I", at: "METHOD" }], { "t/Foo": ["calc(I)I"] }, true);
+  assert.equal(w.report.woven, 0, JSON.stringify(w.report));
+  assert.equal(w.report.bridgeMembers, 0);
+  const skipped = Object.keys(w.report.skipped as Record<string, unknown>);
+  assert.ok(skipped.some((k) => k.startsWith("whole method: it can suspend")), skipped.join(" | "));
+  assert.ok(skipped.some((k) => k.startsWith("bridge: it can suspend")), skipped.join(" | "));
 });

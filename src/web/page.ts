@@ -659,7 +659,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       for (const h of config.table.hooks) {
         if (!(h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW" || h.at === "METHOD")) continue;
         if ((h as { woven?: boolean }).woven) {
-          const w = wovenExports[`lmw_o${h.id}`];
+          const w: GameFn | undefined = wovenExports[`lmw_o${h.id}`];
           // The original's descriptor: the call's target, or the method itself.
           const desc = h.at === "INVOKE" && h.target ? h.target.slice(h.target.indexOf("(")) : h.method.slice(h.method.indexOf("("));
           if (w) originals[h.id] = (handle, args) => wovenFn(`lmw_o${h.id}`, desc)(handle, ...args);
