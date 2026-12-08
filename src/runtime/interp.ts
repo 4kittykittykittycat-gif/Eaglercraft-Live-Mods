@@ -417,6 +417,12 @@ export class Interp implements lib.VM {
   }
 
   /** Reflective `new` (Constructor.newInstance, Class.newInstance) from inside running mod code. */
+  /** `new owner(args)` of a game class (through the bridge), from runtime code (Fabric API stand-ins). */
+  newGameObject(owner: string, desc: string, args: unknown[]): unknown {
+    if (!this.bridge.construct) throw new HostError("UNSUPPORTED", `new ${dotted(owner)} (game object construction)`, `${owner}.<init>${desc}`);
+    return this.fromHost("L", this.bridge.construct(owner, desc, args, this));
+  }
+
   newObject(cls: string, desc: string, args: unknown[]): unknown {
     const rc = this.modClass(cls);
     if (!rc) throw new HostError("UNSUPPORTED", `reflective new ${dotted(cls)}`);

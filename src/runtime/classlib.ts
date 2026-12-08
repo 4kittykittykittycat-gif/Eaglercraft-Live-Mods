@@ -211,6 +211,8 @@ export interface VM {
   serviceProviders?(service: string): string[];
   /** `new cls(args)` of a mod class from runtime code (ServiceLoader, reflection). */
   newObject?(cls: string, desc: string, args: unknown[]): unknown;
+  /** `new owner(args)` of a game class through the bridge. */
+  newGameObject?(owner: string, desc: string, args: unknown[]): unknown;
   /** A game field (through the bridge). */
   getGameField?(owner: string, name: string, desc: string, self: unknown): unknown;
   /** A static game method (through the bridge). */

@@ -69,6 +69,8 @@ interface MixinPlugin {
 }
 
 interface ModState extends ModInfo {
+  /** MixinExtras @Share references ("namespace:name"). */
+  shares?: Map<string, JLocalRef>;
   /**
    * Its entrypoint failed (a strike there): the mod's setup stopped half way, so objects it hands the
    * game in place of the game's own (a render pipeline, a texture) may never have been made. Its hooks
@@ -975,6 +977,14 @@ export class ModRuntime {
   private extra(b: Binding, enclosing: unknown[], locals: unknown[]): unknown[] {
     if (!b.extras) return b.enclosing ? enclosing.slice(0, b.enclosing) : [];
     return b.extras.map((x) => {
+      if (x.from === "share") {
+        // Kept per mod across calls (the game is single-threaded; MixinExtras makes one per call of
+        // the target, so a handler that reads before any write sees the last call's value here).
+        const shares = (b.mod.shares ??= new Map<string, JLocalRef>());
+        let r = shares.get(x.key!);
+        if (!r) shares.set(x.key!, (r = new JLocalRef(x.init ?? null, () => {})));
+        return r;
+      }
       const v = x.from === "enc" ? enclosing[x.i] : x.from === "none" ? null : locals[x.i];
       // MixinExtras LocalRef: reads work; a write can't reach the game's local here (a limit, logged).
       return x.ref ? new JLocalRef(v, () => this.log(b.mod, `limit: ${b.handler.name} wrote a local through a LocalRef; the game's local keeps its value`)) : v;
@@ -1485,7 +1495,7 @@ const localFits = (have: string, want: string) => have === want || (INT_LIKE.has
 
 /** One extra handler argument: an enclosing-method argument, or a local variable the site passes. */
 /** "none": a local this build's code doesn't keep at the site (a loop's hidden iterator): null. */
-type Extra = { from: "enc" | "local" | "none"; i: number; ref?: boolean };
+type Extra = { from: "enc" | "local" | "none" | "share"; i: number; ref?: boolean; key?: string; init?: unknown };
 
 /** The locals a handler can pick from at this hook: the site's captured locals, else the method's arguments. */
 function localsOf(hook: HookDecl): { slot: number; desc: string; name?: string; from: "enc" | "local"; i: number; arg: boolean }[] {
@@ -1517,6 +1527,8 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
     throw new HostError("UNSUPPORTED", `${where}: ${why}`);
   };
   const localParams = new Map((inj.localParams ?? []).map((l) => [l.param, l]));
+  const shareParams = new Map((inj.shareParams ?? []).map((l) => [l.param, l]));
+  const mixinName = where.slice(0, where.lastIndexOf(".", where.indexOf("(")));
   const capturedLocals = Array.isArray(hook.locals);
   /** The handler's parameters after `from`: enclosing arguments (a prefix), @Local picks, or captured locals. */
   const extrasFrom = (from: string[] | number, capture = false): Extra[] | undefined => {
@@ -1539,6 +1551,15 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
     let capK = 0;
     for (let k = 0; k < rest.length; k++) {
       const type = rest[k];
+      // @Share: one reference per (namespace, name) the mod's handlers pass around; starts at 0/null.
+      const sp = shareParams.get(start + k);
+      if (sp) {
+        const m = /Local(\w*)Ref;$/.exec(sp.type);
+        const kind = m ? m[1] : "";
+        const init = kind === "" ? null : kind === "Long" ? 0n : 0;
+        out.push({ from: "share", i: 0, key: `${sp.namespace ?? mixinName}:${sp.name}`, init });
+        continue;
+      }
       const lp = localParams.get(start + k);
       if (lp) {
         const pool = locals.filter((l) => (lp.argsOnly ? l.arg : true));

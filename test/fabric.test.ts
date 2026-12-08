@@ -205,3 +205,16 @@ test("a dependency on a Fabric API module (fabric-resource-loader-v0) is met by 
   assert.deepEqual(missing, ['requires mod "fabric-permissions-api-v0" which this client does not provide']);
   assert.ok(!r.findings.some((f) => f.rule === "DEPENDENCY_VERSION"), JSON.stringify(r.findings));
 });
+
+test("FabricParticleTypes.simple() makes a real game particle type (Falling Leaves, Particle Rain)", async () => {
+  const { fabricInvokeStatic } = await import("../src/runtime/fabric.ts");
+  const made: unknown[][] = [];
+  const vm = {
+    newGameObject: (owner: string, desc: string, args: unknown[]) => (made.push([owner, desc, ...args]), { game: owner }),
+  } as unknown as Parameters<typeof fabricInvokeStatic>[4];
+  const t = fabricInvokeStatic("net/fabricmc/fabric/api/particle/v1/FabricParticleTypes", "simple", "()Lnet/minecraft/core/particles/SimpleParticleType;", [], vm);
+  assert.deepEqual(t, { game: "net/minecraft/core/particles/SimpleParticleType" });
+  assert.deepEqual(made, [["net/minecraft/core/particles/SimpleParticleType", "(Z)V", 0]]);
+  fabricInvokeStatic("net/fabricmc/fabric/api/particle/v1/FabricParticleTypes", "simple", "(Z)Lnet/minecraft/core/particles/SimpleParticleType;", [1], vm);
+  assert.deepEqual(made[1], ["net/minecraft/core/particles/SimpleParticleType", "(Z)V", 1]);
+});
