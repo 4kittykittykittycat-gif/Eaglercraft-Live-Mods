@@ -1402,6 +1402,15 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
     if (name === "malformedInputAction" || name === "unmappableCharacterAction") return CODING_ACTIONS.REPORT;
     if (name === "averageCharsPerByte" || name === "maxCharsPerByte" || name === "averageBytesPerChar") return 1;
     if (name === "maxBytesPerChar") return self.charset.toUpperCase() === "UTF-8" ? 3 : 1;
+    // canEncode(char) / canEncode(CharSequence): Unicode charsets take everything; ASCII and Latin-1 by range.
+    if (name === "canEncode" && self.kind === "encoder") {
+      const cs = self.charset.toUpperCase().replace(/_/g, "-");
+      const max = cs === "US-ASCII" || cs === "ASCII" ? 0x7f : cs === "ISO-8859-1" || cs === "LATIN1" ? 0xff : Infinity;
+      const a = args[0];
+      const text = typeof a === "number" ? String.fromCharCode(a) : String(a ?? "");
+      for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > max) return 0;
+      return 1;
+    }
     return NOT_UTIL;
   }
   if (self instanceof JNamedConst) {
