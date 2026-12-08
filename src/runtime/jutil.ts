@@ -716,6 +716,8 @@ for (const [n, d] of [
   ["summingInt", "(Ljava/util/function/ToIntFunction;)Ljava/util/stream/Collector;"],
 ] as const)
   def(S(CO, n, d), coll(n));
+def(S("java/util/stream/Collector", "of", "(Ljava/util/function/Supplier;Ljava/util/function/BiConsumer;Ljava/util/function/BinaryOperator;[Ljava/util/stream/Collector$Characteristics;)Ljava/util/stream/Collector;"), coll("of"));
+def(S("java/util/stream/Collector", "of", "(Ljava/util/function/Supplier;Ljava/util/function/BiConsumer;Ljava/util/function/BinaryOperator;Ljava/util/function/Function;[Ljava/util/stream/Collector$Characteristics;)Ljava/util/stream/Collector;"), coll("of"));
 // Comparator / Function factories
 const CMP = "java/util/Comparator";
 def(S(CMP, "naturalOrder", "()Ljava/util/Comparator;"), (_a, vm) => comparator((a, b) => naturalCompare(a, b, vm)));
@@ -2601,8 +2603,18 @@ function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm:
         for (const x of xs) call(vm, a[1], "BiConsumer", [box, x]);
         return box;
       }
-      if (a.length !== 1 || !(a[0] instanceof JCollector)) return NOT_UTIL;
-      return collect(a[0], xs, vm);
+      if (a.length !== 1) return NOT_UTIL;
+      if (a[0] instanceof JCollector) return collect(a[0], xs, vm);
+      if (a[0] === null || a[0] === undefined) vm.throwJava("java/lang/NullPointerException", null);
+      // Any other Collector (a mod's own class, ShulkerBoxTooltip's config tree): its supplier,
+      // accumulator and finisher, as the JDK's sequential collect does.
+      {
+        const c = a[0];
+        const box = call(vm, vm.callVirtual(c, "supplier", "()Ljava/util/function/Supplier;", []), "Supplier", []);
+        const acc = vm.callVirtual(c, "accumulator", "()Ljava/util/function/BiConsumer;", []);
+        for (const x of xs) call(vm, acc, "BiConsumer", [box, x]);
+        return call(vm, vm.callVirtual(c, "finisher", "()Ljava/util/function/Function;", []), "Function", [box]);
+      }
     case "toList":
       return new JList([...xs], true);
     case "toArray":
@@ -2657,6 +2669,12 @@ function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm:
 function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
   const a = c.args;
   switch (c.kind) {
+    case "of": {
+      // Collector.of(supplier, accumulator, combiner, [finisher,] characteristics...)
+      const box = call(vm, a[0], "Supplier", []);
+      for (const x of xs) call(vm, a[1], "BiConsumer", [box, x]);
+      return a.length === 5 ? call(vm, a[3], "Function", [box]) : box;
+    }
     case "toList":
       return new JList([...xs]);
     case "toUnmodifiableList":
