@@ -313,6 +313,9 @@ jobs:
           # In-game logs in full (one line per mod matters), capped.
           for f in ingame*.log; do [ -f "$f" ] && tail -n 6000 "$f" > "report/$f"; done
           [ -f world-count.txt ] && cp world-count.txt report/
+          # Every mod's blockers (docs/TASKS-90.md A1/A4): the work list for the next run.
+          python3 -I tools/real/target80.py --all --md report/blockers.md report > report/score.txt 2>&1 || true
+          python3 -I tools/real/target80.py report >> report/score.txt 2>&1 || true
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json work/hooked/javac-all.log work/hooked/excluded-bridge.txt report/hooked/ 2>/dev/null || true
           cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true
