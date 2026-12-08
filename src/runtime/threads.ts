@@ -30,6 +30,23 @@ export class JLock {
   constructor(readonly kind: "lock" | "rw" | "condition") {}
 }
 export class JClassLoader {}
+/** java.lang.ThreadGroup: a name and a parent; nothing runs in it (Night Config, Advancement Plaques). */
+export class JThreadGroup {
+  constructor(
+    readonly name: string,
+    readonly parent: JThreadGroup | null,
+  ) {}
+}
+export const MAIN_GROUP = new JThreadGroup("main", null);
+/** Thread.ofVirtual() / ofPlatform(): a builder whose threads run as tasks here (Fzzy Config, Particle Core). */
+export class JThreadBuilder {
+  name = "Thread-0";
+  counter = -1;
+  constructor(readonly virtual: boolean) {}
+  nextName(): string {
+    return this.counter < 0 ? this.name : `${this.name}${this.counter++}`;
+  }
+}
 /** ThreadLocal: one thread, so one value. */
 export class JThreadLocal {
   set = false;
@@ -47,7 +64,7 @@ export class JStackFrame {
 const GAME_THREAD = new JThread("Render thread", null, true);
 const LOADER = new JClassLoader();
 
-export const isThreadObject = (v: unknown): boolean => v instanceof JThread || v instanceof JLock || v instanceof JClassLoader || v instanceof JThreadLocal || v instanceof JStackFrame;
+export const isThreadObject = (v: unknown): boolean => v instanceof JThreadGroup || v instanceof JThreadBuilder || v instanceof JThread || v instanceof JLock || v instanceof JClassLoader || v instanceof JThreadLocal || v instanceof JStackFrame;
 
 /**
  * Thread.getStackTrace: getStackTrace itself, then the interpreted methods running (innermost first), as
@@ -66,6 +83,8 @@ export function threadInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JLock)
     return v.kind === "rw" ? cls === "java/util/concurrent/locks/ReentrantReadWriteLock" || cls === "java/util/concurrent/locks/ReadWriteLock" : v.kind === "condition" ? cls === "java/util/concurrent/locks/Condition" : cls === "java/util/concurrent/locks/ReentrantLock" || cls === "java/util/concurrent/locks/Lock";
   if (v instanceof JClassLoader) return cls === "java/lang/ClassLoader";
+  if (v instanceof JThreadGroup) return cls === "java/lang/ThreadGroup" || cls === "java/lang/Thread$UncaughtExceptionHandler";
+  if (v instanceof JThreadBuilder) return cls === "java/lang/Thread$Builder" || cls === (v.virtual ? "java/lang/Thread$Builder$OfVirtual" : "java/lang/Thread$Builder$OfPlatform");
   if (v instanceof JThreadLocal) return cls === "java/lang/ThreadLocal";
   if (v instanceof JStackFrame) return cls === "java/lang/StackTraceElement";
   return undefined;
@@ -125,6 +144,15 @@ export function threadConstruct(owner: string, desc: string, args: unknown[], vm
       return new JThread(vm.str(args[0]), null);
     case "java/lang/Thread(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;)V":
       return new JThread(vm.str(args[2]), args[1]);
+    case "java/lang/ThreadGroup(Ljava/lang/String;)V":
+      return new JThreadGroup(vm.str(args[0]), MAIN_GROUP);
+    case "java/lang/ThreadGroup(Ljava/lang/ThreadGroup;Ljava/lang/String;)V":
+      return new JThreadGroup(vm.str(args[1]), (args[0] as JThreadGroup | null) ?? MAIN_GROUP);
+    case "java/lang/Thread(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;)V":
+      return new JThread("Thread-0", args[1]);
+    case "java/lang/Thread(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;J)V":
+    case "java/lang/Thread(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;JZ)V":
+      return new JThread(vm.str(args[2]), args[1]);
     case "java/lang/ThreadLocal()V":
     case "java/lang/InheritableThreadLocal()V":
       return new JThreadLocal(null);
@@ -151,6 +179,14 @@ export function threadInvokeStatic(owner: string, name: string, desc: string, ar
   }
   if (owner !== "java/lang/Thread") return NOT_THREAD;
   switch (name) {
+    case "ofVirtual":
+    case "ofPlatform":
+      return new JThreadBuilder(name === "ofVirtual");
+    case "startVirtualThread": {
+      const t = new JThread("virtual", args[0]);
+      runTask(t, vm);
+      return t;
+    }
     case "currentThread":
       return GAME_THREAD;
     case "sleep":
@@ -173,6 +209,61 @@ export function threadInvokeStatic(owner: string, name: string, desc: string, ar
 }
 
 export function threadInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof JThreadGroup) {
+    switch (name) {
+      case "getName":
+        return self.name;
+      case "getParent":
+        return self.parent;
+      case "activeCount":
+      case "activeGroupCount":
+        return 0;
+      case "getMaxPriority":
+        return 10;
+      case "isDaemon":
+      case "isDestroyed":
+        return 0;
+      case "setDaemon":
+      case "setMaxPriority":
+      case "interrupt":
+      case "destroy":
+        return undefined;
+      case "uncaughtException":
+        vm.log(`uncaught in a task of thread group ${self.name}: ${String(args[1])}`);
+        return undefined;
+      case "toString":
+        return `java.lang.ThreadGroup[name=${self.name},maxpri=10]`;
+    }
+    return NOT_THREAD;
+  }
+  if (self instanceof JThreadBuilder) {
+    switch (name) {
+      case "name":
+        self.name = vm.str(args[0]);
+        if (args.length > 1) self.counter = Number(args[1]);
+        return self;
+      case "daemon":
+      case "priority":
+      case "group":
+      case "inheritInheritableThreadLocals":
+      case "uncaughtExceptionHandler":
+      case "stackSize":
+        return self;
+      case "unstarted":
+        return new JThread(self.nextName(), args[0]);
+      case "start": {
+        const t = new JThread(self.nextName(), args[0]);
+        runTask(t, vm);
+        return t;
+      }
+      case "factory":
+        // A ThreadFactory: newThread(r) makes an unstarted thread (the caller starts it).
+        return new JThreadBuilder(self.virtual);
+      case "newThread":
+        return new JThread(self.nextName(), args[0]);
+    }
+    return NOT_THREAD;
+  }
   if (self instanceof JThread) {
     switch (name) {
       case "start":
@@ -210,7 +301,7 @@ export function threadInvokeVirtual(self: unknown, name: string, desc: string, a
       case "getStackTrace":
         return stackTrace(vm);
       case "getThreadGroup":
-        return null;
+        return MAIN_GROUP;
       case "toString":
         return `Thread[#${self.current ? 1 : 2},${self.name},5,main]`;
       case "hashCode":

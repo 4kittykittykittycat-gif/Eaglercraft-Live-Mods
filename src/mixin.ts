@@ -114,6 +114,8 @@ export interface Injector {
    * after its CallbackInfo are the locals in slot order.
    */
   localParams?: LocalParam[];
+  /** MixinExtras @Share parameters: handler parameter index, share name, namespace, LocalRef type. */
+  shareParams?: { param: number; name: string; namespace?: string; type: string }[];
   localsCapture?: string;
 }
 
@@ -220,6 +222,14 @@ export function readMixin(cf: ClassFile): MixinClass | null {
         const refT = ref ? refType(params[i]) : "";
         const type = ref ? (refT === "Ljava/lang/Object;" && generic?.[i] ? generic[i] : refT) : params[i];
         (r.localParams ??= []).push({ param: i, type, ordinal: num("ordinal"), index: num("index"), name: names[0], argsOnly: constOf(a.values.argsOnly) === true, ref });
+      });
+      // MixinExtras @Share: a variable the mixin's handlers share within one call of the target.
+      (m.paramAnnotations ?? []).forEach((list, i) => {
+        const a = list.find((x) => x.type === "Lcom/llamalad7/mixinextras/sugar/Share;");
+        if (!a) return;
+        const name = strings(a.values.value)[0] ?? "";
+        const namespace = strings(a.values.namespace)[0];
+        (r.shareParams ??= []).push({ param: i, name, ...(namespace ? { namespace } : {}), type: params[i] ?? "" });
       });
       if (r.localParams?.length) r.notes = r.notes.filter((n) => !n.includes("@Local"));
       if (r.localParams?.some((l) => l.ref)) r.notes.push("takes a LocalRef: reads work, writes don't reach the game's local here");

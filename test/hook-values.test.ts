@@ -401,12 +401,12 @@ public class Boot implements net.fabricmc.api.ClientModInitializer {
 test("a mod whose setup hits a safety block is turned off with a plain reason, its hooks off (Advancement Plaques, run 47451603696)", { skip: !java && "no java on PATH" }, async () => {
   const BOOT = `package lm;
 public class Boot implements net.fabricmc.api.ClientModInitializer {
-  public void onInitializeClient() { try { net.minecraft.client.gui.Tips.class.getDeclaredField("x"); } catch (Exception e) {} }
+  public void onInitializeClient() { try { Class.forName("net.minecraft.client.User").getDeclaredField("accessToken"); } catch (Exception e) {} }
 }`;
   const { of, glue, rt, calls } = await setup(MIXIN, BOOT, "disabled");
   const m = rt.list().find((x) => x.id === "tips")!;
   assert.equal(m.status, "disabled");
-  assert.match(m.reason, /turned off: its setup needs reflection into Java or the game \(java\.lang\.Class\.getDeclaredField\), which live mods block for safety/);
+  assert.match(m.reason, /turned off: its setup needs access to the player's account \(net\.minecraft\.client\.User\.getDeclaredField\), which live mods block for safety/);
   assert.equal(rt.activeHooks().size, 0);
   const self = of({ tips: true });
   assert.equal(glue.fireCall(3, self, self, [], []), 1);

@@ -202,3 +202,48 @@ public class IterMixin {
   const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
   assert.equal(vm.getStaticField("lm/IterMixin", "log"), "n5,true,true;");
 });
+
+// MixinExtras @Share: handlers of one mixin pass a value through a shared LocalRef (Chat Heads,
+// Falling Leaves, Do a Barrel Roll, AzureLib: run 48068642023 "extra parameters aren't ...").
+test("@Share: one handler writes a shared reference, another reads it", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "share-rt-"));
+  const src: Record<string, string> = {
+    "net/minecraft/client/Box.java": SRC["net/minecraft/client/Box.java"],
+    "net/minecraft/client/Toy.java": SRC["net/minecraft/client/Toy.java"],
+    "lm/ShareMixin.java": `package lm;
+import net.minecraft.client.*;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.*;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.*;
+@Mixin(Toy.class)
+public class ShareMixin {
+  public static String log = "";
+  @Inject(method = "run(I)Ljava/lang/String;", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Box;grow(I)I"))
+  private void lm$put(int k, CallbackInfoReturnable<String> cir, @Share("seen") LocalIntRef seen, @Share("who") LocalRef<String> who) { seen.set(seen.get() + k); who.set("k" + k); }
+  @Inject(method = "run(I)Ljava/lang/String;", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/client/Box;grow(I)I"))
+  private void lm$get(int k, CallbackInfoReturnable<String> cir, @Share("seen") LocalIntRef seen, @Share("who") LocalRef<String> who) { log += who.get() + "=" + seen.get() + ";"; }
+}`,
+  };
+  for (const [p, t] of Object.entries(src)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "sharemod", version: "1.0.0", environment: "client", mixins: ["sharemod.mixins.json"] }));
+  put(join(jarDir, "sharemod.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["ShareMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "sharemod.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+  const no = () => {
+    throw new HostError("UNSUPPORTED", "no game");
+  };
+  const rt = new ModRuntime({ table, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "sharemod.jar"))), "sharemod.jar");
+  assert.equal(info.status, "active", `${info.reason} ${JSON.stringify(rt.list()[0])}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+  const self = new HostRef(TOY, 1, 1);
+  const box = new HostRef(BOX, 2, 2);
+  rt.fireCall(0, self, box, [3], [5], () => 13, [5, 10, "n5", box]);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/ShareMixin", "log"), "k5=5;");
+});

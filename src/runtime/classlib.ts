@@ -27,6 +27,7 @@ import * as threads from "./threads.ts";
 import * as jtext from "./jtext.ts";
 import * as jextra from "./jextra.ts";
 import * as jabstract from "./jabstract.ts";
+import * as proxy from "./proxy.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -211,6 +212,8 @@ export interface VM {
   serviceProviders?(service: string): string[];
   /** `new cls(args)` of a mod class from runtime code (ServiceLoader, reflection). */
   newObject?(cls: string, desc: string, args: unknown[]): unknown;
+  /** `new owner(args)` of a game class through the bridge. */
+  newGameObject?(owner: string, desc: string, args: unknown[]): unknown;
   /** A game field (through the bridge). */
   getGameField?(owner: string, name: string, desc: string, self: unknown): unknown;
   /** A static game method (through the bridge). */
@@ -364,6 +367,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JPrintStream) return KIND_TYPES.stream.includes(cls);
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
   if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
+  if (proxy.isProxyObject(v)) return proxy.proxyInstanceOf(v, cls, () => false) ?? false;
   if (threads.isThreadObject(v)) return threads.threadInstanceOf(v, cls);
   if (jtext.isTextObject(v)) return jtext.textInstanceOf(v, cls);
   if (jextra.isExtraObject(v)) return jextra.extraInstanceOf(v, cls) ?? false;
@@ -661,6 +665,23 @@ export function mapKeyIn(m: JMap, k: unknown, vm: VM): unknown {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The player's account stays out of reach whatever else is loosened: the session (access token, Microsoft
+// and Xbox tokens), profile keys and the login handshake. Reflection, proxies and class lookups on these
+// are SECURITY errors (list after Inspo's AUTH_PROTECTED_PREFIXES, Apache-2.0).
+const ACCOUNT_CLASSES = [
+  "net/minecraft/client/User",
+  "net/minecraft/client/multiplayer/AccountProfileKeyPairManager",
+  "net/minecraft/client/multiplayer/ProfileKeyPairManager",
+  "net/minecraft/client/multiplayer/ClientHandshakePacketListenerImpl",
+  "net/minecraft/world/entity/player/ProfileKeyPair",
+  "net/minecraft/util/Crypt",
+  "com/mojang/authlib/",
+  "com/mojang/realmsclient/client/",
+  "net/lax1dude/eaglercraft/v1_8/profile/",
+];
+export const isAccountClass = (cls: string): boolean => ACCOUNT_CLASSES.some((p) => cls === p || (p.endsWith("/") && cls.startsWith(p)) || cls.startsWith(p + "$"));
+
+// ---------------------------------------------------------------------------------------------
 // Blocked families: any static or virtual call with these owners is a SECURITY error.
 
 const BLOCKED_PREFIXES = [
@@ -670,11 +691,8 @@ const BLOCKED_PREFIXES = [
   // Process, ProcessBuilder, ProcessHandle: no operating-system process is ever started or seen.
   "java/lang/Process",
   "java/lang/Thread",
-  // Real thread pools stay blocked; executors, futures, concurrent maps and atomics are emulated
-  // single-threaded in runtime/jutil.ts (tasks run at once, on the game thread, within the budget).
-  "java/util/concurrent/ForkJoinPool",
-  "java/util/concurrent/ThreadPoolExecutor",
-  "java/util/concurrent/ScheduledThreadPoolExecutor",
+  // Thread pools (ThreadPoolExecutor, ScheduledThreadPoolExecutor, ForkJoinPool) are constructed as the
+  // single-threaded executor emulation (runtime/jutil.ts JExecutor) before this check.
   "java/util/concurrent/ThreadFactory",
   "java/net/",
   // java/io/File* and java/nio/file are served by the virtual mod storage (vfs.ts); the rest of the
@@ -692,7 +710,6 @@ const BLOCKED_MEMBERS = new Set([
   "java/lang/System.exit",
   "java/lang/System.load",
   "java/lang/System.loadLibrary",
-  "java/lang/System.getenv",
   "java/lang/System.setOut",
   // Runtime.getRuntime() answers (jextra.ts JRuntime: processors, memory, shutdown hooks as no-ops);
   // what it could reach stays blocked here by name.
@@ -726,6 +743,8 @@ export function checkBlocked(owner: string, name: string, vm?: VM): void {
   if (vm && (owner === "java/lang/System" || owner === "java/lang/Runtime") && (name === "load" || name === "loadLibrary"))
     vm.throwJava("java/lang/UnsatisfiedLinkError", "native libraries can't load in the browser");
   if (vm && owner.startsWith("java/lang/foreign/")) vm.throwJava("java/lang/NoClassDefFoundError", `${dotted(owner)} (no native access in the browser)`);
+  // Implemented parts of java.lang.reflect (loosened rules): proxies and their handlers.
+  if (owner === "java/lang/reflect/InvocationHandler" || owner === "java/lang/reflect/Proxy" || owner === "java/lang/reflect/UndeclaredThrowableException") return;
   if (BLOCKED_MEMBERS.has(sym) || BLOCKED_PREFIXES.some((p) => owner.startsWith(p))) {
     throw new HostError("SECURITY", `blocked: ${dotted(owner)}.${name}`, sym);
   }
@@ -1033,6 +1052,14 @@ export function invokeStatic(owner: string, name: string, desc: string, args: un
     const r = reflect.modifierStatic(name, args);
     if (r !== reflect.NOT_REFLECT) return r;
   }
+  // Loosened (owner, 2026-12-08): no environment in the browser, so the environment is empty; pools
+  // are the single-threaded executor emulation (tasks run on the game thread, within the budget).
+  if (owner === "java/lang/reflect/Proxy") {
+    const r = proxy.proxyInvokeStatic(name, args, vm);
+    if (r !== proxy.NOT_PROXY) return r;
+  }
+  if (owner === "java/lang/System" && name === "getenv") return desc.startsWith("()") ? new JMap(true) : null;
+  if (owner === "java/util/concurrent/ForkJoinPool" && (name === "commonPool" || name === "managedBlock")) return name === "commonPool" ? new jutil.JExecutor() : undefined;
   if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal" || owner === "java/util/concurrent/locks/LockSupport") {
     const r = threads.threadInvokeStatic(owner, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
@@ -1536,6 +1563,14 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     if (r !== reflect.NOT_REFLECT) return r;
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name} (reflection) is not available`, `${owner}.${name}${desc}`);
   }
+  if (self instanceof proxy.JProxy) {
+    const mi = (vm as VM & { modImplements?(o: JObject, n: string, d: string): boolean }).modImplements;
+    return proxy.proxyCall(self, owner, name, desc, args, vm, (o, n, d) => !!mi?.call(vm, o, n, d));
+  }
+  if (self instanceof proxy.JProxyMethod) {
+    const r = proxy.proxyMethodCall(self, name, args, vm);
+    if (r !== proxy.NOT_PROXY) return r;
+  }
   if (threads.isThreadObject(self)) {
     const r = threads.threadInvokeVirtual(self, name, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
@@ -1573,16 +1608,17 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = threads.classLoaderMethod(self, name, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
+  if (self instanceof JClassRef && isAccountClass(self.name)) throw new HostError("SECURITY", `blocked: ${dotted(self.name)}.${name} (the player's account)`, `${self.name}.${name}`);
   if (self instanceof JClassRef) {
     // Reflection over the mod's own classes (annotations, fields, methods). Game classes stay blocked below.
     const rc = (vm as reflect.ReflectVM).modClass?.(self.name);
     if (rc) {
       const r = reflect.reflectClassMethod(self, rc, name, desc, args, vm as reflect.ReflectVM);
       if (r !== reflect.NOT_REFLECT) return r;
-    } else if (jdkLike(self.name) && JDK_EMPTY_REFLECT.has(name)) {
-      // Java's own classes (and primitives, arrays): member lists come back empty and lookups fail
-      // as "no such member", so a config library probing field types moves on. Nothing about them
-      // is reachable; game classes stay blocked below.
+    } else if (JDK_EMPTY_REFLECT.has(name)) {
+      // Java's own classes, primitives, arrays and (loosened rules) game classes: member lists come
+      // back empty and lookups fail as "no such member", so a mod probing for a method (Entity
+      // Culling's renderer extension) or a config library probing field types moves on.
       if (name === "getDeclaredField" || name === "getField") return vm.throwJava("java/lang/NoSuchFieldException", vm.str(args[0]));
       if (name === "getDeclaredMethod" || name === "getMethod" || name === "getDeclaredConstructor" || name === "getConstructor") return vm.throwJava("java/lang/NoSuchMethodException", name.endsWith("Constructor") ? `${dotted(self.name)}.<init>` : vm.str(args[0]));
       return new JArray(JDK_EMPTY_REFLECT.get(name)!, []);
@@ -1719,7 +1755,6 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
 }
 
 /** Java's own classes, primitives and arrays: reflection lists nothing on them (see invokeVirtual). */
-const jdkLike = (n: string) => n.startsWith("java/") || n.startsWith("javax/") || n.startsWith("[") || PRIMS.has(n);
 const JDK_EMPTY_REFLECT = new Map<string, string>([
   ["getDeclaredFields", "[Ljava/lang/reflect/Field;"],
   ["getFields", "[Ljava/lang/reflect/Field;"],
@@ -1812,7 +1847,8 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
 
 /** `new BuiltinType(args)`: returns the object, or NO if this constructor isn't provided. */
 export function construct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
-  if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal" || owner.startsWith("java/util/concurrent/locks/")) {
+  if (owner === "java/util/concurrent/ScheduledThreadPoolExecutor" || owner === "java/util/concurrent/ThreadPoolExecutor" || owner === "java/util/concurrent/ForkJoinPool") return new jutil.JExecutor();
+  if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal" || owner === "java/lang/ThreadGroup" || owner.startsWith("java/util/concurrent/locks/")) {
     const r = threads.threadConstruct(owner, desc, args, vm);
     if (r !== threads.NOT_THREAD) return r;
   }
@@ -1921,6 +1957,9 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
   if (owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal") return desc === "()V";
   // ClassValue: get(Class) computes once per class with the mod's computeValue (Entity Culling).
   if (owner === "java/lang/ClassValue") return desc === "()V";
+  // Guava's AbstractInvocationHandler (Puzzles Lib, Architectury event factories): an empty base here;
+  // proxy.ts gives its invoke() behaviour.
+  if (owner === "com/google/common/reflect/AbstractInvocationHandler") return desc === "()V";
   if (owner === "java/lang/Thread") {
     // A mod class extending Thread: its start() runs run() at once (see threads.ts).
     self.fields.set("@threadName", typeof args[args.length - 1] === "string" ? args[args.length - 1] : "Thread-0");

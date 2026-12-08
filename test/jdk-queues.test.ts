@@ -233,3 +233,59 @@ test("Collectors of a mod's own: Collector.of and a class implementing Collector
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/C", "run", "()Ljava/lang/String;", undefined, [])), jvm);
 });
+
+// Loosened rules (owner, 2026-12-08): thread groups, Thread.ofVirtual/ofPlatform builders, thread
+// pools as the single-threaded executor, and an empty environment (Advancement Plaques' Night Config,
+// Particle Core / Fzzy Config, mezz_config's DelayedExecutor, Resourceful Lib, MaLiLib).
+const THR = `package mod;
+import java.util.concurrent.*;
+public class T {
+  static String log = "";
+  public static String run() throws Exception {
+    ThreadGroup g = new ThreadGroup("cfg");
+    Thread t = new Thread(g, () -> log += "group;", "w");
+    t.start(); t.join();
+    Thread.ofVirtual().name("v").start(() -> log += "virtual;").join();
+    Thread u = Thread.ofPlatform().name("p-", 0).unstarted(() -> log += "platform;");
+    u.start(); u.join();
+    ScheduledThreadPoolExecutor ex = new ScheduledThreadPoolExecutor(1);
+    Future<?> f = ex.submit(() -> { log += "pool;"; });
+    f.get();
+    ex.shutdown();
+    log += "env=" + System.getenv().size() + "," + (System.getenv("HOME") == null) + ";";
+    log += g.getName() + "," + u.getName();
+    return log;
+  }
+}`;
+
+test("threads, thread groups, builders, pools and the environment run here (loosened rules)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkt-"));
+  put(join(dir, "src/mod/T.java"), THR);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/T.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/T", "run", "()Ljava/lang/String;", undefined, [])), "group;virtual;platform;pool;env=0,true;cfg,p-0");
+});
+
+// java.lang.reflect.Proxy (loosened rules): an event invoker as a proxy, with a plain InvocationHandler
+// and with Guava's AbstractInvocationHandler (Puzzles Lib's FabricEventFactory, Architectury's EventFactory).
+const PRX = `package mod;
+import java.lang.reflect.*;
+public class P {
+  public interface Hit { int hit(String who, int dmg); }
+  static abstract class AbstractInvocationHandlerStandIn {}
+  public static String run() {
+    InvocationHandler h = (proxy, m, a) -> m.getName().equals("hit") ? ((String) a[0]).length() + (Integer) a[1] : null;
+    Hit p = (Hit) Proxy.newProxyInstance(P.class.getClassLoader(), new Class<?>[] { Hit.class }, h);
+    return p.hit("ab", 40) + "," + (p instanceof Hit) + "," + Proxy.getInvocationHandler(p).equals(h);
+  }
+}`;
+
+test("Proxy.newProxyInstance: calls on the proxy go to the handler with the Method and boxed args", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkp-"));
+  put(join(dir, "src/mod/P.java"), PRX);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/P.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/P", "run", "()Ljava/lang/String;", undefined, [])), "42,true,true");
+});

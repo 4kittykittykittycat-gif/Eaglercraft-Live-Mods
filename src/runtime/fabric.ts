@@ -668,6 +668,16 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     if (name === "getOrCreateLocalTag") return newStringSet([]);
     if (desc.endsWith(")Z")) return 0;
   }
+  // FabricParticleTypes.simple(): a real game particle type, so Registry.register and casts to
+  // ParticleType work (Falling Leaves, Particle Rain: "object cannot be cast to ParticleType"). The
+  // registry stays frozen (the type isn't registered); spawning one is then the mod's own part.
+  if (owner === "net/fabricmc/fabric/api/particle/v1/FabricParticleTypes" && name === "simple" && desc.endsWith(")Lnet/minecraft/core/particles/SimpleParticleType;") && vm.newGameObject) {
+    try {
+      return vm.newGameObject("net/minecraft/core/particles/SimpleParticleType", "(Z)V", [args.length ? args[0] : 0]);
+    } catch {
+      // a build without that constructor: the stand-in as before
+    }
+  }
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return stubResult(name, desc, vm);
   return NOT_FABRIC;
 }
