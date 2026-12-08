@@ -24,6 +24,7 @@ import { parseMethodDesc } from "../runtime/values.ts";
 
 const SCREEN = "net/minecraft/client/gui/screens/Screen";
 import { parseLenientJson } from "../jar.ts";
+import { openGameClasses, type GameClasses } from "./gameclasses.ts";
 
 export interface BridgeNames {
   methods: Record<string, string>;
@@ -156,6 +157,11 @@ export interface Modlab {
   callTrace(): string[];
   /** Names of the woven call sites' originals taken from the client's module (lmw_o<id>). */
   wovenOriginals(): string[];
+  /**
+   * The game's compiled classes (game-classes.bin next to the client, tools/real/pack-classes.mjs),
+   * fetched on first use; null when the client has none. Live weaving reads target methods from them.
+   */
+  gameClasses(): Promise<GameClasses | null>;
 }
 
 const DEFAULT_PROVIDED: Record<string, string> = { fabricloader: "0.19.3", java: "25", minecraft: "26.2", ...FABRIC_PROVIDED };
@@ -321,6 +327,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     }
   };
 
+  let gameClassesP: Promise<GameClasses | null> | null = null;
   const library = config.library ?? new ModLibrary();
   const BUILTIN: UiRow[] = [
     { key: "builtin:minecraft", id: "minecraft", name: "Minecraft", version: config.minecraftVersion ?? "26.2", description: "The base game.", authors: "Mojang Studios", verdict: "", status: "builtin", reason: "", badge: "Built in", summary: "", icon: "", enabled: true, builtin: true, fileName: "" },
@@ -623,6 +630,19 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     runtime: null,
     events: [],
     whenReady: () => readyP,
+    gameClasses: () =>
+      (gameClassesP ??= (async () => {
+        try {
+          const res = await fetch(new URL("game-classes.bin", location.href).href);
+          if (!res.ok) return null;
+          const gc = openGameClasses(new Uint8Array(await res.arrayBuffer()));
+          log(`game classes: ${gc.names().length} (live weaving)`);
+          return gc;
+        } catch (e) {
+          log(`game classes not available: ${String((e as Error)?.message ?? e)}`);
+          return null;
+        }
+      })()),
     gameReady() {
       if (m.ready) return;
       const game = m.game;

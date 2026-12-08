@@ -460,6 +460,16 @@ try {
   }
 
 
+  // Live weaving, phase 1 (docs/TASKS-90.md B1): the game's classes come with the client and read lazily.
+  const gc = await page.evaluate(async () => {
+    const g = await window.modlab.gameClasses?.();
+    if (!g) return null;
+    const b = await g.get("net/minecraft/client/Minecraft");
+    return { n: g.names().length, minecraft: b ? b.length : 0, magic: b ? Array.from(b.slice(0, 4)).map((x) => x.toString(16)).join("") : "" };
+  }).catch((e) => ({ error: String(e) }));
+  console.log(`  game classes: ${JSON.stringify(gc)}`);
+  if (gc && !gc.error) check(`the game's classes load for live weaving (${gc.n} classes)`, gc.n > 1000 && gc.magic === "cafebabe", JSON.stringify(gc));
+
   // Mods' built-in resource packs (ModPacks.java; Impact Frames' frame packs, Simple Voice Chat's
   // icon packs): the page finds them in the jars, the game's Resource Packs list offers each one.
   const packs = await page.evaluate(() => {
