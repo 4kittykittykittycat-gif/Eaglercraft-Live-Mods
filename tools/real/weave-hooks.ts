@@ -892,7 +892,9 @@ function main(): void {
         ...(res ? fromRaw(res)! : [0x1a]),
         ...I.ret,
       ];
-      redirHeads.set(site.f, [...onIdle(id), ...I.ifVoid, ...code, ...I.end]);
+      // Short-circuit: a flag that's off costs one call and a branch (every game method has this prologue).
+      const idleCheck = fiberIdle === undefined ? [] : [...I.call(fiberIdle), ...I.ifVoid];
+      redirHeads.set(site.f, [...I.i32(id), ...I.call(onF!), ...I.ifVoid, ...idleCheck, ...code, ...(idleCheck.length ? I.end : []), ...I.end]);
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: "REDIRECT", ...(site.isStatic ? { static: true } : {}), ...(suspends ? { suspends: true } : {}), woven: true });
     }
     for (const [f, code] of redirHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
