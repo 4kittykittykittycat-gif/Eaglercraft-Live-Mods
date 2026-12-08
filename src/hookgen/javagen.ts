@@ -391,9 +391,9 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
         hooks.push(
           `    if (!ON[${id}] || sp == 0) { ${realCall}; return; }`,
           `    if (SPLIT[${id}]) {`,
-          `      N.${preNat}(${callArgs});`,
+          `      final int pre = N.${preNat}(${callArgs});`,
           `      if (N.takeCancel() != 0) throw HookCancel.I;`,
-          `      ${realCall};`,
+          `      if (pre != 2) ${realCall};`,
           `      N.${postNat}(${postArgs(null)});`,
           `      if (N.takeCancel() != 0) throw HookCancel.I;`,
           `      return;`,

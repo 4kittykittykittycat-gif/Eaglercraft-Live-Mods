@@ -32,7 +32,9 @@ const allMods = JSON.parse(readFileSync(refsFile, "utf8")) as { modId: string | 
 const HARD =
   process.env.LM_HARD_NATIVE_OK === "1"
     ? /^(unsupported (?!NATIVE_LOAD|NATIVE_METHOD|NATIVE_BRIDGE)\w+|catalog (MIXIN_KIND|LANGUAGE_ADAPTER)):/
-    : /^(unsupported \w+|catalog (INJECT_POINT|MIXIN_KIND|LANGUAGE_ADAPTER)):/;
+    : // An injection point not generated yet (MixinExtras @Expression...) costs only that part:
+      // partial loading turns it off, the mod's other hooks are built (Impact Frames, Iris' others).
+      /^(unsupported \w+|catalog (MIXIN_KIND|LANGUAGE_ADAPTER)):/;
 const skipFile = new URL("./build-skip.txt", import.meta.url);
 // With LM_HARD_NATIVE_OK=1 (a fast-analysis link with more room), mods skipped only for their size
 // ("memory ceiling" in the comment) are built too.

@@ -1126,15 +1126,25 @@ export class ModRuntime {
    * Split call site, before the game's own call (made in Java): @Inject before it. A cancel returns from
    * the enclosing method (cancelValue: its return value).
    */
-  fireCallPre(hookId: number, self: HostRef | null, enclosing: unknown[], locals: unknown[] = []): { cancel: boolean; cancelValue?: unknown } {
+  /**
+   * Split call site, before the game's own call: @Inject before it, then @WrapWithCondition on a void
+   * call (`skip`: a condition said no, so the game leaves the call out). The game makes the call itself.
+   */
+  fireCallPre(hookId: number, self: HostRef | null, enclosing: unknown[], locals: unknown[] = [], receiver: unknown = null, args: unknown[] = []): { cancel: boolean; cancelValue?: unknown; skip?: boolean } {
     this.valueVm = null;
     const hook = this.hooks.get(hookId)!;
     const esig = parseMethodDesc(descOf(hook.method));
-    for (const b of this.bindingsFor(hookId)) {
+    const list = this.bindingsFor(hookId);
+    for (const b of list) {
       if (b.role !== "injectBefore" || b.mod.status !== "active") continue;
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
       this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
       if (ci.cancelled) return { cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
+    }
+    const hasRecv = !callShape(hook).static;
+    for (const b of list) {
+      if (b.role !== "wrapWithCondition" || b.mod.status !== "active") continue;
+      if (!this.guard(b, () => this.invoke(b, self, [...(hasRecv ? [receiver] : []), ...args, ...this.extra(b, enclosing, locals)]) !== 0, () => true)) return { cancel: false, skip: true };
     }
     return { cancel: false };
   }
@@ -1324,7 +1334,9 @@ export class ModRuntime {
       const hook = this.hooks.get(id);
       if (!hook || !hook.target || !(hook.at === "INVOKE" || hook.at === "FIELD" || hook.at === "NEW")) continue;
       const live = (this.byHook.get(id) ?? []).filter((b) => this.live(b));
-      if (live.length && live.every((b) => SPLIT_ROLES.has(b.role))) split.add(id);
+      // @WrapWithCondition only on void calls (the game leaves the call out when a condition says no).
+      const voidCall = parseMethodDesc(callShape(hook).desc).ret === "V";
+      if (live.length && live.every((b) => SPLIT_ROLES.has(b.role) || (voidCall && b.role === "wrapWithCondition"))) split.add(id);
     }
     const same = (a: Set<number>, b: Set<number>) => a.size === b.size && [...a].every((x) => b.has(x));
     const changed = !same(next, this.active) || !same(split, this.split);

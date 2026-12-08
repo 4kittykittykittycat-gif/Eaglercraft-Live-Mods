@@ -40,6 +40,8 @@ public class Tips {
   public int addOne(int k) { int a = k; return bump() + a; }
   public int seven() { return 7; }
   public boolean ok() { return true; }
+  public void touch() {}
+  public void draw() { touch(); }
 }`);
   put(join(dir, "src/lm/TipsMixin.java"), mixinSrc);
   if (entry) put(join(dir, "src/lm/Boot.java"), entry);
@@ -67,6 +69,7 @@ const table: HookTable = {
     { id: 6, owner: GAME, method: "<init>()V", at: "CTOR_HEAD" },
     { id: 9, owner: GAME, method: "any(Ljava/lang/Object;)Ljava/lang/Object;", at: "HEAD", cancellable: true },
     { id: 10, owner: GAME, method: "ok()Z", at: "HEAD", cancellable: true },
+    { id: 11, owner: GAME, method: "draw()V", at: "INVOKE", target: `L${GAME};touch()V`, ordinal: 0 },
     { id: 7, owner: GAME, method: "addOne(I)I", at: "LOAD", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 8, owner: GAME, method: "addOne(I)I", at: "STORE", local: { slot: 2, desc: "I", name: "a" }, ordinal: 0 },
     { id: 4, owner: GAME, method: "addOne(I)I", at: "VAR", varAt: "INVOKE", target: `L${GAME};bump()I`, ordinal: 0, local: { slot: 2, desc: "I", name: "a" } },
@@ -171,6 +174,9 @@ public class TipsMixin {
   @com.llamalad7.mixinextras.expression.Expression("a = ?")
   @Inject(method = "addOne", at = @At("MIXINEXTRAS:EXPRESSION"))
   private void lm$storeA(int x, CallbackInfoReturnable<Integer> cir) { stores += x; }
+  public static int conds = 0;
+  @com.llamalad7.mixinextras.injector.v2.WrapWithCondition(method = "draw", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Tips;touch()V"))
+  private boolean lm$cond(Tips t) { conds++; return t == (Object) this && conds > 1; }
   @Inject(method = "any", at = @At("RETURN"), cancellable = true)
   private void lm$any(Object o, CallbackInfoReturnable<Object> cir) { cir.setReturnValue(new Thing()); }
 }
@@ -425,6 +431,17 @@ test("split call sites: inject-only hooks let the game make the call itself (no 
   assert.equal(glue.fireCallPost(1, self, 7, []), 7);
   assert.equal(glue.takeCancel(), 0);
   assert.equal(calls.bump, 0, "the page never made a game call for the split hook");
+});
+
+test("split call sites: @WrapWithCondition on a void call runs before it and the game leaves the call out (Impact Frames' GUI, run 47987818687)", { skip: !java && "no java on PATH" }, async () => {
+  const { of, glue, rt } = await setup(MIXIN);
+  assert.ok(rt.splitHooks().has(11), `split: ${[...rt.splitHooks()]}`);
+  const self = of({ tips: true });
+  assert.equal(glue.fireCallPre(11, self, self, [], []), 2, "first condition said no: the game skips the call");
+  assert.equal(glue.takeCancel(), 0);
+  assert.equal(glue.fireCallPre(11, self, self, [], []), 0, "then yes: the game makes the call");
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/TipsMixin", "conds"), 2);
 });
 
 test("deferred game calls: screen changes from mod code are queued for Java's next tick (never under a JS frame)", () => {

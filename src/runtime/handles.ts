@@ -671,11 +671,13 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
       if (r.cancel) return cancelled ? undefined : defaultRaw(tsig.ret);
       return out(id, tsig.ret, r.value, () => defaultRaw(tsig.ret));
     },
-    fireCallPre(id, self, _receiver, _rawArgs, rawEnclosing, rawLocals = []) {
+    fireCallPre(id, self, receiver, rawArgs, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
-      const r = runtime.fireCallPre(id, refs.ref(s.owner, self), wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals));
+      const t = s.t!;
+      const r = runtime.fireCallPre(id, refs.ref(s.owner, self), wrapAll(s.params, rawEnclosing), wrapAll(s.locals, rawLocals), receiver ? refs.ref(t.owner, receiver) : null, wrapAll(s.tsig!.params, rawArgs));
       cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
-      return 0;
+      // 2: leave the game's call out (a @WrapWithCondition said no; javagen's split path).
+      return r.skip ? 2 : 0;
     },
     fireCallPost(id, self, value, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
