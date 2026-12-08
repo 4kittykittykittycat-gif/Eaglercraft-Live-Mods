@@ -257,3 +257,11 @@ test("weave-hooks: the end of every constructor (\"<init>*\" at TAIL) is woven, 
   (instance.exports.init as (self: unknown, x: number) => void)(null, 5);
   assert.deepEqual(fired, [5], "after the constructor ran, with its argument");
 });
+
+test("weave-hooks: mixin method selectors (name, descriptor, wildcard, owner prefix)", async () => {
+  const { selector } = await import("../tools/real/weave-hooks.ts");
+  assert.deepEqual(selector("tick"), { name: "tick", wantDesc: null });
+  assert.deepEqual(selector("render(II)V"), { name: "render", wantDesc: "(II)V" });
+  assert.deepEqual(selector("<init>*"), { name: "<init>", wantDesc: null });
+  assert.deepEqual(selector("Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;)V"), { name: "render", wantDesc: "(Lcom/mojang/blaze3d/vertex/PoseStack;)V" });
+});

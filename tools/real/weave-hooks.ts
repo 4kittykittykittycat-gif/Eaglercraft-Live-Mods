@@ -57,6 +57,16 @@ const ACC_STATIC = 0x0008;
 const ACC_ABSTRACT = 0x0400;
 const ACC_NATIVE = 0x0100;
 
+/**
+ * A mixin method selector: "name", "name(desc)", "name*" (every overload), "Lowner;name(desc)" (owner
+ * prefix, dropped: the request's owner is the class).
+ */
+export function selector(method: string): { name: string; wantDesc: string | null } {
+  const m = method.replace(/^L[^;(]+;/, "");
+  const p = m.indexOf("(");
+  return { name: (p < 0 ? m : m.slice(0, p)).replace(/\*$/, ""), wantDesc: p < 0 ? null : m.slice(p) };
+}
+
 function main(): void {
   const [wasmPath, namesPath, tablePath, reqPath, officialDir, reportPath] = process.argv.slice(2);
   const report: Record<string, unknown> = {};
@@ -202,8 +212,7 @@ function main(): void {
   const seen = new Set<string>();
   for (const r of reqs) {
     // "<init>*": every constructor (Mixin's wildcard).
-    const name = r.method.split("(")[0].replace(/\*$/, "");
-    const wantDesc = r.method.includes("(") ? r.method.slice(r.method.indexOf("(")) : null;
+    const { name, wantDesc } = selector(r.method);
     const tag = `${r.owner}.${r.method}@${r.at}`;
     // A constructor's end is a void function's exit (the object is built); its HEAD runs before
     // super() and static initializers run once, early: those stay out.
@@ -322,8 +331,7 @@ function main(): void {
   };
   const seenCalls = new Set<string>();
   for (const r of invokeReqs) {
-    const name = r.method.split("(")[0];
-    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    const { name, wantDesc } = selector(r.method);
     const tag = `${r.owner}.${r.method}@INVOKE ${r.target}`;
     if (onF === undefined) {
       skip("call site: no W::on in this build", tag);
@@ -393,8 +401,7 @@ function main(): void {
   // original is a copy of the body, exported as lmw_o<id>.
   const methodWork: { site: Site; key: string }[] = [];
   for (const r of methodReqs) {
-    const name = r.method.split("(")[0];
-    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    const { name, wantDesc } = selector(r.method);
     const tag = `${r.owner}.${r.method}@METHOD`;
     if (onF === undefined) {
       skip("whole method: no W::on in this build", tag);
@@ -501,8 +508,7 @@ function main(): void {
   // value the method then uses.
   const argWork: { site: Site; param: number; desc: string; key: string }[] = [];
   for (const r of argReqs) {
-    const name = r.method.split("(")[0];
-    const wantDesc = r.method.includes("(") ? r.method.slice(name.length) : null;
+    const { name, wantDesc } = selector(r.method);
     if (onF === undefined || name === "<init>" || name === "<clinit>") continue;
     const ms = methodsOf(r.owner);
     if (!ms) continue;
@@ -785,4 +791,4 @@ function main(): void {
   console.log(`weave-hooks: woven ${added.length} hooks (${JSON.stringify(report.byAt)}) of ${reqs.length} HEAD/RETURN/TAIL requests in ${report.ms} ms; skipped: ${Object.entries(skipped).map(([k, v]) => `${k} ${v.length}`).join(", ")}`);
 }
 
-main();
+if (process.argv[1]?.endsWith("weave-hooks.ts")) main();
