@@ -548,6 +548,27 @@ try {
       if (loading === 0) break;
       await page.waitForTimeout(5000);
     }
+    // Mods that didn't come back by themselves (lab/eighty 48131667394 shard 3: 18 of 53 loaded after
+    // the reload): import the whole set again, as a player would; the library keeps one copy of each
+    // and mods already running stay as they are.
+    if (realDir && existsSync(realDir)) {
+      const { readdirSync } = await import("node:fs");
+      await page.evaluate(() => (window.__lmBatch = [])).catch(() => {});
+      for (const f of readdirSync(realDir).filter((n) => n.endsWith(".jar")).sort())
+        await page.evaluate(([name, b64]) => window.__lmBatch.push({ name, bytes: Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)) }), [f, readFileSync(join(realDir, f)).toString("base64")]).catch(() => {});
+      const err = await page.evaluate(async () => {
+        try {
+          await window.modlab.importFiles(window.__lmBatch);
+          return null;
+        } catch (e) {
+          return String(e);
+        } finally {
+          window.__lmBatch = [];
+        }
+      }).catch((e) => String(e));
+      if (err) console.log(`  re-import after the reload threw: ${err}`);
+      await page.waitForTimeout(3000);
+    }
     const running = await page.evaluate(() => window.modlab.runtime.list().filter((x) => x.status === "active").length).catch(() => -1);
     console.log(`  reloaded: ready=${again} state=${back} active mods=${running}`);
     await thumb("reloaded-after-crash");
