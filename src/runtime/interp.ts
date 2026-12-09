@@ -125,6 +125,8 @@ export interface Bridge {
   classNameOf?(ref: HostRef): string | null;
   /** Optional: whether the build bridges a game member ("name(desc)", "<init>(desc)V" or "name:desc"). */
   has?(owner: string, member: string): boolean;
+  /** Optional: a game method's own body, not dispatched (super.m() from woven game code); throws UNSUPPORTED if not bridged. */
+  invokeDirect?(owner: string, name: string, desc: string, self: HostRef, args: unknown[], vm?: Interp): unknown;
 }
 
 /** Game objects behind mod objects: subclasses compiled into the client (hookgen/peers.ts). */
@@ -1232,6 +1234,8 @@ export class Interp implements lib.VM {
       return false;
     }
   }
+  /** Live weaving's interpreter: invokespecial on a game object runs the method's own body (Bridge.invokeDirect). */
+  directSuper = false;
   /** Set by ModRuntime: whether the build bridges "owner.name(desc)". */
   bridgeKnows: ((key: string) => boolean) | null = null;
 
@@ -1276,6 +1280,12 @@ export class Interp implements lib.VM {
     if (rc) {
       const t = this.findMethod(rc, name + desc, true);
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+    }
+    // Live weaving: super.m() in woven game code runs the superclass's own body, never a virtual call
+    // (that would come back to the override being run).
+    if (self instanceof HostRef && this.directSuper && !isJdk(owner) && this.bridge.invokeDirect && this.bridge.has?.(owner, `${name}${desc}#direct`)) {
+      lib.checkBlocked(owner, name, this);
+      return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invokeDirect(owner, name, desc, self, args, this));
     }
     if (self instanceof HostRef) return this.bridgeInvoke(owner, name, desc, self, args);
     if (self instanceof JObject && !isJdk(owner) && (self.host || this.bridge.peer)) {

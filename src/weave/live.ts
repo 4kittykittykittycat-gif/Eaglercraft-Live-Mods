@@ -270,7 +270,11 @@ export class LiveWeaver {
     }
     for (const r of rec.member.code!.refs) {
       if (r.op !== "invoke" && r.op !== "field") continue;
-      if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) return `it calls super.${r.name} (not run live yet)`;
+      // super.m(): the superclass's own body (export-all's "#direct"), never a virtual call back here.
+      if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) {
+        if (this.host.isGame(r.owner) && this.host.knows(r.owner, `${r.name}${r.desc}#direct`)) continue;
+        return `it calls super.${r.name}, whose own body the build's bridge doesn't have`;
+      }
       if (!this.host.isGame(r.owner)) continue;
       const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}`;
       if (!this.reachable(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;

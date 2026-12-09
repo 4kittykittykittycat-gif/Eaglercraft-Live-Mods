@@ -57,6 +57,11 @@ function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string
   const calls: string[] = [];
   let base = 10;
   const bridge = {
+    has: (owner: string, member: string) => (Array.isArray(classes) ? classes : classes[owner] ?? []).includes(member),
+    invokeDirect(owner: string, name: string, desc: string, _self: HostRef, args: unknown[]) {
+      calls.push(`direct ${owner}.${name}${desc}`);
+      return Number(args[0]) * 2; // Base.calc's own body
+    },
     invoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]) {
       calls.push(`${name}${desc}`);
       if (name === "bump") return base;
@@ -206,5 +211,35 @@ test("live weaving: a lambda whose body the bridge doesn't have is refused at lo
   const { rt, redirected } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I", "base:I"]);
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
   assert.match(info.partsOff?.[0] ?? "", /lambda or method reference .*lambda\$calc\$0 isn't in the build's bridge/);
+  assert.deepEqual(redirected, []);
+});
+
+test("live weaving: super.m() in the woven method runs the superclass's own body (never a virtual call back)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Inject(method = "calc", at = @At("RETURN"), cancellable = true)
+  private void lm$ret(int a, CallbackInfoReturnable<Integer> cir) { cir.setReturnValue(cir.getReturnValue() + 1000); }`,
+    `package net.minecraft.client; public class Calc extends Base { @Override public int calc(int a) { return super.calc(a) + 1; } }`,
+    { Base: `package net.minecraft.client; public class Base { public int calc(int a) { return a * 2; } }` },
+  );
+  const { rt, calls, redirected, self } = runtimeFor(dir, ["calc(I)I"], { [GAME]: ["calc(I)I"], "net/minecraft/client/Base": ["calc(I)I", "calc(I)I#direct"] });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), 3 * 2 + 1 + 1000);
+  assert.deepEqual(calls, ["direct net/minecraft/client/Base.calc(I)I"]);
+});
+
+test("live weaving: super.m() without the superclass's own body in the bridge is refused", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { }`,
+    `package net.minecraft.client; public class Calc extends Base { @Override public int calc(int a) { return super.calc(a) + 1; } }`,
+    { Base: `package net.minecraft.client; public class Base { public int calc(int a) { return a * 2; } }` },
+  );
+  const { rt, redirected } = runtimeFor(dir, ["calc(I)I"], { [GAME]: ["calc(I)I"], "net/minecraft/client/Base": ["calc(I)I"] });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.match(info.partsOff?.[0] ?? "", /calls super\.calc, whose own body/);
   assert.deepEqual(redirected, []);
 });

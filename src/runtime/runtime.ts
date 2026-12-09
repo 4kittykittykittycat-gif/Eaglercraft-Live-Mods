@@ -692,6 +692,7 @@ export class ModRuntime {
           const limits = this.opts.limits ?? DEFAULT_LIMITS;
           const vm = new Interp(bridge, { ...limits, maxInstructions: limits.maxInstructions * 10, maxDepth: Math.max(limits.maxDepth, 400) }, note);
           vm.vfs = this.vfs;
+          vm.directSuper = true;
           vm.gameClass = (n) => base.classes.has(n) || n.startsWith("net/minecraft/") || n.startsWith("com/mojang/");
           vm.bridgeKnows = (key) => {
             const dot = key.indexOf(".");

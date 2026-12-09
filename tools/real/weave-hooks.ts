@@ -583,6 +583,9 @@ function main(): void {
       const overridable = !isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL);
       const callers = isStatic ? [] : lineage(owner).flatMap((o) => (byCaller.get(dotted(o)) ?? []).filter((f) => sigMatches(f, false, desc)));
       const pick = overridable ? callers : direct.length ? direct : callers;
+      // Export-all: an overridable method's own body too ("#direct"): super.m() from woven game code
+      // (live weaving) must not dispatch back to the override it is called from.
+      if (overridable && direct.length === 1 && process.env.LM_EXPORT_ALL === "1" && !bridge!.methods[`${key}#direct`]) bridgeWork.push({ key: `${key}#direct`, site: { f: direct[0], owner, desc, name, isStatic } });
       if (pick.length !== 1) {
         skip(pick.length ? "bridge: ambiguous between functions" : overridable ? "bridge: no virtual-call function for an overridable method" : "bridge: not a function of its own in the module (inlined or removed)", key);
         continue;

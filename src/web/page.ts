@@ -690,7 +690,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         };
       };
       for (const [key, name] of Object.entries(config.bridge.methods)) {
-        const call = !(name in game) && wovenExports[name] ? wovenFn(name, key.slice(key.indexOf("("))) : null;
+        const call = !(name in game) && wovenExports[name] ? wovenFn(name, key.slice(key.indexOf("(")).replace(/#direct$/, "")) : null;
         methods[key] = trace.wrap("bridge", key, (self: number, args: unknown[]) => (call ?? fn(name))(self, ...args));
       }
       const fields: NonNullable<BridgeSpec["fields"]> = {};
