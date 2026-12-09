@@ -148,6 +148,7 @@ export interface Modlab {
   fireConst: HookGlue["fireConst"];
   fireArg: HookGlue["fireArg"];
   fireMethod: HookGlue["fireMethod"];
+  fireRedirect: HookGlue["fireRedirect"];
   takeCancel: HookGlue["takeCancel"];
   cancelValue: HookGlue["cancelValue"];
   // Called by peers (javagen.ts PN.java): a mod object's overrides, and which methods it overrides.
@@ -926,6 +927,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     fireConst: (id, self, v, e, l) => safe("fireConst", id, () => v, () => traced("fireConst", id, () => need().fireConst(id, self, v, e, l))),
     fireArg: (id, self, v, e) => safe("fireArg", id, () => v, () => traced("fireArg", id, () => need().fireArg(id, self, v, e))),
     fireMethod: (id, self, a) => safe("fireMethod", id, () => 0, () => traced("fireMethod", id, () => need().fireMethod(id, self, a))),
+    // Throws when the woven copy can't answer: the caller (a redirect slot) lets the game's own method run.
+    fireRedirect: (id, self, a) => traced("fireRedirect", id, () => need().fireRedirect(id, self, a)),
     takeCancel: () => safe("takeCancel", "", () => 0, () => (glue ? glue.takeCancel() : 0)),
     cancelValue: () => {
       // A redirect slot's answer (live weaving) first: the slot reads it right after the handled flag.
