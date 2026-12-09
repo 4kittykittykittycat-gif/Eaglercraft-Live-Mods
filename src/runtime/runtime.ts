@@ -684,6 +684,7 @@ export class ModRuntime {
       addHooks: (d) => this.addHooks(d),
       fire: (id, self, args, ret) => this.fire(id, self as HostRef | null, args, ret),
       fireCall: (id, self, receiver, args, enclosing, original, locals) => this.fireCall(id, self as HostRef | null, receiver, args, enclosing, original, locals),
+      fireMethod: (id, self, args, original) => this.fireMethod(id, self as HostRef | null, args, original),
       isGame: (owner) => owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/"),
       knows: (owner, member) => !!base.classes.get(owner)?.has(member) || !!bridge.has?.(owner, member),
       vm: () => {

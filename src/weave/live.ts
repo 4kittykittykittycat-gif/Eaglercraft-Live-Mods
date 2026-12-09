@@ -37,6 +37,8 @@ export interface LiveHost extends FireApi {
   table: HookTable;
   addHooks(decls: HookDecl[]): void;
   fireCall: CallApi["fireCall"];
+  /** A whole method (@Overwrite, @WrapMethod): the handlers around original. */
+  fireMethod(id: number, self: unknown, args: unknown[], original: (args: unknown[]) => unknown): unknown;
   /** Whether a class is the game's (its members go through the bridge). */
   isGame(owner: string): boolean;
   /** Whether the build's bridge has this game member ("name(desc)" or "name:desc"). */
@@ -71,7 +73,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD"]);
 const FAILURES_TO_STOP = 3;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
@@ -163,7 +165,8 @@ export class LiveWeaver {
           if (ref.name === "<init>") continue;
           want({ ...base, at: "INVOKE", target: t, ordinal, ...(INVOKES[x.op] ? { targetStatic: true } : {}) });
         }
-      } else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
+      } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
+      else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
     }
     const hooks = matchHooks(mine, target, sel, inj, at);
     // Only the sites this injector binds to get woven: the others made for the scan stay unused.
@@ -308,7 +311,10 @@ export class LiveWeaver {
     const rec = this.bySlot.get(slotId);
     if (!rec?.woven || !rec.rc) throw new Error(`live weaving: nothing woven for slot ${slotId}`);
     try {
-      return this.host.vm().runDetached(rec.rc, rec.woven, self, args);
+      const body = (xs: unknown[]) => this.host.vm().runDetached(rec.rc!, rec.woven!, self, xs);
+      // A whole-method hook (@Overwrite / @WrapMethod) goes around the woven body (its other sites).
+      const whole = rec.decls.find((h) => h.at === "METHOD");
+      return whole ? this.host.fireMethod(whole.id, self, args, body) : body(args);
     } catch (e) {
       if (++rec.failures >= FAILURES_TO_STOP) {
         this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, false);

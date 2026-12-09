@@ -243,3 +243,21 @@ test("live weaving: super.m() without the superclass's own body in the bridge is
   assert.match(info.partsOff?.[0] ?? "", /calls super\.calc, whose own body/);
   assert.deepEqual(redirected, []);
 });
+
+test("live weaving: @Overwrite and @WrapMethod on a method with no compiled hook go around the woven body", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Inject(method = "calc", at = @At("RETURN"), cancellable = true)
+  private void lm$ret(int a, CallbackInfoReturnable<Integer> cir) { cir.setReturnValue(cir.getReturnValue() + 1000); }
+  @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method = "calc")
+  private int lm$wrap(int a, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Integer> original) { return original.call(a + 1) * 10; }
+  /** @author lm @reason test */
+  @org.spongepowered.asm.mixin.Overwrite
+  public int other(int a) { return -a; }`);
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I", "other(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected.sort(), [`on ${GAME}.calc(I)I`, `on ${GAME}.other(I)I`]);
+  // wrap(3): body(4) = 4*2 + bump 10 + base 10 + 1000 (RETURN, inside) = 1028; * 10.
+  assert.equal(rt.runRedirect(0, self, [3]), 10280);
+  assert.equal(rt.runRedirect(1, self, [5]), -5);
+});
