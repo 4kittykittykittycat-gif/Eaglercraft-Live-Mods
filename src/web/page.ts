@@ -268,7 +268,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let slotRets: Map<number, string> | null = null;
   const halves = (bits: bigint) => [Number(BigInt.asIntN(32, bits)), Number(BigInt.asIntN(32, bits >> 32n))];
   const redirectRaw = (id: number, v: unknown): number[] => {
-    slotRets ??= new Map(config.table.hooks.filter((h) => h.at === "REDIRECT").map((h) => [h.id, h.method.slice(h.method.indexOf(")") + 1)]));
+    slotRets ??= new Map(config.table.hooks.map((h) => [h.id, h.method.slice(h.method.indexOf(")") + 1)]));
     const ret = slotRets.get(id) ?? "I";
     if (ret === "J") return halves(BigInt.asIntN(64, typeof v === "bigint" ? v : BigInt(Math.trunc(Number(v ?? 0)))));
     if (ret === "D") {
@@ -934,7 +934,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         // screens): nothing can be listening yet, so they do nothing until then (a value stays as it is).
         if (!glue) return value ? value.v : 0;
         if (value) return traced("fireValue", id, () => Number(need().fireValue(id, self, value.v, ...args)) | 0);
-        return traced("fireVoid", id, () => need().fireVoid(id, self, ...args));
+        const fired = traced("fireVoid", id, () => need().fireVoid(id, self, ...args));
+        // A cancel with a long/float/double value: woven code reads it as 32-bit halves (W.cancelInt).
+        if (fired === 1) {
+          const ret = (slotRets ??= new Map(config.table.hooks.map((h) => [h.id, h.method.slice(h.method.indexOf(")") + 1)]))).get(id);
+          if (ret === "J" || ret === "F" || ret === "D") {
+            redirectValue.length = 0;
+            redirectValue.push(...redirectRaw(id, need().cancelValue()));
+          }
+        }
+        return fired;
       }
       return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
     }),

@@ -299,7 +299,9 @@ function main(): void {
       // A value the page can hand back through the int channel: int-sized, or an object (as a handle).
       const ret = parseMethodDesc(c.desc).ret;
       const valueOk = ret === "V" || (kind(ret) === "i32") || (kind(ret) === "ref" && ret !== "Ljava/lang/String;" && !!getObj);
-      if ((r.at !== "HEAD" || r.cancellable || r.modifyReturn) && !valueOk) {
+      // A HEAD cancel with a long/float/double value: the page hands it over as 32-bit halves (readValue).
+      const wideHead = r.at === "HEAD" && (ret === "J" || ret === "F" || ret === "D");
+      if ((r.at !== "HEAD" || r.cancellable || r.modifyReturn) && !valueOk && !wideHead) {
         skip(`changes a ${ret === "Ljava/lang/String;" ? "String" : kind(ret) === "ref" ? "object (no W::obj / H::get in the module)" : kind(ret)} return value (not woven yet)`, key);
         continue;
       }
@@ -382,12 +384,19 @@ function main(): void {
   };
   const fireAt = (s: Site, id: number, selfLocal: number) => [...S(id), ...(s.isStatic ? S(0) : [...I.localGet(selfLocal), ...I.call(handleOf)]), ...I.call(fire)];
 
+  // The cancel value of Wasm type t: one int (W.cancelInt), or a long/double as two 32-bit halves (low
+  // first) and a float as its bits (the page splits them: src/web/page.ts redirectValue).
+  const readValue = (t: number[]): number[] => {
+    const half = () => [...I.call(cancelInt), 0xad]; // i64.extend_i32_u
+    const wide64 = [...half(), ...half(), 0x42, 32, 0x86, 0x84]; // lo | (hi << 32)
+    return t[0] === 0x7d ? [...I.call(cancelInt), 0xbe] : t[0] === 0x7e ? wide64 : t[0] === 0x7c ? [...wide64, 0xbf] : [...I.call(cancelInt), ...fromRaw(t)!];
+  };
   // A HEAD hook in the method itself: args, fire; cancellable: return (void) or return the cancel value.
   const headCode = (s: Site, id: number, cancel: boolean, result: number[] | null): number[] => {
     const out = [...args(s, s.isStatic ? 0 : 1), ...fireAt(s, id, 0)];
     if (!cancel) return guard(id, [...out, 0x1a]);
     if (!result) return guard(id, [...out, ...I.ifVoid, ...I.ret, ...I.end]);
-    return guard(id, [...out, ...I.ifVoid, ...I.call(cancelInt), ...fromRaw(result)!, ...I.ret, ...I.end]);
+    return guard(id, [...out, ...I.ifVoid, ...readValue(result), ...I.ret, ...I.end]);
   };
 
 
