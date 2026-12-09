@@ -262,8 +262,25 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let wovenRedirect = false;
   /** Redirect slots in use (live weaving B5): hook id -> the woven copy that answers for the method. */
   const redirects = new Map<number, (self: number, args: unknown[]) => unknown>();
-  // A redirect's answer, read by the slot right after (W.cancelInt, as a cancel value is).
-  let redirectValue: number | null = null;
+  // A redirect's answer, read by the slot right after (W.cancelInt, as a cancel value is): one int, or
+  // the 32-bit halves of a long / double (low first), or a float's bits.
+  const redirectValue: number[] = [];
+  let slotRets: Map<number, string> | null = null;
+  const halves = (bits: bigint) => [Number(BigInt.asIntN(32, bits)), Number(BigInt.asIntN(32, bits >> 32n))];
+  const redirectRaw = (id: number, v: unknown): number[] => {
+    slotRets ??= new Map(config.table.hooks.filter((h) => h.at === "REDIRECT").map((h) => [h.id, h.method.slice(h.method.indexOf(")") + 1)]));
+    const ret = slotRets.get(id) ?? "I";
+    if (ret === "J") return halves(BigInt.asIntN(64, typeof v === "bigint" ? v : BigInt(Math.trunc(Number(v ?? 0)))));
+    if (ret === "D") {
+      f32.setFloat64(0, Number(v ?? 0));
+      return halves(f32.getBigInt64(0));
+    }
+    if (ret === "F") {
+      f32.setFloat32(0, Number(v ?? 0));
+      return [f32.getInt32(0)];
+    }
+    return [typeof v === "string" ? Number((m.game as Record<string, GameFn>).lmStr?.(v) ?? 0) : typeof v === "boolean" ? (v ? 1 : 0) : Number(v ?? 0) | 0];
+  };
   let wovenArgHook = false;
   let wovenFallback = 0;
   let wovenStr: ((h: number) => string | null) | null = null;
@@ -885,7 +902,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         // 0: the game runs its own method (nothing woven, or the woven copy failed: safe() gives 0).
         if (!r) return 0;
         const v = traced("redirect", id, () => r(Number(self), args));
-        redirectValue = typeof v === "string" ? Number((m.game as Record<string, GameFn>).lmStr?.(v) ?? 0) : typeof v === "boolean" ? (v ? 1 : 0) : Number(v ?? 0) | 0;
+        redirectValue.length = 0;
+        redirectValue.push(...redirectRaw(id, v));
         return 1; // handled: the slot reads the value (cancelValue) and returns
       }
       if (wovenArgs.length || wovenValue || wovenCall || wovenMethod || wovenArgHook || id >= 100000) {
@@ -932,11 +950,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     takeCancel: () => safe("takeCancel", "", () => 0, () => (glue ? glue.takeCancel() : 0)),
     cancelValue: () => {
       // A redirect slot's answer (live weaving) first: the slot reads it right after the handled flag.
-      if (redirectValue !== null) {
-        const v = redirectValue;
-        redirectValue = null;
-        return v;
-      }
+      if (redirectValue.length) return redirectValue.shift()!;
       return safe("cancelValue", "", () => 0, () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue()));
     },
     peerCall: (o, k, args) => traced("peerCall", k, () => (peers ? peers.call(o, k, args) : 0)),

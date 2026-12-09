@@ -712,7 +712,6 @@ function main(): void {
       if (!ms) continue;
       for (const c of ms) {
         if (c.name === "<init>" || c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
-        if (["J", "F", "D"].includes(parseMethodDesc(c.desc).ret)) continue;
         const key = `${owner}.${c.name}${c.desc}`;
         if (redirKeys.has(key)) continue;
         const isStatic = !!(c.access & ACC_STATIC);
@@ -917,12 +916,16 @@ function main(): void {
       const id = id0++;
       // The page answers "handled" (1: the woven copy ran; its value is read as a cancel value is) or 0:
       // nothing woven, or the woven copy failed, and the game's own body runs.
+      // Values wider than an int come as 32-bit halves, low first (a float as its bits).
+      const half = () => [...I.call(cancelInt), 0xad]; // i64.extend_i32_u
+      const wide64 = [...half(), ...half(), 0x42, 32, 0x86, 0x84]; // lo | (hi << 32)
+      const value = !res ? [] : res[0] === 0x7d ? [...I.call(cancelInt), 0xbe] : res[0] === 0x7e ? wide64 : res[0] === 0x7c ? [...wide64, 0xbf] : [...I.call(cancelInt), ...fromRaw(res)!];
       const code = [
         ...args(site, site.isStatic ? 0 : 1),
         ...[...S(WOVEN_ARG.REDIRECT), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
         ...fireAt(site, id, 0),
         ...I.ifVoid,
-        ...(res ? [...I.call(cancelInt), ...fromRaw(res)!] : []),
+        ...value,
         ...I.ret,
         ...I.end,
       ];
