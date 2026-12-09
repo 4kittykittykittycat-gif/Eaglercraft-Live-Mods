@@ -39,6 +39,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    outputs:
+      # LM_PARALLEL_SHARDS=1 and the LM_BUNDLE_KEY secret: the shards run as parallel jobs (shards below).
+      parallel: ${{ steps.bundle.outputs.parallel }}
+      shards: ${{ steps.bundle.outputs.shards }}
     permissions:
       # write: the in-game step pushes each shard's logs as it finishes (a lost runner keeps them).
       contents: write
@@ -279,6 +283,7 @@ jobs:
           LM_HOOK_OFF: ${{ inputs.hook_off || '' }}
           LM_JS_STACK: ${{ inputs.js_stack || '0' }}
           LM_WOVEN_WASM: work/woven/classes.wasm
+          BUNDLE_KEY: ${{ secrets.LM_BUNDLE_KEY }}
         run: |
           # The real mods in shards, one fresh browser world each (all 200 in one world ran the runner out
           # of memory, run 47628093702). Libraries go in every shard. Shard 0 runs every check; the rest
@@ -292,6 +297,12 @@ jobs:
           WD=$!
           node tools/real/shard-mods.mjs work/realmods "$shards" work/shards | tee shards.log
           web=work/web-built
+          # Parallel shards (LM_PARALLEL_SHARDS=1 with the LM_BUNDLE_KEY secret): the shard jobs run them.
+          if [ "${LM_PARALLEL_SHARDS:-0}" = 1 ] && [ -n "$BUNDLE_KEY" ]; then
+            echo "shards: run as $shards parallel jobs (job: shards)" | tee -a shards.log
+            kill $WD 2>/dev/null || true
+            exit 0
+          fi
           for k in $(seq 0 $((shards - 1))); do
             sfx=""; [ "$k" -gt 0 ] && sfx="-$k"
             # Leftover browsers from the last shard go; the test runs at low priority so the runner's own
@@ -306,6 +317,12 @@ jobs:
               timeout 40m nice -n 15 node tools/real/ingame-test.mjs work/out work/hooked work/mods report/ingame$sfx livemods-test.html --inline 2>&1 | tee ingame$sfx.log || echo "shard $k: in-game test failed (exit $?); the next shard still runs" | tee -a shards.log
             fi
             node tools/real/world-count.mjs ingame*.log | tee world-count.txt
+            # Stop early on a broken client: shard 0 couldn't load a world at all (run 48331714590 played
+            # 10 more shards, 2.5 h, to the same failure). The rest would only repeat it.
+            if [ "$k" = 0 ] && grep -q "FAIL .*a singleplayer world loads" ingame.log && [ "${LM_ALL_SHARDS:-0}" != 1 ]; then
+              echo "shard 0 could not load a world: the other shards are skipped (LM_ALL_SHARDS=1 runs them anyway)" | tee -a shards.log
+              break
+            fi
             # Pushed after every shard: the runner was lost near the end twice (runs 47683311792,
             # 47705761797) and took the whole report with it.
             ( d=$(mktemp -d) && cp ingame*.log shards.log world-count.txt "$d"/ 2>/dev/null; cd "$d" && git init -q && git checkout -q -b x && git add -A \
@@ -313,6 +330,31 @@ jobs:
               && git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/real-shards${LM_RESULTS_SUFFIX}" ) || echo "(shard logs not pushed)"
           done
           kill $WD 2>/dev/null || true
+
+      # Parallel shards: what the in-game test needs, encrypted with the LM_BUNDLE_KEY secret (the client
+      # leaves the build only encrypted), for the shard jobs. Kept one day.
+      - name: Bundle for the parallel shards
+        id: bundle
+        if: steps.ingame.outcome == 'success' && env.LM_PARALLEL_SHARDS == '1'
+        shell: bash
+        env:
+          BUNDLE_KEY: ${{ secrets.LM_BUNDLE_KEY }}
+        run: |
+          if [ -z "$BUNDLE_KEY" ]; then echo "parallel=false" >> "$GITHUB_OUTPUT"; echo "no LM_BUNDLE_KEY secret: shards ran in this job"; exit 0; fi
+          mkdir -p bundle
+          tar -cf - work/web-built work/hooked work/mods work/shards $( [ -d work/woven ] && echo work/woven ) shards.log | xz -T0 -1 \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BUNDLE_KEY -out bundle/bundle.tar.xz.enc
+          ls -la bundle
+          n=${LM_SHARDS:-10}
+          echo "parallel=true" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 0 $((n - 1)))]" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.bundle.outputs.parallel == 'true'
+        with:
+          name: shard-bundle
+          path: bundle/
+          retention-days: 1
 
       - name: Collect report
         if: always()
@@ -349,13 +391,68 @@ jobs:
           path: report/
           retention-days: 3
 
-  publish:
+  # One job per shard, all at once (LM_PARALLEL_SHARDS=1): the in-game test in ~30 min instead of 2.5 h.
+  shards:
     needs: build
+    if: needs.build.outputs.parallel == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.build.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Lab settings
+        shell: bash
+        run: grep -E '^[A-Z_]+=' tools/real/lab.env | tee -a "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install tools
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium > /dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          name: shard-bundle
+          path: bundle
+      - name: Shard ${{ matrix.shard }} (headless Chromium)
+        continue-on-error: true
+        shell: bash
+        env:
+          BUNDLE_KEY: ${{ secrets.LM_BUNDLE_KEY }}
+          LM_WORLD_FIRST: ${{ inputs.world_first || false }}
+          LM_HOOK_OFF: ${{ inputs.hook_off || '' }}
+          LM_JS_STACK: ${{ inputs.js_stack || '0' }}
+          K: ${{ matrix.shard }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BUNDLE_KEY -in bundle/bundle.tar.xz.enc | xz -d | tar -xf -
+          rm -rf bundle
+          sfx=""; [ "$K" -gt 0 ] && sfx="-$K"
+          if [ "$K" -gt 0 ]; then export LM_REAL_ONLY=1; else export LM_WOVEN_WASM=work/woven/classes.wasm; fi
+          export REAL_MODS_DIR=work/shards/$K
+          mkdir -p report
+          timeout 50m nice -n 15 node tools/real/ingame-test.mjs work/web-built work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log || echo "shard $K: in-game test failed (exit $?)"
+          cp ingame$sfx.log report/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.shard }}
+          path: report/
+          retention-days: 3
+
+  publish:
+    needs: [build, shards]
     if: always()
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: src
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -366,6 +463,26 @@ jobs:
         with:
           name: owner
           path: publish/owner
+      # Parallel shards: their logs into the report, then the count and the blocker list from all of them.
+      - uses: actions/download-artifact@v4
+        if: needs.shards.result != 'skipped'
+        continue-on-error: true
+        with:
+          pattern: shard-*
+          path: publish
+          merge-multiple: true
+      - name: Score the parallel shards
+        if: needs.shards.result != 'skipped'
+        continue-on-error: true
+        shell: bash
+        run: |
+          cd publish
+          ls ingame*.log >/dev/null 2>&1 || exit 0
+          node ../src/tools/real/world-count.mjs ingame*.log | tee world-count.txt
+          python3 -I ../src/tools/real/target80.py --all --md blockers.md . > score.txt 2>&1 || true
+          python3 -I ../src/tools/real/target80.py . >> score.txt 2>&1 || true
+          head -3 score.txt
+          rm -rf ../src
       - name: Push the text report to real-results
         shell: bash
         env:
