@@ -261,3 +261,24 @@ test("live weaving: @Overwrite and @WrapMethod on a method with no compiled hook
   assert.equal(rt.runRedirect(0, self, [3]), 10280);
   assert.equal(rt.runRedirect(1, self, [5]), -5);
 });
+
+test("live weaving: @Redirect on a field read and a field write (FIELD sites) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  public static int written = 0;
+  @Redirect(method = "calc", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Calc;base:I", opcode = 180))
+  private int lm$base(Calc self) { return 100; }
+  @Redirect(method = "other", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Calc;base:I", opcode = 181))
+  private void lm$put(Calc self, int v) { written = v; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a * 2 + bump(a) + base; } public int bump(int a) { return base; } public int other(int a) { base = a * 3; return base; } }`,
+  );
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I", "other(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected.sort(), [`on ${GAME}.calc(I)I`, `on ${GAME}.other(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), 3 * 2 + 10 + 100, "the read of base answered by the mod");
+  // other(4): the write (12) went to the mod instead of the game; the read after it sees the game's 10.
+  assert.equal(rt.runRedirect(1, self, [4]), 10);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/CalcMixin", "written"), 12);
+});

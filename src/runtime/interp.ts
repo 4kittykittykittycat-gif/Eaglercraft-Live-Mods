@@ -410,6 +410,11 @@ export class Interp implements lib.VM {
     return this.fromHost(desc, this.bridge.getField(owner, name, desc, self instanceof HostRef ? self : null));
   }
 
+  /** Live weaving: a game field write from woven game code (a FIELD site's original access). */
+  setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void {
+    this.bridge.setField(owner, name, desc, self instanceof HostRef ? self : null, value, this);
+  }
+
   /** A static game method from runtime code (Fabric's ClientCommands.literal -> brigadier). */
   invokeStaticGame(owner: string, name: string, desc: string, args: unknown[]): unknown {
     return this.bridgeInvoke(owner, name, desc, null, args);

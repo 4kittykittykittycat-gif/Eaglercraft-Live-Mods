@@ -137,3 +137,72 @@ export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; na
   const out = ed.build();
   return { bytes: out.bytes, handlers: out.handlers, actions };
 }
+
+export interface FieldSite {
+  id: number;
+  /** "Lowner;name:desc" as in the hook table. */
+  target: string;
+  op: "get" | "put";
+  static: boolean;
+  /** Which access of that field with that opcode in the method (0-based, in code order). */
+  ordinal: number;
+}
+
+export interface FieldApi {
+  fireCall: CallApi["fireCall"];
+  /** The game's own field access (what the site replaced): a get gives the value; a put sets args[0]. */
+  field(owner: string, name: string, desc: string, op: "get" | "put", isStatic: boolean, receiver: unknown, value?: unknown): unknown;
+}
+
+const FIELD_OPS: Record<number, { op: "get" | "put"; static: boolean }> = { 0xb2: { op: "get", static: true }, 0xb3: { op: "put", static: true }, 0xb4: { op: "get", static: false }, 0xb5: { op: "put", static: false } };
+
+/** The field accesses of a method, in code order, with their per-target ordinals ("Lowner;name:desc" + op + static). */
+export function fieldAccesses(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, code: Uint8Array): { pc: number; target: string; owner: string; name: string; desc: string; op: "get" | "put"; static: boolean; ordinal: number }[] {
+  const seen = new Map<string, number>();
+  const out = [];
+  for (const x of decode(code)) {
+    const f = FIELD_OPS[x.op];
+    if (!f) continue;
+    const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+    const target = `L${ref.owner};${ref.name}:${ref.desc}`;
+    const k = `${target}|${f.op}|${f.static}`;
+    const ordinal = seen.get(k) ?? 0;
+    seen.set(k, ordinal + 1);
+    out.push({ pc: x.pc, target, owner: ref.owner, name: ref.name, desc: ref.desc, ...f, ordinal });
+  }
+  return out;
+}
+
+/**
+ * Field access sites (FIELD): the matching getfield/putfield/getstatic/putstatic is replaced by a weave
+ * action that hands the receiver (and the value, for a put) and the game's own access to the runtime
+ * (ModRuntime.fireCall: @Redirect, @WrapOperation, @ModifyExpressionValue... on a field, as for calls).
+ */
+export function weaveFields(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: FieldSite[], api: FieldApi, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ret = parseMethodDesc(m.desc).ret;
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  const all = fieldAccesses(cf, m.code.bytes);
+  for (const s of sites) {
+    const c = all.find((x) => x.target === s.target && x.op === s.op && x.static === s.static && x.ordinal === s.ordinal);
+    if (!c) throw new Error(`weave: no ${s.op} of ${s.target} #${s.ordinal} in ${m.name}${m.desc}`);
+    const w = wide(c.desc);
+    actions.push((f) => {
+      let value: unknown;
+      if (c.op === "put") {
+        if (w) f.stack.pop();
+        value = f.stack.pop();
+      }
+      const receiver = c.static ? null : f.stack.pop();
+      const r = api.fireCall(s.id, isStatic ? null : f.locals[0], receiver, c.op === "put" ? [value] : [], argsOf(f.locals, m.desc, isStatic), (rc, xs) => api.field(c.owner, c.name, c.desc, c.op, c.static, rc, xs[0]), f.locals);
+      if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.cancelValue };
+      if (c.op === "get") {
+        f.stack.push(r.value);
+        if (w) f.stack.push(TOP_SLOT);
+      }
+    });
+    ed.replace(c.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}

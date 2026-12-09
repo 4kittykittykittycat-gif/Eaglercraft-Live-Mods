@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../r
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { weaveCalls, weaveHeadReturn, type CallApi, type CallSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { fieldAccesses, weaveCalls, weaveFields, weaveHeadReturn, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -54,6 +54,8 @@ export interface LiveVm {
   runDetached(rc: RClass, m: Member, self: unknown, args: unknown[]): unknown;
   invokeStatic(owner: string, name: string, desc: string, args: unknown[]): unknown;
   invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
+  getGameField(owner: string, name: string, desc: string, self: unknown): unknown;
+  setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void;
 }
 
 interface LiveMethod {
@@ -73,7 +75,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD"]);
 const FAILURES_TO_STOP = 3;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
@@ -140,7 +142,7 @@ export class LiveWeaver {
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
-      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.ordinal ?? ""}`;
+      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}`;
       let h = this.decls.get(k);
       if (!h) {
         h = { id: this.nextId++, ...d, live: true };
@@ -165,6 +167,8 @@ export class LiveWeaver {
           if (ref.name === "<init>") continue;
           want({ ...base, at: "INVOKE", target: t, ordinal, ...(INVOKES[x.op] ? { targetStatic: true } : {}) });
         }
+      } else if (pos === "FIELD") {
+        for (const a of fieldAccesses(cf, m.code!.bytes)) want({ ...base, at: "FIELD", target: a.target, fieldOp: a.op, ordinal: a.ordinal, ...(a.static ? { targetStatic: true } : {}) });
       } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
       else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
     }
@@ -295,6 +299,19 @@ export class LiveWeaver {
       const out = weaveCalls(cf, cur, isStatic, calls, {
         fireCall: this.host.fireCall,
         invoke: (owner, name, desc, kind, receiver, args) => (kind === "static" ? vm.invokeStatic(owner, name, desc, args) : vm.invokeVirtual(owner, name, desc, receiver, args)),
+      }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    const fields: FieldSite[] = all.filter((h) => h.at === "FIELD").map((h) => ({ id: h.id, target: h.target!, op: h.fieldOp!, static: h.targetStatic === true, ordinal: h.ordinal ?? 0 }));
+    if (fields.length) {
+      const vm = this.host.vm();
+      const out = weaveFields(cf, cur, isStatic, fields, {
+        fireCall: this.host.fireCall,
+        field: (owner, name, desc, op, isStaticField, receiver, value) => {
+          if (op === "get") return vm.getGameField(owner, name, desc, isStaticField ? null : receiver);
+          vm.setGameField(owner, name, desc, isStaticField ? null : receiver, value);
+          return undefined;
+        },
       }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
