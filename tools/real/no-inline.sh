@@ -56,7 +56,7 @@ PY
 # The linker runs the kit's prebuilt teavm-core jar, not this source copy (the B6 build of 2026-12-09 learned
 # that the hard way): compile the patched class against the kit's jars and put it into the jar.
 patch_dir="$proj/wasm-toolchain/teavm-eagler-patch"
-core="$(ls "$patch_dir"/teavm-core-*-eagler.jar | head -1)"
+core="$(realpath "$(ls "$patch_dir"/teavm-core-*-eagler.jar | head -1)")"
 [ -f "$core" ] || { echo "FATAL: no-inline: no teavm-core jar in $patch_dir"; exit 1; }
 # Its classpath: the kit's jars, TeaVM's jars from Gradle's cache, and teavm-interop (Async, Address...)
 # from Maven Central when Gradle hasn't fetched it yet (this step runs before the build's Gradle).
