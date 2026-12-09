@@ -38,6 +38,9 @@ for (const m of mods) {
     const t = /^L([^;]+);([^(\s]+)\(/.exec(rest);
     if (t) add(t[1], t[2]);
   }
+  // LM_NO_INLINE_CALLS=0: only what the mixins hook (the B6 build kept 18,949 methods out of the
+  // inliner and world creation overflowed the stack; the mods' plain game calls are most of that).
+  if (process.env.LM_NO_INLINE_CALLS === "0") continue;
   for (const k of m.gameMethods ?? []) {
     // "owner.name(desc)"
     const paren = k.indexOf("(");
@@ -47,5 +50,5 @@ for (const m of mods) {
 }
 // The first line versions the patch (the list is the build cache key: a new line here forces the build
 // that applies it). v2: compiled into the kit's teavm-core jar (v1 only edited a source copy).
-writeFileSync(outPath, ["# no-inline v2", ...[...out].sort()].join("\n") + "\n");
+writeFileSync(outPath, [`# no-inline v2${process.env.LM_NO_INLINE_CALLS === "0" ? " hooks-only" : ""}`, ...[...out].sort()].join("\n") + "\n");
 console.log(`no-inline: ${out.size} game methods (from ${hooks} hook points and the mods' game calls in ${mods.length} jars) -> ${outPath}`);
