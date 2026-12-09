@@ -19,6 +19,8 @@ if "--md" in args:
     del args[args.index("--md") : args.index("--md") + 2]
 args = [a for a in args if a != "--all"]
 targets = [w for l in open(os.path.join(here, "target-80.txt")) if not l.startswith("#") for w in l.split()]
+# Left out of the score (score-exclude.txt): Sodium, Iris and mods that only load with them.
+excluded = {w for l in open(os.path.join(here, "score-exclude.txt")) if not l.startswith("#") for w in l.split()}
 git = ["git", "-C", os.path.dirname(os.path.dirname(here))]
 
 
@@ -72,10 +74,10 @@ for src in args:
                 reason = "loaded, but its shard never reached a world (not measured)"
             best[i] = ((3, 99), m.get("status") or "?", [reason] + (m.get("errors") or [])[-2:])
 
-goal = sorted(best) if all_mods else targets
+goal = [t for t in (sorted(best) if all_mods else targets) if t not in excluded]
 full = [t for t in goal if t in best and best[t][0][0] == 0]
 label = "ALL" if all_mods else "TARGET 80"
-print(f"{label}: {len(full)}/{len(goal)} fully working (90% = {round(len(goal) * 0.9)})")
+print(f"{label}: {len(full)}/{len(goal)} fully working (90% = {round(len(goal) * 0.9)}; {len(excluded)} left out: score-exclude.txt)")
 kinds = collections.Counter()
 for t in goal:
     if t in best and best[t][0][0] != 0:
