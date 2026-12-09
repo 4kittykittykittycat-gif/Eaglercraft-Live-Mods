@@ -353,6 +353,55 @@ test("weave-hooks: an instance field the build left out gets a getter and a sett
   assert.equal(get(1), 42);
 });
 
+test("weave-hooks: a field typed eqref (TeaVM's loose type) reads through a checked cast when H::of takes the Java object type", { skip: !javac && "no javac" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "weave-eqref-"));
+  mkdirSync(join(dir, "src/t"), { recursive: true });
+  writeFileSync(join(dir, "src/t/Bar.java"), "package t; public class Bar { public Object o; }");
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "official"), join(dir, "src/t/Bar.java")], { stdio: "ignore" });
+  const sec = (id: number, body: number[]) => [id, ...u(body.length), ...body];
+  const str = (s: string) => [...u(s.length), ...[...s].map((c) => c.charCodeAt(0))];
+  // Types: 0 struct {} (Object), 1 struct { mut eqref } (Bar), 2 (i32,i32)->i32, 3 (i32,i32,i32)->i32,
+  // 4 (ref null 0)->i32 (H::of), 5 ()->i32, 6 (i32)->anyref, 7 (i32)->i32, 8 ()->(ref null 1), 9 (i32)->(ref null 1)
+  const types = sec(1, [10, 0x5f, 0, 0x5f, 1, 0x6d, 1, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 3, 0x7f, 0x7f, 0x7f, 1, 0x7f, 0x60, 1, 0x63, 0, 1, 0x7f, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x6e, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 0, 1, 0x63, 1, 0x60, 1, 0x7f, 1, 0x63, 1]);
+  const names = ["fire", "fireI", "of", "cancel", "obj", "on", "take"];
+  const importTypes = [2, 3, 4, 5, 6, 7, 5];
+  const imports = sec(2, [names.length, ...names.flatMap((n, i) => [...str("env"), ...str(n), 0x00, importTypes[i]])]);
+  const funcs = sec(3, [9, ...importTypes, 8, 9]);
+  const exports = sec(7, [2, ...str("mk"), 0x00, 14, ...str("mkI"), 0x00, 15]);
+  const bodies = [
+    [0, ...I.localGet(0), ...I.localGet(1), ...I.call(0), 0x0b],
+    [0, ...I.localGet(0), ...I.localGet(1), ...I.localGet(2), ...I.call(1), 0x0b],
+    [0, ...I.localGet(0), ...I.call(2), 0x0b],
+    [0, ...I.call(3), 0x0b],
+    [0, ...I.localGet(0), ...I.call(4), 0x0b],
+    [0, ...I.localGet(0), ...I.call(5), 0x0b],
+    [0, ...I.call(6), 0x0b],
+    [0, 0xfb, 0x00, 0x00, 0xfb, 0x00, 0x01, 0x0b], // new Bar holding a new Object
+    [0, ...I.localGet(0), 0xfb, 0x1c, 0xfb, 0x00, 0x01, 0x0b], // new Bar holding an i31 (not a Java object)
+  ];
+  const code = sec(10, [bodies.length, ...bodies.flatMap((b) => [...u(b.length), ...b])]);
+  writeFileSync(join(dir, "classes.wasm"), Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...types, ...imports, ...funcs, ...exports, ...code]));
+  writeFileSync(join(dir, "names.json"), JSON.stringify({ 7: "modlab.gen.W::fire", 8: "modlab.gen.W::fireI", 9: "modlab.gen.H::of", 10: "modlab.gen.W::cancelInt", 11: "modlab.gen.W::obj", 12: "modlab.gen.W::on", 13: "modlab.gen.W::takeCancel", 14: "t.Bar::mk", 15: "t.Bar::mkI" }));
+  writeFileSync(join(dir, "names.fields.json"), JSON.stringify({ "t.Bar": { type: 1, fields: { 0: "o" } } }));
+  writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
+  writeFileSync(join(dir, "bridge.json"), JSON.stringify({ methods: {}, fields: {} }));
+  writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: [], classes: { "t/Bar": ["o:Ljava/lang/Object;"] } }));
+  execFileSync("npx", ["tsx", join(process.cwd(), "tools/real/weave-hooks.ts"), join(dir, "classes.wasm"), join(dir, "names.json"), join(dir, "table.json"), join(dir, "req.json"), join(dir, "official"), join(dir, "report.json")], { stdio: "pipe" });
+  const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+  assert.equal(report.instanceFields, 1, JSON.stringify(report));
+  assert.equal(report.level, "everything", JSON.stringify(report.errors));
+  const f = (JSON.parse(readFileSync(join(dir, "bridge.json"), "utf8")) as { fields: Record<string, { get: string }> }).fields["t/Bar.o:Ljava/lang/Object;"];
+  const objs: unknown[] = [null];
+  const seen: unknown[] = [];
+  const env = { fire: () => 0, fireI: () => 0, of: (o: unknown) => (seen.push(o), 77), cancel: () => 0, obj: (h: number) => objs[h], on: () => 0, take: () => 0 };
+  const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "classes.wasm")), { env });
+  objs.push((instance.exports.mk as () => unknown)(), (instance.exports.mkI as (x: number) => unknown)(5));
+  const get = instance.exports[f.get] as (h: number) => number;
+  assert.equal(get(1), 77, "a Java object: its handle");
+  assert.equal(get(2), 0, "not a Java object: null");
+  assert.equal(seen.length, 1);
+});
+
 test("weave-hooks: in a method that can suspend (TeaVM async), hooks fire only while the fiber runs", { skip: !javac && "no javac" }, async () => {
   const { dir, report, table } = weave([{ owner: "t/Foo", method: "calc(I)I", at: "HEAD" }, { owner: "t/Foo", method: "calc(I)I", at: "RETURN", modifyReturn: true }], undefined, true);
   assert.equal(report.woven, 2, JSON.stringify(report));
