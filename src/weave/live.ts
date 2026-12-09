@@ -60,7 +60,7 @@ export interface LiveVm {
   invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown;
   setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void;
-  newInstance(owner: string, desc: string, args: unknown[]): unknown;
+  newObjectLive(owner: string, desc: string, args: unknown[]): unknown;
 }
 
 interface LiveMethod {
@@ -357,7 +357,7 @@ export class LiveWeaver {
     const news = all.filter((h) => h.at === "NEW").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
     if (news.length) {
       const vm = this.host.vm();
-      const out = weaveNews(cf, cur, isStatic, news, { fireCall: this.host.fireCall, construct: (owner, desc, args) => vm.newInstance(owner, desc, args) }, actions);
+      const out = weaveNews(cf, cur, isStatic, news, { fireCall: this.host.fireCall, construct: (owner, desc, args) => vm.newObjectLive(owner, desc, args) }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     const locs = all.filter((h) => (h.at === "STORE" || h.at === "LOAD") && h.local).map((h) => ({ id: h.id, op: h.at as "STORE" | "LOAD", slot: h.local!.slot, desc: h.local!.desc, ordinal: h.ordinal ?? 0 }));

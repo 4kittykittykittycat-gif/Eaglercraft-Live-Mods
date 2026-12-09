@@ -411,7 +411,7 @@ export class Interp implements lib.VM {
   }
 
   /** Live weaving: `new owner(args)` as the interpreter makes it (a NEW site's original). */
-  newInstance(owner: string, desc: string, args: unknown[]): unknown {
+  newObjectLive(owner: string, desc: string, args: unknown[]): unknown {
     const pending = new PendingNew(owner);
     const st: unknown[] = [pending];
     this.construct(owner, desc, pending, args, st, []);
