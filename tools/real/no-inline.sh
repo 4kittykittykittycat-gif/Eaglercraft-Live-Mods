@@ -58,8 +58,16 @@ PY
 patch_dir="$proj/wasm-toolchain/teavm-eagler-patch"
 core="$(ls "$patch_dir"/teavm-core-*-eagler.jar | head -1)"
 [ -f "$core" ] || { echo "FATAL: no-inline: no teavm-core jar in $patch_dir"; exit 1; }
-cp_jars="$(find "$proj/wasm-toolchain" -name '*.jar' | tr '\n' ':')"
+# Its classpath: the kit's jars, TeaVM's jars from Gradle's cache, and teavm-interop (Async, Address...)
+# from Maven Central when Gradle hasn't fetched it yet (this step runs before the build's Gradle).
+ver="$(basename "$core" | sed -E 's/^teavm-core-(.*)-eagler\.jar$/\1/')"
 out="$(mktemp -d)"
+extra="$(find "$HOME/.gradle/caches/modules-2" -path '*org.teavm*' -name '*.jar' 2>/dev/null | tr '\n' ':' || true)"
+if ! printf '%s' "$extra" | grep -q "teavm-interop-$ver.jar"; then
+  curl -fsSL -o "$out.interop.jar" "https://repo1.maven.org/maven2/org/teavm/teavm-interop/$ver/teavm-interop-$ver.jar"
+  extra="$extra$out.interop.jar:"
+fi
+cp_jars="$(find "$proj/wasm-toolchain" -name '*.jar' | tr '\n' ':')$extra"
 javac -nowarn -encoding UTF-8 -cp "$cp_jars" -d "$out" "$wt"
 ( cd "$out" && find . -name '*.class' | sed 's|^\./||' ) > "$out.list"
 [ -s "$out.list" ] || { echo "FATAL: no-inline: javac produced no classes"; exit 1; }
