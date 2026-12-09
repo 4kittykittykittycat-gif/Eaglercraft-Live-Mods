@@ -1,0 +1,25 @@
+shard 0: 54 jars (36 libraries + 18)
+shard 1: 53 jars (36 libraries + 17)
+shard 2: 53 jars (36 libraries + 17)
+shard 3: 53 jars (36 libraries + 17)
+shard 4: 53 jars (36 libraries + 17)
+shard 5: 53 jars (36 libraries + 17)
+shard 6: 53 jars (36 libraries + 17)
+shard 7: 53 jars (36 libraries + 17)
+shard 8: 53 jars (36 libraries + 17)
+shard 9: 53 jars (36 libraries + 17)
+libraries in every shard: architectury-api.jar, balm.jar, bclib.jar, cicada.jar, cloth-config.jar, collective.jar, creativecore.jar, cristel-lib.jar, fabric-language-kotlin.jar, fancymenu.jar, forge-config-api-port.jar, fzzy-config.jar, glitchcore.jar, iceberg.jar, konkrete.jar, libipn.jar, lithostitched.jar, malilib.jar, melody.jar, mezzconfig.jar, mru.jar, player-animation-library.jar, prickle.jar, puzzles-lib.jar, resourceful-lib.jar, searchables.jar, shogi.jar, sodium.jar, supermartijn642s-config-lib.jar, tcdcommons.jar, terrablender.jar, unilib.jar, veinminer.jar, worldweaver.jar, xaeros-world-map.jar, yacl.jar
+== shard 0 (16:26:59) free 14788 MiB
+shard 0: in-game test failed (exit 1); the next shard still runs
+== shard 1 (16:49:03) free 14941 MiB
+shard 1: in-game test failed (exit 1); the next shard still runs
+== shard 2 (17:05:59) free 14930 MiB
+shard 2: in-game test failed (exit 1); the next shard still runs
+== shard 3 (17:26:21) free 14923 MiB
+shard 3: in-game test failed (exit 1); the next shard still runs
+== shard 4 (17:51:55) free 14911 MiB
+shard 4: in-game test failed (exit 1); the next shard still runs
+== shard 5 (18:10:07) free 14935 MiB
+shard 5: in-game test failed (exit 1); the next shard still runs
+== shard 6 (18:28:09) free 14931 MiB
+shard 6: in-game test failed (exit 1); the next shard still runs
