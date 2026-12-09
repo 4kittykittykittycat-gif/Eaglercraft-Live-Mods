@@ -364,3 +364,32 @@ test("live weaving: a NEW site (@Redirect on `new X(...)`) in a method with no c
   // Both creations of StringBuilder(String) are redirected (no ordinal): "abcd" (4) and "xyzcd" * 0.
   assert.equal(rt.runRedirect(0, self, [1]), 4 + 1);
 });
+
+test("live weaving: a recursive woven method hands deep calls back to the game's own method (no stack overflow)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  public static int heads = 0;
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$h(int a, CallbackInfoReturnable<Integer> cir) { heads++; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a <= 0 ? 0 : 1 + calc(a - 1); } }`,
+  );
+  const { rt, self } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I"]);
+  // The game's calc: recursion goes back through the redirect slot (the game calls its own method).
+  const bridge = (rt as unknown as { opts: { bridge: { invoke: (...a: unknown[]) => unknown } } }).opts.bridge;
+  let gameCalls = 0;
+  bridge.invoke = (_o: unknown, name: unknown, _d: unknown, s: unknown, args: unknown) => {
+    if (name !== "calc") throw new Error("unexpected");
+    try {
+      return rt.runRedirect(0, s as HostRef, args as unknown[]);
+    } catch {
+      gameCalls++;
+      const n = Number((args as unknown[])[0]);
+      return n; // the game's own calc(n) == n
+    }
+  };
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.equal(rt.runRedirect(0, self, [50]), 50);
+  assert.equal(gameCalls, 1, "one call handed back at the depth limit, the rest woven");
+  assert.deepEqual(rt.list()[0].partsOff ?? [], [], "handing back isn't a failure");
+});

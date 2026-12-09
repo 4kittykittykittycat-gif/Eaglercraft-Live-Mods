@@ -82,6 +82,14 @@ interface LiveMethod {
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
 const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD", "NEW"]);
 const FAILURES_TO_STOP = 3;
+/**
+ * Woven copies running inside woven copies (a recursive game method, or one calling another woven one):
+ * each level is the interpreter on top of the game on top of the interpreter, several JS frames a Java
+ * call. Past this depth the game's own method takes the call (before the copy starts: nothing half-done),
+ * so a deep recursion (world creation's codecs, worldgen) can't overflow the browser's stack
+ * (run 48331714590: "Maximum call stack size exceeded" creating a world, every shard).
+ */
+export const MAX_WOVEN_DEPTH = 6;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
 
@@ -102,6 +110,13 @@ export function detachedClass(cf: ClassFile): RClass {
 
 const key = (owner: string, method: string) => `${owner}.${method}`;
 
+/** Thrown to hand a call back to the game's own method (MAX_WOVEN_DEPTH). */
+export class LiveTooDeep extends Error {
+  constructor() {
+    super(`live weaving: woven copies nested deeper than ${MAX_WOVEN_DEPTH}; the game's own method takes this call`);
+  }
+}
+
 export class LiveWeaver {
   private readonly classes = new Map<string, Promise<ClassFile | null>>();
   private readonly decls = new Map<string, HookDecl>();
@@ -110,6 +125,9 @@ export class LiveWeaver {
   /** A game class and the classes and interfaces above it (resolved: see lineage()). */
   private readonly lineages = new Map<string, string[]>();
   private nextId = LIVE_ID_BASE;
+  private depth = 0;
+  /** Calls handed back to the game's own method because woven copies were nested too deep. */
+  tooDeep = 0;
 
   constructor(private readonly host: LiveHost) {}
 
@@ -383,12 +401,19 @@ export class LiveWeaver {
   run(slotId: number, self: unknown, args: unknown[]): unknown {
     const rec = this.bySlot.get(slotId);
     if (!rec?.woven || !rec.rc) throw new Error(`live weaving: nothing woven for slot ${slotId}`);
+    if (this.depth >= MAX_WOVEN_DEPTH) {
+      this.tooDeep++;
+      throw new LiveTooDeep();
+    }
+    this.depth++;
     try {
       const body = (xs: unknown[]) => this.host.vm().runDetached(rec.rc!, rec.woven!, self, xs);
       // A whole-method hook (@Overwrite / @WrapMethod) goes around the woven body (its other sites).
       const whole = rec.decls.find((h) => h.at === "METHOD");
       return whole ? this.host.fireMethod(whole.id, self, args, body) : body(args);
     } catch (e) {
+      // A copy deeper down handed its call back: not this copy's failure (the game runs this one too).
+      if (e instanceof LiveTooDeep || (e instanceof RangeError && /call stack/i.test(e.message))) throw e;
       if (++rec.failures >= FAILURES_TO_STOP) {
         this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, false);
         this.bySlot.delete(slotId);
@@ -397,6 +422,8 @@ export class LiveWeaver {
         this.host.broken(rec.decls.map((h) => h.id), why);
       }
       throw e;
+    } finally {
+      this.depth--;
     }
   }
 
