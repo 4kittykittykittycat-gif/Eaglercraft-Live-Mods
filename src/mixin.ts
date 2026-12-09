@@ -345,6 +345,11 @@ function readInjector(kind: InjectorKind, a: Annotation, handler: Injector["hand
   for (const key of ["index", "ordinal", "name", "require", "expect", "allow", "remap", "argsOnly", "print"]) {
     const v = constOf(a.values[key]);
     if (v !== undefined) inj.extra[key] = typeof v === "bigint" ? v.toString() : v;
+    // @ModifyVariable's name is a String[] (constOf gives nothing for an array): keep the names.
+    else if (key === "name" && a.values[key]?.kind === "array") {
+      const names = strings(a.values[key]);
+      if (names.length) inj.extra[key] = names.length === 1 ? names[0] : names;
+    }
   }
   if (a.values.constant) {
     inj.extra.constant = annotationList(a.values.constant).map((c) => {

@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../r
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { constantsOf, fieldAccesses, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { constantsOf, fieldAccesses, localAccesses, newSites, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, weaveLocals, weaveNews, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -60,6 +60,7 @@ export interface LiveVm {
   invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown;
   setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void;
+  newObjectLive(owner: string, desc: string, args: unknown[]): unknown;
 }
 
 interface LiveMethod {
@@ -79,8 +80,16 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD", "NEW"]);
 const FAILURES_TO_STOP = 3;
+/**
+ * Woven copies running inside woven copies (a recursive game method, or one calling another woven one):
+ * each level is the interpreter on top of the game on top of the interpreter, several JS frames a Java
+ * call. Past this depth the game's own method takes the call (before the copy starts: nothing half-done),
+ * so a deep recursion (world creation's codecs, worldgen) can't overflow the browser's stack
+ * (run 48331714590: "Maximum call stack size exceeded" creating a world, every shard).
+ */
+export const MAX_WOVEN_DEPTH = 6;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
 
@@ -101,6 +110,13 @@ export function detachedClass(cf: ClassFile): RClass {
 
 const key = (owner: string, method: string) => `${owner}.${method}`;
 
+/** Thrown to hand a call back to the game's own method (MAX_WOVEN_DEPTH). */
+export class LiveTooDeep extends Error {
+  constructor() {
+    super(`live weaving: woven copies nested deeper than ${MAX_WOVEN_DEPTH}; the game's own method takes this call`);
+  }
+}
+
 export class LiveWeaver {
   private readonly classes = new Map<string, Promise<ClassFile | null>>();
   private readonly decls = new Map<string, HookDecl>();
@@ -109,6 +125,9 @@ export class LiveWeaver {
   /** A game class and the classes and interfaces above it (resolved: see lineage()). */
   private readonly lineages = new Map<string, string[]>();
   private nextId = LIVE_ID_BASE;
+  private depth = 0;
+  /** Calls handed back to the game's own method because woven copies were nested too deep. */
+  tooDeep = 0;
 
   constructor(private readonly host: LiveHost) {}
 
@@ -147,7 +166,7 @@ export class LiveWeaver {
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
-      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}`;
+      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}|${d.local ? `${d.local.slot}:${d.local.desc}:${d.local.name}` : ""}|${d.localOrdinal ?? ""}`;
       let h = this.decls.get(k);
       if (!h) {
         h = { id: this.nextId++, ...d, live: true };
@@ -177,13 +196,30 @@ export class LiveWeaver {
       } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
       else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
       else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
+      else if (pos === "NEW") for (const n of newSites(cf, m.code!.bytes)) want({ ...base, at: "NEW", target: n.target, ordinal: n.ordinal });
+      else if (pos === "STORE" || pos === "LOAD") {
+        // The variable as Mixin picks it: by slot, name, or ordinal among the locals of its type (the
+        // implicit pick, no index/name/ordinal, needs the only one of its type: localOrdinal unset).
+        for (const a of localAccesses(m.code!)) {
+          if (a.op !== pos) continue;
+          const local = { slot: a.slot, desc: a.desc, name: a.name };
+          want({ ...base, at: pos, local, localOrdinal: a.typeIndex, ordinal: a.ordinal });
+          if (a.typeCount === 1) want({ ...base, at: pos, local, ordinal: a.ordinal });
+        }
+      }
       else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
     }
     const hooks = matchHooks(mine, target, sel, inj, at);
     // Only the sites this injector binds to get woven: the others made for the scan stay unused.
     const used = new Set(hooks.map((h) => h.id));
     for (const h of made) if (!used.has(h.id)) for (const [k, v] of this.decls) if (v === h) this.decls.delete(k);
-    if (!hooks.length) return { reason: "no hook in this build, and no matching site in the game method" };
+    if (!hooks.length) {
+      // What was asked and what the method has, so a run's log says why (docs/BLOCKERS-PLAN.md #1).
+      const asked = [pos, at?.target ? `target ${at.target}` : "", at?.ordinal !== undefined ? `ordinal ${at.ordinal}` : "", sel.desc ? `desc ${sel.desc}` : ""].filter(Boolean).join(", ");
+      const has = cands.length > 1 ? `${cands.length} overloads` : `${cands[0].desc}`;
+      const near = pos === "INVOKE" || pos === "FIELD" ? `; calls/fields of that name: ${mine.filter((h) => at?.target && h.target && h.target.split(/[;(:]/)[1] === at.target.split(/[;(:]/)[1]).map((h) => h.target).filter((t, i, a) => a.indexOf(t) === i).slice(0, 3).join(" ") || "none"}` : "";
+      return { reason: `no hook in this build, and no matching site in the game method (asked ${asked}; method ${has}; ${mine.length} site(s) seen${near})`.slice(0, 400) };
+    }
     this.host.addHooks(made.filter((h) => used.has(h.id)));
     const keys = new Set<string>();
     for (const h of hooks) {
@@ -336,6 +372,17 @@ export class LiveWeaver {
       const out = weaveConstants(cf.cp, cur, isStatic, consts, { fireConst: this.host.fireConst }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
+    const news = all.filter((h) => h.at === "NEW").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
+    if (news.length) {
+      const vm = this.host.vm();
+      const out = weaveNews(cf, cur, isStatic, news, { fireCall: this.host.fireCall, construct: (owner, desc, args) => vm.newObjectLive(owner, desc, args) }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    const locs = all.filter((h) => (h.at === "STORE" || h.at === "LOAD") && h.local).map((h) => ({ id: h.id, op: h.at as "STORE" | "LOAD", slot: h.local!.slot, desc: h.local!.desc, ordinal: h.ordinal ?? 0 }));
+    if (locs.length) {
+      const out = weaveLocals(cur, isStatic, locs, { fireConst: this.host.fireConst }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
     const heads: HeadReturnSite[] = all.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL").map((h) => ({ id: h.id, at: h.at as HeadReturnSite["at"] }));
     if (heads.length) {
       const out = weaveHeadReturn(cur, isStatic, heads, { fire: this.host.fire }, actions);
@@ -354,12 +401,19 @@ export class LiveWeaver {
   run(slotId: number, self: unknown, args: unknown[]): unknown {
     const rec = this.bySlot.get(slotId);
     if (!rec?.woven || !rec.rc) throw new Error(`live weaving: nothing woven for slot ${slotId}`);
+    if (this.depth >= MAX_WOVEN_DEPTH) {
+      this.tooDeep++;
+      throw new LiveTooDeep();
+    }
+    this.depth++;
     try {
       const body = (xs: unknown[]) => this.host.vm().runDetached(rec.rc!, rec.woven!, self, xs);
       // A whole-method hook (@Overwrite / @WrapMethod) goes around the woven body (its other sites).
       const whole = rec.decls.find((h) => h.at === "METHOD");
       return whole ? this.host.fireMethod(whole.id, self, args, body) : body(args);
     } catch (e) {
+      // A copy deeper down handed its call back: not this copy's failure (the game runs this one too).
+      if (e instanceof LiveTooDeep || (e instanceof RangeError && /call stack/i.test(e.message))) throw e;
       if (++rec.failures >= FAILURES_TO_STOP) {
         this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, false);
         this.bySlot.delete(slotId);
@@ -368,6 +422,8 @@ export class LiveWeaver {
         this.host.broken(rec.decls.map((h) => h.id), why);
       }
       throw e;
+    } finally {
+      this.depth--;
     }
   }
 

@@ -35,7 +35,7 @@ public class CalcMixin {
 ${mixin}
 }`);
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
-  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-g", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
   const jarDir = join(dir, "jar");
   for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
   put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "livecalc", version: "1.0.0", environment: "client", mixins: ["livecalc.mixins.json"] }));
@@ -330,4 +330,66 @@ test("live weaving: a method that writes a field the bridge can only read is ref
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
   assert.match(info.partsOff?.[0] ?? "", /Calc\.other .*base, which the build's bridge doesn't have/);
   assert.deepEqual(redirected, []);
+});
+
+test("live weaving: @ModifyVariable at STORE and LOAD on a local (by name and implicitly) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @ModifyVariable(method = "calc", at = @At("STORE"), name = "x")
+  private int lm$store(int x) { return x + 100; }
+  @ModifyVariable(method = "other", at = @At("LOAD"))
+  private String lm$load(String s) { return s + "!!"; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { int x = a * 2; int y = 7; return x + y; } public int other(int a) { String s = "ab"; return s.length() + a; } }`,
+  );
+  // -g: a LocalVariableTable, as the official jar has.
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I", "other(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected.sort(), [`on ${GAME}.calc(I)I`, `on ${GAME}.other(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), 6 + 100 + 7, "x stored as 106");
+  assert.equal(rt.runRedirect(1, self, [1]), 4 + 1, "s loaded as ab!!");
+});
+
+test("live weaving: a NEW site (@Redirect on `new X(...)`) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Redirect(method = "calc", at = @At(value = "NEW", target = "(Ljava/lang/String;)Ljava/lang/StringBuilder;"))
+  private StringBuilder lm$sb(String s) { return new StringBuilder(s + "cd"); }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { StringBuilder sb = new StringBuilder("ab"); return sb.length() + new StringBuilder("xyz").length() * 0 + a; } }`,
+  );
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  // Both creations of StringBuilder(String) are redirected (no ordinal): "abcd" (4) and "xyzcd" * 0.
+  assert.equal(rt.runRedirect(0, self, [1]), 4 + 1);
+});
+
+test("live weaving: a recursive woven method hands deep calls back to the game's own method (no stack overflow)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  public static int heads = 0;
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$h(int a, CallbackInfoReturnable<Integer> cir) { heads++; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a <= 0 ? 0 : 1 + calc(a - 1); } }`,
+  );
+  const { rt, self } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I"]);
+  // The game's calc: recursion goes back through the redirect slot (the game calls its own method).
+  const bridge = (rt as unknown as { opts: { bridge: { invoke: (...a: unknown[]) => unknown } } }).opts.bridge;
+  let gameCalls = 0;
+  bridge.invoke = (_o: unknown, name: unknown, _d: unknown, s: unknown, args: unknown) => {
+    if (name !== "calc") throw new Error("unexpected");
+    try {
+      return rt.runRedirect(0, s as HostRef, args as unknown[]);
+    } catch {
+      gameCalls++;
+      const n = Number((args as unknown[])[0]);
+      return n; // the game's own calc(n) == n
+    }
+  };
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.equal(rt.runRedirect(0, self, [50]), 50);
+  assert.equal(gameCalls, 1, "one call handed back at the depth limit, the rest woven");
+  assert.deepEqual(rt.list()[0].partsOff ?? [], [], "handing back isn't a failure");
 });

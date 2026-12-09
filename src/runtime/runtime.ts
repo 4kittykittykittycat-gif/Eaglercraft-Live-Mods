@@ -600,7 +600,7 @@ export class ModRuntime {
                   } else {
                     if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
                     // Partial loading: this change stays off; the rest of the mod runs.
-                    partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: ${got.reason})`.slice(0, 200));
+                    partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: ${got.reason})`.slice(0, 480));
                     this.log(mod, `part off: no hook for ${target}.${sel.raw} (${inj.kind}): ${got.reason}`);
                     continue;
                   }
