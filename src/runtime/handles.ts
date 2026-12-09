@@ -430,6 +430,28 @@ function gsonWithModType(bridge: Bridge, name: string, desc: string, self: HostR
 }
 
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
+  // Inherited members: the classes that declare "name(desc)" / "name:desc", built once on first use
+  // (export-all bridges every game member: a scan of every key per call was far too slow).
+  let methodTails: Map<string, string[]> | null = null;
+  let fieldTails: Map<string, string[]> | null = null;
+  const tailIndex = (keys: string[], sep: string) => {
+    const m = new Map<string, string[]>();
+    for (const k of keys) {
+      const paren = sep === "(" ? k.indexOf("(") : k.indexOf(":");
+      const dot = k.lastIndexOf(".", paren);
+      const tail = k.slice(dot + 1);
+      const list = m.get(tail);
+      if (list) list.push(k.slice(0, dot));
+      else m.set(tail, [k.slice(0, dot)]);
+    }
+    return m;
+  };
+  /** The class above `self`'s that declares this member (the receiver must be one of it), or null. */
+  const inherited = (tails: Map<string, string[]>, tail: string, self: HostRef | null) => {
+    if (!self || !refs.values?.isA) return null;
+    for (const decl of tails.get(tail) ?? []) if (refs.values.isA(self.handle as number, decl) === 1) return decl;
+    return null;
+  };
   const bridge: Bridge = {
     modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
     isInstance: (r: HostRef, cls: string) => refs.values?.isA?.(r.handle as number, cls) === 1,
@@ -456,12 +478,11 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       // Inherited: exposed under the class that declares it (WaveyCapes' this.addLayer(...) on an
       // AvatarRenderer is LivingEntityRenderer.addLayer, run 47573483174). The receiver must be an
       // instance of that class; the game's virtual call then picks the right override.
-      if (!fn && self && refs.values?.isA) {
-        const tail = `.${name}${desc}`;
-        const decl = Object.keys(spec.methods).find((k) => k.endsWith(tail) && refs.values!.isA!(self.handle as number, k.slice(0, -tail.length)) === 1);
+      if (!fn && self) {
+        const decl = inherited((methodTails ??= tailIndex(Object.keys(spec.methods), "(")), `${name}${desc}`, self);
         if (decl) {
-          key = decl;
-          fn = spec.methods[decl];
+          key = `${decl}.${name}${desc}`;
+          fn = spec.methods[key];
         }
       }
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
@@ -506,7 +527,12 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       }
     },
     getField(owner, name, desc, self) {
-      const key = `${owner}.${name}:${desc}`;
+      let key = `${owner}.${name}:${desc}`;
+      // Inherited: javac names the class it was read through (this.x with x declared above).
+      if (!spec.fields?.[key]?.get && self) {
+        const decl = inherited((fieldTails ??= tailIndex(Object.keys(spec.fields ?? {}), ":")), `${name}:${desc}`, self);
+        if (decl) key = `${decl}.${name}:${desc}`;
+      }
       const f = spec.fields?.[key]?.get;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not readable in this build`, key);
       return wrap(refs, desc, gameCall(refs, () => f(self ? (self.handle as number) : 0), `${owner.replace(/\//g, ".")}.${name}`));
@@ -520,7 +546,11 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       return refs.ref(owner, Number(gameCall(refs, () => fn(raw), `new ${owner.replace(/\//g, ".")}`)));
     },
     setField(owner, name, desc, self, value, vm) {
-      const key = `${owner}.${name}:${desc}`;
+      let key = `${owner}.${name}:${desc}`;
+      if (!spec.fields?.[key]?.set && self) {
+        const decl = inherited((fieldTails ??= tailIndex(Object.keys(spec.fields ?? {}), ":")), `${name}:${desc}`, self);
+        if (decl) key = `${decl}.${name}:${desc}`;
+      }
       const f = spec.fields?.[key]?.set;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not writable in this build`, key);
       const raw = unwrapValue(refs, value, desc, vm);

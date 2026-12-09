@@ -98,6 +98,8 @@ export class LiveWeaver {
   private readonly decls = new Map<string, HookDecl>();
   private readonly methods = new Map<string, LiveMethod>();
   private readonly bySlot = new Map<number, LiveMethod>();
+  /** A game class and the classes and interfaces above it (resolved: see lineage()). */
+  private readonly lineages = new Map<string, string[]>();
   private nextId = LIVE_ID_BASE;
 
   constructor(private readonly host: LiveHost) {}
@@ -184,6 +186,30 @@ export class LiveWeaver {
     return { hooks, keys: [...keys] };
   }
 
+  /** owner and every game class or interface above it, from the shipped class bytes. */
+  private async lineage(owner: string): Promise<string[]> {
+    const done = this.lineages.get(owner);
+    if (done) return done;
+    const out: string[] = [];
+    const queue = [owner];
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (out.includes(n) || !this.host.isGame(n)) continue;
+      out.push(n);
+      const cf = await this.classFile(n);
+      if (cf) queue.push(...(cf.superName ? [cf.superName] : []), ...cf.interfaces);
+    }
+    this.lineages.set(owner, out);
+    return out;
+  }
+
+  /** Whether the bridge has a member through the class or one above it (javac names the class it was reached through). */
+  private reachable(owner: string, member: string): boolean {
+    if (this.host.knows(owner, member)) return true;
+    if (member.startsWith("<init>")) return false;
+    return (this.lineages.get(owner) ?? []).some((o) => o !== owner && this.host.knows(o, member));
+  }
+
   /** Hook ids asked for on a method and not woven yet (dropped by a failed weave()). */
   pendingIds(k: string): number[] {
     return this.methods.get(k)?.pending.map((h) => h.id) ?? [];
@@ -193,10 +219,12 @@ export class LiveWeaver {
    * Weaves a method's hooks (those woven before and those asked for since) into a fresh copy of its code
    * and routes the game's method to it. On failure the running copy stays as it was; the reason.
    */
-  weave(k: string): string | null {
+  async weave(k: string): Promise<string | null> {
     const rec = this.methods.get(k);
     if (!rec) return "nothing to weave";
     if (!rec.pending.length) return null;
+    // The classes above every game class the method reaches: members are checked through them.
+    for (const r of rec.member.code!.refs) if ((r.op === "invoke" || r.op === "field") && this.host.isGame(r.owner)) await this.lineage(r.owner);
     const fail = (why: string) => {
       rec.pending = [];
       return why;
@@ -234,7 +262,7 @@ export class LiveWeaver {
       if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) return `it calls super.${r.name} (not run live yet)`;
       if (!this.host.isGame(r.owner)) continue;
       const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}`;
-      if (!this.host.knows(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
+      if (!this.reachable(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
     }
     return null;
   }

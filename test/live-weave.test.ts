@@ -21,9 +21,10 @@ const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) =
 const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
 const GAME = "net/minecraft/client/Calc";
 
-function build(mixin: string, game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a * 2 + bump(a) + base; } public int bump(int a) { return base; } public int other(int a) { return a; } }`) {
+function build(mixin: string, game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a * 2 + bump(a) + base; } public int bump(int a) { return base; } public int other(int a) { return a; } }`, extra: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), "live-weave-"));
   put(join(dir, "src/net/minecraft/client/Calc.java"), game);
+  for (const [n, src] of Object.entries(extra)) put(join(dir, `src/net/minecraft/client/${n}.java`), src);
   put(join(dir, "src/lm/CalcMixin.java"), `package lm;
 import net.minecraft.client.Calc;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,14 +45,14 @@ ${mixin}
 }
 
 /** A runtime over a pretend game: one Calc object (handle 1) whose base is 10; a redirect slot on calc(I)I. */
-function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] = ["calc(I)I", "bump(I)I", "base:I", "other(I)I"]) {
+function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "other(I)I"]) {
   const table: HookTable = {
     schema: 1,
     kind: "hooktable",
     baseBuildId: "live-weave-test",
     minecraftVersion: "26.2",
     hooks: slots.map((m, i) => ({ id: i, owner: GAME, method: m, at: "REDIRECT" as const })),
-    classes: { [GAME]: classes },
+    classes: Array.isArray(classes) ? { [GAME]: classes } : classes,
   };
   const calls: string[] = [];
   let base = 10;
@@ -163,3 +164,18 @@ function runtimeFailing(rt: ModRuntime) {
   };
   return { restore: () => void (bridge.getField = orig) };
 }
+
+test("live weaving: members inherited from a game superclass (javac names the subclass) are reachable, not refused", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Inject(method = "calc", at = @At("RETURN"), cancellable = true)
+  private void lm$ret(int a, CallbackInfoReturnable<Integer> cir) { cir.setReturnValue(cir.getReturnValue() + 1000); }`,
+    `package net.minecraft.client; public class Calc extends Base { public int calc(int a) { return a * 2 + bump(a) + base; } }`,
+    { Base: `package net.minecraft.client; public class Base { public int base = 10; public int bump(int a) { return base; } }` },
+  );
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I"], { [GAME]: ["calc(I)I"], "net/minecraft/client/Base": ["base:I", "bump(I)I"] });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), 3 * 2 + 10 + 10 + 1000);
+});

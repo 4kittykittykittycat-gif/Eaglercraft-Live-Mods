@@ -660,7 +660,7 @@ export class ModRuntime {
     // sites on it). One that can't keep this mod's new sites off: those parts stay off.
     for (const k of liveTouched) {
       const ids = new Set(this.weaver!.pendingIds(k));
-      const why = this.weaver!.weave(k);
+      const why = await this.weaver!.weave(k);
       if (!why) continue;
       if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `live weaving ${k}: ${why}`);
       for (let i = bindings.length - 1; i >= 0; i--) if (ids.has(bindings[i].hook.id)) bindings.splice(i, 1);
