@@ -119,6 +119,16 @@ jobs:
           decl=work/hooks.full.decl.json; [ -f "$decl" ] || decl=tools/real/hooks.decl.json
           bash tools/real/hook-game.sh work/project work/hooked "$decl" 2>&1 | tee hookgame.log
 
+      # Live weaving B6 (LM_NO_INLINE=1 in tools/real/lab.env): the game methods the mods target stay
+      # functions of their own (TeaVM's inliner skips them), for redirect slots, hooks and bridge exports.
+      # The list is in the cache key below; branches without it keep their key (no file, no change).
+      - name: No-inline list (live weaving B6)
+        if: steps.hookgame.outcome == 'success' && env.LM_NO_INLINE == '1'
+        shell: bash
+        run: |
+          npx tsx tools/real/no-inline-list.ts work/realmods/mod-refs.json work/no-inline.txt
+          bash tools/real/no-inline.sh work/project work/no-inline.txt
+
       # Private Actions cache of the built client (never published). Key: everything that decides the
       # hooked game. A hit skips the slow build, so test-only changes rerun in minutes.
       - name: Restore a built client
@@ -132,7 +142,7 @@ jobs:
           # Real files (the build's web folder is mostly symlinks into uncached dirs). The key is what
           # decides the hooked game: the merged hook list (base + real mods; it already reflects the
           # mod download and report scripts), the kit/build scripts, our UI sources and hookgen.
-          key: built-client-v3-${{ hashFiles('work/hooks.full.decl.json', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'src/hookgen/**', 'tools/hookgen.ts') }}
+          key: built-client-v3-${{ hashFiles('work/hooks.full.decl.json', 'work/no-inline.txt', 'tools/real/kit-from-source.sh', 'tools/real/make-project.sh', 'tools/real/hook-game.sh', 'tools/real/hook-classes.sh', 'tools/real/livemods.init.gradle', 'tools/real/build-client.sh', 'tools/real/ui-src/**', 'src/hookgen/**', 'tools/hookgen.ts') }}
 
       - name: Build the hooked client (slow)
         id: client
