@@ -47,7 +47,11 @@ const buildSkip = new Set(
         .filter(Boolean)
     : [],
 );
-const mods = allMods.filter((m) => m.verdict !== "NOT_SUPPORTED" && !(m.findings ?? []).some((f) => HARD.test(f)) && !buildSkip.has(m.modId ?? ""));
+// LM_DECL_EVERY_MOD=1 (the post-link weave's list, not the build's): every mod's hooks and members. The
+// memory ceiling that leaves mods out is the link's; post-link weaving validates what it adds and skips
+// targets that aren't in this version, and a mod the runtime loads only in part still gets its parts.
+const every = process.env.LM_DECL_EVERY_MOD === "1";
+const mods = every ? allMods : allMods.filter((m) => m.verdict !== "NOT_SUPPORTED" && !(m.findings ?? []).some((f) => HARD.test(f)) && !buildSkip.has(m.modId ?? ""));
 const leftOutMods = allMods.filter((m) => !mods.includes(m)).map((m) => `${m.modId} (${buildSkip.has(m.modId ?? "") ? "tools/real/build-skip.txt" : [...new Set((m.findings ?? []).filter((f) => HARD.test(f)).map((f) => f.slice(0, f.indexOf(":"))))].join(", ") || m.verdict})`);
 
 // Client-side game classes and the game's libraries (hookgen resolves those from the library jars,

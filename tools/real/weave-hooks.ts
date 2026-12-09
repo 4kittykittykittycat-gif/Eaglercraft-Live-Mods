@@ -559,6 +559,27 @@ function main(): void {
     }
     report.exportAllRequested = n;
   }
+  // Export-all: every game constructor's own body ("owner.<init>(desc)V#direct", self + arguments): a woven
+  // constructor's super(...) / this(...) runs it on the object being built (live weaving B9).
+  const ctorBodies: { key: string; site: Site }[] = [];
+  if (process.env.LM_EXPORT_ALL === "1" && bridge) {
+    for (const owner of gameClassNames(gamePrefixes)) {
+      const ms = methodsOf(owner);
+      for (const c of ms ?? []) {
+        if (c.name !== "<init>") continue;
+        const key = `${owner}.<init>${c.desc}#direct`;
+        if (bridge.methods[key]) continue;
+        const fs = (byName.get(`${owner.replace(/\//g, ".")}::<init>`) ?? []).filter((f) => sigMatches(f, false, c.desc));
+        const twins = ms!.filter((o) => o.name === "<init>" && o !== c && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+        if (fs.length !== 1 || twins.length) {
+          skip(fs.length ? "constructor body: ambiguous" : "constructor body: not a function of its own", key);
+          continue;
+        }
+        ctorBodies.push({ key, site: { f: fs[0], owner, desc: c.desc, name: "<init>", isStatic: false } });
+      }
+    }
+    report.ctorBodies = ctorBodies.length;
+  }
   for (const [owner, members] of Object.entries(bridge ? (reqDecl.classes ?? {}) : {})) {
     for (const mem of members) {
       const paren = mem.indexOf("(");
@@ -583,6 +604,9 @@ function main(): void {
       const overridable = !isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL);
       const callers = isStatic ? [] : lineage(owner).flatMap((o) => (byCaller.get(dotted(o)) ?? []).filter((f) => sigMatches(f, false, desc)));
       const pick = overridable ? callers : direct.length ? direct : callers;
+      // Export-all: an overridable method's own body too ("#direct"): super.m() from woven game code
+      // (live weaving) must not dispatch back to the override it is called from.
+      if (overridable && direct.length === 1 && process.env.LM_EXPORT_ALL === "1" && !bridge!.methods[`${key}#direct`]) bridgeWork.push({ key: `${key}#direct`, site: { f: direct[0], owner, desc, name, isStatic } });
       if (pick.length !== 1) {
         skip(pick.length ? "bridge: ambiguous between functions" : overridable ? "bridge: no virtual-call function for an overridable method" : "bridge: not a function of its own in the module (inlined or removed)", key);
         continue;
@@ -708,8 +732,9 @@ function main(): void {
       const ms = methodsOf(owner);
       if (!ms) continue;
       for (const c of ms) {
-        if (c.name === "<init>" || c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
-        if (["J", "F", "D"].includes(parseMethodDesc(c.desc).ret)) continue;
+        // Constructors too (live weaving B9): a constructor's body is a function of its own taking the
+        // object the game allocated; the woven copy runs it, its super(...) through "#direct".
+        if (c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
         const key = `${owner}.${c.name}${c.desc}`;
         if (redirKeys.has(key)) continue;
         const isStatic = !!(c.access & ACC_STATIC);
@@ -720,8 +745,15 @@ function main(): void {
         redirWork.push({ site: { f: fs[0], owner, desc: c.desc, name: c.name, isStatic }, key, suspends: isAsync(fs[0]) });
       }
     }
+    // W.ON (javagen) holds the flags of ids WOVEN_FIRST_ID .. +65,535: a slot past it could never be
+    // switched on. The methods the mods' hook lists name get theirs first; the rest in class order.
+    const wanted = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
+    redirWork.sort((a, b) => Number(wanted.has(`${b.site.owner}.${b.site.name}`)) - Number(wanted.has(`${a.site.owner}.${a.site.name}`)));
     report.redirectCandidates = redirWork.length;
+    report.redirectWanted = redirWork.filter((w) => wanted.has(`${w.site.owner}.${w.site.name}`)).length;
   }
+  // The build's W.ON size (javagen): 1 << 18 since the B6 build; older cached builds have 1 << 16.
+  const ON_LIMIT = WOVEN_FIRST_ID + Number(process.env.LM_WOVEN_FLAGS || 65536);
   const firstId = nextId;
   const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
     const e = newEdits();
@@ -906,7 +938,12 @@ function main(): void {
     for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Redirect slots: first in the prologue (the woven copy replaces the whole method, its hooks included).
     const redirHeads = new Map<number, number[]>();
+    let redirectNoFlag = 0;
     for (const { site, suspends } of calls && redirOn ? redirWork : []) {
+      if (id0 >= ON_LIMIT) {
+        redirectNoFlag++;
+        continue;
+      }
       const t = m.typeOfFunc(site.f);
       const res = t.results[0];
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
@@ -914,12 +951,16 @@ function main(): void {
       const id = id0++;
       // The page answers "handled" (1: the woven copy ran; its value is read as a cancel value is) or 0:
       // nothing woven, or the woven copy failed, and the game's own body runs.
+      // Values wider than an int come as 32-bit halves, low first (a float as its bits).
+      const half = () => [...I.call(cancelInt), 0xad]; // i64.extend_i32_u
+      const wide64 = [...half(), ...half(), 0x42, 32, 0x86, 0x84]; // lo | (hi << 32)
+      const value = !res ? [] : res[0] === 0x7d ? [...I.call(cancelInt), 0xbe] : res[0] === 0x7e ? wide64 : res[0] === 0x7c ? [...wide64, 0xbf] : [...I.call(cancelInt), ...fromRaw(res)!];
       const code = [
         ...args(site, site.isStatic ? 0 : 1),
         ...[...S(WOVEN_ARG.REDIRECT), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
         ...fireAt(site, id, 0),
         ...I.ifVoid,
-        ...(res ? [...I.call(cancelInt), ...fromRaw(res)!] : []),
+        ...value,
         ...I.ret,
         ...I.end,
       ];
@@ -929,9 +970,11 @@ function main(): void {
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: "REDIRECT", ...(site.isStatic ? { static: true } : {}), ...(suspends ? { suspends: true } : {}), woven: true });
     }
     for (const [f, code] of redirHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
+    report.redirectSlots = redirHeads.size;
+    report.redirectNoFlag = redirectNoFlag;
     // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
     const bridgeAdded: Record<string, string> = {};
-    for (const { key, site } of bridgeOn ? bridgeWork : []) {
+    for (const { key, site } of bridgeOn ? [...bridgeWork, ...ctorBodies] : []) {
       if (isAsync(site.f) && (asyncCount.bridge++, asyncStrict)) {
         skip("bridge: it can suspend (TeaVM async), so it can't run under the page", key);
         continue;

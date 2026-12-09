@@ -137,3 +137,168 @@ export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; na
   const out = ed.build();
   return { bytes: out.bytes, handlers: out.handlers, actions };
 }
+
+export interface FieldSite {
+  id: number;
+  /** "Lowner;name:desc" as in the hook table. */
+  target: string;
+  op: "get" | "put";
+  static: boolean;
+  /** Which access of that field with that opcode in the method (0-based, in code order). */
+  ordinal: number;
+}
+
+export interface FieldApi {
+  fireCall: CallApi["fireCall"];
+  /** The game's own field access (what the site replaced): a get gives the value; a put sets args[0]. */
+  field(owner: string, name: string, desc: string, op: "get" | "put", isStatic: boolean, receiver: unknown, value?: unknown): unknown;
+}
+
+const FIELD_OPS: Record<number, { op: "get" | "put"; static: boolean }> = { 0xb2: { op: "get", static: true }, 0xb3: { op: "put", static: true }, 0xb4: { op: "get", static: false }, 0xb5: { op: "put", static: false } };
+
+/** The field accesses of a method, in code order, with their per-target ordinals ("Lowner;name:desc" + op + static). */
+export function fieldAccesses(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, code: Uint8Array): { pc: number; target: string; owner: string; name: string; desc: string; op: "get" | "put"; static: boolean; ordinal: number }[] {
+  const seen = new Map<string, number>();
+  const out = [];
+  for (const x of decode(code)) {
+    const f = FIELD_OPS[x.op];
+    if (!f) continue;
+    const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+    const target = `L${ref.owner};${ref.name}:${ref.desc}`;
+    const k = `${target}|${f.op}|${f.static}`;
+    const ordinal = seen.get(k) ?? 0;
+    seen.set(k, ordinal + 1);
+    out.push({ pc: x.pc, target, owner: ref.owner, name: ref.name, desc: ref.desc, ...f, ordinal });
+  }
+  return out;
+}
+
+/**
+ * Field access sites (FIELD): the matching getfield/putfield/getstatic/putstatic is replaced by a weave
+ * action that hands the receiver (and the value, for a put) and the game's own access to the runtime
+ * (ModRuntime.fireCall: @Redirect, @WrapOperation, @ModifyExpressionValue... on a field, as for calls).
+ */
+export function weaveFields(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: FieldSite[], api: FieldApi, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ret = parseMethodDesc(m.desc).ret;
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  const all = fieldAccesses(cf, m.code.bytes);
+  for (const s of sites) {
+    const c = all.find((x) => x.target === s.target && x.op === s.op && x.static === s.static && x.ordinal === s.ordinal);
+    if (!c) throw new Error(`weave: no ${s.op} of ${s.target} #${s.ordinal} in ${m.name}${m.desc}`);
+    const w = wide(c.desc);
+    actions.push((f) => {
+      let value: unknown;
+      if (c.op === "put") {
+        if (w) f.stack.pop();
+        value = f.stack.pop();
+      }
+      const receiver = c.static ? null : f.stack.pop();
+      const r = api.fireCall(s.id, isStatic ? null : f.locals[0], receiver, c.op === "put" ? [value] : [], argsOf(f.locals, m.desc, isStatic), (rc, xs) => api.field(c.owner, c.name, c.desc, c.op, c.static, rc, xs[0]), f.locals);
+      if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.cancelValue };
+      if (c.op === "get") {
+        f.stack.push(r.value);
+        if (w) f.stack.push(TOP_SLOT);
+      }
+    });
+    ed.replace(c.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}
+
+export interface ArgSite {
+  id: number;
+  /** Parameter index (0-based, not counting `this`). */
+  param: number;
+}
+
+/**
+ * Parameters at entry (ARG: @ModifyVariable at HEAD on an argument): before the first instruction, each
+ * parameter's local gets the value the runtime answers (ModRuntime.fireArg).
+ */
+export function weaveArgs(m: Member, isStatic: boolean, sites: ArgSite[], api: { fireArg(id: number, self: unknown, value: unknown, enclosing: unknown[]): unknown }, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const params = parseMethodDesc(m.desc).params;
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  for (const s of sites) {
+    let slot = isStatic ? 0 : 1;
+    for (let i = 0; i < s.param; i++) slot += wide(params[i]) ? 2 : 1;
+    actions.push((f) => {
+      f.locals[slot] = api.fireArg(s.id, isStatic ? null : f.locals[0], f.locals[slot], argsOf(f.locals, m.desc, isStatic));
+    });
+    ed.insertBefore(0, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}
+
+/** A constant in code, as the hook table names it (HookConstant), and its value as the interpreter pushes it. */
+export interface CodeConstant {
+  pc: number;
+  constant: { int?: number; float?: number; double?: number; long?: string; string?: string };
+  value: unknown;
+  wide: boolean;
+  /** Which load of that same constant in the method (0-based, in code order). */
+  ordinal: number;
+}
+
+export function constantsOf(cp: { entry(i: number): unknown; utf8(i: number): string }, code: Uint8Array): CodeConstant[] {
+  const seen = new Map<string, number>();
+  const out: CodeConstant[] = [];
+  const add = (pc: number, constant: CodeConstant["constant"], value: unknown, isWide = false) => {
+    const k = JSON.stringify(constant);
+    const ordinal = seen.get(k) ?? 0;
+    seen.set(k, ordinal + 1);
+    out.push({ pc, constant, value, wide: isWide, ordinal });
+  };
+  for (const x of decode(code)) {
+    const op = x.op;
+    if (op >= 0x02 && op <= 0x08) add(x.pc, { int: op - 0x03 }, op - 0x03);
+    else if (op === 0x09 || op === 0x0a) add(x.pc, { long: String(op - 0x09) }, BigInt(op - 0x09), true);
+    else if (op >= 0x0b && op <= 0x0d) add(x.pc, { float: op - 0x0b }, op - 0x0b);
+    else if (op === 0x0e || op === 0x0f) add(x.pc, { double: op - 0x0e }, op - 0x0e, true);
+    else if (op === 0x10) add(x.pc, { int: (code[x.pc + 1] << 24) >> 24 }, (code[x.pc + 1] << 24) >> 24);
+    else if (op === 0x11) {
+      const v = (((code[x.pc + 1] << 8) | code[x.pc + 2]) << 16) >> 16;
+      add(x.pc, { int: v }, v);
+    } else if (op === 0x12 || op === 0x13 || op === 0x14) {
+      const i = op === 0x12 ? code[x.pc + 1] : (code[x.pc + 1] << 8) | code[x.pc + 2];
+      const e = cp.entry(i) as { tag: number; value?: number | bigint; string?: number };
+      if (e.tag === 3) add(x.pc, { int: e.value as number }, e.value);
+      else if (e.tag === 4) add(x.pc, { float: Math.fround(e.value as number) }, Math.fround(e.value as number));
+      else if (e.tag === 5) add(x.pc, { long: String(e.value) }, e.value, true);
+      else if (e.tag === 6) add(x.pc, { double: e.value as number }, e.value, true);
+      else if (e.tag === 8) add(x.pc, { string: cp.utf8(e.string!) }, cp.utf8(e.string!));
+    }
+  }
+  return out;
+}
+
+export interface ConstSite {
+  id: number;
+  constant: CodeConstant["constant"];
+  ordinal: number;
+}
+
+/**
+ * Constants (CONSTANT: @ModifyConstant, @ModifyExpressionValue on a constant): the load is replaced by a
+ * weave action that pushes the value the runtime answers for it (ModRuntime.fireConst).
+ */
+export function weaveConstants(cp: { entry(i: number): unknown; utf8(i: number): string }, m: Member, isStatic: boolean, sites: ConstSite[], api: { fireConst(id: number, self: unknown, value: unknown, enclosing: unknown[], locals: unknown[]): unknown }, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  const all = constantsOf(cp, m.code.bytes);
+  for (const s of sites) {
+    const key = JSON.stringify(s.constant);
+    const c = all.find((x) => JSON.stringify(x.constant) === key && x.ordinal === s.ordinal);
+    if (!c) throw new Error(`weave: no constant ${key} #${s.ordinal} in ${m.name}${m.desc}`);
+    actions.push((f) => {
+      f.stack.push(api.fireConst(s.id, isStatic ? null : f.locals[0], c.value, argsOf(f.locals, m.desc, isStatic), f.locals));
+      if (c.wide) f.stack.push(TOP_SLOT);
+    });
+    ed.replace(c.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}

@@ -430,13 +430,78 @@ function gsonWithModType(bridge: Bridge, name: string, desc: string, self: HostR
 }
 
 export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
+  // Inherited members: the classes that declare "name(desc)" / "name:desc", built once on first use
+  // (export-all bridges every game member: a scan of every key per call was far too slow).
+  let methodTails: Map<string, string[]> | null = null;
+  let fieldTails: Map<string, string[]> | null = null;
+  const tailIndex = (keys: string[], sep: string) => {
+    const m = new Map<string, string[]>();
+    for (const k of keys) {
+      const paren = sep === "(" ? k.indexOf("(") : k.indexOf(":");
+      const dot = k.lastIndexOf(".", paren);
+      const tail = k.slice(dot + 1);
+      const list = m.get(tail);
+      if (list) list.push(k.slice(0, dot));
+      else m.set(tail, [k.slice(0, dot)]);
+    }
+    return m;
+  };
+  /** The class above `self`'s that declares this member (the receiver must be one of it), or null. */
+  const inherited = (tails: Map<string, string[]>, tail: string, self: HostRef | null) => {
+    if (!self || !refs.values?.isA) return null;
+    for (const decl of tails.get(tail) ?? []) if (refs.values.isA(self.handle as number, decl) === 1) return decl;
+    return null;
+  };
+  /** A call into the game's export fn for key: arguments out, the value back, the game's exceptions as Java's. */
+  const callGame = (key: string, fn: (self: number, args: unknown[]) => unknown, owner: string, name: string, desc: string, self: HostRef | null, args: unknown[], vm: Interp | undefined): unknown => {
+    const sig = parseMethodDesc(desc);
+    const deferKind = refs.defer && Object.hasOwn(DEFERRED, key) ? DEFERRED[key] : undefined;
+    if (deferKind !== undefined && refs.defer!(deferKind, args.length ? Number(unwrapValue(refs, args[0], sig.params[0], vm)) || 0 : 0)) return undefined;
+    const mark = refs.pendingWriters.length;
+    try {
+      const raw = args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm));
+      const where = `${owner.replace(/\//g, ".")}.${name}`;
+      const out = gameCall(refs, () => fn(self ? (self.handle as number) : 0, raw), where);
+      // An export that should give a handle or a number gave no value at all: the game may have
+      // thrown inside without the exception reaching JS (run 47331724726: Minecraft.getInstance() ->
+      // null during disconnect). Report the game's exception when it kept one.
+      if ((out === null || out === undefined) && sig.ret !== "V" && sig.ret !== STRING) {
+        const text = refs.lastError?.() ?? null;
+        if (text) {
+          const nl = text.indexOf("\n");
+          throw new GameThrow((nl < 0 ? text : text.slice(0, nl)).replace(/\./g, "/"), nl < 0 ? null : text.slice(nl + 1), where);
+        }
+      }
+      return wrap(refs, sig.ret, out);
+    } catch (e) {
+      // Content registries are frozen once the game runs (a live mod comes in later): registering
+      // a sound, particle type... gives the value back unregistered, so the mod keeps its object
+      // (sounds still play from the mod's assets). Content that needs the registry needs a catalog build.
+      if (e instanceof GameThrow && owner === "net/minecraft/core/Registry" && name === "register" && /frozen/i.test(e.msg ?? "") && args.length === 3 && sig.ret === "Ljava/lang/Object;") {
+        vm?.log(`registry ${String(args[1] instanceof HostRef ? "entry" : args[1])} not registered (the game's registries are frozen)`);
+        return args[2];
+      }
+      // TeaVM's ClassCastException carries no message: name what the page handed over, so a report
+      // says which value the game couldn't cast (Prickle's config save, Resourceful Config's codec).
+      if (e instanceof GameThrow && e.cls === "java/lang/ClassCastException" && !e.msg) {
+        const what = (v: unknown, d: string) => describeCrossing(refs, v, d);
+        const parts = [self ? `this: ${what(self, `L${owner};`)}` : null, ...args.map((a, i) => `arg ${i} (${sig.params[i]}): ${what(a, sig.params[i])}`)].filter(Boolean);
+        throw new GameThrow(e.cls, `the game couldn't cast a value it was given (${parts.join("; ") || "no arguments"})`, e.where);
+      }
+      throw e;
+    } finally {
+      // Text the game wrote into a stand-in writer goes back into the mod's writer.
+      for (const { h, w } of refs.pendingWriters.splice(mark)) w.buf += refs.io!.writerText(h);
+    }
+  };
   const bridge: Bridge = {
     modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
     isInstance: (r: HostRef, cls: string) => refs.values?.isA?.(r.handle as number, cls) === 1,
     classNameOf: (r: HostRef) => refs.values?.classOf?.(r.handle as number) ?? null,
     has: (owner, member) => {
       const k = `${owner}.${member}`;
-      return member.startsWith("<init>") ? !!spec.ctors?.[k] : member.includes("(") ? !!spec.methods[k] : !!spec.fields?.[k];
+      if (member.endsWith("=")) return !!spec.fields?.[k.slice(0, -1)]?.set;
+      return member.startsWith("<init>") && !member.endsWith("#direct") ? !!spec.ctors?.[k] : member.includes("(") ? !!spec.methods[k] : !!spec.fields?.[k];
     },
 
     get peer() {
@@ -456,57 +521,29 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       // Inherited: exposed under the class that declares it (WaveyCapes' this.addLayer(...) on an
       // AvatarRenderer is LivingEntityRenderer.addLayer, run 47573483174). The receiver must be an
       // instance of that class; the game's virtual call then picks the right override.
-      if (!fn && self && refs.values?.isA) {
-        const tail = `.${name}${desc}`;
-        const decl = Object.keys(spec.methods).find((k) => k.endsWith(tail) && refs.values!.isA!(self.handle as number, k.slice(0, -tail.length)) === 1);
+      if (!fn && self) {
+        const decl = inherited((methodTails ??= tailIndex(Object.keys(spec.methods), "(")), `${name}${desc}`, self);
         if (decl) {
-          key = decl;
-          fn = spec.methods[decl];
+          key = `${decl}.${name}${desc}`;
+          fn = spec.methods[key];
         }
       }
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
-      const sig = parseMethodDesc(desc);
-      const deferKind = refs.defer && Object.hasOwn(DEFERRED, key) ? DEFERRED[key] : undefined;
-      if (deferKind !== undefined && refs.defer!(deferKind, args.length ? Number(unwrapValue(refs, args[0], sig.params[0], vm)) || 0 : 0)) return undefined;
-      const mark = refs.pendingWriters.length;
-      try {
-        const raw = args.map((a, i) => unwrapValue(refs, a, sig.params[i], vm));
-        const where = `${owner.replace(/\//g, ".")}.${name}`;
-        const out = gameCall(refs, () => fn(self ? (self.handle as number) : 0, raw), where);
-        // An export that should give a handle or a number gave no value at all: the game may have
-        // thrown inside without the exception reaching JS (run 47331724726: Minecraft.getInstance() ->
-        // null during disconnect). Report the game's exception when it kept one.
-        if ((out === null || out === undefined) && sig.ret !== "V" && sig.ret !== STRING) {
-          const text = refs.lastError?.() ?? null;
-          if (text) {
-            const nl = text.indexOf("\n");
-            throw new GameThrow((nl < 0 ? text : text.slice(0, nl)).replace(/\./g, "/"), nl < 0 ? null : text.slice(nl + 1), where);
-          }
-        }
-        return wrap(refs, sig.ret, out);
-      } catch (e) {
-        // Content registries are frozen once the game runs (a live mod comes in later): registering
-        // a sound, particle type... gives the value back unregistered, so the mod keeps its object
-        // (sounds still play from the mod's assets). Content that needs the registry needs a catalog build.
-        if (e instanceof GameThrow && owner === "net/minecraft/core/Registry" && name === "register" && /frozen/i.test(e.msg ?? "") && args.length === 3 && sig.ret === "Ljava/lang/Object;") {
-          vm?.log(`registry ${String(args[1] instanceof HostRef ? "entry" : args[1])} not registered (the game's registries are frozen)`);
-          return args[2];
-        }
-        // TeaVM's ClassCastException carries no message: name what the page handed over, so a report
-        // says which value the game couldn't cast (Prickle's config save, Resourceful Config's codec).
-        if (e instanceof GameThrow && e.cls === "java/lang/ClassCastException" && !e.msg) {
-          const what = (v: unknown, d: string) => describeCrossing(refs, v, d);
-          const parts = [self ? `this: ${what(self, `L${owner};`)}` : null, ...args.map((a, i) => `arg ${i} (${sig.params[i]}): ${what(a, sig.params[i])}`)].filter(Boolean);
-          throw new GameThrow(e.cls, `the game couldn't cast a value it was given (${parts.join("; ") || "no arguments"})`, e.where);
-        }
-        throw e;
-      } finally {
-        // Text the game wrote into a stand-in writer goes back into the mod's writer.
-        for (const { h, w } of refs.pendingWriters.splice(mark)) w.buf += refs.io!.writerText(h);
-      }
+      return callGame(key, fn, owner, name, desc, self, args, vm);
+    },
+    invokeDirect(owner, name, desc, self, args, vm) {
+      const key = `${owner}.${name}${desc}#direct`;
+      const fn = spec.methods[key];
+      if (!fn) throw new HostError("UNSUPPORTED", `the game's own ${owner.replace(/\//g, ".")}.${name} (super call) is not exposed by this build`, key);
+      return callGame(key, fn, owner, name, desc, self, args, vm);
     },
     getField(owner, name, desc, self) {
-      const key = `${owner}.${name}:${desc}`;
+      let key = `${owner}.${name}:${desc}`;
+      // Inherited: javac names the class it was read through (this.x with x declared above).
+      if (!spec.fields?.[key]?.get && self) {
+        const decl = inherited((fieldTails ??= tailIndex(Object.keys(spec.fields ?? {}), ":")), `${name}:${desc}`, self);
+        if (decl) key = `${decl}.${name}:${desc}`;
+      }
       const f = spec.fields?.[key]?.get;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not readable in this build`, key);
       return wrap(refs, desc, gameCall(refs, () => f(self ? (self.handle as number) : 0), `${owner.replace(/\//g, ".")}.${name}`));
@@ -520,7 +557,11 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
       return refs.ref(owner, Number(gameCall(refs, () => fn(raw), `new ${owner.replace(/\//g, ".")}`)));
     },
     setField(owner, name, desc, self, value, vm) {
-      const key = `${owner}.${name}:${desc}`;
+      let key = `${owner}.${name}:${desc}`;
+      if (!spec.fields?.[key]?.set && self) {
+        const decl = inherited((fieldTails ??= tailIndex(Object.keys(spec.fields ?? {}), ":")), `${name}:${desc}`, self);
+        if (decl) key = `${decl}.${name}:${desc}`;
+      }
       const f = spec.fields?.[key]?.set;
       if (!f) throw new HostError("UNSUPPORTED", `game field ${key} is not writable in this build`, key);
       const raw = unwrapValue(refs, value, desc, vm);

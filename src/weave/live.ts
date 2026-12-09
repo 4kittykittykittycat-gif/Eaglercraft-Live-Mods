@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../r
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { weaveCalls, weaveHeadReturn, type CallApi, type CallSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { constantsOf, fieldAccesses, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -37,6 +37,12 @@ export interface LiveHost extends FireApi {
   table: HookTable;
   addHooks(decls: HookDecl[]): void;
   fireCall: CallApi["fireCall"];
+  /** A whole method (@Overwrite, @WrapMethod): the handlers around original. */
+  fireMethod(id: number, self: unknown, args: unknown[], original: (args: unknown[]) => unknown): unknown;
+  /** A parameter at entry (@ModifyVariable at HEAD): its new value. */
+  fireArg(id: number, self: unknown, value: unknown, enclosing: unknown[]): unknown;
+  /** A constant (@ModifyConstant, @ModifyExpressionValue on a constant): its new value. */
+  fireConst(id: number, self: unknown, value: unknown, enclosing: unknown[], locals: unknown[]): unknown;
   /** Whether a class is the game's (its members go through the bridge). */
   isGame(owner: string): boolean;
   /** Whether the build's bridge has this game member ("name(desc)" or "name:desc"). */
@@ -52,6 +58,8 @@ export interface LiveVm {
   runDetached(rc: RClass, m: Member, self: unknown, args: unknown[]): unknown;
   invokeStatic(owner: string, name: string, desc: string, args: unknown[]): unknown;
   invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
+  getGameField(owner: string, name: string, desc: string, self: unknown): unknown;
+  setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void;
 }
 
 interface LiveMethod {
@@ -71,7 +79,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT"]);
 const FAILURES_TO_STOP = 3;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
@@ -98,6 +106,8 @@ export class LiveWeaver {
   private readonly decls = new Map<string, HookDecl>();
   private readonly methods = new Map<string, LiveMethod>();
   private readonly bySlot = new Map<number, LiveMethod>();
+  /** A game class and the classes and interfaces above it (resolved: see lineage()). */
+  private readonly lineages = new Map<string, string[]>();
   private nextId = LIVE_ID_BASE;
 
   constructor(private readonly host: LiveHost) {}
@@ -131,12 +141,13 @@ export class LiveWeaver {
     if (pos === "INVOKE" && at?.value === "INVOKE_STRING") return { reason: "no hook in this build (INVOKE_STRING isn't woven live yet)" };
     const cf = await this.classFile(target);
     if (!cf) return { reason: "no hook in this build, and the game class isn't shipped for live weaving" };
-    const cands = cf.methods.filter((m) => m.name === sel.name && (!sel.desc || m.desc === sel.desc) && m.code && !m.name.startsWith("<"));
-    if (!cands.length) return { reason: sel.name.startsWith("<") ? "no hook in this build (constructors aren't woven live yet)" : "no hook in this build, and no such method in the game class" };
+    // Constructors too (B9): their body is woven like a method's; super(...) runs through "#direct".
+    const cands = cf.methods.filter((m) => m.name === sel.name && (!sel.desc || m.desc === sel.desc) && m.code && m.name !== "<clinit>");
+    if (!cands.length) return { reason: sel.name === "<clinit>" ? "no hook in this build (static initializers aren't woven live yet)" : "no hook in this build, and no such method in the game class" };
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
-      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.ordinal ?? ""}`;
+      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}`;
       let h = this.decls.get(k);
       if (!h) {
         h = { id: this.nextId++, ...d, live: true };
@@ -161,7 +172,12 @@ export class LiveWeaver {
           if (ref.name === "<init>") continue;
           want({ ...base, at: "INVOKE", target: t, ordinal, ...(INVOKES[x.op] ? { targetStatic: true } : {}) });
         }
-      } else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
+      } else if (pos === "FIELD") {
+        for (const a of fieldAccesses(cf, m.code!.bytes)) want({ ...base, at: "FIELD", target: a.target, fieldOp: a.op, ordinal: a.ordinal, ...(a.static ? { targetStatic: true } : {}) });
+      } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
+      else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
+      else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
+      else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
     }
     const hooks = matchHooks(mine, target, sel, inj, at);
     // Only the sites this injector binds to get woven: the others made for the scan stay unused.
@@ -184,6 +200,30 @@ export class LiveWeaver {
     return { hooks, keys: [...keys] };
   }
 
+  /** owner and every game class or interface above it, from the shipped class bytes. */
+  private async lineage(owner: string): Promise<string[]> {
+    const done = this.lineages.get(owner);
+    if (done) return done;
+    const out: string[] = [];
+    const queue = [owner];
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (out.includes(n) || !this.host.isGame(n)) continue;
+      out.push(n);
+      const cf = await this.classFile(n);
+      if (cf) queue.push(...(cf.superName ? [cf.superName] : []), ...cf.interfaces);
+    }
+    this.lineages.set(owner, out);
+    return out;
+  }
+
+  /** Whether the bridge has a member through the class or one above it (javac names the class it was reached through). */
+  private reachable(owner: string, member: string): boolean {
+    if (this.host.knows(owner, member)) return true;
+    if (member.startsWith("<init>")) return false;
+    return (this.lineages.get(owner) ?? []).some((o) => o !== owner && this.host.knows(o, member));
+  }
+
   /** Hook ids asked for on a method and not woven yet (dropped by a failed weave()). */
   pendingIds(k: string): number[] {
     return this.methods.get(k)?.pending.map((h) => h.id) ?? [];
@@ -193,10 +233,13 @@ export class LiveWeaver {
    * Weaves a method's hooks (those woven before and those asked for since) into a fresh copy of its code
    * and routes the game's method to it. On failure the running copy stays as it was; the reason.
    */
-  weave(k: string): string | null {
+  async weave(k: string): Promise<string | null> {
     const rec = this.methods.get(k);
     if (!rec) return "nothing to weave";
     if (!rec.pending.length) return null;
+    // The classes above every game class the method reaches: members are checked through them.
+    await this.lineage(rec.owner);
+    for (const r of rec.member.code!.refs) if ((r.op === "invoke" || r.op === "field") && this.host.isGame(r.owner)) await this.lineage(r.owner);
     const fail = (why: string) => {
       rec.pending = [];
       return why;
@@ -225,16 +268,39 @@ export class LiveWeaver {
 
   /** What in the method's code can't run from the page; null if all of it can. */
   private check(rec: LiveMethod): string | null {
+    // invokedynamic: string concatenation, and lambdas / method references whose target the bridge
+    // reaches (a lambda body is a private method of the game class, bridged by export-all). The
+    // interpreter makes the lambda; handed to the game, it becomes a game object as mods' lambdas do.
+    const code = rec.member.code!.bytes;
+    for (const x of decode(code)) {
+      if (x.op !== 0xba) continue;
+      const e = rec.cf.cp.entry((code[x.pc + 1] << 8) | code[x.pc + 2]);
+      const bsm = e.tag === 18 ? rec.cf.bootstrapMethods[e.bsm] : undefined;
+      const owner = bsm?.method?.owner;
+      if (owner === "java/lang/invoke/StringConcatFactory") continue;
+      if (owner !== "java/lang/invoke/LambdaMetafactory" || !bsm) return `it uses invokedynamic (${owner ?? "unknown bootstrap"}), not run live yet`;
+      const impl = rec.cf.cp.methodHandle(bsm.args[1]);
+      if (this.host.isGame(impl.owner) && !this.reachable(impl.owner, impl.name + impl.desc)) return `its lambda or method reference ${impl.owner.replace(/\//g, ".")}.${impl.name} isn't in the build's bridge`;
+    }
     for (const r of rec.member.code!.refs) {
-      if (r.op === "indy") {
-        if (r.bootstrap?.owner === "java/lang/invoke/StringConcatFactory") continue;
-        return "it makes a lambda or method reference (not run live yet)";
-      }
       if (r.op !== "invoke" && r.op !== "field") continue;
-      if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) return `it calls super.${r.name} (not run live yet)`;
+      // super(...) / this(...) in a constructor: the other constructor's own body ("#direct"). Any other
+      // new object made in a constructor goes through the bridge's constructors as usual.
+      if (r.op === "invoke" && r.opcode === 0xb7 && r.name === "<init>" && rec.member.name === "<init>" && (r.owner === rec.owner || r.owner === rec.cf.superName)) {
+        if (r.owner === "java/lang/Object") continue;
+        if (!this.host.isGame(r.owner)) return `its super(...) is a Java library constructor (${r.owner.replace(/\//g, ".")}), not run live`;
+        if (this.host.knows(r.owner, `<init>${r.desc}#direct`)) continue;
+        return `its ${r.owner === rec.owner ? "this" : "super"}(...) call's own body isn't in the build's bridge`;
+      }
+      // super.m(): the superclass's own body (export-all's "#direct"), never a virtual call back here.
+      if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) {
+        if (this.host.isGame(r.owner) && this.host.knows(r.owner, `${r.name}${r.desc}#direct`)) continue;
+        return `it calls super.${r.name}, whose own body the build's bridge doesn't have`;
+      }
       if (!this.host.isGame(r.owner)) continue;
-      const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}`;
-      if (!this.host.knows(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
+      // A field write needs a setter (a final field may have none: the copy would fail halfway).
+      const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}${r.opcode === 0xb3 || r.opcode === 0xb5 ? "=" : ""}`;
+      if (!this.reachable(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
     }
     return null;
   }
@@ -252,9 +318,33 @@ export class LiveWeaver {
       }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
+    const fields: FieldSite[] = all.filter((h) => h.at === "FIELD").map((h) => ({ id: h.id, target: h.target!, op: h.fieldOp!, static: h.targetStatic === true, ordinal: h.ordinal ?? 0 }));
+    if (fields.length) {
+      const vm = this.host.vm();
+      const out = weaveFields(cf, cur, isStatic, fields, {
+        fireCall: this.host.fireCall,
+        field: (owner, name, desc, op, isStaticField, receiver, value) => {
+          if (op === "get") return vm.getGameField(owner, name, desc, isStaticField ? null : receiver);
+          vm.setGameField(owner, name, desc, isStaticField ? null : receiver, value);
+          return undefined;
+        },
+      }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    const consts = all.filter((h) => h.at === "CONSTANT").map((h) => ({ id: h.id, constant: h.constant!, ordinal: h.ordinal ?? 0 }));
+    if (consts.length) {
+      const out = weaveConstants(cf.cp, cur, isStatic, consts, { fireConst: this.host.fireConst }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
     const heads: HeadReturnSite[] = all.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL").map((h) => ({ id: h.id, at: h.at as HeadReturnSite["at"] }));
     if (heads.length) {
       const out = weaveHeadReturn(cur, isStatic, heads, { fire: this.host.fire }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    // Parameters last: their code goes in before HEAD's, so @ModifyVariable at HEAD runs first.
+    const argSites = all.filter((h) => h.at === "ARG").map((h) => ({ id: h.id, param: h.param ?? 0 }));
+    if (argSites.length) {
+      const out = weaveArgs(cur, isStatic, argSites, { fireArg: this.host.fireArg }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     return Object.assign(cur, { weave: actions });
@@ -265,7 +355,10 @@ export class LiveWeaver {
     const rec = this.bySlot.get(slotId);
     if (!rec?.woven || !rec.rc) throw new Error(`live weaving: nothing woven for slot ${slotId}`);
     try {
-      return this.host.vm().runDetached(rec.rc, rec.woven, self, args);
+      const body = (xs: unknown[]) => this.host.vm().runDetached(rec.rc!, rec.woven!, self, xs);
+      // A whole-method hook (@Overwrite / @WrapMethod) goes around the woven body (its other sites).
+      const whole = rec.decls.find((h) => h.at === "METHOD");
+      return whole ? this.host.fireMethod(whole.id, self, args, body) : body(args);
     } catch (e) {
       if (++rec.failures >= FAILURES_TO_STOP) {
         this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, false);

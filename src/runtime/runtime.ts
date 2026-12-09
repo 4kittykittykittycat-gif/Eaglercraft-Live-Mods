@@ -660,7 +660,7 @@ export class ModRuntime {
     // sites on it). One that can't keep this mod's new sites off: those parts stay off.
     for (const k of liveTouched) {
       const ids = new Set(this.weaver!.pendingIds(k));
-      const why = this.weaver!.weave(k);
+      const why = await this.weaver!.weave(k);
       if (!why) continue;
       if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `live weaving ${k}: ${why}`);
       for (let i = bindings.length - 1; i >= 0; i--) if (ids.has(bindings[i].hook.id)) bindings.splice(i, 1);
@@ -684,6 +684,9 @@ export class ModRuntime {
       addHooks: (d) => this.addHooks(d),
       fire: (id, self, args, ret) => this.fire(id, self as HostRef | null, args, ret),
       fireCall: (id, self, receiver, args, enclosing, original, locals) => this.fireCall(id, self as HostRef | null, receiver, args, enclosing, original, locals),
+      fireMethod: (id, self, args, original) => this.fireMethod(id, self as HostRef | null, args, original),
+      fireArg: (id, self, value, enclosing) => this.fireArg(id, self as HostRef | null, value, enclosing),
+      fireConst: (id, self, value, enclosing, locals) => this.fireConst(id, self as HostRef | null, value, enclosing, locals),
       isGame: (owner) => owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/"),
       knows: (owner, member) => !!base.classes.get(owner)?.has(member) || !!bridge.has?.(owner, member),
       vm: () => {
@@ -692,6 +695,7 @@ export class ModRuntime {
           const limits = this.opts.limits ?? DEFAULT_LIMITS;
           const vm = new Interp(bridge, { ...limits, maxInstructions: limits.maxInstructions * 10, maxDepth: Math.max(limits.maxDepth, 400) }, note);
           vm.vfs = this.vfs;
+          vm.directSuper = true;
           vm.gameClass = (n) => base.classes.has(n) || n.startsWith("net/minecraft/") || n.startsWith("com/mojang/");
           vm.bridgeKnows = (key) => {
             const dot = key.indexOf(".");

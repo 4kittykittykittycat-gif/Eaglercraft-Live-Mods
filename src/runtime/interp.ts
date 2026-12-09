@@ -123,8 +123,10 @@ export interface Bridge {
   modObjectOf?(ref: HostRef): unknown;
   /** Optional: a game object's runtime class name, dotted (Object.getClass()); null if the build can't tell. */
   classNameOf?(ref: HostRef): string | null;
-  /** Optional: whether the build bridges a game member ("name(desc)", "<init>(desc)V" or "name:desc"). */
+  /** Optional: whether the build bridges a game member ("name(desc)", "<init>(desc)V", "name:desc"; "name:desc=": writable). */
   has?(owner: string, member: string): boolean;
+  /** Optional: a game method's own body, not dispatched (super.m() from woven game code); throws UNSUPPORTED if not bridged. */
+  invokeDirect?(owner: string, name: string, desc: string, self: HostRef, args: unknown[], vm?: Interp): unknown;
 }
 
 /** Game objects behind mod objects: subclasses compiled into the client (hookgen/peers.ts). */
@@ -406,6 +408,11 @@ export class Interp implements lib.VM {
   /** A game field read from runtime code (Fabric's command source: Minecraft.player...). */
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown {
     return this.fromHost(desc, this.bridge.getField(owner, name, desc, self instanceof HostRef ? self : null));
+  }
+
+  /** Live weaving: a game field write from woven game code (a FIELD site's original access). */
+  setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void {
+    this.bridge.setField(owner, name, desc, self instanceof HostRef ? self : null, value, this);
   }
 
   /** A static game method from runtime code (Fabric's ClientCommands.literal -> brigadier). */
@@ -1232,6 +1239,8 @@ export class Interp implements lib.VM {
       return false;
     }
   }
+  /** Live weaving's interpreter: invokespecial on a game object runs the method's own body (Bridge.invokeDirect). */
+  directSuper = false;
   /** Set by ModRuntime: whether the build bridges "owner.name(desc)". */
   bridgeKnows: ((key: string) => boolean) | null = null;
 
@@ -1276,6 +1285,12 @@ export class Interp implements lib.VM {
     if (rc) {
       const t = this.findMethod(rc, name + desc, true);
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+    }
+    // Live weaving: super.m() in woven game code runs the superclass's own body, never a virtual call
+    // (that would come back to the override being run).
+    if (self instanceof HostRef && this.directSuper && !isJdk(owner) && this.bridge.invokeDirect && this.bridge.has?.(owner, `${name}${desc}#direct`)) {
+      lib.checkBlocked(owner, name, this);
+      return this.fromHost(parseMethodDesc(desc).ret, this.bridge.invokeDirect(owner, name, desc, self, args, this));
     }
     if (self instanceof HostRef) return this.bridgeInvoke(owner, name, desc, self, args);
     if (self instanceof JObject && !isJdk(owner) && (self.host || this.bridge.peer)) {
@@ -2078,6 +2093,13 @@ export class Interp implements lib.VM {
       return;
     }
     if (self === null) this.throwJava("java/lang/NullPointerException", null);
+    // Live weaving: super(...) / this(...) in a woven game constructor, on the game object being built:
+    // the other constructor's own body (Bridge.invokeDirect, export-all's "#direct").
+    if (self instanceof HostRef && this.directSuper && this.bridge.invokeDirect) {
+      if (owner === "java/lang/Object") return;
+      this.bridge.invokeDirect(owner, "<init>", desc, self, args, this);
+      return;
+    }
     if (!(self instanceof JObject)) throw new HostError("UNSUPPORTED", `constructor ${dotted(owner)} on ${this.className(self)}`);
     const rc = this.classes.get(owner);
     if (rc && !this.mixins.has(owner)) {
