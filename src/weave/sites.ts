@@ -388,3 +388,62 @@ export function weaveLocals(m: Member, isStatic: boolean, sites: LocalSite[], ap
   const out = ed.build();
   return { bytes: out.bytes, handlers: out.handlers, actions };
 }
+
+/** Object creations: each `new X` paired with its X.<init> call (not a constructor's super/this call). */
+export function newSites(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string }; className(i: number): string } }, code: Uint8Array): { pc: number; owner: string; desc: string; target: string; ordinal: number }[] {
+  const open: string[] = [];
+  const seen = new Map<string, number>();
+  const out = [];
+  for (const x of decode(code)) {
+    if (x.op === 0xbb) open.push(cf.cp.className((code[x.pc + 1] << 8) | code[x.pc + 2]));
+    else if (x.op === 0xb7) {
+      const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+      if (ref.name !== "<init>" || open[open.length - 1] !== ref.owner) continue;
+      open.pop();
+      const target = `L${ref.owner};<init>${ref.desc}`;
+      const ordinal = seen.get(target) ?? 0;
+      seen.set(target, ordinal + 1);
+      out.push({ pc: x.pc, owner: ref.owner, desc: ref.desc, target, ordinal });
+    }
+  }
+  return out;
+}
+
+export interface NewSite {
+  id: number;
+  /** "Lowner;<init>(args)V" as in the hook table. */
+  target: string;
+  ordinal: number;
+}
+
+/**
+ * Object creations (NEW: @WrapOperation / @ModifyExpressionValue / @Redirect on `new X(...)`): the X.<init>
+ * call is replaced by a weave action that hands the arguments and the creation itself (a fresh object
+ * each call) to the runtime, and puts its answer where the uninitialized reference was.
+ */
+export function weaveNews(cf: Parameters<typeof newSites>[0], m: Member, isStatic: boolean, sites: NewSite[], api: { fireCall: CallApi["fireCall"]; construct(owner: string, desc: string, args: unknown[]): unknown }, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ret = parseMethodDesc(m.desc).ret;
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  const all = newSites(cf, m.code.bytes);
+  for (const s of sites) {
+    const c = all.find((x) => x.target === s.target && x.ordinal === s.ordinal);
+    if (!c) throw new Error(`weave: no new ${s.target} #${s.ordinal} in ${m.name}${m.desc}`);
+    const params = parseMethodDesc(c.desc).params;
+    actions.push((f) => {
+      const args: unknown[] = [];
+      for (let i = params.length - 1; i >= 0; i--) {
+        if (wide(params[i])) f.stack.pop();
+        args[i] = f.stack.pop();
+      }
+      const pending = f.stack.pop(); // the dup; the other copy stays where the new object goes
+      const r = api.fireCall(s.id, isStatic ? null : f.locals[0], null, args, argsOf(f.locals, m.desc, isStatic), (_rc, xs) => api.construct(c.owner, c.desc, xs), f.locals);
+      if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.cancelValue };
+      for (let k = 0; k < f.stack.length; k++) if (f.stack[k] === pending) f.stack[k] = r.value;
+      for (let k = 0; k < f.locals.length; k++) if (f.locals[k] === pending) f.locals[k] = r.value;
+    });
+    ed.replace(c.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}

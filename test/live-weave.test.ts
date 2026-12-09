@@ -349,3 +349,18 @@ test("live weaving: @ModifyVariable at STORE and LOAD on a local (by name and im
   assert.equal(rt.runRedirect(0, self, [3]), 6 + 100 + 7, "x stored as 106");
   assert.equal(rt.runRedirect(1, self, [1]), 4 + 1, "s loaded as ab!!");
 });
+
+test("live weaving: a NEW site (@Redirect on `new X(...)`) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Redirect(method = "calc", at = @At(value = "NEW", target = "(Ljava/lang/String;)Ljava/lang/StringBuilder;"))
+  private StringBuilder lm$sb(String s) { return new StringBuilder(s + "cd"); }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { StringBuilder sb = new StringBuilder("ab"); return sb.length() + new StringBuilder("xyz").length() * 0 + a; } }`,
+  );
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  // Both creations of StringBuilder(String) are redirected (no ordinal): "abcd" (4) and "xyzcd" * 0.
+  assert.equal(rt.runRedirect(0, self, [1]), 4 + 1);
+});

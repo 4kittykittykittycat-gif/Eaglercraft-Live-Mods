@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../r
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { constantsOf, fieldAccesses, localAccesses, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, weaveLocals, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { constantsOf, fieldAccesses, localAccesses, newSites, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, weaveLocals, weaveNews, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -60,6 +60,7 @@ export interface LiveVm {
   invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown;
   setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void;
+  newInstance(owner: string, desc: string, args: unknown[]): unknown;
 }
 
 interface LiveMethod {
@@ -79,7 +80,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD", "NEW"]);
 const FAILURES_TO_STOP = 3;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
@@ -177,6 +178,7 @@ export class LiveWeaver {
       } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
       else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
       else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
+      else if (pos === "NEW") for (const n of newSites(cf, m.code!.bytes)) want({ ...base, at: "NEW", target: n.target, ordinal: n.ordinal });
       else if (pos === "STORE" || pos === "LOAD") {
         // The variable as Mixin picks it: by slot, name, or ordinal among the locals of its type (the
         // implicit pick, no index/name/ordinal, needs the only one of its type: localOrdinal unset).
@@ -350,6 +352,12 @@ export class LiveWeaver {
     const consts = all.filter((h) => h.at === "CONSTANT").map((h) => ({ id: h.id, constant: h.constant!, ordinal: h.ordinal ?? 0 }));
     if (consts.length) {
       const out = weaveConstants(cf.cp, cur, isStatic, consts, { fireConst: this.host.fireConst }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    const news = all.filter((h) => h.at === "NEW").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
+    if (news.length) {
+      const vm = this.host.vm();
+      const out = weaveNews(cf, cur, isStatic, news, { fireCall: this.host.fireCall, construct: (owner, desc, args) => vm.newInstance(owner, desc, args) }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     const locs = all.filter((h) => (h.at === "STORE" || h.at === "LOAD") && h.local).map((h) => ({ id: h.id, op: h.at as "STORE" | "LOAD", slot: h.local!.slot, desc: h.local!.desc, ordinal: h.ordinal ?? 0 }));

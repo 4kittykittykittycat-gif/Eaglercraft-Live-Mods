@@ -410,6 +410,14 @@ export class Interp implements lib.VM {
     return this.fromHost(desc, this.bridge.getField(owner, name, desc, self instanceof HostRef ? self : null));
   }
 
+  /** Live weaving: `new owner(args)` as the interpreter makes it (a NEW site's original). */
+  newInstance(owner: string, desc: string, args: unknown[]): unknown {
+    const pending = new PendingNew(owner);
+    const st: unknown[] = [pending];
+    this.construct(owner, desc, pending, args, st, []);
+    return st[0];
+  }
+
   /** Live weaving: a game field write from woven game code (a FIELD site's original access). */
   setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void {
     this.bridge.setField(owner, name, desc, self instanceof HostRef ? self : null, value, this);
