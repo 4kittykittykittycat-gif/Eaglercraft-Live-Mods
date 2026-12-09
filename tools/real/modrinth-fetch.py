@@ -24,9 +24,26 @@ def get(url):
         return r.read()
 
 
-def latest(project):
+# Optional pins (LM_MODS_PIN: lines "slug version_number"): those versions instead of the newest, so a
+# lab run downloads what its cached build was made from (a new release changes the hook list and the
+# build cache key: a full rebuild).
+PINS = {}
+if os.environ.get("LM_MODS_PIN") and os.path.exists(os.environ["LM_MODS_PIN"]):
+    for line in open(os.environ["LM_MODS_PIN"]):
+        w = line.split()
+        if len(w) >= 2 and not line.startswith("#"):
+            PINS[w[0]] = w[1]
+
+
+def latest(project, slug=None):
     q = urllib.parse.urlencode({"loaders": json.dumps(["fabric"]), "game_versions": json.dumps(["26.2"])})
     vs = json.loads(get(f"{API}/project/{urllib.parse.quote(project)}/version?{q}"))
+    pin = PINS.get(slug or project)
+    if pin:
+        hit = next((v for v in vs if v.get("version_number") == pin), None)
+        if hit:
+            return hit
+        print(f"{slug or project}: pinned {pin} not found; using the newest")
     return vs[0] if vs else None
 
 
@@ -45,7 +62,7 @@ def main():
             if slug in SKIP or slug in seen and slug != project:
                 continue
             seen.add(slug)
-            v = latest(project)
+            v = latest(project, slug)
         except Exception as e:  # network or API trouble: report, carry on
             print(f"{project}: lookup failed ({e})")
             continue
