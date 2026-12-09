@@ -37,7 +37,7 @@ helper = """
             if (f != null) {
                 try {
                     for (var line : java.nio.file.Files.readAllLines(java.nio.file.Path.of(f))) {
-                        if (!line.isBlank()) {
+                        if (!line.isBlank() && !line.startsWith("#")) {
                             lmNoInline.add(line.trim());
                         }
                     }
@@ -53,5 +53,21 @@ helper = """
 s = s.replace(anchor, helper, 1)
 open(p, "w").write(s)
 PY
-echo "no-inline: $(wc -l < "$list") methods; filter patched ($(grep -c 'LM_NO_INLINE' "$wt") marks in $wt)"
+# The linker runs the kit's prebuilt teavm-core jar, not this source copy (the B6 build of 2026-12-09 learned
+# that the hard way): compile the patched class against the kit's jars and put it into the jar.
+patch_dir="$proj/wasm-toolchain/teavm-eagler-patch"
+core="$(ls "$patch_dir"/teavm-core-*-eagler.jar | head -1)"
+[ -f "$core" ] || { echo "FATAL: no-inline: no teavm-core jar in $patch_dir"; exit 1; }
+cp_jars="$(find "$proj/wasm-toolchain" -name '*.jar' | tr '\n' ':')"
+out="$(mktemp -d)"
+javac -nowarn -encoding UTF-8 -cp "$cp_jars" -d "$out" "$wt"
+( cd "$out" && find . -name '*.class' | sed 's|^\./||' ) > "$out.list"
+[ -s "$out.list" ] || { echo "FATAL: no-inline: javac produced no classes"; exit 1; }
+cls="$(grep -E '(^|/)WasmGCTarget\.class$' "$out.list" | head -1)"
+[ -n "$cls" ] || { echo "FATAL: no-inline: WasmGCTarget.class not produced"; cat "$out.list"; exit 1; }
+unzip -l "$core" "$cls" > /dev/null || { echo "FATAL: no-inline: $cls is not in $core (the jar's layout changed)"; exit 1; }
+( cd "$out" && jar uf "$core" $(cat "$out.list") )
+# Proof the linker will run it: the patched class in the jar names lmNoInline.
+unzip -p "$core" "$cls" | grep -q lmNoInline || { echo "FATAL: no-inline: the jar's $cls has no lmNoInline after the update"; exit 1; }
+echo "no-inline: $(wc -l < "$list") methods; filter patched ($(grep -c 'LM_NO_INLINE' "$wt") marks in $wt) and compiled into $(basename "$core") ($(wc -l < "$out.list") class file(s): $cls)"
 echo "LM_NO_INLINE_FILE=$list" >> "${GITHUB_ENV:-/dev/null}"

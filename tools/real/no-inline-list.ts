@@ -45,5 +45,7 @@ for (const m of mods) {
     if (paren > 0 && dot > 0) add(k.slice(0, dot), k.slice(dot + 1, paren));
   }
 }
-writeFileSync(outPath, [...out].sort().join("\n") + "\n");
+// The first line versions the patch (the list is the build cache key: a new line here forces the build
+// that applies it). v2: compiled into the kit's teavm-core jar (v1 only edited a source copy).
+writeFileSync(outPath, ["# no-inline v2", ...[...out].sort()].join("\n") + "\n");
 console.log(`no-inline: ${out.size} game methods (from ${hooks} hook points and the mods' game calls in ${mods.length} jars) -> ${outPath}`);
