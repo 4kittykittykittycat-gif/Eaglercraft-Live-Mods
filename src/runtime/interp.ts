@@ -123,6 +123,8 @@ export interface Bridge {
   modObjectOf?(ref: HostRef): unknown;
   /** Optional: a game object's runtime class name, dotted (Object.getClass()); null if the build can't tell. */
   classNameOf?(ref: HostRef): string | null;
+  /** Optional: whether the build bridges a game member ("name(desc)", "<init>(desc)V" or "name:desc"). */
+  has?(owner: string, member: string): boolean;
 }
 
 /** Game objects behind mod objects: subclasses compiled into the client (hookgen/peers.ts). */
@@ -514,6 +516,15 @@ export class Interp implements lib.VM {
   /** Virtual call from outside. */
   invokeTop(self: unknown, name: string, desc: string, args: unknown[]): unknown {
     return this.topLevel(() => this.invokeVirtual("java/lang/Object", name, desc, self, args));
+  }
+
+  /**
+   * Live weaving (src/weave/live.ts): runs a game method's woven code here. Its class record is detached
+   * (not one of this VM's classes), so the method's own class and every other game class resolve through
+   * the game bridge, as they do for mod code.
+   */
+  runDetached(rc: RClass, m: Member, self: unknown, args: unknown[]): unknown {
+    return this.topLevel(() => this.execute(rc, m, this.makeLocals(m, self, args)));
   }
 
   /** Call a lambda or any object's method from outside (e.g. game invoking a mod callback). */

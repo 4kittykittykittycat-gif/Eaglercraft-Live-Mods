@@ -55,6 +55,8 @@ export interface HookDecl {
    * when its site (call, field access, new, constant) is the only one of its kind in the method.
    */
   unique?: boolean;
+  /** Made at load time by live weaving (src/weave/live.ts): no flag in the build; the woven copy fires it. */
+  live?: boolean;
   /** INVOKE / CONSTANT: which occurrence in the method (0-based). */
   ordinal?: number;
   /** INVOKE: only call sites right after `ldc "<this string>"` (Mixin's INVOKE_STRING). */

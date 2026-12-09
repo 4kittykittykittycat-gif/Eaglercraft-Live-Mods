@@ -912,12 +912,16 @@ function main(): void {
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
       if ((res && !objOk(res)) || !t.params.every(objOk)) continue;
       const id = id0++;
+      // The page answers "handled" (1: the woven copy ran; its value is read as a cancel value is) or 0:
+      // nothing woven, or the woven copy failed, and the game's own body runs.
       const code = [
         ...args(site, site.isStatic ? 0 : 1),
         ...[...S(WOVEN_ARG.REDIRECT), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
         ...fireAt(site, id, 0),
-        ...(res ? fromRaw(res)! : [0x1a]),
+        ...I.ifVoid,
+        ...(res ? [...I.call(cancelInt), ...fromRaw(res)!] : []),
         ...I.ret,
+        ...I.end,
       ];
       // Short-circuit: a flag that's off costs one call and a branch (every game method has this prologue).
       const idleCheck = fiberIdle === undefined ? [] : [...I.call(fiberIdle), ...I.ifVoid];

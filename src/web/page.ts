@@ -261,6 +261,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   let wovenRedirect = false;
   /** Redirect slots in use (live weaving B5): hook id -> the woven copy that answers for the method. */
   const redirects = new Map<number, (self: number, args: unknown[]) => unknown>();
+  // A redirect's answer, read by the slot right after (W.cancelInt, as a cancel value is).
+  let redirectValue: number | null = null;
   let wovenArgHook = false;
   let wovenFallback = 0;
   let wovenStr: ((h: number) => string | null) | null = null;
@@ -785,6 +787,16 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
         vfs,
+        // Live weaving (src/weave/live.ts): only in a build with redirect slots (LM_REDIRECT=1).
+        live: config.table.hooks.some((h) => h.at === "REDIRECT")
+          ? {
+              classBytes: async (owner) => (await m.gameClasses())?.get(owner) ?? null,
+              redirect: (owner, method, on) => {
+                const slot = config.table.hooks.find((h) => h.at === "REDIRECT" && h.owner === owner && h.method === method);
+                return !!slot && m.redirect(owner, method, on ? (self, args) => need().fireRedirect(slot.id, self, args) : null);
+              },
+            }
+          : undefined,
         keyDown: (k) => held.has(k),
         minecraft: () => {
           const get = config.bridge.methods[`${MC}.getInstance()L${MC};`];
@@ -794,14 +806,14 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         onHooksChanged: (active, split) => {
           const set = fn("setHook");
           // Split call sites (the game makes the call itself) in builds that have them.
-          if (typeof game.setSplit === "function") for (const h of config.table.hooks) if (h.target && !(h as { woven?: boolean }).woven) (game.setSplit as GameFn)(h.id, split.has(h.id) ? 1 : 0);
+          if (typeof game.setSplit === "function") for (const h of config.table.hooks) if (h.target && !(h as { woven?: boolean }).woven && !h.live) (game.setSplit as GameFn)(h.id, split.has(h.id) ? 1 : 0);
           // Debug switch: hook ids listed in globalThis.__lmHookOff stay off (bisecting a mod's hooks).
           const off = new Set(Array.isArray(g.__lmHookOff) ? (g.__lmHookOff as unknown[]).map(Number) : []);
           // Woven hooks (ids from 100000, tools/real/weave-hooks.ts) have their own flags (W.ON): never
           // Hooks.ON, which is only as long as the compiled list.
           const setWoven = typeof game.setWoven === "function" ? (game.setWoven as GameFn) : null;
           for (const h of config.table.hooks) {
-            if (h.at === "REDIRECT") continue; // redirect slots: modlab.redirect() alone
+            if (h.at === "REDIRECT" || h.live) continue; // redirect slots: modlab.redirect() alone; live sites: no flag of their own
             const on = active.has(h.id) && !off.has(h.id) ? 1 : 0;
             if ((h as { woven?: boolean }).woven) setWoven?.(h.id, on);
             else set(h.id, on);
@@ -869,9 +881,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         const args = wovenArgs.splice(0);
         wovenRedirect = false;
         const r = redirects.get(id);
+        // 0: the game runs its own method (nothing woven, or the woven copy failed: safe() gives 0).
         if (!r) return 0;
         const v = traced("redirect", id, () => r(Number(self), args));
-        return typeof v === "string" ? Number((m.game as Record<string, GameFn>).lmStr?.(v) ?? 0) : Number(v ?? 0) | 0;
+        redirectValue = typeof v === "string" ? Number((m.game as Record<string, GameFn>).lmStr?.(v) ?? 0) : typeof v === "boolean" ? (v ? 1 : 0) : Number(v ?? 0) | 0;
+        return 1; // handled: the slot reads the value (cancelValue) and returns
       }
       if (wovenArgs.length || wovenValue || wovenCall || wovenMethod || wovenArgHook || id >= 100000) {
         const args = wovenArgs.splice(0);
@@ -913,7 +927,15 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     fireArg: (id, self, v, e) => safe("fireArg", id, () => v, () => traced("fireArg", id, () => need().fireArg(id, self, v, e))),
     fireMethod: (id, self, a) => safe("fireMethod", id, () => 0, () => traced("fireMethod", id, () => need().fireMethod(id, self, a))),
     takeCancel: () => safe("takeCancel", "", () => 0, () => (glue ? glue.takeCancel() : 0)),
-    cancelValue: () => safe("cancelValue", "", () => 0, () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue())),
+    cancelValue: () => {
+      // A redirect slot's answer (live weaving) first: the slot reads it right after the handled flag.
+      if (redirectValue !== null) {
+        const v = redirectValue;
+        redirectValue = null;
+        return v;
+      }
+      return safe("cancelValue", "", () => 0, () => traced("cancelValue", need().cancelInfo?.() ?? "", () => need().cancelValue()));
+    },
     peerCall: (o, k, args) => traced("peerCall", k, () => (peers ? peers.call(o, k, args) : 0)),
     peerMask: (o) => peers?.mask(o) ?? "",
     callTrace: () => trace.lines(),

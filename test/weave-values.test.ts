@@ -487,6 +487,8 @@ test("weave-hooks: redirect slots (LM_REDIRECT=1): while its flag is on, a game 
   const calcId = redir.find((h) => h.method === "calc(I)I")!.id;
   let stack: number[] = [];
   let redirect = false;
+  let answer = 0;
+  let declines = false;
   const on = new Set<number>([calcId]);
   const env = {
     fireI: (argId: number, _s: number, x: number) => (argId === 99985 ? (redirect = true) : stack.push(x), 0),
@@ -496,10 +498,11 @@ test("weave-hooks: redirect slots (LM_REDIRECT=1): while its flag is on, a game 
       redirect = false;
       const args = stack;
       stack = [];
-      return args[0] * 100; // the woven copy's answer
+      answer = args[0] * 100; // the woven copy's answer, read next as a cancel value
+      return declines ? 0 : 1; // handled?
     },
     of: () => 0,
-    cancel: () => 0,
+    cancel: () => answer,
     obj: () => null,
     on: (id: number) => (on.has(id) ? 1 : 0),
     take: () => 0,
@@ -507,6 +510,9 @@ test("weave-hooks: redirect slots (LM_REDIRECT=1): while its flag is on, a game 
   const { instance } = await WebAssembly.instantiate(readFileSync(join(w.dir, "classes.wasm")), { env });
   const calc = instance.exports.calc as (x: number) => number;
   assert.equal(calc(3), 300, "redirected: the page's answer");
+  declines = true;
+  assert.equal(calc(3), 6, "the woven copy failed (0): the game's own body runs");
+  declines = false;
   on.clear();
   assert.equal(calc(3), 6, "flag off: the game's own method");
   assert.equal(stack.length, 0);
