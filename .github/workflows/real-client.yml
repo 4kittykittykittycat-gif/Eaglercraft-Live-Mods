@@ -216,7 +216,7 @@ jobs:
             | while read -r j; do unzip -q -n "$j" '*.class' -x 'META-INF/*' 'module-info.class' -d work/official 2>/dev/null || true; done
           echo "official classes: $(find work/official -name '*.class' | wc -l)" | tee -a weave-hooks.log
           # Every mod's requests (no core list; native code and odd injection points don't leave a mod out).
-          env -u LM_CORE_MODS LM_HARD_NATIVE_OK=1 npx tsx tools/real/decl-from-refs.ts tools/real/hooks.decl.json work/realmods/mod-refs.json work/hooks.all.decl.json work/official 2>&1 | grep -E "^decl-from-refs: [0-9]+ mods" | tee -a weave-hooks.log
+          env -u LM_CORE_MODS LM_HARD_NATIVE_OK=1 LM_DECL_EVERY_MOD=1 npx tsx tools/real/decl-from-refs.ts tools/real/hooks.decl.json work/realmods/mod-refs.json work/hooks.all.decl.json work/official 2>&1 | grep -E "^decl-from-refs: [0-9]+ mods" | tee -a weave-hooks.log
           node --max-old-space-size=8192 node_modules/.bin/tsx tools/real/weave-hooks.ts work/web-built/classes.wasm work/web-built/classes.names.json work/hooked/hooktable.json work/hooks.all.decl.json work/official report/weave-hooks.json 2>&1 | tee -a weave-hooks.log
           # Served as the plain file: the compressed copies are of the unwoven module.
           if grep -q '"after"' report/weave-hooks.json; then rm -f work/web-built/classes.wasm.br* work/web-built/classes.wasm.gz*; fi
