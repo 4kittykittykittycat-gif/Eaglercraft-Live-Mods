@@ -183,7 +183,13 @@ export class LiveWeaver {
     // Only the sites this injector binds to get woven: the others made for the scan stay unused.
     const used = new Set(hooks.map((h) => h.id));
     for (const h of made) if (!used.has(h.id)) for (const [k, v] of this.decls) if (v === h) this.decls.delete(k);
-    if (!hooks.length) return { reason: "no hook in this build, and no matching site in the game method" };
+    if (!hooks.length) {
+      // What was asked and what the method has, so a run's log says why (docs/BLOCKERS-PLAN.md #1).
+      const asked = [pos, at?.target ? `target ${at.target}` : "", at?.ordinal !== undefined ? `ordinal ${at.ordinal}` : "", sel.desc ? `desc ${sel.desc}` : ""].filter(Boolean).join(", ");
+      const has = cands.length > 1 ? `${cands.length} overloads` : `${cands[0].desc}`;
+      const near = pos === "INVOKE" || pos === "FIELD" ? `; calls/fields of that name: ${mine.filter((h) => at?.target && h.target && h.target.split(/[;(:]/)[1] === at.target.split(/[;(:]/)[1]).map((h) => h.target).filter((t, i, a) => a.indexOf(t) === i).slice(0, 3).join(" ") || "none"}` : "";
+      return { reason: `no hook in this build, and no matching site in the game method (asked ${asked}; method ${has}; ${mine.length} site(s) seen${near})`.slice(0, 400) };
+    }
     this.host.addHooks(made.filter((h) => used.has(h.id)));
     const keys = new Set<string>();
     for (const h of hooks) {
