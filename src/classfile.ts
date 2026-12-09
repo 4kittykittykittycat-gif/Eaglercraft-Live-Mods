@@ -82,6 +82,17 @@ export interface Code {
   bytes: Uint8Array;
   handlers: ExceptionHandler[];
   refs: CodeRef[];
+  /** The LocalVariableTable when the class has one (javac -g; the official game jar does): live weaving's @ModifyVariable. */
+  locals?: LocalVar[];
+}
+
+export interface LocalVar {
+  /** In scope for start <= pc < start + length. */
+  start: number;
+  length: number;
+  name: string;
+  desc: string;
+  slot: number;
 }
 
 export interface Member {
@@ -458,8 +469,21 @@ function parseCode(raw: Uint8Array, cp: ConstantPool, bsms: ClassFile["bootstrap
     if (start >= end || end > len || handler >= len) throw new FormatError("BAD_CODE", "exception table entry out of range");
     handlers.push({ start, end, handler, catchType: ct === 0 ? null : cp.className(ct) });
   }
-  readAttributes(r, cp);
-  return { maxStack, maxLocals, length: len, bytes: code, handlers, refs: walk ? walkCode(code, cp, bsms) : [] };
+  const attrs = readAttributes(r, cp);
+  const lvt = attrs.get("LocalVariableTable");
+  let locals: LocalVar[] | undefined;
+  if (lvt) {
+    const lr = new ByteReader(lvt, "LocalVariableTable");
+    locals = [];
+    for (let n = lr.u2(); n > 0; n--) {
+      const start = lr.u2();
+      const length = lr.u2();
+      const name = cp.utf8(lr.u2());
+      const desc = cp.utf8(lr.u2());
+      locals.push({ start, length, name, desc, slot: lr.u2() });
+    }
+  }
+  return { maxStack, maxLocals, length: len, bytes: code, handlers, refs: walk ? walkCode(code, cp, bsms) : [], ...(locals ? { locals } : {}) };
 }
 
 /** Instruction lengths for fixed-size opcodes (JVMS 6.5). 0 = invalid, -1 = variable. */

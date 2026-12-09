@@ -35,7 +35,7 @@ public class CalcMixin {
 ${mixin}
 }`);
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
-  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-g", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
   const jarDir = join(dir, "jar");
   for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
   put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "livecalc", version: "1.0.0", environment: "client", mixins: ["livecalc.mixins.json"] }));
@@ -330,4 +330,22 @@ test("live weaving: a method that writes a field the bridge can only read is ref
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
   assert.match(info.partsOff?.[0] ?? "", /Calc\.other .*base, which the build's bridge doesn't have/);
   assert.deepEqual(redirected, []);
+});
+
+test("live weaving: @ModifyVariable at STORE and LOAD on a local (by name and implicitly) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @ModifyVariable(method = "calc", at = @At("STORE"), name = "x")
+  private int lm$store(int x) { return x + 100; }
+  @ModifyVariable(method = "other", at = @At("LOAD"))
+  private String lm$load(String s) { return s + "!!"; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { int x = a * 2; int y = 7; return x + y; } public int other(int a) { String s = "ab"; return s.length() + a; } }`,
+  );
+  // -g: a LocalVariableTable, as the official jar has.
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I", "other(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected.sort(), [`on ${GAME}.calc(I)I`, `on ${GAME}.other(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), 6 + 100 + 7, "x stored as 106");
+  assert.equal(rt.runRedirect(1, self, [1]), 4 + 1, "s loaded as ab!!");
 });

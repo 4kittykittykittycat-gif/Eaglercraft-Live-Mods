@@ -221,13 +221,15 @@ function localMatches(inj: Injector, h: HookDecl, at?: AtSpec | null): boolean {
   const l = at?.local;
   const type = l ? l.type : parseMethodDesc(inj.handler.desc).params[0];
   const index = l ? l.index : typeof inj.extra.index === "number" && inj.extra.index >= 0 ? inj.extra.index : undefined;
-  const name = l ? l.name : typeof inj.extra.name === "string" && inj.extra.name ? inj.extra.name : undefined;
+  // @ModifyVariable's name is a String[] (any of them); @Local's a String.
+  const rawName = l ? l.name : inj.extra.name;
+  const names = (Array.isArray(rawName) ? rawName : [rawName]).filter((n): n is string => typeof n === "string" && n.length > 0);
   const ordinal = l ? l.ordinal : typeof inj.extra.ordinal === "number" && inj.extra.ordinal >= 0 ? inj.extra.ordinal : undefined;
   if (h.local!.desc !== type) return false;
   // Mods count in the official method; this client's may have other slots (see officialLocals).
   const official = h.officialLocals?.length === 1 && h.officialLocals[0].name === h.local!.name ? h.officialLocals[0] : null;
   if (index !== undefined) return index === (official ? official.slot : h.local!.slot);
-  if (name) return name === h.local!.name;
+  if (names.length) return names.includes(h.local!.name ?? "");
   if (ordinal !== undefined) return (official?.ordinal ?? h.localOrdinal) === ordinal;
   return official ? official.ordinal === 0 : h.localOrdinal === undefined;
 }

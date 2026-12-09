@@ -302,3 +302,89 @@ export function weaveConstants(cp: { entry(i: number): unknown; utf8(i: number):
   const out = ed.build();
   return { bytes: out.bytes, handlers: out.handlers, actions };
 }
+
+/** A load or store of a local variable, with its variable from the LocalVariableTable. */
+export interface LocalAccess {
+  pc: number;
+  /** The instruction's length (the store's value is used up at pc; a load's value is there after pc + len). */
+  len: number;
+  op: "STORE" | "LOAD";
+  slot: number;
+  desc: string;
+  name: string;
+  /** Which access of this op to this variable in the method (0-based, in code order). */
+  ordinal: number;
+  /** Among the variables of this type in scope there (by slot): which one this is, and how many. */
+  typeIndex: number;
+  typeCount: number;
+}
+
+const LOADS: Record<number, number> = { 0x15: -1, 0x16: -1, 0x17: -1, 0x18: -1, 0x19: -1 };
+const STORES: Record<number, number> = { 0x36: -1, 0x37: -1, 0x38: -1, 0x39: -1, 0x3a: -1 };
+const isLoad = (op: number) => op in LOADS || (op >= 0x1a && op <= 0x2d);
+const isStore = (op: number) => op in STORES || (op >= 0x3b && op <= 0x4e);
+const shortSlot = (op: number) => (op >= 0x1a && op <= 0x2d ? (op - 0x1a) % 4 : op >= 0x3b && op <= 0x4e ? (op - 0x3b) % 4 : -1);
+
+export function localAccesses(code: { bytes: Uint8Array; locals?: { start: number; length: number; name: string; desc: string; slot: number }[] }): LocalAccess[] {
+  const lvt = code.locals ?? [];
+  const out: LocalAccess[] = [];
+  const seen = new Map<string, number>();
+  const bytes = code.bytes;
+  for (const x of decode(bytes)) {
+    let op = x.op;
+    let slot: number;
+    let len = x.len;
+    if (op === 0xc4) {
+      // wide xload / xstore
+      op = bytes[x.pc + 1];
+      if (!(op in LOADS) && !(op in STORES)) continue;
+      slot = (bytes[x.pc + 2] << 8) | bytes[x.pc + 3];
+    } else if (op in LOADS || op in STORES) slot = bytes[x.pc + 1];
+    else if (isLoad(op) || isStore(op)) slot = shortSlot(op);
+    else continue;
+    const kind: "STORE" | "LOAD" = isStore(op) ? "STORE" : "LOAD";
+    // A store's variable starts its scope after the store; a load's is in scope at it.
+    const at = kind === "STORE" ? x.pc + len : x.pc;
+    const v = lvt.find((l) => l.slot === slot && l.start <= at && at < l.start + l.length) ?? (kind === "STORE" ? lvt.find((l) => l.slot === slot && l.start === at) : undefined);
+    if (!v) continue;
+    const sameType = lvt.filter((l) => l.desc === v.desc && l.start <= at && at < l.start + l.length).sort((a, b) => a.slot - b.slot);
+    const k = `${kind}|${slot}|${v.desc}|${v.name}`;
+    const ordinal = seen.get(k) ?? 0;
+    seen.set(k, ordinal + 1);
+    out.push({ pc: x.pc, len, op: kind, slot, desc: v.desc, name: v.name, ordinal, typeIndex: Math.max(0, sameType.indexOf(v)), typeCount: Math.max(1, sameType.length) });
+  }
+  return out;
+}
+
+export interface LocalSite {
+  id: number;
+  op: "STORE" | "LOAD";
+  slot: number;
+  desc: string;
+  ordinal: number;
+}
+
+/**
+ * Locals (STORE / LOAD: @ModifyVariable, @ModifyExpressionValue on a local): the value being stored, or
+ * the value just loaded, goes through the runtime (ModRuntime.fireConst) and is replaced by its answer.
+ */
+export function weaveLocals(m: Member, isStatic: boolean, sites: LocalSite[], api: { fireConst(id: number, self: unknown, value: unknown, enclosing: unknown[], locals: unknown[]): unknown }, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  const all = localAccesses(m.code);
+  for (const s of sites) {
+    const c = all.find((x) => x.op === s.op && x.slot === s.slot && x.desc === s.desc && x.ordinal === s.ordinal);
+    if (!c) throw new Error(`weave: no ${s.op} of local ${s.slot} ${s.desc} #${s.ordinal} in ${m.name}${m.desc}`);
+    const w = wide(c.desc);
+    actions.push((f) => {
+      if (w) f.stack.pop();
+      const v = f.stack.pop();
+      f.stack.push(api.fireConst(s.id, isStatic ? null : f.locals[0], v, argsOf(f.locals, m.desc, isStatic), f.locals));
+      if (w) f.stack.push(TOP_SLOT);
+    });
+    if (c.op === "STORE") ed.insertBefore(c.pc, weaveInsn(actions.length - 1));
+    else ed.insertAfter(c.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}

@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../r
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { constantsOf, fieldAccesses, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { constantsOf, fieldAccesses, localAccesses, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, weaveLocals, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -79,7 +79,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD"]);
 const FAILURES_TO_STOP = 3;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
@@ -147,7 +147,7 @@ export class LiveWeaver {
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
-      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}`;
+      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}|${d.local ? `${d.local.slot}:${d.local.desc}:${d.local.name}` : ""}|${d.localOrdinal ?? ""}`;
       let h = this.decls.get(k);
       if (!h) {
         h = { id: this.nextId++, ...d, live: true };
@@ -177,6 +177,16 @@ export class LiveWeaver {
       } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
       else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
       else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
+      else if (pos === "STORE" || pos === "LOAD") {
+        // The variable as Mixin picks it: by slot, name, or ordinal among the locals of its type (the
+        // implicit pick, no index/name/ordinal, needs the only one of its type: localOrdinal unset).
+        for (const a of localAccesses(m.code!)) {
+          if (a.op !== pos) continue;
+          const local = { slot: a.slot, desc: a.desc, name: a.name };
+          want({ ...base, at: pos, local, localOrdinal: a.typeIndex, ordinal: a.ordinal });
+          if (a.typeCount === 1) want({ ...base, at: pos, local, ordinal: a.ordinal });
+        }
+      }
       else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
     }
     const hooks = matchHooks(mine, target, sel, inj, at);
@@ -340,6 +350,11 @@ export class LiveWeaver {
     const consts = all.filter((h) => h.at === "CONSTANT").map((h) => ({ id: h.id, constant: h.constant!, ordinal: h.ordinal ?? 0 }));
     if (consts.length) {
       const out = weaveConstants(cf.cp, cur, isStatic, consts, { fireConst: this.host.fireConst }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    const locs = all.filter((h) => (h.at === "STORE" || h.at === "LOAD") && h.local).map((h) => ({ id: h.id, op: h.at as "STORE" | "LOAD", slot: h.local!.slot, desc: h.local!.desc, ordinal: h.ordinal ?? 0 }));
+    if (locs.length) {
+      const out = weaveLocals(cur, isStatic, locs, { fireConst: this.host.fireConst }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     const heads: HeadReturnSite[] = all.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL").map((h) => ({ id: h.id, at: h.at as HeadReturnSite["at"] }));
