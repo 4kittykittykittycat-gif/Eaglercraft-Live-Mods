@@ -342,7 +342,7 @@ jobs:
         run: |
           if [ -z "$BUNDLE_KEY" ]; then echo "parallel=false" >> "$GITHUB_OUTPUT"; echo "no LM_BUNDLE_KEY secret: shards ran in this job"; exit 0; fi
           mkdir -p bundle
-          tar -cf - work/web-built work/hooked work/mods work/shards $( [ -d work/woven ] && echo work/woven ) shards.log | xz -T0 -1 \
+          tar -chf - work/web-built work/hooked work/mods work/shards $( [ -d work/woven ] && echo work/woven ) shards.log | xz -T0 -1 \
             | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BUNDLE_KEY -out bundle/bundle.tar.xz.enc
           ls -la bundle
           n=${LM_SHARDS:-10}
