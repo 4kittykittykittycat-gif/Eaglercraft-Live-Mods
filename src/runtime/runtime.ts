@@ -29,6 +29,7 @@ const PROVIDED_NAMES: Record<string, string> = { minecraft: "Minecraft", java: "
 import { DEFAULT_LIMITS, Interp, mixinView, type Bridge, type InterpLimits } from "./interp.ts";
 import { argTarget, atsOf, baseIndexOf, callShape, isCallSite, matchHooks, type HookDecl, type HookTable } from "./hooktable.ts";
 import { HostError, HostRef, JavaThrow, JObject, defaultValue, parseMethodDesc, type MethodSig } from "./values.ts";
+import { LiveWeaver, type LiveGame } from "../weave/live.ts";
 
 export type ModStatus = "active" | "disabled" | "rejected";
 
@@ -154,6 +155,12 @@ export interface RuntimeOptions {
    */
   onHooksChanged?: (active: ReadonlySet<number>, split: ReadonlySet<number>) => void;
   onEvent?: (e: { mod: string; type: "loaded" | "rejected" | "strike" | "disabled" | "log"; detail: string }) => void;
+  /**
+   * Live weaving (src/weave/live.ts): the game's class bytes and its redirect slots. With it, a mixin
+   * whose target has no compiled hook is woven into the game method's bytecode at load time instead of
+   * staying off.
+   */
+  live?: LiveGame;
 }
 
 export interface FireResult {
@@ -198,6 +205,8 @@ export class ModRuntime {
   private active = new Set<number>();
   private split = new Set<number>();
   private order = 0;
+  private weaver: LiveWeaver | null = null;
+  private liveVm: Interp | null = null;
   private readonly now: () => number;
   /** Fabric API events (fabric.ts), shared by all mods; and which hook fires which built-in event. */
   private readonly fabricEvents = new Map<string, JFabricEvent>();
@@ -486,6 +495,7 @@ export class ModRuntime {
   /** Load every class (outer + nested jars) into the mod's interpreter and compute bindings. */
   private async load(mod: ModState, root: Jar): Promise<Binding[]> {
     const bindings: Binding[] = [];
+    const liveTouched = new Set<string>();
     const resources = new Map<string, Uint8Array>();
     const resourceBytes = { n: 0 };
     mod.vm.resource = (name) => resources.get(name) ?? null;
@@ -558,7 +568,7 @@ export class ModRuntime {
           for (const target of mx.targets) {
             for (const sel of inj.methods) {
               for (const at of atsOf(inj)) {
-                const hooks = matchHooks(this.opts.table.hooks, target, sel, inj, at);
+                let hooks = matchHooks(this.opts.table.hooks, target, sel, inj, at);
                 if (!hooks.length) {
                   // Mixins into other mods (optional integrations) and into the integrated server
                   // (it runs in a worker) have nothing to bind to here: those parts stay off, as the
@@ -581,11 +591,19 @@ export class ModRuntime {
                     this.log(mod, `part off: ${target}.${sel.raw} is required by the mod and not in this game version`);
                     continue;
                   }
-                  if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
-                  // Partial loading: this change stays off; the rest of the mod runs.
-                  partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: no hook in this build)`);
-                  this.log(mod, `part off: no hook for ${target}.${sel.raw} (${inj.kind})`);
-                  continue;
+                  // Live weaving: the game method's own bytecode gets the site (src/weave/live.ts).
+                  const live = this.liveWeaver();
+                  const got = live ? await live.sites(target, sel, inj, at) : { reason: "no hook in this build" };
+                  if ("hooks" in got) {
+                    hooks = got.hooks;
+                    for (const k of got.keys) liveTouched.add(k);
+                  } else {
+                    if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
+                    // Partial loading: this change stays off; the rest of the mod runs.
+                    partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: ${got.reason})`.slice(0, 200));
+                    this.log(mod, `part off: no hook for ${target}.${sel.raw} (${inj.kind}): ${got.reason}`);
+                    continue;
+                  }
                 }
                 for (const hook of hooks) {
                   let shaped: Binding;
@@ -638,7 +656,70 @@ export class ModRuntime {
       for (const n of jar.nested) if (!bundledFabricApi(n, this.opts)) await visit(n);
     };
     await visit(root);
+    // Live weaving: each game method this mod's mixins reached gets its woven copy (with every mod's
+    // sites on it). One that can't keep this mod's new sites off: those parts stay off.
+    for (const k of liveTouched) {
+      const ids = new Set(this.weaver!.pendingIds(k));
+      const why = this.weaver!.weave(k);
+      if (!why) continue;
+      if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `live weaving ${k}: ${why}`);
+      for (let i = bindings.length - 1; i >= 0; i--) if (ids.has(bindings[i].hook.id)) bindings.splice(i, 1);
+      const dot = k.lastIndexOf(".", k.indexOf("("));
+      partOff(mod, `${shortName(k.slice(0, dot))}.${k.slice(dot + 1, k.indexOf("("))} (no hook in this build; live weaving: ${why})`.slice(0, 200));
+      this.log(mod, `part off: live weaving ${k}: ${why}`);
+    }
     return bindings;
+  }
+
+  /** The live weaver, when the page gives the game's classes and redirect slots (opts.live). */
+  private liveWeaver(): LiveWeaver | null {
+    if (this.weaver || !this.opts.live) return this.weaver;
+    const table = this.opts.table;
+    const base = baseIndexOf(table);
+    const bridge = this.opts.bridge;
+    const note = (text: string) => this.opts.onEvent?.({ mod: "live-weaving", type: "log", detail: text });
+    this.weaver = new LiveWeaver({
+      game: this.opts.live,
+      table,
+      addHooks: (d) => this.addHooks(d),
+      fire: (id, self, args, ret) => this.fire(id, self as HostRef | null, args, ret),
+      fireCall: (id, self, receiver, args, enclosing, original, locals) => this.fireCall(id, self as HostRef | null, receiver, args, enclosing, original, locals),
+      isGame: (owner) => owner.startsWith("net/minecraft/") || owner.startsWith("com/mojang/"),
+      knows: (owner, member) => !!base.classes.get(owner)?.has(member) || !!bridge.has?.(owner, member),
+      vm: () => {
+        if (!this.liveVm) {
+          // Game code runs longer than a handler: a larger instruction budget per call.
+          const limits = this.opts.limits ?? DEFAULT_LIMITS;
+          const vm = new Interp(bridge, { ...limits, maxInstructions: limits.maxInstructions * 10, maxDepth: Math.max(limits.maxDepth, 400) }, note);
+          vm.vfs = this.vfs;
+          vm.gameClass = (n) => base.classes.has(n) || n.startsWith("net/minecraft/") || n.startsWith("com/mojang/");
+          vm.bridgeKnows = (key) => {
+            const dot = key.indexOf(".");
+            return !!base.classes.get(key.slice(0, dot))?.has(key.slice(dot + 1)) || !!bridge.has?.(key.slice(0, dot), key.slice(dot + 1));
+          };
+          this.liveVm = vm;
+        }
+        return this.liveVm;
+      },
+      log: note,
+      broken: (ids, why) => {
+        for (const id of ids)
+          for (const b of this.bindingsFor(id)) {
+            partOff(b.mod, `${shortName(b.hook.owner)}.${b.hook.method.slice(0, b.hook.method.indexOf("("))} (${why})`.slice(0, 200));
+            this.log(b.mod, `part off: ${why}`);
+          }
+      },
+    });
+    return this.weaver;
+  }
+
+  /**
+   * A game method's redirect slot handed a call (live weaving): runs its woven copy. Throws when it
+   * can't; the game then runs its own method for that call.
+   */
+  runRedirect(slotId: number, self: HostRef | null, args: unknown[]): unknown {
+    if (!this.weaver) throw new HostError("INTERNAL", `no live weaving for slot ${slotId}`);
+    return this.weaver.run(slotId, self, args);
   }
 
   /**

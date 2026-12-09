@@ -1,0 +1,165 @@
+/**
+ * Live weaving B8 (src/weave/live.ts): a mixin whose target has no hook compiled into the build is woven
+ * into the game method's own bytecode at load time; the build's redirect slot hands the game's calls to
+ * the woven copy, which runs in the interpreter with the game reached through the bridge.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ModRuntime } from "../src/runtime/runtime.ts";
+import type { HookTable } from "../src/runtime/hooktable.ts";
+import { HostError, HostRef } from "../src/runtime/values.ts";
+import { ENV, javaAvailable } from "./helpers.ts";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const java = javaAvailable();
+const files = (d: string, ext: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n), ext) : n.endsWith(ext) ? [join(d, n)] : []));
+const put = (p: string, d: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, d));
+const GAME = "net/minecraft/client/Calc";
+
+function build(mixin: string, game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a * 2 + bump(a) + base; } public int bump(int a) { return base; } public int other(int a) { return a; } }`) {
+  const dir = mkdtempSync(join(tmpdir(), "live-weave-"));
+  put(join(dir, "src/net/minecraft/client/Calc.java"), game);
+  put(join(dir, "src/lm/CalcMixin.java"), `package lm;
+import net.minecraft.client.Calc;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.*;
+import org.spongepowered.asm.mixin.injection.callback.*;
+@Mixin(Calc.class)
+public class CalcMixin {
+${mixin}
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "lm"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "livecalc", version: "1.0.0", environment: "client", mixins: ["livecalc.mixins.json"] }));
+  put(join(jarDir, "livecalc.mixins.json"), JSON.stringify({ required: true, package: "lm", client: ["CalcMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "livecalc.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+  return dir;
+}
+
+/** A runtime over a pretend game: one Calc object (handle 1) whose base is 10; a redirect slot on calc(I)I. */
+function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] = ["calc(I)I", "bump(I)I", "base:I", "other(I)I"]) {
+  const table: HookTable = {
+    schema: 1,
+    kind: "hooktable",
+    baseBuildId: "live-weave-test",
+    minecraftVersion: "26.2",
+    hooks: slots.map((m, i) => ({ id: i, owner: GAME, method: m, at: "REDIRECT" as const })),
+    classes: { [GAME]: classes },
+  };
+  const calls: string[] = [];
+  let base = 10;
+  const bridge = {
+    invoke(owner: string, name: string, desc: string, self: HostRef | null, args: unknown[]) {
+      calls.push(`${name}${desc}`);
+      if (name === "bump") return base;
+      if (name === "other") return Number(args[0]);
+      throw new HostError("UNSUPPORTED", `no ${owner}.${name}`);
+    },
+    getField(_o: string, name: string) {
+      if (name === "base") return base;
+      throw new HostError("UNSUPPORTED", `no field ${name}`);
+    },
+    setField(_o: string, name: string, _d: string, _s: HostRef | null, v: unknown) {
+      if (name === "base") base = Number(v);
+    },
+  };
+  const redirected: string[] = [];
+  const rt = new ModRuntime({
+    table,
+    bridge,
+    minecraftVersion: "26.2",
+    providedMods: ENV.providedMods,
+    live: {
+      classBytes: async (owner) => {
+        const p = join(dir, "out", `${owner}.class`);
+        return existsSync(p) ? new Uint8Array(readFileSync(p)) : null;
+      },
+      redirect: (owner, method, on) => {
+        if (!slots.includes(method)) return false;
+        redirected.push(`${on ? "on" : "off"} ${owner}.${method}`);
+        return true;
+      },
+    },
+  });
+  return { rt, calls, redirected, self: new HostRef(GAME, 1, 1) };
+}
+
+test("live weaving: @Inject HEAD/RETURN and @Redirect on a method with no compiled hook run in the woven copy", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Inject(method = "calc", at = @At("HEAD"), cancellable = true)
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { if (a == 7) cir.setReturnValue(777); }
+  @Inject(method = "calc", at = @At("RETURN"), cancellable = true)
+  private void lm$ret(int a, CallbackInfoReturnable<Integer> cir) { cir.setReturnValue(cir.getReturnValue() + 1000); }
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;bump(I)I"))
+  private int lm$bump(Calc self, int a) { return 5; }`);
+  const { rt, calls, redirected, self } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  // 3*2 + bump (redirected: 5) + base (the game's field, through the bridge: 10), then RETURN: +1000.
+  assert.equal(rt.runRedirect(0, self, [3]), 1021);
+  assert.ok(!calls.includes("bump(I)I"), "the redirected call never reached the game");
+  // HEAD cancels with 777: the method ends there (Mixin skips the later injection points).
+  assert.equal(rt.runRedirect(0, self, [7]), 777);
+});
+
+test("live weaving: an injection the build can't route (no redirect slot) stays off with the reason; the rest of the mod runs", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  public static int seen = 0;
+  @Inject(method = "other", at = @At("HEAD"))
+  private void lm$other(int a, CallbackInfoReturnable<Integer> cir) { seen++; }
+  @Inject(method = "calc", at = @At("TAIL"), cancellable = true)
+  private void lm$tail(int a, CallbackInfoReturnable<Integer> cir) { cir.setReturnValue(-1); }`);
+  const { rt, redirected, self } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.equal(info.partsOff?.length, 1, JSON.stringify(info.partsOff));
+  assert.match(info.partsOff![0], /Calc\.other .*no redirect slot/);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), -1);
+});
+
+test("live weaving: a method that calls a game member the bridge doesn't have is refused at load, not run", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { }`);
+  const { rt, redirected } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I", "base:I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.match(info.partsOff?.[0] ?? "", /Calc\.calc .*bump, which the build's bridge doesn't have/);
+  assert.deepEqual(redirected, []);
+});
+
+test("live weaving: a woven copy that keeps failing switches its slot off; the hooks' mods get a part off", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { }`);
+  const { rt, redirected, self } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  // The game object goes missing from under the copy: every run fails at the field read.
+  const broken = new HostRef(GAME, 2, 2);
+  const failing = runtimeFailing(rt);
+  for (let i = 0; i < 3; i++) assert.throws(() => rt.runRedirect(0, broken, [1]));
+  failing.restore();
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`, `off ${GAME}.calc(I)I`]);
+  assert.throws(() => rt.runRedirect(0, self, [1]), /nothing woven/);
+  assert.match(rt.list()[0].partsOff?.[0] ?? "", /failed 3 times/);
+});
+
+/** Makes the bridge's field reads fail (the woven copy reads base). */
+function runtimeFailing(rt: ModRuntime) {
+  const bridge = (rt as unknown as { opts: { bridge: { getField: (...a: unknown[]) => unknown } } }).opts.bridge;
+  const orig = bridge.getField;
+  bridge.getField = () => {
+    throw new HostError("UNSUPPORTED", "gone");
+  };
+  return { restore: () => void (bridge.getField = orig) };
+}

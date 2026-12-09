@@ -434,7 +434,11 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
     modObjectOf: (r: HostRef) => refs.peerTargets.get(r.handle as number),
     isInstance: (r: HostRef, cls: string) => refs.values?.isA?.(r.handle as number, cls) === 1,
     classNameOf: (r: HostRef) => refs.values?.classOf?.(r.handle as number) ?? null,
-    
+    has: (owner, member) => {
+      const k = `${owner}.${member}`;
+      return member.startsWith("<init>") ? !!spec.ctors?.[k] : member.includes("(") ? !!spec.methods[k] : !!spec.fields?.[k];
+    },
+
     get peer() {
       return refs.peers ?? undefined;
     },
@@ -543,6 +547,11 @@ export interface HookGlue {
   fireArg(id: number, self: number, value: unknown, enclosing: unknown[]): unknown;
   /** METHOD (@WrapMethod/@Overwrite): returns the method's result. */
   fireMethod(id: number, self: number, args: unknown[]): unknown;
+  /**
+   * A redirect slot (live weaving, src/weave/live.ts): runs the method's woven copy, returns its raw value.
+   * Throws when it can't: the game then runs its own method for this call.
+   */
+  fireRedirect(id: number, self: number, args: unknown[]): unknown;
   /** 1 if the last fireCall asked to return from the enclosing method (then cancelValue() is the value). */
   takeCancel(): number;
   cancelValue(): unknown;
@@ -707,6 +716,15 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
       const original = orig(id);
       const r = runtime.fireMethod(id, refs.ref(s.owner, self), wrapAll(s.params, rawArgs), (xs) => wrap(refs, s.ret, original(self, argsOut(id, s.params, xs, rawArgs))));
       return out(id, s.ret, r, () => defaultRaw(s.ret));
+    },
+    fireRedirect(id, self, rawArgs) {
+      const s = shapes.get(id)!;
+      const r = runtime.runRedirect(id, self ? refs.ref(s.owner, self) : null, wrapAll(s.params, rawArgs));
+      if (s.ret === "V") return 0;
+      let ok = true;
+      const v = out(id, s.ret, r, () => ((ok = false), 0));
+      if (!ok) throw new HostError("UNSUPPORTED", `the woven ${s.owner.replace(/\//g, ".")} method's value can't go to the game`);
+      return v;
     },
     takeCancel() {
       const c = cancelled;

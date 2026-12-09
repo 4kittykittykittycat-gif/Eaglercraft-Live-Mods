@@ -1,0 +1,9 @@
+# Mods left out of the score (target80.py): the owner's call, 2026-12-08, "just leave out sodium and iris".
+# Sodium and Iris replace the renderer; the mods below only need Sodium (or Iris) to load, so they go too.
+sodium
+iris
+sodium-extra
+reeses-sodium-options
+chloride
+betterblockentities
+sspb

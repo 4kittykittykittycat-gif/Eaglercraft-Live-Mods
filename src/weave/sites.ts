@@ -36,11 +36,11 @@ export function argsOf(locals: unknown[], desc: string, isStatic: boolean): unkn
  * returns the cancel value); RETURN before every return, TAIL before the last one (the handlers see the
  * return value and may change it: CallbackInfoReturnable.setReturnValue, @ModifyReturnValue).
  */
-export function weaveHeadReturn(m: Member, isStatic: boolean, sites: HeadReturnSite[], api: FireApi): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+/** actions: an existing list to add to (a method woven in several passes shares one list). */
+export function weaveHeadReturn(m: Member, isStatic: boolean, sites: HeadReturnSite[], api: FireApi, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
   if (!m.code) throw new Error(`weave: ${m.name} has no code`);
   const ret = parseMethodDesc(m.desc).ret;
   const ed = new CodeEditor(m.code.bytes, m.code.handlers);
-  const actions: WeaveAction[] = [];
   const insns = decode(m.code.bytes);
   const returns = insns.filter((x) => RETURNS.has(x.op));
   for (const s of sites) {
@@ -99,12 +99,11 @@ function popArgs(stack: unknown[], params: string[]): unknown[] {
  * @ModifyArg(s), @WrapWithCondition, @ModifyExpressionValue, @Inject at INVOKE, in Mixin's order). A
  * cancel returns from the method with the cancel value.
  */
-export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: CallSite[], api: CallApi): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: CallSite[], api: CallApi, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
   if (!m.code) throw new Error(`weave: ${m.name} has no code`);
   const code = m.code.bytes;
   const ret = parseMethodDesc(m.desc).ret;
   const ed = new CodeEditor(code, m.code.handlers);
-  const actions: WeaveAction[] = [];
   const seen = new Map<string, number>();
   const calls: { pc: number; key: string; owner: string; name: string; desc: string; kind: "virtual" | "special" | "static" | "interface"; ordinal: number }[] = [];
   for (const x of decode(code)) {

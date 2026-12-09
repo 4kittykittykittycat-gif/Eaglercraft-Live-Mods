@@ -22,7 +22,7 @@ export function readU(b: Uint8Array, p: number): [number, number] {
     if (!(x & 0x80)) return [r, p];
   }
 }
-function readS(b: Uint8Array, p: number): [number, number] {
+export function readS(b: Uint8Array, p: number): [number, number] {
   let r = 0n;
   let s = 0n;
   let x: number;
@@ -118,6 +118,7 @@ export class WasmModule {
     }
     this.parseTypes();
     this.parseImports();
+    this.parseGlobals();
     this.parseFunctions();
     this.parseCode();
     this.parseNames();
@@ -222,12 +223,30 @@ export class WasmModule {
         [, p] = readU(b, p);
         if (f & 1) [, p] = readU(b, p);
       } else if (kind === 3) {
+        const at = p;
         [, p] = readValType(b, p);
+        this.globalTypes.push([...b.subarray(at, p)]);
         p++;
       } else if (kind === 4) {
         p++;
         [, p] = readU(b, p);
       } else throw new Error(`import kind ${kind}`);
+    }
+  }
+
+  /** Value type of every global, by global index (imports first). */
+  readonly globalTypes: ValType[] = [];
+
+  private parseGlobals(): void {
+    const sec = this.section(6);
+    if (!sec) return;
+    const b = this.bytes;
+    let [n, p] = readU(b, sec.start);
+    for (let i = 0; i < n; i++) {
+      const at = p;
+      [, p] = readValType(b, p);
+      this.globalTypes.push([...b.subarray(at, p)]);
+      p = walkExpr(b, p + 1, sec.end, () => {}, true);
     }
   }
 
@@ -322,6 +341,16 @@ export function walkBody(b: Uint8Array, start: number, end: number, on: (at: num
     [, p] = readValType(b, p);
   }
   const exprStart = p;
+  walkExpr(b, p, end, on);
+  return exprStart;
+}
+
+/**
+ * The instructions of an expression from p; with untilEnd, stops after the `end` that closes it (a
+ * constant expression, e.g. a global's initializer) and returns the position after it.
+ */
+export function walkExpr(b: Uint8Array, p: number, end: number, on: (at: number, op: number, next: number, imm: number) => void, untilEnd = false): number {
+  let depth = 0;
   const blockType = (q: number): number => {
     const x = b[q];
     if (x === 0x40) return q + 1;
@@ -420,8 +449,12 @@ export function walkBody(b: Uint8Array, start: number, end: number, on: (at: num
           throw new Error(`opcode 0x${op.toString(16)} at ${at}`);
     }
     on(at, op, p, imm);
+    if (untilEnd) {
+      if (op === 0x02 || op === 0x03 || op === 0x04 || op === 0x06 || op === 0x1f) depth++;
+      else if (op === 0x0b && depth-- === 0) return p;
+    }
   }
-  return exprStart;
+  return p;
 }
 
 // ---- edits ----

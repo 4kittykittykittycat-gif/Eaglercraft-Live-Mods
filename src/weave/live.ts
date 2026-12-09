@@ -1,0 +1,291 @@
+/**
+ * Live weaving B8 (docs/TASKS-90.md): a mixin whose target has no hook compiled into this build is woven
+ * into the game method's own bytecode at load time, and the game's method is routed to the woven copy.
+ *
+ *   1. sites(): the target class's bytes (shipped with the client, game-classes.bin), the methods the
+ *      selector names, and a hook declaration per site (HEAD / RETURN / TAIL, each matching call for
+ *      INVOKE) with an id of its own. The runtime binds the mod's handlers to them as to compiled hooks.
+ *   2. weave(): HEAD/RETURN/TAIL and call sites go into a copy of the method's code as WEAVE actions
+ *      that call the runtime's fire / fireCall (src/weave/sites.ts), so every injector behaves as with a
+ *      compiled hook. The copy runs in the interpreter against a detached class record: the method's own
+ *      class and every other game class resolve through the game bridge (export-all), as mod code does.
+ *   3. The build's redirect slot for that method (LM_REDIRECT=1) is switched on: from then on the game
+ *      hands every call of the method to run(), which runs the woven copy.
+ *
+ * What can't work live is refused at weave time with a reason (the part stays off, as before): no
+ * redirect slot (the method was inlined), a method that can pause the game, a super call, a lambda, a
+ * game member the bridge doesn't have. A woven copy that fails while running lets the game's own method
+ * run that call; after a few failures the slot goes off for good.
+ */
+import { ACC, parseClass, type ClassFile, type Member } from "../classfile.ts";
+import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
+import type { AtSpec, Injector, Selector } from "../mixin.ts";
+import { parseMethodDesc, type RClass } from "../runtime/values.ts";
+import { decode, type WeaveAction, type WovenCode } from "./code.ts";
+import { weaveCalls, weaveHeadReturn, type CallApi, type CallSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+
+export interface LiveGame {
+  /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
+  classBytes(owner: string): Promise<Uint8Array | null>;
+  /** Switches the build's redirect slot for owner.method on or off; false when there is none. */
+  redirect(owner: string, method: string, on: boolean): boolean;
+}
+
+/** What the weaver needs from the runtime. */
+export interface LiveHost extends FireApi {
+  game: LiveGame;
+  table: HookTable;
+  addHooks(decls: HookDecl[]): void;
+  fireCall: CallApi["fireCall"];
+  /** Whether a class is the game's (its members go through the bridge). */
+  isGame(owner: string): boolean;
+  /** Whether the build's bridge has this game member ("name(desc)" or "name:desc"). */
+  knows(owner: string, member: string): boolean;
+  /** The interpreter that runs woven game code. */
+  vm(): LiveVm;
+  log(text: string): void;
+  /** A woven method kept failing: its slot is off; the hooks on it no longer fire. */
+  broken(hookIds: number[], why: string): void;
+}
+
+export interface LiveVm {
+  runDetached(rc: RClass, m: Member, self: unknown, args: unknown[]): unknown;
+  invokeStatic(owner: string, name: string, desc: string, args: unknown[]): unknown;
+  invokeVirtual(owner: string, name: string, desc: string, self: unknown, args: unknown[]): unknown;
+}
+
+interface LiveMethod {
+  owner: string;
+  member: Member;
+  cf: ClassFile;
+  isStatic: boolean;
+  /** Hooks woven into the running copy. */
+  decls: HookDecl[];
+  /** Hooks asked for since, woven at the next weave(). */
+  pending: HookDecl[];
+  slot?: HookDecl;
+  rc?: RClass;
+  woven?: Member;
+  failures: number;
+  refused?: string | null;
+}
+
+/** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE"]);
+const FAILURES_TO_STOP = 3;
+export const LIVE_ID_BASE = 5_000_000;
+const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
+
+export function detachedClass(cf: ClassFile): RClass {
+  return {
+    name: cf.name,
+    superName: cf.superName,
+    interfaces: cf.interfaces,
+    cf,
+    isInterface: (cf.access & ACC.INTERFACE) !== 0,
+    methods: new Map(),
+    fieldDescs: new Map(),
+    statics: new Map(),
+    init: 2,
+    cpCache: new Map(),
+  };
+}
+
+const key = (owner: string, method: string) => `${owner}.${method}`;
+
+export class LiveWeaver {
+  private readonly classes = new Map<string, Promise<ClassFile | null>>();
+  private readonly decls = new Map<string, HookDecl>();
+  private readonly methods = new Map<string, LiveMethod>();
+  private readonly bySlot = new Map<number, LiveMethod>();
+  private nextId = LIVE_ID_BASE;
+
+  constructor(private readonly host: LiveHost) {}
+
+  private classFile(owner: string): Promise<ClassFile | null> {
+    let p = this.classes.get(owner);
+    if (!p) {
+      p = this.host.game.classBytes(owner).then((b) => {
+        if (!b) return null;
+        try {
+          return parseClass(b);
+        } catch (e) {
+          this.host.log(`live weaving: ${owner} doesn't parse (${(e as Error).message})`);
+          return null;
+        }
+      });
+      this.classes.set(owner, p);
+    }
+    return p;
+  }
+
+  /**
+   * Hook declarations for one injector on a game class with no compiled hook: new ones (or the ones
+   * another mod's injector made for the same sites), already in the runtime's table. A reason instead
+   * when this can't be woven live.
+   */
+  async sites(target: string, sel: Selector, inj: Injector, at: AtSpec | null): Promise<{ hooks: HookDecl[]; keys: string[] } | { reason: string }> {
+    const pos = hookPositionFor(inj.kind, at);
+    if (!pos) return { reason: "no hook in this build" };
+    if (!LIVE_AT.has(pos)) return { reason: `no hook in this build (${pos} sites aren't woven live yet)` };
+    if (pos === "INVOKE" && at?.value === "INVOKE_STRING") return { reason: "no hook in this build (INVOKE_STRING isn't woven live yet)" };
+    const cf = await this.classFile(target);
+    if (!cf) return { reason: "no hook in this build, and the game class isn't shipped for live weaving" };
+    const cands = cf.methods.filter((m) => m.name === sel.name && (!sel.desc || m.desc === sel.desc) && m.code && !m.name.startsWith("<"));
+    if (!cands.length) return { reason: sel.name.startsWith("<") ? "no hook in this build (constructors aren't woven live yet)" : "no hook in this build, and no such method in the game class" };
+    const made: HookDecl[] = [];
+    const mine: HookDecl[] = [];
+    const want = (d: Omit<HookDecl, "id">) => {
+      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.ordinal ?? ""}`;
+      let h = this.decls.get(k);
+      if (!h) {
+        h = { id: this.nextId++, ...d, live: true };
+        this.decls.set(k, h);
+        made.push(h);
+      }
+      mine.push(h);
+    };
+    for (const m of cands) {
+      const isStatic = (m.access & ACC.STATIC) !== 0;
+      const ret = parseMethodDesc(m.desc).ret;
+      const base = { owner: target, method: m.name + m.desc, ...(isStatic ? { static: true } : {}) };
+      if (pos === "INVOKE") {
+        const seen = new Map<string, number>();
+        const code = m.code!.bytes;
+        for (const x of decode(code)) {
+          if (!(x.op in INVOKES)) continue;
+          const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+          const t = `L${ref.owner};${ref.name}${ref.desc}`;
+          const ordinal = seen.get(t) ?? 0;
+          seen.set(t, ordinal + 1);
+          if (ref.name === "<init>") continue;
+          want({ ...base, at: "INVOKE", target: t, ordinal, ...(INVOKES[x.op] ? { targetStatic: true } : {}) });
+        }
+      } else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
+    }
+    const hooks = matchHooks(mine, target, sel, inj, at);
+    // Only the sites this injector binds to get woven: the others made for the scan stay unused.
+    const used = new Set(hooks.map((h) => h.id));
+    for (const h of made) if (!used.has(h.id)) for (const [k, v] of this.decls) if (v === h) this.decls.delete(k);
+    if (!hooks.length) return { reason: "no hook in this build, and no matching site in the game method" };
+    this.host.addHooks(made.filter((h) => used.has(h.id)));
+    const keys = new Set<string>();
+    for (const h of hooks) {
+      const k = key(h.owner, h.method);
+      let rec = this.methods.get(k);
+      if (!rec) {
+        const member = cf.methods.find((m) => m.name + m.desc === h.method)!;
+        rec = { owner: target, member, cf, isStatic: (member.access & ACC.STATIC) !== 0, decls: [], pending: [], failures: 0 };
+        this.methods.set(k, rec);
+      }
+      if (!rec.decls.includes(h) && !rec.pending.includes(h)) rec.pending.push(h);
+      keys.add(k);
+    }
+    return { hooks, keys: [...keys] };
+  }
+
+  /** Hook ids asked for on a method and not woven yet (dropped by a failed weave()). */
+  pendingIds(k: string): number[] {
+    return this.methods.get(k)?.pending.map((h) => h.id) ?? [];
+  }
+
+  /**
+   * Weaves a method's hooks (those woven before and those asked for since) into a fresh copy of its code
+   * and routes the game's method to it. On failure the running copy stays as it was; the reason.
+   */
+  weave(k: string): string | null {
+    const rec = this.methods.get(k);
+    if (!rec) return "nothing to weave";
+    if (!rec.pending.length) return null;
+    const fail = (why: string) => {
+      rec.pending = [];
+      return why;
+    };
+    rec.slot ??= this.host.table.hooks.find((h) => h.at === "REDIRECT" && h.owner === rec.owner && h.method === rec.member.name + rec.member.desc);
+    if (!rec.slot) return fail("the game method has no redirect slot in this build (inlined into its callers, or the build has none)");
+    if ((rec.slot as { suspends?: boolean }).suspends) return fail("the game method can pause the game (it waits for the browser), so it can't run from the page");
+    if (rec.refused === undefined) rec.refused = this.check(rec);
+    if (rec.refused) return fail(rec.refused);
+    const all = [...rec.decls, ...rec.pending];
+    let woven: Member & WovenCode;
+    try {
+      woven = this.build(rec, all);
+    } catch (e) {
+      return fail(`the game method's code can't be woven (${(e as Error).message})`);
+    }
+    if (!rec.woven && !this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, true)) return fail("the build's redirect slot can't be switched on");
+    rec.rc ??= detachedClass(rec.cf);
+    rec.woven = woven;
+    rec.decls = all;
+    rec.pending = [];
+    this.bySlot.set(rec.slot.id, rec);
+    this.host.log(`live weaving: ${rec.owner.replace(/\//g, ".")}.${rec.member.name} runs woven (${all.length} site(s))`);
+    return null;
+  }
+
+  /** What in the method's code can't run from the page; null if all of it can. */
+  private check(rec: LiveMethod): string | null {
+    for (const r of rec.member.code!.refs) {
+      if (r.op === "indy") {
+        if (r.bootstrap?.owner === "java/lang/invoke/StringConcatFactory") continue;
+        return "it makes a lambda or method reference (not run live yet)";
+      }
+      if (r.op !== "invoke" && r.op !== "field") continue;
+      if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) return `it calls super.${r.name} (not run live yet)`;
+      if (!this.host.isGame(r.owner)) continue;
+      const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}`;
+      if (!this.host.knows(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
+    }
+    return null;
+  }
+
+  private build(rec: LiveMethod, all: HookDecl[]): Member & WovenCode {
+    const { member, isStatic, cf } = rec;
+    const actions: WeaveAction[] = [];
+    let cur: Member = member;
+    const calls: CallSite[] = all.filter((h) => h.at === "INVOKE").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
+    if (calls.length) {
+      const vm = this.host.vm();
+      const out = weaveCalls(cf, cur, isStatic, calls, {
+        fireCall: this.host.fireCall,
+        invoke: (owner, name, desc, kind, receiver, args) => (kind === "static" ? vm.invokeStatic(owner, name, desc, args) : vm.invokeVirtual(owner, name, desc, receiver, args)),
+      }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    const heads: HeadReturnSite[] = all.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL").map((h) => ({ id: h.id, at: h.at as HeadReturnSite["at"] }));
+    if (heads.length) {
+      const out = weaveHeadReturn(cur, isStatic, heads, { fire: this.host.fire }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    return Object.assign(cur, { weave: actions });
+  }
+
+  /** The game handed a call of a woven method (its redirect slot): runs the woven copy. */
+  run(slotId: number, self: unknown, args: unknown[]): unknown {
+    const rec = this.bySlot.get(slotId);
+    if (!rec?.woven || !rec.rc) throw new Error(`live weaving: nothing woven for slot ${slotId}`);
+    try {
+      return this.host.vm().runDetached(rec.rc, rec.woven, self, args);
+    } catch (e) {
+      if (++rec.failures >= FAILURES_TO_STOP) {
+        this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, false);
+        this.bySlot.delete(slotId);
+        const why = `the woven ${rec.owner.replace(/\//g, ".")}.${rec.member.name} failed ${rec.failures} times (last: ${(e as Error).message}); the game's own method runs`;
+        this.host.log(`live weaving: ${why}`);
+        this.host.broken(rec.decls.map((h) => h.id), why);
+      }
+      throw e;
+    }
+  }
+
+  /** Whether a hook id is one made here. */
+  static isLive(id: number): boolean {
+    return id >= LIVE_ID_BASE;
+  }
+
+  /** The method a live hook sits in ("owner.name(desc)"). */
+  static methodKey(h: HookDecl): string {
+    return key(h.owner, h.method);
+  }
+}
+

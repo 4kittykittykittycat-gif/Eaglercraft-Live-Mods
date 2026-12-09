@@ -3,7 +3,7 @@
 The step-by-step task list behind `docs/PLAN-90-7DAYS.md`. Each task says **what**, **where**, the
 **steps**, and **done when** (the proof). Work top to bottom inside a lane; lanes A-F can interleave.
 Owner decisions (2026-12-08): security loosened until things work (the player's account stays locked);
-game bytecode ships with the client; **no parallel agents**; Sodium/Iris: *open question* (see F).
+game bytecode ships with the client; **no parallel agents**; Sodium/Iris: **left out of the count** (see F).
 
 ---
 
@@ -48,11 +48,11 @@ game bytecode ships with the client; **no parallel agents**; Sodium/Iris: *open 
 
 ## 1. Where we are (2026-12-08 evening)
 
-- Fully working in a world: **36** (run 48131667394: 114 in a world, 56 stopped, 170 seen). Goal: **156**.
-- Run 48160100744 (lab/eighty, in progress): loosened security + Proxy + @Share + particle types +
-  harness fixes. Score it first thing.
-- On ui-dev, not yet measured: phase 1 of live weaving (`game-classes.bin` packed every run,
-  `src/web/gameclasses.ts` reader).
+- Fully working in a world: **37 of 200** (run 48160100744: 141 in a world, 49 stopped). Goal: **180**
+  (90% of 200: 207 imported, 7 left out in `tools/real/score-exclude.txt`).
+- Run 48187126861 (redirect + export-all on): the full woven module didn't validate (eqref field
+  getters) and the fallback turned redirect slots off, so nothing was measured; fixed on ui-dev.
+- On ui-dev, not yet measured: B8 (mod load -> weave -> redirect, `src/weave/live.ts`).
 
 ---
 
@@ -176,6 +176,11 @@ In order, each with a JVM-comparison test (desktop Mixin result vs ours on the s
   mod is enabled/disabled/struck); (3) strikes: a woven method that throws a mod exception un-weaves that
   mod's injectors from it.
 - Done when: "no hook in this build" parts off drop to ~0 in a lab run.
+- Status: (1) and (3) done for HEAD/RETURN/TAIL/INVOKE (`src/weave/live.ts`, test/live-weave.test.ts);
+  the copy runs in its own interpreter, game reached through the bridge. Refused at load with a reason:
+  no redirect slot (B6), can suspend, super calls, lambdas (B4), members the bridge lacks. A copy that
+  throws lets the game's own body run that call; 3 failures turn its slot off. Strikes don't un-weave
+  yet (a struck mod's handlers just stop running, as with compiled hooks).
 
 **B9. Constructors and static initializers.**
 - Steps: constructor HEAD (before `super()`) and `<clinit>` injections: weave the constructor; for
@@ -298,7 +303,10 @@ need the build go into the day-2 single build, decided day 2 morning.
 
 ## F. Rendering mods (waiting on the owner)
 
-Question: Sodium/Iris "no" = (a) run the real jars, or (b) leave them out of the count?
+Decided (2026-12-08): **(b)**, left out of the count with the 5 mods that only load with Sodium
+(`tools/real/score-exclude.txt`; target80.py reads it). Kept below for the record.
+
+Question was: Sodium/Iris "no" = (a) run the real jars, or (b) leave them out of the count?
 - If (a): F1 off-heap memory (LWJGL `MemoryUtil`, Unsafe) on a JS heap; F2 desktop GL calls -> WebGL2
   (multidraw as loops, persistent mapping as copies); F3 GLSL 330 -> GLSL ES 300 (and Iris packs); expect
   low FPS; 2-4 weeks.
@@ -324,7 +332,7 @@ day 6 and goes in with everything else found by then.
 
 ## H. Definition of done for the goal
 
-- `python3 -I tools/real/target80.py --all <results>` prints **ALL: >=156/173 fully**.
+- `python3 -I tools/real/target80.py --all <results>` prints **ALL: >=180/200 fully**.
 - Every shard reaches a world; no page error shared by all shards.
 - Terralith/Tectonic/BOP terrain visible in the test's world screenshot.
 - `ci` green; `modlab-v0.1` fast-forwarded only after a lab run beats it.

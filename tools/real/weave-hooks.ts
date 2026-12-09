@@ -24,7 +24,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
-import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, s as sleb, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
+import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, readS, s as sleb, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
 export const WOVEN_ARG = { REDIRECT: 99985, ARG: 99986, METHOD: 99987, CALL_STATIC: 99988, CALL: 99989, INT: 99990, LONG_LO: 99991, LONG_HI: 99992, FLOAT: 99993, DOUBLE_LO: 99994, DOUBLE_HI: 99995, STRING: 99996, BOOL: 99997, VALUE: 99998 } as const;
@@ -327,6 +327,33 @@ function main(): void {
     if (got.join() === t.join()) return I.call(getObj);
     if (t[0] !== 0x63 && t[0] !== 0x64) return null; // an abstract ref type other than H::get's: leave out
     return [...I.call(getObj), ...I.refCastNull(t)];
+  };
+  // A handle (H::of) for a Wasm value of type t. H::of takes the Java object type; a value typed more
+  // loosely (eqref, anyref: TeaVM's type for some fields and globals) goes through a checked cast, and
+  // anything that isn't a Java object reads as null (handle 0). Null when no conversion validates.
+  const hParam = m.typeOfFunc(handleOf).params[0];
+  const refParts = (t: number[]) => (t[0] === 0x63 || t[0] === 0x64 ? { nullable: t[0] === 0x63, heap: t.slice(1) } : { nullable: true, heap: [t[0]] });
+  const abstractHeap = (h: number[]) => h.length === 1 && (h[0] & 0x40) !== 0;
+  const castHelpers = new WeakMap<object, Map<string, number>>();
+  // e: the edits to add the checking helper to (omitted: only whether a conversion exists).
+  const toHandle = (t: number[], e?: ReturnType<typeof newEdits>): number[] | null => {
+    if (t.join() === hParam.join()) return I.call(handleOf);
+    const src = refParts(t);
+    const dst = refParts(hParam);
+    if (!abstractHeap(src.heap)) return m.structs.has(readS(Uint8Array.from(src.heap), 0)[0]) || abstractHeap(dst.heap) ? I.call(handleOf) : null;
+    if (![0x6e, 0x6d, 0x6b].includes(src.heap[0])) return null; // func, extern, i31, array...: not a Java object
+    if (abstractHeap(dst.heap) && dst.heap[0] === src.heap[0]) return I.call(handleOf);
+    if (!e) return [];
+    let byType = castHelpers.get(e);
+    if (!byType) castHelpers.set(e, (byType = new Map()));
+    let f = byType.get(t.join());
+    if (f === undefined) {
+      // (t) -> handle: ref.test (ref null hParam) ? H::of(ref.cast) : 0
+      const test = [0xfb, ...u(dst.nullable ? 21 : 20), ...dst.heap];
+      f = addFunc(m, e, { params: [t], results: [[0x7f]] }, [0], [...I.localGet(0), ...test, 0x04, 0x7f, ...I.localGet(0), ...I.refCastNull([dst.nullable ? 0x63 : 0x64, ...dst.heap]), ...I.call(handleOf), 0x05, ...I.i32(0), 0x0b, 0x0b]);
+      byType.set(t.join(), f);
+    }
+    return I.call(f);
   };
   // Raw int of a Wasm value of Java type d (objects as handles).
   const toRaw = (d: string, value: number[]) => (kind(d) === "ref" ? [...value, ...I.call(handleOf)] : value);
@@ -750,7 +777,7 @@ function main(): void {
       const tp = parseMethodDesc(cs.tDesc);
       const fRet = parseMethodDesc(cs.site.desc).ret;
       const tRes = tt.results[0];
-      if ((tRes && fromRaw(tRes) === null) || tt.params.some((p, i) => wasmKind(p) === "ref" && (i > 0 || cs.tStatic) && fromRaw(p) === null) || (!cs.tStatic && fromRaw(tt.params[0]) === null)) {
+      if ((tRes && (fromRaw(tRes) === null || (wasmKind(tRes) === "ref" && !toHandle(tRes)))) || tt.params.some((p, i) => wasmKind(p) === "ref" && (i > 0 || cs.tStatic) && fromRaw(p) === null) || (!cs.tStatic && fromRaw(tt.params[0]) === null)) {
         skip("call site: an object of an abstract Wasm type (not woven yet)", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
         continue;
       }
@@ -782,7 +809,7 @@ function main(): void {
           return wasmKind(t) === "ref" ? [...I.localGet(i + 1), ...fromRaw(t)!] : I.localGet(i + 1);
         }),
         ...I.call(cs.T),
-        ...(tRes && wasmKind(tRes) === "ref" ? I.call(handleOf) : []),
+        ...(tRes && wasmKind(tRes) === "ref" ? toHandle(tRes, e)! : []),
         0x0b,
       ];
       const ex = addFunc(m, e, { params: exParams, results: tRes ? [rawOf(tRes)] : [] }, [0], exBody);
@@ -848,7 +875,7 @@ function main(): void {
       const t = m.typeOfFunc(site.f);
       const res = t.results[0];
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
-      if ((res && !objOk(res)) || !t.params.every(objOk)) {
+      if ((res && wasmKind(res) === "ref" && !toHandle(res)) || !t.params.every(objOk)) {
         skip("whole method: an object of an abstract Wasm type (not woven yet)", `${site.owner}.${site.name}${site.desc}@METHOD`);
         continue;
       }
@@ -861,7 +888,7 @@ function main(): void {
         ...(site.isStatic ? [] : [...I.localGet(0), ...fromRaw(t.params[0])!]),
         ...javaParams.flatMap((x, i) => (wasmKind(x) === "ref" ? [...I.localGet(i + 1), ...fromRaw(x)!] : I.localGet(i + 1))),
         ...I.call(copy),
-        ...(res && wasmKind(res) === "ref" ? I.call(handleOf) : []),
+        ...(res && wasmKind(res) === "ref" ? toHandle(res, e)! : []),
         0x0b,
       ];
       const ex = addFunc(m, e, { params: [[0x7f], ...javaParams.map(rawOf)], results: res ? [rawOf(res)] : [] }, [0], exBody);
@@ -885,12 +912,16 @@ function main(): void {
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
       if ((res && !objOk(res)) || !t.params.every(objOk)) continue;
       const id = id0++;
+      // The page answers "handled" (1: the woven copy ran; its value is read as a cancel value is) or 0:
+      // nothing woven, or the woven copy failed, and the game's own body runs.
       const code = [
         ...args(site, site.isStatic ? 0 : 1),
         ...[...S(WOVEN_ARG.REDIRECT), ...S(0), ...S(0), ...I.call(fireI), 0x1a],
         ...fireAt(site, id, 0),
-        ...(res ? fromRaw(res)! : [0x1a]),
+        ...I.ifVoid,
+        ...(res ? [...I.call(cancelInt), ...fromRaw(res)!] : []),
         ...I.ret,
+        ...I.end,
       ];
       // Short-circuit: a flag that's off costs one call and a branch (every game method has this prologue).
       const idleCheck = fiberIdle === undefined ? [] : [...I.call(fiberIdle), ...I.ifVoid];
@@ -908,7 +939,7 @@ function main(): void {
       const t = m.typeOfFunc(site.f);
       const res = t.results[0];
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
-      if ((res && !objOk(res)) || !t.params.every(objOk)) {
+      if ((res && wasmKind(res) === "ref" && !toHandle(res)) || !t.params.every(objOk)) {
         skip("bridge: an object of an abstract Wasm type (not woven yet)", key);
         continue;
       }
@@ -918,7 +949,7 @@ function main(): void {
         ...(site.isStatic ? [] : [...I.localGet(0), ...fromRaw(t.params[0])!]),
         ...javaParams.flatMap((x, i) => (wasmKind(x) === "ref" ? [...I.localGet(i + 1), ...fromRaw(x)!] : I.localGet(i + 1))),
         ...I.call(site.f),
-        ...(res && wasmKind(res) === "ref" ? I.call(handleOf) : []),
+        ...(res && wasmKind(res) === "ref" ? toHandle(res, e)! : []),
         0x0b,
       ];
       const ex = addFunc(m, e, { params: [[0x7f], ...javaParams.map(rawOf)], results: res ? [rawOf(res)] : [] }, [0], body);
@@ -931,7 +962,13 @@ function main(): void {
     for (const { key, g, desc, init } of statics ? staticWork : []) {
       const k = kind(desc);
       const res = k === "ref" ? [0x7f] : k === "i64" ? [0x7e] : k === "f32" ? [0x7d] : k === "f64" ? [0x7c] : [0x7f];
-      const body = [...(init !== undefined ? I.call(init) : []), 0x23, ...u(g), ...(k === "ref" ? I.call(handleOf) : []), 0x0b];
+      const gt = m.globalTypes[g];
+      const conv = k === "ref" ? (gt ? toHandle(gt, e) : I.call(handleOf)) : [];
+      if (!conv) {
+        skip("static field: its global isn't a Java object type", key);
+        continue;
+      }
+      const body = [...(init !== undefined ? I.call(init) : []), 0x23, ...u(g), ...conv, 0x0b];
       const ex = addFunc(m, e, { params: [[0x7f]], results: [res] }, [0], body);
       const name = `lmw_g${Object.keys(fieldsAdded).length}`;
       exportsAdded.push({ name, func: ex });
@@ -945,7 +982,12 @@ function main(): void {
       const self = [...I.localGet(0), ...I.call(getObj!), ...I.refCastNull([0x63, ...sleb(type)])];
       const get = [0xfb, ...u(packed ? (desc === "C" || desc === "Z" ? 4 : 3) : 2), ...u(type), ...u(index)];
       const raw = k === "ref" ? [0x7f] : k === "i64" ? [0x7e] : k === "f32" ? [0x7d] : k === "f64" ? [0x7c] : [0x7f];
-      const g = addFunc(m, e, { params: [[0x7f]], results: [raw] }, [0], [...self, ...get, ...(k === "ref" ? I.call(handleOf) : []), 0x0b]);
+      const toH = k === "ref" ? toHandle(valType, e) : [];
+      if (!toH) {
+        skip("instance field: its struct field isn't a Java object type", key);
+        continue;
+      }
+      const g = addFunc(m, e, { params: [[0x7f]], results: [raw] }, [0], [...self, ...get, ...toH, 0x0b]);
       const gName = `lmw_f${Object.keys(instAdded).length}`;
       exportsAdded.push({ name: gName, func: g });
       instAdded[key] = { get: gName };
@@ -964,19 +1006,27 @@ function main(): void {
   report.requests = reqs.length;
   let woven: Uint8Array | null = null;
   // Most first; each try leaves out the newest kind of weaving if the module doesn't validate.
-  const levels: [string, boolean, boolean, boolean, boolean][] = [
-    ["everything", true, true, true, true],
-    ...(redirWork.length ? ([["everything but redirect slots", true, true, true, true]] as [string, boolean, boolean, boolean, boolean][]) : []),
-    ["without static fields", true, true, false, true],
-    ["without bridge members", true, false, false, true],
-    ["without call sites and whole methods", true, false, false, false],
-    ["HEAD and void RETURN/TAIL only", false, false, false, false],
+  // [name, values, bridge, statics, calls, redirect slots]. Redirect slots go last of the new kinds: each
+  // other kind is dropped first with them on, then everything is tried again without them.
+  type Level = [string, boolean, boolean, boolean, boolean, boolean];
+  const kinds: Level[] = [
+    ["everything", true, true, true, true, true],
+    ["without static fields", true, true, false, true, true],
+    ["without bridge members", true, false, false, true, true],
   ];
-  let built = build(...(levels[0].slice(1) as [boolean, boolean, boolean, boolean]));
+  const levels: Level[] = [
+    ...(redirWork.length ? [...kinds, ...kinds.map(([w, ...o]) => [w === "everything" ? "everything but redirect slots" : `${w}, no redirect slots`, ...o.slice(0, 4), false] as Level)] : kinds.map(([w, ...o]) => [w, ...o.slice(0, 4), false] as Level)),
+    ["without call sites and whole methods", true, false, false, false, false],
+    ["HEAD and void RETURN/TAIL only", false, false, false, false, false],
+  ];
+  redirOn = levels[0][5];
+  let built = build(...(levels[0].slice(1, 5) as [boolean, boolean, boolean, boolean]));
   if (built.added.length || Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length || Object.keys(built.instAdded).length) {
     for (const [i, [what, ...opts]] of levels.entries()) {
-      if (what === "everything but redirect slots") redirOn = false;
-      if (i) built = build(...(opts as [boolean, boolean, boolean, boolean]));
+      if (i) {
+        redirOn = opts[4];
+        built = build(...(opts.slice(0, 4) as [boolean, boolean, boolean, boolean]));
+      }
       try {
         const bytes = applyEdits(m, built.e);
         new WebAssembly.Module(bytes as Uint8Array<ArrayBuffer>);
