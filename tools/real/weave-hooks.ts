@@ -745,8 +745,14 @@ function main(): void {
         redirWork.push({ site: { f: fs[0], owner, desc: c.desc, name: c.name, isStatic }, key, suspends: isAsync(fs[0]) });
       }
     }
+    // W.ON (javagen) holds the flags of ids WOVEN_FIRST_ID .. +65,535: a slot past it could never be
+    // switched on. The methods the mods' hook lists name get theirs first; the rest in class order.
+    const wanted = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
+    redirWork.sort((a, b) => Number(wanted.has(`${b.site.owner}.${b.site.name}`)) - Number(wanted.has(`${a.site.owner}.${a.site.name}`)));
     report.redirectCandidates = redirWork.length;
+    report.redirectWanted = redirWork.filter((w) => wanted.has(`${w.site.owner}.${w.site.name}`)).length;
   }
+  const ON_LIMIT = WOVEN_FIRST_ID + 65536;
   const firstId = nextId;
   const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
     const e = newEdits();
@@ -931,7 +937,12 @@ function main(): void {
     for (const [f, code] of methodHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Redirect slots: first in the prologue (the woven copy replaces the whole method, its hooks included).
     const redirHeads = new Map<number, number[]>();
+    let redirectNoFlag = 0;
     for (const { site, suspends } of calls && redirOn ? redirWork : []) {
+      if (id0 >= ON_LIMIT) {
+        redirectNoFlag++;
+        continue;
+      }
       const t = m.typeOfFunc(site.f);
       const res = t.results[0];
       const objOk = (x: number[]) => wasmKind(x) !== "ref" || fromRaw(x) !== null;
@@ -958,6 +969,8 @@ function main(): void {
       added.push({ id, owner: site.owner, method: site.name + site.desc, at: "REDIRECT", ...(site.isStatic ? { static: true } : {}), ...(suspends ? { suspends: true } : {}), woven: true });
     }
     for (const [f, code] of redirHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
+    report.redirectSlots = redirHeads.size;
+    report.redirectNoFlag = redirectNoFlag;
     // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
     const bridgeAdded: Record<string, string> = {};
     for (const { key, site } of bridgeOn ? [...bridgeWork, ...ctorBodies] : []) {
