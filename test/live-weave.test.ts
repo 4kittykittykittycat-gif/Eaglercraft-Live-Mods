@@ -61,6 +61,7 @@ function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string
       calls.push(`${name}${desc}`);
       if (name === "bump") return base;
       if (name === "other") return Number(args[0]);
+      if (name.startsWith("lambda$")) return Number(args[0]) + base; // the lambda body, as the game runs it
       throw new HostError("UNSUPPORTED", `no ${owner}.${name}`);
     },
     getField(_o: string, name: string) {
@@ -178,4 +179,32 @@ test("live weaving: members inherited from a game superclass (javac names the su
   assert.deepEqual(info.partsOff ?? [], []);
   assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
   assert.equal(rt.runRedirect(0, self, [3]), 3 * 2 + 10 + 10 + 1000);
+});
+
+test("live weaving: a lambda in the game method (its body a bridged private method of the class) runs", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Inject(method = "calc", at = @At("RETURN"), cancellable = true)
+  private void lm$ret(int a, CallbackInfoReturnable<Integer> cir) { cir.setReturnValue(cir.getReturnValue() * 2); }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { java.util.function.IntUnaryOperator f = x -> x + base; return f.applyAsInt(a) + ("" + a).length(); } }`,
+  );
+  const lambda = "lambda$calc$0(I)I";
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I", "base:I", lambda]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  assert.equal(rt.runRedirect(0, self, [3]), (3 + 10 + 1) * 2);
+});
+
+test("live weaving: a lambda whose body the bridge doesn't have is refused at load", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { java.util.function.IntUnaryOperator f = x -> x + base; return f.applyAsInt(a); } }`,
+  );
+  const { rt, redirected } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I", "base:I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.match(info.partsOff?.[0] ?? "", /lambda or method reference .*lambda\$calc\$0 isn't in the build's bridge/);
+  assert.deepEqual(redirected, []);
 });

@@ -224,6 +224,7 @@ export class LiveWeaver {
     if (!rec) return "nothing to weave";
     if (!rec.pending.length) return null;
     // The classes above every game class the method reaches: members are checked through them.
+    await this.lineage(rec.owner);
     for (const r of rec.member.code!.refs) if ((r.op === "invoke" || r.op === "field") && this.host.isGame(r.owner)) await this.lineage(r.owner);
     const fail = (why: string) => {
       rec.pending = [];
@@ -253,11 +254,21 @@ export class LiveWeaver {
 
   /** What in the method's code can't run from the page; null if all of it can. */
   private check(rec: LiveMethod): string | null {
+    // invokedynamic: string concatenation, and lambdas / method references whose target the bridge
+    // reaches (a lambda body is a private method of the game class, bridged by export-all). The
+    // interpreter makes the lambda; handed to the game, it becomes a game object as mods' lambdas do.
+    const code = rec.member.code!.bytes;
+    for (const x of decode(code)) {
+      if (x.op !== 0xba) continue;
+      const e = rec.cf.cp.entry((code[x.pc + 1] << 8) | code[x.pc + 2]);
+      const bsm = e.tag === 18 ? rec.cf.bootstrapMethods[e.bsm] : undefined;
+      const owner = bsm?.method?.owner;
+      if (owner === "java/lang/invoke/StringConcatFactory") continue;
+      if (owner !== "java/lang/invoke/LambdaMetafactory" || !bsm) return `it uses invokedynamic (${owner ?? "unknown bootstrap"}), not run live yet`;
+      const impl = rec.cf.cp.methodHandle(bsm.args[1]);
+      if (this.host.isGame(impl.owner) && !this.reachable(impl.owner, impl.name + impl.desc)) return `its lambda or method reference ${impl.owner.replace(/\//g, ".")}.${impl.name} isn't in the build's bridge`;
+    }
     for (const r of rec.member.code!.refs) {
-      if (r.op === "indy") {
-        if (r.bootstrap?.owner === "java/lang/invoke/StringConcatFactory") continue;
-        return "it makes a lambda or method reference (not run live yet)";
-      }
       if (r.op !== "invoke" && r.op !== "field") continue;
       if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) return `it calls super.${r.name} (not run live yet)`;
       if (!this.host.isGame(r.owner)) continue;
