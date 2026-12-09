@@ -123,7 +123,7 @@ export interface Bridge {
   modObjectOf?(ref: HostRef): unknown;
   /** Optional: a game object's runtime class name, dotted (Object.getClass()); null if the build can't tell. */
   classNameOf?(ref: HostRef): string | null;
-  /** Optional: whether the build bridges a game member ("name(desc)", "<init>(desc)V" or "name:desc"). */
+  /** Optional: whether the build bridges a game member ("name(desc)", "<init>(desc)V", "name:desc"; "name:desc=": writable). */
   has?(owner: string, member: string): boolean;
   /** Optional: a game method's own body, not dispatched (super.m() from woven game code); throws UNSUPPORTED if not bridged. */
   invokeDirect?(owner: string, name: string, desc: string, self: HostRef, args: unknown[], vm?: Interp): unknown;
@@ -2093,6 +2093,13 @@ export class Interp implements lib.VM {
       return;
     }
     if (self === null) this.throwJava("java/lang/NullPointerException", null);
+    // Live weaving: super(...) / this(...) in a woven game constructor, on the game object being built:
+    // the other constructor's own body (Bridge.invokeDirect, export-all's "#direct").
+    if (self instanceof HostRef && this.directSuper && this.bridge.invokeDirect) {
+      if (owner === "java/lang/Object") return;
+      this.bridge.invokeDirect(owner, "<init>", desc, self, args, this);
+      return;
+    }
     if (!(self instanceof JObject)) throw new HostError("UNSUPPORTED", `constructor ${dotted(owner)} on ${this.className(self)}`);
     const rc = this.classes.get(owner);
     if (rc && !this.mixins.has(owner)) {

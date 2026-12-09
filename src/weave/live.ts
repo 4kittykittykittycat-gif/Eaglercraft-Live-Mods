@@ -141,8 +141,9 @@ export class LiveWeaver {
     if (pos === "INVOKE" && at?.value === "INVOKE_STRING") return { reason: "no hook in this build (INVOKE_STRING isn't woven live yet)" };
     const cf = await this.classFile(target);
     if (!cf) return { reason: "no hook in this build, and the game class isn't shipped for live weaving" };
-    const cands = cf.methods.filter((m) => m.name === sel.name && (!sel.desc || m.desc === sel.desc) && m.code && !m.name.startsWith("<"));
-    if (!cands.length) return { reason: sel.name.startsWith("<") ? "no hook in this build (constructors aren't woven live yet)" : "no hook in this build, and no such method in the game class" };
+    // Constructors too (B9): their body is woven like a method's; super(...) runs through "#direct".
+    const cands = cf.methods.filter((m) => m.name === sel.name && (!sel.desc || m.desc === sel.desc) && m.code && m.name !== "<clinit>");
+    if (!cands.length) return { reason: sel.name === "<clinit>" ? "no hook in this build (static initializers aren't woven live yet)" : "no hook in this build, and no such method in the game class" };
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
@@ -283,13 +284,22 @@ export class LiveWeaver {
     }
     for (const r of rec.member.code!.refs) {
       if (r.op !== "invoke" && r.op !== "field") continue;
+      // super(...) / this(...) in a constructor: the other constructor's own body ("#direct"). Any other
+      // new object made in a constructor goes through the bridge's constructors as usual.
+      if (r.op === "invoke" && r.opcode === 0xb7 && r.name === "<init>" && rec.member.name === "<init>" && (r.owner === rec.owner || r.owner === rec.cf.superName)) {
+        if (r.owner === "java/lang/Object") continue;
+        if (!this.host.isGame(r.owner)) return `its super(...) is a Java library constructor (${r.owner.replace(/\//g, ".")}), not run live`;
+        if (this.host.knows(r.owner, `<init>${r.desc}#direct`)) continue;
+        return `its ${r.owner === rec.owner ? "this" : "super"}(...) call's own body isn't in the build's bridge`;
+      }
       // super.m(): the superclass's own body (export-all's "#direct"), never a virtual call back here.
       if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) {
         if (this.host.isGame(r.owner) && this.host.knows(r.owner, `${r.name}${r.desc}#direct`)) continue;
         return `it calls super.${r.name}, whose own body the build's bridge doesn't have`;
       }
       if (!this.host.isGame(r.owner)) continue;
-      const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}`;
+      // A field write needs a setter (a final field may have none: the copy would fail halfway).
+      const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}${r.opcode === 0xb3 || r.opcode === 0xb5 ? "=" : ""}`;
       if (!this.reachable(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
     }
     return null;

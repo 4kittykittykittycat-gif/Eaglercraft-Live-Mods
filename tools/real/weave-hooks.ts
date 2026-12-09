@@ -559,6 +559,27 @@ function main(): void {
     }
     report.exportAllRequested = n;
   }
+  // Export-all: every game constructor's own body ("owner.<init>(desc)V#direct", self + arguments): a woven
+  // constructor's super(...) / this(...) runs it on the object being built (live weaving B9).
+  const ctorBodies: { key: string; site: Site }[] = [];
+  if (process.env.LM_EXPORT_ALL === "1" && bridge) {
+    for (const owner of gameClassNames(gamePrefixes)) {
+      const ms = methodsOf(owner);
+      for (const c of ms ?? []) {
+        if (c.name !== "<init>") continue;
+        const key = `${owner}.<init>${c.desc}#direct`;
+        if (bridge.methods[key]) continue;
+        const fs = (byName.get(`${owner.replace(/\//g, ".")}::<init>`) ?? []).filter((f) => sigMatches(f, false, c.desc));
+        const twins = ms!.filter((o) => o.name === "<init>" && o !== c && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+        if (fs.length !== 1 || twins.length) {
+          skip(fs.length ? "constructor body: ambiguous" : "constructor body: not a function of its own", key);
+          continue;
+        }
+        ctorBodies.push({ key, site: { f: fs[0], owner, desc: c.desc, name: "<init>", isStatic: false } });
+      }
+    }
+    report.ctorBodies = ctorBodies.length;
+  }
   for (const [owner, members] of Object.entries(bridge ? (reqDecl.classes ?? {}) : {})) {
     for (const mem of members) {
       const paren = mem.indexOf("(");
@@ -711,7 +732,9 @@ function main(): void {
       const ms = methodsOf(owner);
       if (!ms) continue;
       for (const c of ms) {
-        if (c.name === "<init>" || c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
+        // Constructors too (live weaving B9): a constructor's body is a function of its own taking the
+        // object the game allocated; the woven copy runs it, its super(...) through "#direct".
+        if (c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
         const key = `${owner}.${c.name}${c.desc}`;
         if (redirKeys.has(key)) continue;
         const isStatic = !!(c.access & ACC_STATIC);
@@ -937,7 +960,7 @@ function main(): void {
     for (const [f, code] of redirHeads) heads.set(f, [...code, ...(heads.get(f) ?? [])]);
     // Bridge exports: (self handle, raw arguments) -> raw value, the function called directly.
     const bridgeAdded: Record<string, string> = {};
-    for (const { key, site } of bridgeOn ? bridgeWork : []) {
+    for (const { key, site } of bridgeOn ? [...bridgeWork, ...ctorBodies] : []) {
       if (isAsync(site.f) && (asyncCount.bridge++, asyncStrict)) {
         skip("bridge: it can suspend (TeaVM async), so it can't run under the page", key);
         continue;

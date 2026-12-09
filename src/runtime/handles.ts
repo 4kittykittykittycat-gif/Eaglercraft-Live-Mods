@@ -500,7 +500,8 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
     classNameOf: (r: HostRef) => refs.values?.classOf?.(r.handle as number) ?? null,
     has: (owner, member) => {
       const k = `${owner}.${member}`;
-      return member.startsWith("<init>") ? !!spec.ctors?.[k] : member.includes("(") ? !!spec.methods[k] : !!spec.fields?.[k];
+      if (member.endsWith("=")) return !!spec.fields?.[k.slice(0, -1)]?.set;
+      return member.startsWith("<init>") && !member.endsWith("#direct") ? !!spec.ctors?.[k] : member.includes("(") ? !!spec.methods[k] : !!spec.fields?.[k];
     },
 
     get peer() {

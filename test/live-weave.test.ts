@@ -45,7 +45,7 @@ ${mixin}
 }
 
 /** A runtime over a pretend game: one Calc object (handle 1) whose base is 10; a redirect slot on calc(I)I. */
-function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "other(I)I"]) {
+function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "base:I=", "other(I)I"]) {
   const table: HookTable = {
     schema: 1,
     kind: "hooktable",
@@ -95,7 +95,7 @@ function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string
       },
     },
   });
-  return { rt, calls, redirected, self: new HostRef(GAME, 1, 1) };
+  return { rt, calls, redirected, self: new HostRef(GAME, 1, 1), base: () => base };
 }
 
 test("live weaving: @Inject HEAD/RETURN and @Redirect on a method with no compiled hook run in the woven copy", { skip: !java && "no java on PATH" }, async () => {
@@ -300,4 +300,34 @@ test("live weaving: @ModifyVariable on a parameter at HEAD (ARG) and @ModifyCons
   assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
   // a: 3 -> 4; 4*2 + 70 (was 7) + base 10 + "abcd".length() 4.
   assert.equal(rt.runRedirect(0, self, [3]), 8 + 70 + 10 + 4);
+});
+
+test("live weaving: a constructor with no compiled hook is woven (TAIL), its super() and field writes run on the game's object", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  public static int seen = 0;
+  @Inject(method = "<init>(I)V", at = @At("TAIL"))
+  private void lm$init(int b, CallbackInfo ci) { seen = b; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public Calc(int b) { super(); this.base = b * 3; } public int calc(int a) { return a; } }`,
+  );
+  const { rt, redirected, self, base } = runtimeFor(dir, ["<init>(I)V"], ["<init>(I)V", "base:I", "base:I="]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.<init>(I)V`]);
+  assert.equal(rt.runRedirect(0, self, [5]), undefined);
+  assert.equal(base(), 15, "the field written by the constructor body (5 * 3)");
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
+  assert.equal(vm.getStaticField("lm/CalcMixin", "seen"), 5);
+});
+
+test("live weaving: a method that writes a field the bridge can only read is refused (a final field has no setter)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Inject(method = "other", at = @At("HEAD"))
+  private void lm$h(int a, CallbackInfoReturnable<Integer> cir) { }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a; } public int other(int a) { base = a; return a; } }`,
+  );
+  const { rt, redirected } = runtimeFor(dir, ["other(I)I"], ["other(I)I", "base:I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.match(info.partsOff?.[0] ?? "", /Calc\.other .*base, which the build's bridge doesn't have/);
+  assert.deepEqual(redirected, []);
 });
