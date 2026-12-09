@@ -903,8 +903,9 @@ ${pad}
     return cancelIntN();
   }
 
-  /** Woven hooks on (ids from 100000, set by the page through setWoven): woven code skips the page otherwise. */
-  static final boolean[] ON = new boolean[1 << 16];
+  /** Woven hooks on (ids from 100000, set by the page through setWoven): woven code skips the page otherwise.
+   *  1 << 18: a redirect slot per game method (live weaving) needs well over 65,536 (LM_WOVEN_FLAGS). */
+  static final boolean[] ON = new boolean[1 << 18];
 
   public static boolean on(int id) {
 ${pad}

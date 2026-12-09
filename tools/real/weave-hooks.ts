@@ -752,7 +752,8 @@ function main(): void {
     report.redirectCandidates = redirWork.length;
     report.redirectWanted = redirWork.filter((w) => wanted.has(`${w.site.owner}.${w.site.name}`)).length;
   }
-  const ON_LIMIT = WOVEN_FIRST_ID + 65536;
+  // The build's W.ON size (javagen): 1 << 18 since the B6 build; older cached builds have 1 << 16.
+  const ON_LIMIT = WOVEN_FIRST_ID + Number(process.env.LM_WOVEN_FLAGS || 65536);
   const firstId = nextId;
   const build = (values: boolean, bridgeOn = values, statics = values, calls = values) => {
     const e = newEdits();
