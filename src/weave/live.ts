@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../r
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { fieldAccesses, weaveCalls, weaveFields, weaveHeadReturn, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { constantsOf, fieldAccesses, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -39,6 +39,10 @@ export interface LiveHost extends FireApi {
   fireCall: CallApi["fireCall"];
   /** A whole method (@Overwrite, @WrapMethod): the handlers around original. */
   fireMethod(id: number, self: unknown, args: unknown[], original: (args: unknown[]) => unknown): unknown;
+  /** A parameter at entry (@ModifyVariable at HEAD): its new value. */
+  fireArg(id: number, self: unknown, value: unknown, enclosing: unknown[]): unknown;
+  /** A constant (@ModifyConstant, @ModifyExpressionValue on a constant): its new value. */
+  fireConst(id: number, self: unknown, value: unknown, enclosing: unknown[], locals: unknown[]): unknown;
   /** Whether a class is the game's (its members go through the bridge). */
   isGame(owner: string): boolean;
   /** Whether the build's bridge has this game member ("name(desc)" or "name:desc"). */
@@ -75,7 +79,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT"]);
 const FAILURES_TO_STOP = 3;
 export const LIVE_ID_BASE = 5_000_000;
 const INVOKES: Record<number, boolean> = { 0xb6: false, 0xb7: false, 0xb8: true, 0xb9: false };
@@ -142,7 +146,7 @@ export class LiveWeaver {
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
-      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}`;
+      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}`;
       let h = this.decls.get(k);
       if (!h) {
         h = { id: this.nextId++, ...d, live: true };
@@ -170,6 +174,8 @@ export class LiveWeaver {
       } else if (pos === "FIELD") {
         for (const a of fieldAccesses(cf, m.code!.bytes)) want({ ...base, at: "FIELD", target: a.target, fieldOp: a.op, ordinal: a.ordinal, ...(a.static ? { targetStatic: true } : {}) });
       } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
+      else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
+      else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
       else want({ ...base, at: pos, cancellable: true, ...(pos !== "HEAD" && ret !== "V" ? { modifyReturn: true } : {}) });
     }
     const hooks = matchHooks(mine, target, sel, inj, at);
@@ -315,9 +321,20 @@ export class LiveWeaver {
       }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
+    const consts = all.filter((h) => h.at === "CONSTANT").map((h) => ({ id: h.id, constant: h.constant!, ordinal: h.ordinal ?? 0 }));
+    if (consts.length) {
+      const out = weaveConstants(cf.cp, cur, isStatic, consts, { fireConst: this.host.fireConst }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
     const heads: HeadReturnSite[] = all.filter((h) => h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL").map((h) => ({ id: h.id, at: h.at as HeadReturnSite["at"] }));
     if (heads.length) {
       const out = weaveHeadReturn(cur, isStatic, heads, { fire: this.host.fire }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    // Parameters last: their code goes in before HEAD's, so @ModifyVariable at HEAD runs first.
+    const argSites = all.filter((h) => h.at === "ARG").map((h) => ({ id: h.id, param: h.param ?? 0 }));
+    if (argSites.length) {
+      const out = weaveArgs(cur, isStatic, argSites, { fireArg: this.host.fireArg }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     return Object.assign(cur, { weave: actions });

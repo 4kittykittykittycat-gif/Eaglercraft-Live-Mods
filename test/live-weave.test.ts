@@ -282,3 +282,22 @@ test("live weaving: @Redirect on a field read and a field write (FIELD sites) in
   const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
   assert.equal(vm.getStaticField("lm/CalcMixin", "written"), 12);
 });
+
+test("live weaving: @ModifyVariable on a parameter at HEAD (ARG) and @ModifyConstant (CONSTANT) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @ModifyVariable(method = "calc", at = @At("HEAD"), argsOnly = true)
+  private int lm$a(int a) { return a + 1; }
+  @ModifyConstant(method = "calc", constant = @Constant(intValue = 7))
+  private int lm$seven(int v) { return 70; }
+  @ModifyConstant(method = "calc", constant = @Constant(stringValue = "ab"))
+  private String lm$s(String v) { return "abcd"; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return a * 2 + 7 + base + "ab".length(); } }`,
+  );
+  const { rt, redirected, self } = runtimeFor(dir, ["calc(I)I"]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  // a: 3 -> 4; 4*2 + 70 (was 7) + base 10 + "abcd".length() 4.
+  assert.equal(rt.runRedirect(0, self, [3]), 8 + 70 + 10 + 4);
+});
