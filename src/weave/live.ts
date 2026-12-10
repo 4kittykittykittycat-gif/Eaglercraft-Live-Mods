@@ -334,7 +334,9 @@ export class LiveWeaver {
       if (this.host.isGame(impl.owner) && !this.reachable(impl.owner, impl.name + impl.desc)) {
         // The method's own lambda body (a synthetic method of the same class): run from its bytecode in
         // the interpreter, when that code can run from the page too (checked as the method is).
-        const body = impl.owner === rec.owner && impl.name.startsWith("lambda$") && this.host.vm().setLiveBody ? rec.cf.methods.find((x) => x.name === impl.name && x.desc === impl.desc && x.code) : undefined;
+        // A lambda$ body, or a private/static method a method reference names (no override to dispatch to).
+        const found = impl.owner === rec.owner && this.host.vm().setLiveBody ? rec.cf.methods.find((x) => x.name === impl.name && x.desc === impl.desc && x.code) : undefined;
+        const body = found && (impl.name.startsWith("lambda$") || (found.access & (ACC.PRIVATE | ACC.STATIC)) !== 0) ? found : undefined;
         if (body) rec.bodies ??= [];
         const why = body && depth < 4 ? (rec.bodies!.includes(body) ? null : this.check({ ...rec, member: body }, depth + 1)) : "no body";
         if (body && why === null) {

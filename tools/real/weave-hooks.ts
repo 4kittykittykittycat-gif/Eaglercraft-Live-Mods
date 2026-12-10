@@ -810,6 +810,9 @@ function main(): void {
   // the call to the page and returns its answer: the page runs the method's woven copy (mods' mixins
   // applied to its bytecode). No copy of the body is kept (the woven copy replaces the whole method).
   const redirWork: { site: Site; key: string; suspends: boolean }[] = [];
+  /** Hooked game methods with no function in the client ("owner.name(desc)"): see the redirect loop. */
+  const notInClient: string[] = [];
+  const wantedEarly = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
   let redirOn = true;
   if (process.env.LM_REDIRECT === "1" && onF !== undefined) {
     const owners = gameClassNames(gamePrefixes);
@@ -831,14 +834,20 @@ function main(): void {
           f0 = pickTwin(fs, isStatic, c.desc, twins.map((o) => o.desc));
           if (f0 !== undefined) (report.twinsResolved as number)++;
         }
-        if (f0 === undefined) continue;
+        if (f0 === undefined) {
+          // No function at all for a method the mods hook (the hooked methods stay out of the inliner):
+          // the client never runs it (integrated-server code TeaVM left out, run in the server worker).
+          if (!fs.length && wantedEarly.has(`${owner}.${c.name}`) && !(byName.get(`${owner.replace(/\//g, ".")}::${c.name}`) ?? []).length) notInClient.push(key);
+          continue;
+        }
         redirKeys.add(key);
         redirWork.push({ site: { f: f0, owner, desc: c.desc, name: c.name, isStatic }, key, suspends: isAsync(f0) });
       }
     }
+    report.notInClient = notInClient.length;
     // W.ON (javagen) holds the flags of ids WOVEN_FIRST_ID .. +65,535: a slot past it could never be
     // switched on. The methods the mods' hook lists name get theirs first; the rest in class order.
-    const wanted = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
+    const wanted = wantedEarly;
     redirWork.sort((a, b) => Number(wanted.has(`${b.site.owner}.${b.site.name}`)) - Number(wanted.has(`${a.site.owner}.${a.site.name}`)));
     report.redirectCandidates = redirWork.length;
     report.redirectWanted = redirWork.filter((w) => wanted.has(`${w.site.owner}.${w.site.name}`)).length;
@@ -1206,6 +1215,7 @@ function main(): void {
   if (woven) {
     writeFileSync(wasmPath, woven);
     table.hooks.push(...(added as unknown as (Built & Record<string, unknown>)[]));
+    if (notInClient.length) (table as Record<string, unknown>).notInClient = notInClient;
     writeFileSync(tablePath, JSON.stringify(table));
     if (bridge && (Object.keys(built.bridgeAdded).length || Object.keys(built.fieldsAdded).length || Object.keys(built.instAdded).length)) {
       Object.assign(bridge.methods, built.bridgeAdded);

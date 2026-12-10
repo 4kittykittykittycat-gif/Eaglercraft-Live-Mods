@@ -505,7 +505,12 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
     has: (owner, member) => {
       const k = `${owner}.${member}`;
       if (member.endsWith("=")) return !!spec.fields?.[k.slice(0, -1)]?.set;
-      return member.startsWith("<init>") && !member.endsWith("#direct") ? !!spec.ctors?.[k] : member.includes("(") ? !!spec.methods[k] : !!spec.fields?.[k];
+      if (member.startsWith("<init>") && !member.endsWith("#direct")) return !!spec.ctors?.[k];
+      if (!member.includes("(")) return !!spec.fields?.[k];
+      if (spec.methods[k]) return true;
+      // An overridable method with no virtual-call function: invoke() dispatches it here, from the
+      // receiver's class up to a declaring class's own body (15,455 members, run 48561021877).
+      return !member.endsWith("#direct") && !!spec.declarers?.[member]?.includes(owner) && !!spec.methods[`${k}#direct`];
     },
 
     get peer() {
