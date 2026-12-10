@@ -361,6 +361,8 @@ public class E {
     java.util.List<String> names = new ArrayList<>(List.of("b", "a", "C"));
     names.sort(java.text.Collator.getInstance());
     o.append(",").append(names);
+    java.util.HexFormat h = java.util.HexFormat.of();
+    o.append(",").append(h.formatHex(new byte[] {1, (byte) 0xab})).append(h.withUpperCase().toHexDigits((byte) 10)).append(h.parseHex("ff01").length);
     ThreadPoolExecutor p = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
     p.allowCoreThreadTimeOut(true);
     ScheduledThreadPoolExecutor s = new ScheduledThreadPoolExecutor(1);
@@ -374,5 +376,5 @@ public class E {
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/E.java")], { stdio: "ignore" });
   const vm = new Interp({ invoke: no, getField: no, setField: no });
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
-  assert.equal(String(vm.call("mod/E", "run", "()Ljava/lang/String;", undefined, [])), "5520,ovf,ovf2,0true,[a, b, C],ran,ran2");
+  assert.equal(String(vm.call("mod/E", "run", "()Ljava/lang/String;", undefined, [])), "5520,ovf,ovf2,0true,[a, b, C],01ab0A2,ran,ran2");
 });

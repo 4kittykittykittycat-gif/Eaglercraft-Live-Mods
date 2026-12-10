@@ -891,6 +891,12 @@ def(S("java/util/logging/Level", "parse", "(Ljava/lang/String;)Ljava/util/loggin
   def(S("java/text/Collator", "getInstance", "()Ljava/text/Collator;"), collator);
   def(S("java/text/Collator", "getInstance", "(Ljava/util/Locale;)Ljava/text/Collator;"), collator);
 }
+// java.util.HexFormat without delimiters, prefixes or suffixes (the common use: bytes to hex and back).
+const HEX_FORMATS = { lower: new JNamedConst("java/util/HexFormat", "lower"), upper: new JNamedConst("java/util/HexFormat", "upper") };
+def(S("java/util/HexFormat", "of", "()Ljava/util/HexFormat;"), () => HEX_FORMATS.lower);
+def(S("java/util/HexFormat", "isHexDigit", "(I)Z"), ([c]) => (/^[0-9a-fA-F]$/.test(String.fromCharCode(c as number)) ? 1 : 0));
+def(S("java/util/HexFormat", "fromHexDigit", "(I)I"), ([c], vm) => { const v = parseInt(String.fromCharCode(c as number), 16); return Number.isNaN(v) ? vm.throwJava("java/lang/NumberFormatException", "not a hex digit") : v; });
+def(S("java/util/HexFormat", "fromHexDigits", "(Ljava/lang/CharSequence;)I"), ([t], vm) => parseInt(vm.str(t), 16) | 0);
 // log4j util Strings (mods call it directly).
 {
   const LS = "org/apache/logging/log4j/util/Strings";
@@ -1476,6 +1482,40 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
       const text = typeof a === "number" ? String.fromCharCode(a) : String(a ?? "");
       for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > max) return 0;
       return 1;
+    }
+    return NOT_UTIL;
+  }
+  if (self instanceof JNamedConst && self.owner === "java/util/HexFormat") {
+    const up = self.name === "upper";
+    const hex = (v: bigint | number, digits: number) => {
+      const t = (BigInt.asUintN(digits * 4, BigInt(v))).toString(16).padStart(digits, "0");
+      return up ? t.toUpperCase() : t;
+    };
+    switch (name) {
+      case "withUpperCase": return HEX_FORMATS.upper;
+      case "withLowerCase": return HEX_FORMATS.lower;
+      case "isUpperCase": return up ? 1 : 0;
+      case "formatHex":
+        if (desc.startsWith("([B)") || desc.startsWith("([BII)")) {
+          const d = (args[0] as JArray).data as Int8Array;
+          const from = desc.startsWith("([BII)") ? (args[1] as number) : 0, to = desc.startsWith("([BII)") ? (args[2] as number) : d.length;
+          let o = "";
+          for (let i = from; i < to; i++) o += hex(d[i], 2);
+          return o;
+        }
+        return NOT_UTIL;
+      case "parseHex": {
+        const t = vm.str(args[0]);
+        if (t.length % 2 || /[^0-9a-fA-F]/.test(t)) vm.throwJava("java/lang/IllegalArgumentException", `not a hex string: ${t}`);
+        return new JArray("[B", Int8Array.from({ length: t.length / 2 }, (_, i) => parseInt(t.slice(i * 2, i * 2 + 2), 16)));
+      }
+      case "toHexDigits":
+        if (desc === "(B)Ljava/lang/String;") return hex(args[0] as number, 2);
+        if (desc === "(S)Ljava/lang/String;" || desc === "(C)Ljava/lang/String;") return hex(args[0] as number, 4);
+        if (desc === "(I)Ljava/lang/String;") return hex(args[0] as number, 8);
+        if (desc === "(J)Ljava/lang/String;") return hex(args[0] as bigint, 16);
+        return NOT_UTIL;
+      case "toString": return `uppercase: ${up}, delimiter: "", prefix: "", suffix: ""`;
     }
     return NOT_UTIL;
   }
