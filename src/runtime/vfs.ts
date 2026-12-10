@@ -743,6 +743,16 @@ function fileMethod(self: JFile, key: string, args: unknown[], vm: VM): unknown 
       return v.isDir(self.p) ? 1 : 0;
     case "canRead()Z":
     case "canWrite()Z":
+    case "canExecute()Z":
+      return v.files.has(self.p) || v.isDir(self.p) ? 1 : 0;
+    // Permissions: everything in mod storage is the mod's to read and write.
+    case "setWritable(Z)Z":
+    case "setWritable(ZZ)Z":
+    case "setReadable(Z)Z":
+    case "setReadable(ZZ)Z":
+    case "setExecutable(Z)Z":
+    case "setExecutable(ZZ)Z":
+    case "setReadOnly()Z":
       return v.files.has(self.p) || v.isDir(self.p) ? 1 : 0;
     case "mkdirs()Z":
       return mkdirs(self.p, vm) ? 1 : 0;

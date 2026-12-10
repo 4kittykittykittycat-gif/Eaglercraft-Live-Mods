@@ -745,6 +745,8 @@ export function checkBlocked(owner: string, name: string, vm?: VM): void {
   if (vm && owner.startsWith("java/lang/foreign/")) vm.throwJava("java/lang/NoClassDefFoundError", `${dotted(owner)} (no native access in the browser)`);
   // Implemented parts of java.lang.reflect (loosened rules): proxies and their handlers.
   if (owner === "java/lang/reflect/InvocationHandler" || owner === "java/lang/reflect/Proxy" || owner === "java/lang/reflect/UndeclaredThrowableException") return;
+  // String encoders with no network behind them (Pick Up Notifier, Jade's URLs in text).
+  if (owner === "java/net/URLEncoder" || owner === "java/net/URLDecoder") return;
   if (BLOCKED_MEMBERS.has(sym) || BLOCKED_PREFIXES.some((p) => owner.startsWith(p))) {
     throw new HostError("SECURITY", `blocked: ${dotted(owner)}.${name}`, sym);
   }
@@ -2257,6 +2259,12 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
         else if (builtinSubclassOf(n, c.name) || BOX_SUPERS[n]?.includes(c.name) || (KIND_TYPES.string[0] === n && KIND_TYPES.string.includes(c.name))) return 1;
       }
       return 0;
+    }
+    case "asSubclass(Ljava/lang/Class;)Ljava/lang/Class;": {
+      // The same class, typed as a subclass of the argument (a ClassCastException when it isn't one).
+      const of = a[0] as JClassRef;
+      if (classRefMethod(of, "isAssignableFrom(Ljava/lang/Class;)Z", [c], vm) !== 1) vm.throwJava("java/lang/ClassCastException", `${dotted(c.name)} is not a subclass of ${dotted(of.name)}`);
+      return c;
     }
     case "getComponentType()Ljava/lang/Class;":
       return c.name.startsWith("[") ? new JClassRef(c.name.slice(1).replace(/^L(.*);$/, "$1")) : null;

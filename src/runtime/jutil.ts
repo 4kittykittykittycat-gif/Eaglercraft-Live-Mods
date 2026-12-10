@@ -323,11 +323,92 @@ export class JPackage {
   constructor(readonly name: string) {}
 }
 
-const UTIL_CLASSES = [JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
+/** java.time.LocalDateTime / LocalDate from the browser clock (local time): REI checks the date at init. */
+export class JDateTime {
+  constructor(
+    readonly kind: "java/time/LocalDateTime" | "java/time/LocalDate",
+    readonly d: Date,
+  ) {}
+}
+const dpad = (n: number, w = 2) => String(n).padStart(w, "0");
+function dateFormat(dt: JDateTime, pattern: string): string {
+  const d = dt.d;
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  return pattern.replace(/'([^']*)'|y{2,4}|u{2,4}|M{1,4}|d{1,2}|H{1,2}|h{1,2}|m{1,2}|s{1,2}|S{1,3}|a/g, (t, lit) => {
+    if (lit !== undefined) return lit;
+    switch (t[0]) {
+      case "y":
+      case "u":
+        return t.length === 2 ? dpad(d.getFullYear() % 100) : String(d.getFullYear());
+      case "M":
+        return t.length >= 4 ? MONTHS[d.getMonth()] : t.length === 3 ? MONTHS[d.getMonth()].slice(0, 3) : t.length === 2 ? dpad(d.getMonth() + 1) : String(d.getMonth() + 1);
+      case "d":
+        return t.length === 2 ? dpad(d.getDate()) : String(d.getDate());
+      case "H":
+        return t.length === 2 ? dpad(d.getHours()) : String(d.getHours());
+      case "h":
+        return t.length === 2 ? dpad(d.getHours() % 12 || 12) : String(d.getHours() % 12 || 12);
+      case "m":
+        return t.length === 2 ? dpad(d.getMinutes()) : String(d.getMinutes());
+      case "s":
+        return t.length === 2 ? dpad(d.getSeconds()) : String(d.getSeconds());
+      case "S":
+        return dpad(d.getMilliseconds(), 3).slice(0, t.length);
+      case "a":
+        return d.getHours() < 12 ? "AM" : "PM";
+    }
+    return t;
+  });
+}
+const ISO_PATTERNS: Record<string, string> = { ISO_LOCAL_DATE: "yyyy-MM-dd", ISO_DATE: "yyyy-MM-dd", ISO_LOCAL_TIME: "HH:mm:ss", ISO_LOCAL_DATE_TIME: "yyyy-MM-dd'T'HH:mm:ss", ISO_DATE_TIME: "yyyy-MM-dd'T'HH:mm:ss", BASIC_ISO_DATE: "yyyyMMdd" };
+function dateTimeMethod(dt: JDateTime, name: string, args: unknown[], vm: VM): unknown {
+  const d = dt.d;
+  switch (name) {
+    case "getYear":
+      return d.getFullYear();
+    case "getMonthValue":
+      return d.getMonth() + 1;
+    case "getDayOfMonth":
+      return d.getDate();
+    case "getDayOfYear":
+      return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 1)) / 86400000) + 1;
+    case "getHour":
+      return d.getHours();
+    case "getMinute":
+      return d.getMinutes();
+    case "getSecond":
+      return d.getSeconds();
+    case "getNano":
+      return d.getMilliseconds() * 1_000_000;
+    case "toLocalDate":
+      return new JDateTime("java/time/LocalDate", new Date(d.getFullYear(), d.getMonth(), d.getDate()));
+    case "format": {
+      const f = args[0];
+      if (!(f instanceof JNamedConst) || f.owner !== "java/time/format/DateTimeFormatter") return NOT_UTIL;
+      return dateFormat(dt, ISO_PATTERNS[f.name] ?? f.name);
+    }
+    case "isBefore":
+      return args[0] instanceof JDateTime && d.getTime() < args[0].d.getTime() ? 1 : 0;
+    case "isAfter":
+      return args[0] instanceof JDateTime && d.getTime() > args[0].d.getTime() ? 1 : 0;
+    case "equals":
+      return args[0] instanceof JDateTime && args[0].kind === dt.kind && d.getTime() === args[0].d.getTime() ? 1 : 0;
+    case "hashCode":
+      return d.getTime() | 0;
+    case "compareTo":
+      return args[0] instanceof JDateTime ? Math.sign(d.getTime() - args[0].d.getTime()) : vm.throwJava("java/lang/ClassCastException", null);
+    case "toString":
+      return dt.kind === "java/time/LocalDate" ? dateFormat(dt, "yyyy-MM-dd") : dateFormat(dt, "yyyy-MM-dd'T'HH:mm:ss.SSS");
+  }
+  return NOT_UTIL;
+}
+
+const UTIL_CLASSES = [JDateTime, JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
 export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JDateTime) return cls === v.kind || cls === "java/lang/Comparable" || cls === "java/time/temporal/TemporalAccessor" || cls === "java/time/temporal/Temporal" || cls === "java/time/chrono/ChronoLocalDateTime" || cls === "java/time/chrono/ChronoLocalDate";
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface || (v.iface === "java/text/Collator" && cls === "java/util/Comparator");
@@ -361,6 +442,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
 }
 
 export function utilToString(v: unknown, vm: VM): string | null {
+  if (v instanceof JDateTime) return dateTimeMethod(v, "toString", [], vm) as string;
   if (v instanceof JSet) return `[${setItems(v, vm).map((x) => vm.str(x)).join(", ")}]`;
   if (v instanceof JOptionalPrim) return v.v === null ? `Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}.empty` : `Optional${v.prim === "I" ? "Int" : v.prim === "J" ? "Long" : "Double"}[${String(v.v)}]`;
   if (v instanceof JUuid) return uuidString(v);
@@ -909,6 +991,31 @@ for (const d of ["()", "(Ljava/lang/StackWalker$Option;)", "(Ljava/util/Set;)", 
   def(S(DTF, "ofPattern", "(Ljava/lang/String;)Ljava/time/format/DateTimeFormatter;"), ([p], vm) => fmt(vm.str(p)));
   def(S(DTF, "ofPattern", "(Ljava/lang/String;Ljava/util/Locale;)Ljava/time/format/DateTimeFormatter;"), ([p], vm) => fmt(vm.str(p)));
 }
+// java.net.URLEncoder / URLDecoder (application/x-www-form-urlencoded, UTF-8): string functions only.
+{
+  const enc = (t: string) => encodeURIComponent(t).replace(/%20/g, "+").replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`).replace(/\*/g, "*");
+  const dec = (t: string, vm: VM) => {
+    try {
+      return decodeURIComponent(t.replace(/\+/g, " "));
+    } catch {
+      return vm.throwJava("java/lang/IllegalArgumentException", `URLDecoder: illegal escape in ${t}`);
+    }
+  };
+  for (const d of ["(Ljava/lang/String;)", "(Ljava/lang/String;Ljava/lang/String;)", "(Ljava/lang/String;Ljava/nio/charset/Charset;)"]) {
+    def(S("java/net/URLEncoder", "encode", `${d}Ljava/lang/String;`), ([t], vm) => enc(vm.str(t)));
+    def(S("java/net/URLDecoder", "decode", `${d}Ljava/lang/String;`), ([t], vm) => dec(vm.str(t), vm));
+  }
+}
+// Java 11 null streams (YACL, Dynamic Crosshair): writers and streams that drop or give nothing.
+def(S("java/io/Writer", "nullWriter", "()Ljava/io/Writer;"), () => new JWriter(null));
+def(S("java/io/OutputStream", "nullOutputStream", "()Ljava/io/OutputStream;"), () => new JOutStream(null));
+def(S("java/io/InputStream", "nullInputStream", "()Ljava/io/InputStream;"), () => new JInStream(new Uint8Array()));
+def(S("java/io/Reader", "nullReader", "()Ljava/io/Reader;"), () => new JReader(""));
+def(S("java/time/LocalDateTime", "now", "()Ljava/time/LocalDateTime;"), () => new JDateTime("java/time/LocalDateTime", new Date()));
+def(S("java/time/LocalDate", "now", "()Ljava/time/LocalDate;"), () => { const n = new Date(); return new JDateTime("java/time/LocalDate", new Date(n.getFullYear(), n.getMonth(), n.getDate())); });
+def(S("java/time/LocalDate", "of", "(III)Ljava/time/LocalDate;"), ([y, m, d]) => new JDateTime("java/time/LocalDate", new Date(y as number, (m as number) - 1, d as number)));
+def(S("java/time/LocalDateTime", "of", "(IIIII)Ljava/time/LocalDateTime;"), ([y, m, d, h, mi]) => new JDateTime("java/time/LocalDateTime", new Date(y as number, (m as number) - 1, d as number, h as number, mi as number)));
+def(S("java/time/LocalDateTime", "of", "(IIIIII)Ljava/time/LocalDateTime;"), ([y, m, d, h, mi, sec]) => new JDateTime("java/time/LocalDateTime", new Date(y as number, (m as number) - 1, d as number, h as number, mi as number, sec as number)));
 // log4j util Strings (mods call it directly).
 {
   const LS = "org/apache/logging/log4j/util/Strings";
@@ -1464,6 +1571,7 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
 
 export function utilInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JDateTime) return dateTimeMethod(self, name, args, vm);
   if (self instanceof JServiceLoader) return serviceLoaderMethod(self, name, args, vm);
   if (self instanceof JServiceProvider) {
     if (name === "get") return self.get();
@@ -1504,6 +1612,7 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JNamedConst && self.owner === "java/time/format/DateTimeFormatter") {
     if (name === "withLocale" || name === "withZone" || name === "withResolverStyle" || name === "withChronology" || name === "withDecimalStyle") return self;
     if (name === "toString") return self.name;
+    if (name === "format" && args[0] instanceof JDateTime) return dateFormat(args[0], ISO_PATTERNS[self.name] ?? self.name);
     return NOT_UTIL;
   }
   if (self === STACK_WALKER && name === "getCallerClass") {
