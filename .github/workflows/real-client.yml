@@ -441,6 +441,15 @@ jobs:
         with:
           name: shard-bundle
           path: bundle
+      # Shards lost to "the runner has received a shutdown signal" (4 of 10 in run 48635643558) as more
+      # mods load: room to swap instead of the runner being killed for memory.
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 10G /mnt/swapfile 2>/dev/null || sudo fallocate -l 10G /swapfile2
+          f=/mnt/swapfile; [ -f $f ] || f=/swapfile2
+          sudo chmod 600 $f && sudo mkswap $f >/dev/null && sudo swapon $f
+          free -g
       - name: Shard ${{ matrix.shard }} (headless Chromium)
         continue-on-error: true
         shell: bash
@@ -457,6 +466,7 @@ jobs:
           if [ "$K" -gt 0 ]; then export LM_REAL_ONLY=1; else export LM_WOVEN_WASM=work/woven/classes.wasm; fi
           export REAL_MODS_DIR=work/shards/$K
           mkdir -p report
+          ( while sleep 120; do echo "[mem] $(free -m | awk '/Mem:/{print "used " $3 " MB of " $2}; /Swap:/{print "swap " $3 " MB"}' | tr '\n' ' ')"; done ) &
           timeout 50m nice -n 15 node tools/real/ingame-test.mjs work/web-built work/hooked work/mods report/ingame$sfx 2>&1 | tee ingame$sfx.log || echo "shard $K: in-game test failed (exit $?)"
           cp ingame$sfx.log report/
       - uses: actions/upload-artifact@v4
