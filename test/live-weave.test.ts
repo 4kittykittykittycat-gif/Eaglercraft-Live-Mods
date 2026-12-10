@@ -202,16 +202,16 @@ test("live weaving: a lambda in the game method (its body a bridged private meth
   assert.equal(rt.runRedirect(0, self, [3]), (3 + 10 + 1) * 2);
 });
 
-test("live weaving: a lambda whose body the bridge doesn't have is refused at load", { skip: !java && "no java on PATH" }, async () => {
+test("live weaving: a lambda whose body neither the bridge has nor can run from the page is refused at load", { skip: !java && "no java on PATH" }, async () => {
   const dir = build(
     `
   @Inject(method = "calc", at = @At("HEAD"))
   private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { }`,
-    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { java.util.function.IntUnaryOperator f = x -> x + base; return f.applyAsInt(a); } }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { java.util.function.IntUnaryOperator f = x -> x + hidden(); return f.applyAsInt(a); } int hidden() { return 1; } }`,
   );
   const { rt, redirected } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I", "base:I"]);
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
-  assert.match(info.partsOff?.[0] ?? "", /lambda or method reference .*lambda\$calc\$0 isn't in the build's bridge/);
+  assert.match(info.partsOff?.[0] ?? "", /lambda or method reference .*lambda\$calc\$0 isn't in the build's bridge \(its body: it uses net\.minecraft\.client\.Calc\.hidden/);
   assert.deepEqual(redirected, []);
 });
 
@@ -395,9 +395,9 @@ test("live weaving: a recursive woven method hands deep calls back to the game's
   assert.deepEqual(rt.list()[0].partsOff ?? [], [], "handing back isn't a failure");
 });
 
-test("live weaving: an INVOKE target the game method doesn't call is a part off with what was asked (the mod still loads)", { skip: !java && "no java on PATH" }, async () => {
+test("live weaving: an INVOKE target the game method doesn't call is a part off with what was asked when required (the mod still loads)", { skip: !java && "no java on PATH" }, async () => {
   const dir = build(`
-  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;missing(I)I"))
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;missing(I)I"), require = 1)
   private int lm$missing(Calc self, int a) { return 5; }
   @Inject(method = "calc", at = @At("HEAD"))
   private void lm$head(int a, CallbackInfoReturnable<Integer> cir) {}`);
@@ -440,4 +440,29 @@ test("reallyPauses: world screens, the main loop and screen input pause; ordinar
   assert.equal(reallyPauses("net/minecraft/client/gui/screens/TitleScreen", "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"), false);
   assert.equal(reallyPauses("net/minecraft/world/entity/LivingEntity", "tick()V"), false);
   assert.equal(reallyPauses("net/minecraft/client/renderer/GameRenderer", "render(Lnet/minecraft/client/DeltaTracker;Z)V"), false);
+});
+
+test("live weaving: a game lambda whose body the bridge lacks runs from the class's bytecode", { skip: !java && "no java on PATH" }, async () => {
+  const game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { java.util.function.IntUnaryOperator f = x -> x * 3 + base; return f.applyAsInt(a); } public int bump(int a) { return base; } public int other(int a) { return a; } }`;
+  const dir = build(`
+  public static int heads = 0;
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { heads++; }`, game);
+  const { rt, self } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.equal(rt.runRedirect(0, self, [2]), 16, "2*3 + base 10, the lambda run here");
+});
+
+test("live weaving: an optional injection (require 0) with no site in the game method is skipped, as Fabric does", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;missing(I)I"))
+  private int lm$missing(Calc self, int a) { return 5; }
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) {}`);
+  const { rt } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], []);
 });

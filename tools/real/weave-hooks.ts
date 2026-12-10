@@ -266,6 +266,55 @@ function main(): void {
     return got.length === want.length && got.every((g, i) => g === want[i]) && t.results.map(wasmKind).join() === wantRet.join();
   };
 
+  // Overloads with the same Wasm shape (twins): told apart by their struct types where those are classes.
+  // A parameter or result of class type X is (ref null $X) in TeaVM's Wasm GC output; an interface or
+  // Object is java.lang.Object's struct; an array, its array type. setTooltipForNextFrame(Font, ItemStack,
+  // II) vs (Font, Component, II), KeyMapping.matches..., were "ambiguous between overloads" before: 110 live
+  // weaving parts had no redirect slot (run 48547320600).
+  const structNameOf = new Map<number, string>();
+  for (const [n, v] of structByName) structNameOf.set(v.type, n);
+  const refName = (t: number[]): string | null | undefined => {
+    if (!isRef(t)) return undefined;
+    const heap = t[0] === 0x63 || t[0] === 0x64 ? t.slice(1) : null;
+    if (!heap || heap[0] >= 0x69) return null; // abstract heap type: tells nothing
+    return structNameOf.get(readS(Uint8Array.from(heap), 0)[0]) ?? null;
+  };
+  /** Whether f's struct types agree with desc: each class-typed slot is exactly that class (or unknown). */
+  const exactFit = (f: number, isStatic: boolean, desc: string): boolean => {
+    if (!sigMatches(f, isStatic, desc)) return false;
+    const t = m.typeOfFunc(f);
+    const { params, ret } = parseMethodDesc(desc);
+    const java = [...params, ...(ret === "V" ? [] : [ret])];
+    const wasm = [...t.params.slice(isStatic ? 0 : 1), ...t.results];
+    return java.every((d, i) => {
+      if (!d.startsWith("L")) return true;
+      const got = refName(wasm[i]);
+      if (!got) return true;
+      const cls = d.slice(1, -1).replace(/\//g, ".");
+      return got === cls || got === "java.lang.Object";
+    });
+  };
+  /** Whether f's struct types say it is c and none of c's twins (a class type that differs from each twin's). */
+  const distinct = (f: number, isStatic: boolean, desc: string, twinDescs: string[]): boolean => {
+    if (!exactFit(f, isStatic, desc)) return false;
+    return twinDescs.every((td) => !exactFit(f, isStatic, td));
+  };
+  /** The one function for c among the name's functions when overloads share a Wasm shape; undefined if unsure. */
+  const pickTwin = (all: number[], isStatic: boolean, desc: string, twinDescs: string[]): number | undefined => {
+    const hit = all.filter((f) => distinct(f, isStatic, desc, twinDescs));
+    return hit.length === 1 ? hit[0] : undefined;
+  };
+  report.twinsResolved = 0;
+  /** In place: fs becomes [the one function for desc] and twins empty when struct types settle an overload tie. */
+  const resolveTwins = (fs: number[], twins: { desc: string }[], isStatic: boolean, desc: string) => {
+    if (!fs.length || (fs.length === 1 && !twins.length)) return;
+    const f = pickTwin(fs, isStatic, desc, twins.map((o) => o.desc));
+    if (f === undefined) return;
+    (report.twinsResolved as number)++;
+    fs.splice(0, fs.length, f);
+    twins.length = 0;
+  };
+
   // Resolve each request to (function, desc, static).
   interface Site {
     f: number;
@@ -318,11 +367,16 @@ function main(): void {
         skip("not a separate function in the module (inlined or removed)", key);
         continue;
       }
+      let f0: number | undefined = fs[0];
       if (fs.length > 1 || twins.length || allTwins.length) {
-        skip("ambiguous between overloads", key);
-        continue;
+        f0 = pickTwin(fs, isStatic, c.desc, [...new Set([...twins, ...allTwins].map((o) => o.desc))]);
+        if (f0 === undefined) {
+          skip("ambiguous between overloads", key);
+          continue;
+        }
+        (report.twinsResolved as number)++;
       }
-      work.push({ site: { f: fs[0], owner: r.owner, desc: c.desc, name, isStatic }, req: r, key });
+      work.push({ site: { f: f0, owner: r.owner, desc: c.desc, name, isStatic }, req: r, key });
     }
   }
 
@@ -476,6 +530,7 @@ function main(): void {
       const isStatic = !!(c.access & ACC_STATIC);
       const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
       const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+      resolveTwins(fs, twins, isStatic, c.desc);
       if (fs.length !== 1 || twins.length) {
         skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
         continue;
@@ -530,6 +585,7 @@ function main(): void {
       const isStatic = !!(c.access & ACC_STATIC);
       const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
       const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+      resolveTwins(fs, twins, isStatic, c.desc);
       if (fs.length !== 1 || twins.length) {
         skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
         continue;
@@ -585,6 +641,7 @@ function main(): void {
         if (bridge.methods[key]) continue;
         const fs = (byName.get(`${owner.replace(/\//g, ".")}::<init>`) ?? []).filter((f) => sigMatches(f, false, c.desc));
         const twins = ms!.filter((o) => o.name === "<init>" && o !== c && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
+        resolveTwins(fs, twins, false, c.desc);
         if (fs.length !== 1 || twins.length) {
           skip(fs.length ? "constructor body: ambiguous" : "constructor body: not a function of its own", key);
           continue;
@@ -608,19 +665,23 @@ function main(): void {
       const isStatic = !!(c.access & ACC_STATIC);
       const p = parseMethodDesc(desc);
       const twins = (ms ?? []).filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === p.params.map(kind).join());
-      if (twins.length) {
-        skip("bridge: ambiguous between overloads", key);
-        continue;
-      }
       const dotted = (o: string) => `${o.replace(/\//g, ".")}::${name}`;
       const direct = (byName.get(dotted(owner)) ?? []).filter((f) => sigMatches(f, isStatic, desc));
       // An instance method something may override: through its virtual-call function only.
       const overridable = !isStatic && !(c.access & (ACC_FINAL | ACC_PRIVATE)) && !((classAccess.get(owner) ?? 0) & ACC_FINAL);
       const callers = isStatic ? [] : lineage(owner).flatMap((o) => (byCaller.get(dotted(o)) ?? []).filter((f) => sigMatches(f, false, desc)));
       const pick = overridable ? callers : direct.length ? direct : callers;
+      // Overloads sharing a Wasm shape: told apart by struct types, else left out (as before).
+      const twinList = twins.map((o) => ({ desc: o.desc }));
+      resolveTwins(pick, twinList.slice(), isStatic, desc);
+      resolveTwins(direct, twinList.slice(), isStatic, desc);
+      if (twins.length && (pick.length !== 1 || !distinct(pick[0], isStatic, desc, twins.map((o) => o.desc)))) {
+        skip("bridge: ambiguous between overloads", key);
+        continue;
+      }
       // Export-all: an overridable method's own body too ("#direct"): super.m() from woven game code
       // (live weaving) must not dispatch back to the override it is called from.
-      if (overridable && direct.length === 1 && process.env.LM_EXPORT_ALL === "1" && !bridge!.methods[`${key}#direct`]) bridgeWork.push({ key: `${key}#direct`, site: { f: direct[0], owner, desc, name, isStatic } });
+      if (overridable && direct.length === 1 && process.env.LM_EXPORT_ALL === "1" && !bridge!.methods[`${key}#direct`] && (!twins.length || distinct(direct[0], isStatic, desc, twins.map((o) => o.desc)))) bridgeWork.push({ key: `${key}#direct`, site: { f: direct[0], owner, desc, name, isStatic } });
       if (pick.length !== 1) {
         skip(pick.length ? "bridge: ambiguous between functions" : overridable ? "bridge: no virtual-call function for an overridable method" : "bridge: not a function of its own in the module (inlined or removed)", key);
         continue;
@@ -691,6 +752,7 @@ function main(): void {
       const isStatic = !!(c.access & ACC_STATIC);
       const fs = (byName.get(`${r.owner.replace(/\//g, ".")}::${name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
       const twins = ms.filter((o) => o.name === name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === params.map(kind).join());
+      resolveTwins(fs, twins, isStatic, c.desc);
       if (fs.length !== 1 || twins.length) {
         skip(fs.length ? "ambiguous between overloads" : "not a separate function in the module (inlined or removed)", key);
         continue;
@@ -764,9 +826,14 @@ function main(): void {
         const isStatic = !!(c.access & ACC_STATIC);
         const fs = (byName.get(`${owner.replace(/\//g, ".")}::${c.name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
         const twins = ms.filter((o) => o.name === c.name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
-        if (fs.length !== 1 || twins.length) continue;
+        let f0: number | undefined = fs.length === 1 && !twins.length ? fs[0] : undefined;
+        if (f0 === undefined && fs.length) {
+          f0 = pickTwin(fs, isStatic, c.desc, twins.map((o) => o.desc));
+          if (f0 !== undefined) (report.twinsResolved as number)++;
+        }
+        if (f0 === undefined) continue;
         redirKeys.add(key);
-        redirWork.push({ site: { f: fs[0], owner, desc: c.desc, name: c.name, isStatic }, key, suspends: isAsync(fs[0]) });
+        redirWork.push({ site: { f: f0, owner, desc: c.desc, name: c.name, isStatic }, key, suspends: isAsync(f0) });
       }
     }
     // W.ON (javagen) holds the flags of ids WOVEN_FIRST_ID .. +65,535: a slot past it could never be
