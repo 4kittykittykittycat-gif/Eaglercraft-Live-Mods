@@ -192,6 +192,13 @@ jobs:
           grep -rlE "ServerWorkerHost|EaglerIntegratedServerWorker|_worker_process_|server-worker" work/project --include=*.java --include=*.gradle --include=*.kts --include=*.js 2>/dev/null | head -30 | xargs -r wc -l
           echo "server link config (lines naming the worker module):"
           grep -rnE "server-worker|serverWorker|_worker_process_" work/project --include=*.gradle --include=*.kts 2>/dev/null | head -20 | cut -c1-200
+          echo "which module the worker runs: mentions per served file"
+          for f in work/web-built/*.html work/web-built/*.js; do [ -f "$f" ] && echo "  $(basename "$f"): server-worker=$(grep -o 'server-worker' "$f" | wc -l) classes.wasm=$(grep -o 'classes\.wasm' "$f" | wc -l) _worker_process_=$(grep -o '_worker_process_' "$f" | wc -l)"; done
+          for w in work/web-built/server-worker.wasm work/web-built/classes.wasm; do [ -f "$w" ] && echo "  $(basename "$w"): _worker_process_=$(grep -ac '_worker_process_' "$w") ServerWorkerHost=$(grep -ac 'ServerWorkerHost' "$w") CatSpawner=$(grep -ac 'CatSpawner' "$w")"; done
+          echo "server link settings (option lines only):"
+          grep -nE "obfusc|debugInformation|names|optimization|mainClass|entryPoint|project\(\"?:game|minifying|wasmDebug" work/project/target_teavm_wasm_gc_server/build.gradle.kts work/project/wasm-toolchain/link-server-standalone.js 2>/dev/null | head -30 | cut -c1-180
+          echo "client link settings for comparison:"
+          grep -nE "obfusc|debugInformation|names|optimization|minifying|wasmDebug" work/project/target_teavm_wasm_gc/build.gradle.kts 2>/dev/null | head -15 | cut -c1-180
 
       # Load-time weaving (docs/HANDOFF.md §0.9): the weaver on this real client's classes.wasm. Text only
       # (names, counts, timings) goes to the report; never the module itself.
