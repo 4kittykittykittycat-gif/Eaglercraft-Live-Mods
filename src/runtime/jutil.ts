@@ -330,7 +330,7 @@ const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/Sequenced
 export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
-  if (v instanceof JNativeFn) return cls === v.iface;
+  if (v instanceof JNativeFn) return cls === v.iface || (v.iface === "java/text/Collator" && cls === "java/util/Comparator");
   if (v instanceof JLocalRef) return /^com\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref$/.test(cls);
   if (v instanceof JFieldUpdater) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", L: "Reference" }[v.kind]}FieldUpdater`;
   if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "linked" ? ["java/util/concurrent/CopyOnWriteArraySet"] : v.kind === "tree" ? ["java/util/concurrent/ConcurrentSkipListSet"] : []), ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
@@ -353,7 +353,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
   if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
   if (v instanceof JThreadFactoryBuilder) return cls === TFB;
-  if (v instanceof JExecutor) return ["java/util/concurrent/Executor", "java/util/concurrent/ExecutorService", "java/util/concurrent/ScheduledExecutorService", "java/lang/AutoCloseable"].includes(cls);
+  if (v instanceof JExecutor) return ["java/util/concurrent/Executor", "java/util/concurrent/ExecutorService", "java/util/concurrent/ScheduledExecutorService", "java/lang/AutoCloseable", "java/util/concurrent/AbstractExecutorService", "java/util/concurrent/ThreadPoolExecutor", "java/util/concurrent/ScheduledThreadPoolExecutor"].includes(cls);
   if (v instanceof JFuture) return ["java/util/concurrent/Future", "java/util/concurrent/CompletableFuture", "java/util/concurrent/CompletionStage", "java/util/concurrent/ScheduledFuture"].includes(cls);
   if (v instanceof JAtomic) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", Z: "Boolean", L: "Reference" }[v.kind]}` || (v.kind !== "Z" && v.kind !== "L" && cls === "java/lang/Number");
   if (v instanceof JWatch) return cls === (v.kind === "fs" ? "java/nio/file/FileSystem" : v.kind === "service" ? "java/nio/file/WatchService" : "java/nio/file/WatchKey");
@@ -882,6 +882,15 @@ def(S(JUL, "getLogger", "(Ljava/lang/String;Ljava/lang/String;)Ljava/util/loggin
 def(S(JUL, "getGlobal", "()Ljava/util/logging/Logger;"), () => julLogger("global"));
 def(S(JUL, "getAnonymousLogger", "()Ljava/util/logging/Logger;"), () => new JJulLogger(""));
 def(S("java/util/logging/Level", "parse", "(Ljava/lang/String;)Ljava/util/logging/Level;"), ([n], vm) => JUL_LEVELS[vm.str(n).toUpperCase()] ?? vm.throwJava("java/lang/IllegalArgumentException", `Bad level "${vm.str(n)}"`));
+// java.text.Collator: the browser's locale-aware compare (Intl.Collator), the strength left at the default.
+{
+  const collator = (_a: unknown[], vm: VM) => {
+    const c = new Intl.Collator();
+    return new JNativeFn("java/text/Collator", ([x, y]) => (x === null || y === null ? vm.throwJava("java/lang/NullPointerException", null) : Math.sign(c.compare(vm.str(x), vm.str(y)))));
+  };
+  def(S("java/text/Collator", "getInstance", "()Ljava/text/Collator;"), collator);
+  def(S("java/text/Collator", "getInstance", "(Ljava/util/Locale;)Ljava/text/Collator;"), collator);
+}
 // log4j util Strings (mods call it directly).
 {
   const LS = "org/apache/logging/log4j/util/Strings";
@@ -1092,6 +1101,10 @@ for (const [n, d] of [
   ["newSingleThreadScheduledExecutor", "()Ljava/util/concurrent/ScheduledExecutorService;"],
   ["newSingleThreadScheduledExecutor", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ScheduledExecutorService;"],
   ["newScheduledThreadPool", "(I)Ljava/util/concurrent/ScheduledExecutorService;"],
+  ["newScheduledThreadPool", "(ILjava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ScheduledExecutorService;"],
+  ["newThreadPerTaskExecutor", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"],
+  ["newWorkStealingPool", "(I)Ljava/util/concurrent/ExecutorService;"],
+  ["newCachedThreadPool", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"],
 ] as const)
   def(S(EX, n, d), () => new JExecutor());
 // (Executors here ignore thread factories; a mod that makes a thread with one gets a Thread whose
@@ -1238,9 +1251,11 @@ export function primTypeRef(boxOwner: string): JClassRef | null {
 }
 
 const LOG4J_LEVELS: Record<string, JNamedConst> = {};
+const EMPTY_COLLS: Record<string, unknown> = {};
 export function utilGetStatic(owner: string, name: string): unknown {
   if (owner === "java/util/logging/Level") return Object.hasOwn(JUL_LEVELS, name) ? JUL_LEVELS[name] : NOT_UTIL;
   if (owner === "org/apache/logging/log4j/Level") return ["OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TRACE", "ALL"].includes(name) ? (LOG4J_LEVELS[name] ??= new JNamedConst(owner, name)) : NOT_UTIL;
+  if (owner === "java/util/Collections" && (name === "EMPTY_LIST" || name === "EMPTY_SET" || name === "EMPTY_MAP")) return (EMPTY_COLLS[name] ??= name === "EMPTY_LIST" ? list([], true) : name === "EMPTY_MAP" ? new JMap(true) : new JSet("hash", null, true));
   if (owner === "java/nio/charset/CodingErrorAction") return Object.hasOwn(CODING_ACTIONS, name) ? CODING_ACTIONS[name] : NOT_UTIL;
   if (owner === JUL && name === "GLOBAL_LOGGER_NAME") return "global";
   if (name === "TYPE" && Object.hasOwn(PRIM_TYPE, owner)) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
@@ -1577,6 +1592,23 @@ function executorMethod(x: JExecutor, name: string, desc: string, a: unknown[], 
       return x.shut ? 1 : 0;
     case "awaitTermination":
       return 1;
+    // Pool tuning (ThreadPoolExecutor / ScheduledThreadPoolExecutor): nothing to tune with one thread.
+    case "allowCoreThreadTimeOut":
+    case "setRemoveOnCancelPolicy":
+    case "setKeepAliveTime":
+    case "setCorePoolSize":
+    case "setMaximumPoolSize":
+    case "setThreadFactory":
+    case "setRejectedExecutionHandler":
+    case "setExecuteExistingDelayedTasksAfterShutdownPolicy":
+    case "setContinueExistingPeriodicTasksAfterShutdownPolicy":
+      return undefined;
+    case "prestartAllCoreThreads":
+    case "getActiveCount":
+    case "getPoolSize":
+      return 0;
+    case "prestartCoreThread":
+      return 0;
   }
   return NOT_UTIL;
 }
@@ -2377,6 +2409,11 @@ const uuidString = (u: JUuid): string => {
 };
 
 function nativeFnMethod(f: JNativeFn, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (f.iface === "java/text/Collator") {
+    if (name === "setStrength" || name === "setDecomposition") return undefined;
+    if (name === "getStrength") return 2; // TERTIARY
+    if (name === "equals" && desc === "(Ljava/lang/String;Ljava/lang/String;)Z") return Number(f.f(a)) === 0 ? 1 : 0;
+  }
   if (f.iface === "java/util/Comparator") {
     if (name === "reversed") return comparator((x, y) => Number(f.f([y, x])));
     if (name === "thenComparing" && desc === "(Ljava/util/Comparator;)Ljava/util/Comparator;") return comparator((x, y) => Number(f.f([x, y])) || cmpWith(vm, a[0])(x, y));

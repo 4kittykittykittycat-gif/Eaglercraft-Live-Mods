@@ -345,3 +345,34 @@ public class V {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/V", "run", "()Ljava/lang/String;", undefined, [])), "a,missing thing,bad 2,truetruefalse,trueINFO,p1");
 });
+
+test("Math exact arithmetic, Collections.EMPTY_LIST and thread pool tuning (jdk gaps from the last report)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkgap-"));
+  put(join(dir, "src/mod/E.java"), `package mod;
+import java.util.*;
+import java.util.concurrent.*;
+public class E {
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    o.append(Math.toIntExact(5L)).append(Math.addExact(2, 3)).append(Math.multiplyExact(4L, 5L));
+    try { Math.toIntExact(1L << 40); } catch (ArithmeticException e) { o.append(",ovf"); }
+    try { Math.addExact(Integer.MAX_VALUE, 1); } catch (ArithmeticException e) { o.append(",ovf2"); }
+    o.append(",").append(Collections.EMPTY_LIST.size()).append(Collections.EMPTY_MAP.isEmpty());
+    java.util.List<String> names = new ArrayList<>(List.of("b", "a", "C"));
+    names.sort(java.text.Collator.getInstance());
+    o.append(",").append(names);
+    ThreadPoolExecutor p = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+    p.allowCoreThreadTimeOut(true);
+    ScheduledThreadPoolExecutor s = new ScheduledThreadPoolExecutor(1);
+    s.setRemoveOnCancelPolicy(true);
+    p.execute(() -> o.append(",ran"));
+    ExecutorService t = Executors.newThreadPerTaskExecutor(Executors.defaultThreadFactory());
+    t.execute(() -> o.append(",ran2"));
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/E.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/E", "run", "()Ljava/lang/String;", undefined, [])), "5520,ovf,ovf2,0true,[a, b, C],ran,ran2");
+});

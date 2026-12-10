@@ -830,6 +830,28 @@ const STATIC: Record<string, Fn> = {
   "java/lang/Math.clamp(DDD)D": ([v, lo, hi]) => Math.min(hi as number, Math.max(lo as number, v as number)),
   "java/lang/Math.clamp(FFF)F": ([v, lo, hi]) => Math.min(hi as number, Math.max(lo as number, v as number)),
   "java/lang/Math.clamp(JII)I": ([v, lo, hi]) => Number((v as bigint) < BigInt(lo as number) ? lo : (v as bigint) > BigInt(hi as number) ? hi : v),
+  // Exact arithmetic: overflow is an ArithmeticException, as the JDK.
+  ...(() => {
+    const t: Record<string, Fn> = {};
+    const ovI = (v: number, vm: VM, what: string) => (v > 2147483647 || v < -2147483648 ? vm.throwJava("java/lang/ArithmeticException", `${what} overflow`) : v);
+    const ovJ = (v: bigint, vm: VM, what: string) => (v !== BigInt.asIntN(64, v) ? vm.throwJava("java/lang/ArithmeticException", `${what} overflow`) : v);
+    const fitsI = (v: bigint, vm: VM) => (v > 2147483647n || v < -2147483648n ? vm.throwJava("java/lang/ArithmeticException", "integer overflow") : Number(v));
+    t["java/lang/Math.toIntExact(J)I"] = ([a], vm) => fitsI(a as bigint, vm);
+    t["java/lang/Math.addExact(II)I"] = ([a, b], vm) => ovI((a as number) + (b as number), vm, "integer");
+    t["java/lang/Math.subtractExact(II)I"] = ([a, b], vm) => ovI((a as number) - (b as number), vm, "integer");
+    t["java/lang/Math.multiplyExact(II)I"] = ([a, b], vm) => fitsI(BigInt(a as number) * BigInt(b as number), vm);
+    t["java/lang/Math.negateExact(I)I"] = ([a], vm) => ovI(-(a as number), vm, "integer");
+    t["java/lang/Math.incrementExact(I)I"] = ([a], vm) => ovI((a as number) + 1, vm, "integer");
+    t["java/lang/Math.decrementExact(I)I"] = ([a], vm) => ovI((a as number) - 1, vm, "integer");
+    t["java/lang/Math.addExact(JJ)J"] = ([a, b], vm) => ovJ((a as bigint) + (b as bigint), vm, "long");
+    t["java/lang/Math.subtractExact(JJ)J"] = ([a, b], vm) => ovJ((a as bigint) - (b as bigint), vm, "long");
+    t["java/lang/Math.multiplyExact(JJ)J"] = ([a, b], vm) => ovJ((a as bigint) * (b as bigint), vm, "long");
+    t["java/lang/Math.multiplyExact(JI)J"] = ([a, b], vm) => ovJ((a as bigint) * BigInt(b as number), vm, "long");
+    t["java/lang/Math.negateExact(J)J"] = ([a], vm) => ovJ(-(a as bigint), vm, "long");
+    t["java/lang/Math.incrementExact(J)J"] = ([a], vm) => ovJ((a as bigint) + 1n, vm, "long");
+    for (const k of Object.keys(t)) t[k.replace("java/lang/Math.", "java/lang/StrictMath.")] = t[k];
+    return t;
+  })(),
   // boxes
   "java/lang/Integer.valueOf(I)Ljava/lang/Integer;": ([a]) => box("I", a),
   "java/lang/Integer.valueOf(Ljava/lang/String;)Ljava/lang/Integer;": ([s], vm) => box("I", parseIntJava(s, 10, vm)),
