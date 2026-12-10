@@ -78,6 +78,14 @@ if [ "${LM_KEEP_NAMES:-0}" = 1 ]; then
   ls="$proj/wasm-toolchain/link-server-standalone.js"; sg="$proj/target_teavm_wasm_gc_server/build.gradle.kts"
   [ -f "$ls" ] && sed -i -E 's#^(\s*)obfuscated: !diagnostic,#\1obfuscated: false /* LM_KEEP_NAMES (was: !diagnostic) */,#; s#^(\s*)obfuscated: true,#\1obfuscated: false, // LM_KEEP_NAMES (was: true)#' "$ls"
   [ -f "$sg" ] && sed -i -E 's#^(\s*)obfuscated = true$#\1obfuscated = false // LM_KEEP_NAMES (was: true)#' "$sg"
+  # The server link's own option above is metadata only: its runner linked obfuscated anyway (run
+  # 48647837052: "[standalone-teavm] ... obfuscated=true"). The runners' Java (compiled at link time) sets
+  # it: names kept there for every link (the client and mesh links already keep them).
+  for j in $(grep -rl "setObfuscated(" "$proj/wasm-toolchain" --include=*.java 2>/dev/null); do
+    sed -i -E 's#\.setObfuscated\(([^;]*)\);#.setObfuscated(false /* LM_KEEP_NAMES (was: \1) */);#' "$j"
+    echo "LM_KEEP_NAMES: runner $j: $(grep -c 'LM_KEEP_NAMES' "$j") setObfuscated call(s) set to false"
+  done
+  for j in $(grep -rlE "obfuscated\s*=\s*" "$proj/wasm-toolchain" --include=*.java 2>/dev/null); do grep -nE "obfuscated\s*=" "$j" | head -3 | sed "s#^#  $(basename "$j"): #"; done
   echo "LM_KEEP_NAMES (server): $(cat "$ls" "$sg" 2>/dev/null | grep -c 'LM_KEEP_NAMES') setting(s) turned off"
   grep -n "obfuscated" "$ls" "$sg" 2>/dev/null | head -6 || true
   # For the next step (keeping targeted methods out of TeaVM's inliner): the patched target's filter.
