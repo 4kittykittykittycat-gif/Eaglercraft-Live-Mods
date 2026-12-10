@@ -174,9 +174,15 @@ function durationString(d: JDuration): string {
   return out;
 }
 
-export const isTextObject = (v: unknown): boolean => v instanceof JDecimalFormat || v instanceof JDuration || v instanceof JInstant || v instanceof JUri || v instanceof JUrl;
+export const isTextObject = (v: unknown): boolean => v instanceof JDecimalFormat || v instanceof JDuration || v instanceof JInstant || v instanceof JUri || v instanceof JUrl || v instanceof JDecimalSymbols;
+
+/** java.text.DecimalFormatSymbols: the US symbols DecimalFormat uses here (setters change nothing). */
+export class JDecimalSymbols {}
+const SYMBOL_CHARS: Record<string, string> = { getDecimalSeparator: ".", getGroupingSeparator: ",", getMinusSign: "-", getPercent: "%", getZeroDigit: "0", getDigit: "#", getPatternSeparator: ";", getPerMill: "\u2030", getMonetaryDecimalSeparator: "." };
+const SYMBOL_STRINGS: Record<string, string> = { getInfinity: "\u221e", getNaN: "NaN", getExponentSeparator: "E", getCurrencySymbol: "$", getInternationalCurrencySymbol: "USD" };
 
 export function textInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JDecimalSymbols) return cls === "java/text/DecimalFormatSymbols" || cls === "java/lang/Cloneable";
   if (v instanceof JDecimalFormat) return cls === "java/text/DecimalFormat" || cls === "java/text/NumberFormat" || cls === "java/text/Format";
   if (v instanceof JDuration) return cls === "java/time/Duration" || cls === "java/time/temporal/TemporalAmount" || cls === "java/lang/Comparable";
   if (v instanceof JInstant) return cls === "java/time/Instant" || cls === "java/time/temporal/Temporal" || cls === "java/lang/Comparable";
@@ -186,6 +192,7 @@ export function textInstanceOf(v: unknown, cls: string): boolean | undefined {
 }
 
 export function textConstruct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/text/DecimalFormatSymbols" && (desc === "()V" || desc === "(Ljava/util/Locale;)V")) return new JDecimalSymbols();
   if (owner === "java/text/DecimalFormat") {
     if (desc === "()V") return new JDecimalFormat(null);
     if (desc.startsWith("(Ljava/lang/String;")) return new JDecimalFormat(vm.str(args[0]));
@@ -216,6 +223,9 @@ const parsed = (u: JUri): URL | null => {
 
 export function textInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
   switch (owner) {
+    case "java/text/DecimalFormatSymbols":
+      if (name === "getInstance") return new JDecimalSymbols();
+      break;
     case "java/text/NumberFormat":
     case "java/text/DecimalFormat":
       if (name === "getInstance" || name === "getNumberInstance") return new JDecimalFormat("#,##0.###");
@@ -265,6 +275,15 @@ export function textGetStatic(owner: string, name: string): unknown {
 }
 
 export function textInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof JDecimalSymbols) {
+    if (Object.hasOwn(SYMBOL_CHARS, name)) return SYMBOL_CHARS[name].charCodeAt(0);
+    if (Object.hasOwn(SYMBOL_STRINGS, name)) return SYMBOL_STRINGS[name];
+    if (name.startsWith("set")) return undefined;
+    if (name === "clone") return new JDecimalSymbols();
+    if (name === "equals") return args[0] instanceof JDecimalSymbols ? 1 : 0;
+    if (name === "hashCode") return 0;
+    return NOT_TEXT;
+  }
   if (self instanceof JDecimalFormat) {
     switch (name) {
       case "format": {

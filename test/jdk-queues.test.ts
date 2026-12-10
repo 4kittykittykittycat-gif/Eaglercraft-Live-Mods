@@ -378,3 +378,21 @@ public class E {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/E", "run", "()Ljava/lang/String;", undefined, [])), "5520,ovf,ovf2,0true,[a, b, C],01ab0A2,ran,ran2");
 });
+
+test("DecimalFormatSymbols: the US symbols (CreativeCore reads them at startup)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "dfs-"));
+  put(join(dir, "src/mod/D.java"), `package mod;
+import java.text.*;
+public class D {
+  public static String run() {
+    DecimalFormatSymbols s = DecimalFormatSymbols.getInstance(java.util.Locale.US);
+    s.setDecimalSeparator('.');
+    DecimalFormat f = new DecimalFormat("#,##0.0", s);
+    return "" + s.getDecimalSeparator() + s.getGroupingSeparator() + (s instanceof Cloneable) + f.format(1234.56);
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/D.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/D", "run", "()Ljava/lang/String;", undefined, [])), ".,true1,234.6");
+});
