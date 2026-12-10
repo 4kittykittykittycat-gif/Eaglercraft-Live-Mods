@@ -477,3 +477,49 @@ public class R {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/R", "run", "()Ljava/lang/String;", undefined, [])), "speed3||label hello world|2.5truefalsefalse,missing");
 });
+
+test("URLEncoder/URLDecoder, null streams, File permissions, Class.asSubclass (gaps from run 48547320600)", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "gaps10-"));
+  put(join(dir, "src/mod/G.java"), `package mod;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+public class G {
+  public static String run() throws Exception {
+    StringBuilder o = new StringBuilder();
+    o.append(URLEncoder.encode("a b&c=d/é", StandardCharsets.UTF_8)).append(",").append(URLDecoder.decode("a+b%26c", "UTF-8"));
+    java.io.Writer w = java.io.Writer.nullWriter(); w.write("x"); w.close();
+    o.append(",").append(java.io.InputStream.nullInputStream().read());
+    java.io.File f = new java.io.File("config/p.txt"); f.getParentFile().mkdirs(); java.nio.file.Files.writeString(f.toPath(), "x");
+    o.append(",").append(f.setWritable(true, false));
+    Class<? extends Number> c = Integer.class.asSubclass(Number.class);
+    o.append(",").append(c.getSimpleName());
+    try { String.class.asSubclass(Number.class); } catch (ClassCastException e) { o.append(",cce"); }
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-encoding", "UTF-8", "-d", join(dir, "out"), join(dir, "src/mod/G.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/G", "run", "()Ljava/lang/String;", undefined, [])), "a+b%26c%3Dd%2F%C3%A9,a b&c,-1,true,Integer,cce");
+});
+
+test("LocalDateTime.now / LocalDate and formatting (REI's initializer)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "ldt-"));
+  put(join(dir, "src/mod/L.java"), `package mod;
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+public class L {
+  public static String run() {
+    LocalDateTime now = LocalDateTime.now();
+    boolean sane = now.getYear() >= 2024 && now.getMonthValue() >= 1 && now.getMonthValue() <= 12;
+    LocalDate d = LocalDate.of(2026, 4, 1);
+    return sane + "," + d + "," + d.getMonthValue() + d.getDayOfMonth() + "," + LocalDateTime.of(2026, 1, 2, 3, 4, 5).format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")) + "," + DateTimeFormatter.ISO_LOCAL_DATE.format(d);
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/L.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/L", "run", "()Ljava/lang/String;", undefined, [])), "true,2026-04-01,41,02/01/2026 03:04:05,2026-04-01");
+});

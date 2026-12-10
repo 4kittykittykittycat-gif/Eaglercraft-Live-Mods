@@ -542,6 +542,12 @@ export class Interp implements lib.VM {
     return this.topLevel(() => this.execute(rc, m, this.makeLocals(m, self, args)));
   }
 
+  /** Live weaving: game lambda bodies ("owner.lambda$x(desc)") this VM runs from their bytecode (detached class). */
+  private readonly liveBodies = new Map<string, { rc: RClass; m: Member }>();
+  setLiveBody(key: string, rc: RClass, m: Member): void {
+    this.liveBodies.set(key, { rc, m });
+  }
+
   /** Call a lambda or any object's method from outside (e.g. game invoking a mod callback). */
   callLambdaTop(fn: unknown, args: unknown[]): unknown {
     return this.topLevel(() => this.callLambda(fn, args));
@@ -1441,6 +1447,11 @@ export class Interp implements lib.VM {
     const wantTypes = receiver ? [`L${impl.owner};`, ...implSig.params] : implSig.params;
     const adapted = all.map((v, i) => this.adapt(v, haveTypes[i] ?? "?", wantTypes[i] ?? "Ljava/lang/Object;"));
     let r: unknown;
+    const live = this.liveBodies.size ? this.liveBodies.get(`${impl.owner}.${impl.name}${impl.desc}`) : undefined;
+    if (live) {
+      const isStatic = (live.m.access & 0x0008) !== 0;
+      return this.adapt(this.execute(live.rc, live.m, this.makeLocals(live.m, isStatic ? null : adapted[0], isStatic ? adapted : adapted.slice(1))), implSig.ret, samSig.ret);
+    }
     switch (impl.kind) {
       case 6:
         r = this.invokeStatic(impl.owner, impl.name, impl.desc, adapted);
@@ -2184,6 +2195,13 @@ export class Interp implements lib.VM {
     throw new HostError("UNSUPPORTED", "pattern switch with a case label of an unknown kind");
   }
 
+  /** An enum constant's name: a mod enum's own, or a game enum's through the bridge. */
+  private enumName(v: unknown): unknown {
+    if (v instanceof JObject) return v.fields.get("@name");
+    if (v instanceof HostRef) return this.gameEnumMethod("java/lang/Enum", "name", "()Ljava/lang/String;", v, []);
+    return undefined;
+  }
+
   private switchIndex(site: IndySite, target: unknown, restart: number): number {
     if (target === null || target === undefined) return -1;
     const labels = site.labels!;
@@ -2192,9 +2210,12 @@ export class Interp implements lib.VM {
       if ("cls" in l) {
         if (this.isInstance(target, l.cls)) return i;
       } else if ("str" in l) {
-        if (site.enumSwitch ? target instanceof JObject && target.fields.get("@name") === l.str : target === l.str) return i;
+        if (site.enumSwitch ? this.enumName(target) === l.str : target === l.str) return i;
       } else if ("int" in l) {
         if (target instanceof JBox && (target.cls === "java/lang/Integer" || target.cls === "java/lang/Character" || target.cls === "java/lang/Short" || target.cls === "java/lang/Byte") && Number(target.v) === l.int) return i;
+      } else if (target instanceof HostRef) {
+        // A game enum constant (live-woven game code switches on them): its name, and its class.
+        if (this.enumName(target) === l.name && this.isInstance(target, l.enumCls)) return i;
       } else if (target instanceof JObject && target.fields.get("@name") === l.name) {
         const c = target.cls.superName === "java/lang/Enum" ? target.cls.name : target.cls.superName;
         if (c === l.enumCls) return i;

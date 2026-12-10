@@ -61,6 +61,8 @@ export interface LiveVm {
   getGameField(owner: string, name: string, desc: string, self: unknown): unknown;
   setGameField(owner: string, name: string, desc: string, self: unknown, value: unknown): void;
   newObjectLive(owner: string, desc: string, args: unknown[]): unknown;
+  /** A game class's lambda body ("owner.lambda$x(desc)") run here from its bytecode, not through the bridge. */
+  setLiveBody?(key: string, rc: RClass, m: Member): void;
 }
 
 interface LiveMethod {
@@ -77,6 +79,8 @@ interface LiveMethod {
   woven?: Member;
   failures: number;
   refused?: string | null;
+  /** The game class's lambda bodies the method uses that run from bytecode (not in the bridge). */
+  bodies?: Member[];
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
@@ -302,6 +306,7 @@ export class LiveWeaver {
     }
     if (!rec.woven && !this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, true)) return fail("the build's redirect slot can't be switched on");
     rec.rc ??= detachedClass(rec.cf);
+    for (const b of rec.bodies ?? []) this.host.vm().setLiveBody?.(`${rec.owner}.${b.name}${b.desc}`, rec.rc, b);
     rec.woven = woven;
     rec.decls = all;
     rec.pending = [];
@@ -311,7 +316,7 @@ export class LiveWeaver {
   }
 
   /** What in the method's code can't run from the page; null if all of it can. */
-  private check(rec: LiveMethod): string | null {
+  private check(rec: LiveMethod, depth = 0): string | null {
     // invokedynamic: string concatenation, and lambdas / method references whose target the bridge
     // reaches (a lambda body is a private method of the game class, bridged by export-all). The
     // interpreter makes the lambda; handed to the game, it becomes a game object as mods' lambdas do.
@@ -322,9 +327,22 @@ export class LiveWeaver {
       const bsm = e.tag === 18 ? rec.cf.bootstrapMethods[e.bsm] : undefined;
       const owner = bsm?.method?.owner;
       if (owner === "java/lang/invoke/StringConcatFactory") continue;
+      // Pattern-matching / enum switches: the interpreter matches game objects too (isA, Enum.name).
+      if (owner === "java/lang/runtime/SwitchBootstraps" && (bsm?.method?.name === "typeSwitch" || bsm?.method?.name === "enumSwitch")) continue;
       if (owner !== "java/lang/invoke/LambdaMetafactory" || !bsm) return `it uses invokedynamic (${owner ?? "unknown bootstrap"}), not run live yet`;
       const impl = rec.cf.cp.methodHandle(bsm.args[1]);
-      if (this.host.isGame(impl.owner) && !this.reachable(impl.owner, impl.name + impl.desc)) return `its lambda or method reference ${impl.owner.replace(/\//g, ".")}.${impl.name} isn't in the build's bridge`;
+      if (this.host.isGame(impl.owner) && !this.reachable(impl.owner, impl.name + impl.desc)) {
+        // The method's own lambda body (a synthetic method of the same class): run from its bytecode in
+        // the interpreter, when that code can run from the page too (checked as the method is).
+        const body = impl.owner === rec.owner && impl.name.startsWith("lambda$") && this.host.vm().setLiveBody ? rec.cf.methods.find((x) => x.name === impl.name && x.desc === impl.desc && x.code) : undefined;
+        if (body) rec.bodies ??= [];
+        const why = body && depth < 4 ? (rec.bodies!.includes(body) ? null : this.check({ ...rec, member: body }, depth + 1)) : "no body";
+        if (body && why === null) {
+          if (!rec.bodies!.includes(body)) rec.bodies!.push(body);
+          continue;
+        }
+        return `its lambda or method reference ${impl.owner.replace(/\//g, ".")}.${impl.name} isn't in the build's bridge${body ? ` (its body: ${why})` : ""}`;
+      }
     }
     for (const r of rec.member.code!.refs) {
       if (r.op !== "invoke" && r.op !== "field") continue;

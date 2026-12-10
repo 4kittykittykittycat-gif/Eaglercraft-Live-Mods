@@ -601,6 +601,15 @@ export class ModRuntime {
                     hooks = got.hooks;
                     for (const k of got.keys) liveTouched.add(k);
                   } else {
+                    // The official game method has no such site: Fabric fails the same injection there,
+                    // and skips it without a word when it is optional (require 0), as for a missing method.
+                    if (got.reason.includes("no matching site in the game method") || got.reason.includes("no such method in the game class")) {
+                      const req = inj.extra.require !== undefined ? Number(inj.extra.require) : (defaultRequire.get(cf.name) ?? 0);
+                      if (!(req > 0)) {
+                        this.log(mod, `skipped ${target}.${sel.raw}: no such site in the official game code (an optional injection, skipped as Fabric does)`);
+                        continue;
+                      }
+                    }
                     if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `no hook for ${target}.${sel.raw} (${inj.kind})`);
                     // Partial loading: this change stays off; the rest of the mod runs.
                     partOff(mod, `${shortName(target)}.${sel.name} (@${inj.annotation ?? inj.kind}: ${got.reason})`.slice(0, 480));

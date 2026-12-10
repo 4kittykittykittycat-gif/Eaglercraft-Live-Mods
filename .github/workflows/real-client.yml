@@ -130,7 +130,7 @@ jobs:
         if: steps.hookgame.outcome == 'success' && env.LM_NO_INLINE == '1'
         shell: bash
         run: |
-          npx tsx tools/real/no-inline-list.ts work/realmods/mod-refs.json work/no-inline.txt
+          npx tsx tools/real/no-inline-list.ts work/realmods/mod-refs.json work/no-inline.txt work/inputs/client-26.2.jar
           bash tools/real/no-inline.sh work/project work/no-inline.txt
 
       # Private Actions cache of the built client (never published). Key: everything that decides the
