@@ -321,8 +321,10 @@ export class WasmModule {
 
   /** Function indices whose name matches. */
   find(re: RegExp): number[] {
-    const all = new Map<number, string>([...this.importNames, ...this.names]);
-    return [...all].filter(([, n]) => re.test(n)).map(([i]) => i);
+    const out: number[] = [];
+    for (const [i, n] of this.importNames) if (!this.names.has(i) && re.test(n)) out.push(i);
+    for (const [i, n] of this.names) if (re.test(n)) out.push(i);
+    return out;
   }
 
   typeOfFunc(f: number): FuncType {
