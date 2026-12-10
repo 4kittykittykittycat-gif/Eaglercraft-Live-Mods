@@ -498,3 +498,30 @@ test("@ModifyExpressionValue at a constant binds to the CONSTANT hook", { skip: 
   assert.ok(rt.list().find((x) => x.id === "tips")!.hooks.includes(5), "bound to the CONSTANT hook");
   assert.equal(glue.fireConst(5, of({ tips: true }), 7, []), 8);
 });
+
+test("a call-site value the game can't take: the game gets its own call's value, never a made-up null (architectury's MouseHandler wrapper trapped, run 48468515039)", async () => {
+  const g = fakeGame();
+  const self = g.of({ tips: true });
+  let ran = 0;
+  // A runtime whose handlers hand back something the game can't take (a page object), with or without running the original.
+  const stub = (callOriginal: boolean) =>
+    ({
+      fireCall: (_id: number, _self: unknown, recv: unknown, args: unknown[], _e: unknown[], original: (r: unknown, a: unknown[]) => unknown) => {
+        if (callOriginal) original(recv, args);
+        return { value: { notAGameValue: true }, cancel: false };
+      },
+      toGame: <T>(_w: string, convert: () => T, fallback: () => T): T => {
+        try {
+          return convert();
+        } catch {
+          return fallback();
+        }
+      },
+    }) as unknown as ModRuntime;
+  for (const callOriginal of [false, true]) {
+    ran = 0;
+    const glue = hookGlue(stub(callOriginal), table, g.refs, { 1: (recv) => (ran++, recv) });
+    assert.equal(glue.fireCall(1, self, self, [], []), self, "the game's own inner() result, not handle 0");
+    assert.equal(ran, 1, "the original ran once");
+  }
+});
