@@ -393,3 +393,16 @@ test("live weaving: a recursive woven method hands deep calls back to the game's
   assert.equal(gameCalls, 1, "one call handed back at the depth limit, the rest woven");
   assert.deepEqual(rt.list()[0].partsOff ?? [], [], "handing back isn't a failure");
 });
+
+test("live weaving: an INVOKE target the game method doesn't call is a part off with what was asked (the mod still loads)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;missing(I)I"))
+  private int lm$missing(Calc self, int a) { return 5; }
+  @Inject(method = "calc", at = @At("HEAD"))
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) {}`);
+  const { rt } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.equal(info.partsOff?.length, 1, JSON.stringify(info.partsOff));
+  assert.match(info.partsOff![0], /no matching site.*target Lnet\/minecraft\/client\/Calc;missing\(I\)I.*calls\/fields of that name: none/);
+});
