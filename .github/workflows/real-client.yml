@@ -176,6 +176,23 @@ jobs:
             work/web-built
           key: ${{ steps.built.outputs.cache-primary-key }}
 
+      # Server mixins (TASKS-90 D2): what the integrated-server worker's module is made of. Names and
+      # counts only.
+      - name: Inspect the server worker
+        continue-on-error: true
+        run: |
+          set +e
+          echo "server worker files:"; find work/web-built work/out work/project -name 'server-worker*' -o -name 'worker-bootstrap*' 2>/dev/null | grep -v '\.\(br\|gz\|sha256\|meta\)$' | head -20
+          sw=$(find work/project -path '*generated*' -name 'server-worker.wasm' 2>/dev/null | head -1)
+          [ -n "$sw" ] || sw=$(find work/web-built work/out -name 'server-worker.wasm' 2>/dev/null | head -1)
+          boot=$(find work/web-built work/out work/project -name 'worker-bootstrap.js' 2>/dev/null | head -1)
+          [ -n "$sw" ] && npx tsx tools/real/inspect-worker.ts "$sw" "$boot" || echo "no server-worker.wasm found"
+          ls work/project/target_teavm_wasm_gc/build/generated/teavm 2>/dev/null
+          echo "worker-side sources (paths and line counts):"
+          grep -rlE "ServerWorkerHost|EaglerIntegratedServerWorker|_worker_process_|server-worker" work/project --include=*.java --include=*.gradle --include=*.kts --include=*.js 2>/dev/null | head -30 | xargs -r wc -l
+          echo "server link config (lines naming the worker module):"
+          grep -rnE "server-worker|serverWorker|_worker_process_" work/project --include=*.gradle --include=*.kts 2>/dev/null | head -20 | cut -c1-200
+
       # Load-time weaving (docs/HANDOFF.md §0.9): the weaver on this real client's classes.wasm. Text only
       # (names, counts, timings) goes to the report; never the module itself.
       - name: Weaving probe on the real client
