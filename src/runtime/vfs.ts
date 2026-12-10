@@ -147,6 +147,11 @@ export class JOpenOption {
   ) {}
 }
 
+/** java.nio.file.attribute.FileTime: a file's last-modified time (ms). */
+export class JFileTime {
+  constructor(readonly ms: number) {}
+}
+
 export const NOT_VFS = Symbol("not vfs");
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -163,12 +168,13 @@ export function vfsInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JWriter) return WRITER.includes(cls);
   if (v instanceof JInStream) return INS.includes(cls);
   if (v instanceof JOutStream) return OUTS.includes(cls);
+  if (v instanceof JFileTime) return cls === "java/nio/file/attribute/FileTime" || cls === "java/lang/Comparable";
   if (v instanceof JOpenOption) return [v.cls, "java/nio/file/OpenOption", "java/nio/file/CopyOption", "java/lang/Enum"].includes(cls);
   return undefined;
 }
 
 export const isVfsObject = (v: unknown): boolean =>
-  v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption;
+  v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption || v instanceof JFileTime;
 
 /** Owners this file answers for (the rest of java/io/File* and java/nio/file stays blocked). */
 export function isVfsOwner(owner: string): boolean {
@@ -178,6 +184,7 @@ export function isVfsOwner(owner: string): boolean {
     owner === "java/nio/file/Paths" ||
     owner === "java/nio/file/Files" ||
     owner === "java/nio/file/StandardOpenOption" ||
+    owner === "java/nio/file/attribute/FileTime" ||
     owner === "java/nio/file/LinkOption" ||
     owner === "java/nio/file/StandardCopyOption" ||
     owner === "java/nio/file/NoSuchFileException" ||
@@ -358,6 +365,10 @@ function guavaFiles(name: string, desc: string, args: unknown[], vm: VM): unknow
 }
 
 export function vfsInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/nio/file/attribute/FileTime") {
+    if (name === "fromMillis") return new JFileTime(Number(args[0] as bigint));
+    return NOT_VFS;
+  }
   if (owner === GUAVA_FILES) return guavaFiles(name, desc, args, vm);
   const v = () => vfs(vm);
   if (owner === "java/nio/file/Paths" || owner === "java/nio/file/Path") {
@@ -483,6 +494,12 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
       return v().delete(p) ? 1 : 0;
     case "size":
       return BigInt(readFile(p, vm).length);
+    case "getLastModifiedTime":
+      if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      return new JFileTime(v().mtimes.get(p) ?? 0);
+    case "setLastModifiedTime":
+      if (args[1] instanceof JFileTime) v().mtimes.set(p, args[1].ms);
+      return args[0];
     case "copy":
     case "move": {
       if (!(args[1] instanceof JPath)) return NOT_VFS;
@@ -599,6 +616,23 @@ export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: V
 
 export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JFileTime) {
+    switch (name) {
+      case "toMillis":
+        return BigInt(self.ms);
+      case "to":
+        return NOT_VFS;
+      case "compareTo":
+        return args[0] instanceof JFileTime ? Math.sign(self.ms - args[0].ms) : NOT_VFS;
+      case "equals":
+        return args[0] instanceof JFileTime && args[0].ms === self.ms ? 1 : 0;
+      case "hashCode":
+        return self.ms | 0;
+      case "toString":
+        return new Date(self.ms).toISOString().replace(".000Z", "Z");
+    }
+    return NOT_VFS;
+  }
   if (self instanceof JPath) return pathMethod(self, name, desc, args, vm);
   if (self instanceof JFile) return fileMethod(self, key, args, vm);
   if (self instanceof JReader) return readerMethod(self, key, args, vm);

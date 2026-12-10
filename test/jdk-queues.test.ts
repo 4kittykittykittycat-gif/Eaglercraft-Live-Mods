@@ -410,3 +410,28 @@ class Caller { static String call() { return W.who().getName(); } }`);
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/W", "run", "()Ljava/lang/String;", undefined, [])), "mod.Caller");
 });
+
+test("Files.getLastModifiedTime / FileTime (Euphoria Patcher checks its config's age)", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "ft-"));
+  put(join(dir, "src/mod/T.java"), `package mod;
+import java.nio.file.*;
+import java.nio.file.attribute.FileTime;
+public class T {
+  public static String run() throws Exception {
+    Path p = Paths.get("config/x.txt");
+    Files.createDirectories(p.getParent());
+    Files.writeString(p, "hi");
+    FileTime t = Files.getLastModifiedTime(p);
+    Files.setLastModifiedTime(p, FileTime.fromMillis(1000L));
+    String miss;
+    try { Files.getLastModifiedTime(Paths.get("nope")); miss = "no"; } catch (NoSuchFileException e) { miss = "missing"; }
+    return (t.toMillis() > 0) + "," + Files.getLastModifiedTime(p).toMillis() + "," + (t.compareTo(FileTime.fromMillis(1000L)) > 0) + "," + miss;
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/T.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/T", "run", "()Ljava/lang/String;", undefined, [])), "true,1000,true,missing");
+});
