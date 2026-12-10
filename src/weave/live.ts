@@ -18,7 +18,7 @@
  * run that call; after a few failures the slot goes off for good.
  */
 import { ACC, parseClass, type ClassFile, type Member } from "../classfile.ts";
-import { hookPositionFor, matchHooks, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
+import { hookPositionFor, matchHooks, reallyPauses, type HookDecl, type HookTable } from "../runtime/hooktable.ts";
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
@@ -128,6 +128,8 @@ export class LiveWeaver {
   private depth = 0;
   /** Calls handed back to the game's own method because woven copies were nested too deep. */
   tooDeep = 0;
+  /** Refuse every method the build marks as suspending (the old rule), not only those that really pause. */
+  strictPause = false;
 
   constructor(private readonly host: LiveHost) {}
 
@@ -288,7 +290,7 @@ export class LiveWeaver {
     };
     rec.slot ??= this.host.table.hooks.find((h) => h.at === "REDIRECT" && h.owner === rec.owner && h.method === rec.member.name + rec.member.desc);
     if (!rec.slot) return fail("the game method has no redirect slot in this build (inlined into its callers, or the build has none)");
-    if ((rec.slot as { suspends?: boolean }).suspends) return fail("the game method can pause the game (it waits for the browser), so it can't run from the page");
+    if ((rec.slot as { suspends?: boolean }).suspends && (this.strictPause || reallyPauses(rec.owner, rec.member.name + rec.member.desc))) return fail("the game method can pause the game (it waits for the browser), so it can't run from the page");
     if (rec.refused === undefined) rec.refused = this.check(rec);
     if (rec.refused) return fail(rec.refused);
     const all = [...rec.decls, ...rec.pending];

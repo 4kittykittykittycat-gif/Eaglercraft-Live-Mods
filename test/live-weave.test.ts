@@ -46,13 +46,13 @@ ${mixin}
 }
 
 /** A runtime over a pretend game: one Calc object (handle 1) whose base is 10; a redirect slot on calc(I)I. */
-function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "base:I=", "other(I)I"]) {
+function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "base:I=", "other(I)I"], suspends = false) {
   const table: HookTable = {
     schema: 1,
     kind: "hooktable",
     baseBuildId: "live-weave-test",
     minecraftVersion: "26.2",
-    hooks: slots.map((m, i) => ({ id: i, owner: GAME, method: m, at: "REDIRECT" as const })),
+    hooks: slots.map((m, i) => ({ id: i, owner: GAME, method: m, at: "REDIRECT" as const, ...(suspends ? { suspends: true } : {}) })),
     classes: Array.isArray(classes) ? { [GAME]: classes } : classes,
   };
   const calls: string[] = [];
@@ -419,4 +419,25 @@ test("live weaving: @Local and locals capture at a woven call site get the game 
   assert.deepEqual(info.partsOff ?? [], []);
   // a=3: doubled 6, tag "t3": bump -> 6*100 + 2 = 602; total 6 + 602 + 2.
   assert.equal(rt.runRedirect(0, self, [3]), 610);
+});
+
+test("live weaving: a slot the build marks async is woven unless the method really pauses the game (293 parts refused, run 48540185602)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(`
+  @Inject(method = "calc", at = @At("HEAD"), cancellable = true)
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { if (a == 1) cir.setReturnValue(42); }`);
+  const { rt, self } = runtimeFor(dir, undefined, undefined, true);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+  assert.equal(rt.runRedirect(0, self, [1]), 42);
+});
+
+test("reallyPauses: world screens, the main loop and screen input pause; ordinary game methods don't", async () => {
+  const { reallyPauses } = await import("../src/runtime/hooktable.ts");
+  assert.equal(reallyPauses("net/minecraft/client/gui/screens/worldselection/CreateWorldScreen", "onCreate()V"), true);
+  assert.equal(reallyPauses("net/minecraft/client/Minecraft", "runTick(Z)V"), true);
+  assert.equal(reallyPauses("net/minecraft/client/gui/screens/TitleScreen", "mouseClicked(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z"), true);
+  assert.equal(reallyPauses("net/minecraft/client/gui/screens/TitleScreen", "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"), false);
+  assert.equal(reallyPauses("net/minecraft/world/entity/LivingEntity", "tick()V"), false);
+  assert.equal(reallyPauses("net/minecraft/client/renderer/GameRenderer", "render(Lnet/minecraft/client/DeltaTracker;Z)V"), false);
 });
