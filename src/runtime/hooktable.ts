@@ -351,3 +351,39 @@ export function ldcOf(at: AtSpec): string | undefined {
   const a = at.args.find((x) => x.startsWith("ldc="));
   return a === undefined ? undefined : a.slice(4);
 }
+
+/**
+ * Game methods that really pause the game (they wait for the browser: a world starting or saving, a
+ * frame, a click or key that can start a world). TeaVM marks most game methods async (773 of 818
+ * hooked ones), so the build's "suspends" flag on a redirect slot can't tell these apart: live weaving
+ * refused 293 parts on it (run 48540185602). Compiled hooks already call async-marked game methods from
+ * the page; a woven copy runs only while the game's fiber runs normally. These stay refused.
+ */
+const PAUSING_OWNERS = ["net/minecraft/client/gui/screens/worldselection/", "net/minecraft/world/level/storage/LevelStorageSource", "net/minecraft/client/server/IntegratedServer", "net/minecraft/server/MinecraftServer", "net/lax1dude/"];
+const PAUSING_METHODS = new Set([
+  "net/minecraft/client/Minecraft.run",
+  "net/minecraft/client/Minecraft.runTick",
+  "net/minecraft/client/Minecraft.renderFrame",
+  "net/minecraft/client/Minecraft.disconnect",
+  "net/minecraft/client/Minecraft.disconnectWithProgressScreen",
+  "net/minecraft/client/Minecraft.disconnectWithSavingScreen",
+  "net/minecraft/client/Minecraft.doWorldLoad",
+  "net/minecraft/client/Minecraft.setScreen",
+  "net/minecraft/client/Minecraft.stop",
+  "net/minecraft/client/Minecraft.destroy",
+  "net/minecraft/client/Minecraft.close",
+  "net/minecraft/client/Options.save",
+  "net/minecraft/client/MouseHandler.onButton",
+  "net/minecraft/client/MouseHandler.eaglerPumpEvents",
+  "net/minecraft/client/KeyboardHandler.keyPress",
+  "net/minecraft/client/KeyboardHandler.eaglerPumpEvents",
+]);
+const PAUSING_NAMES = new Set(["mouseClicked", "mouseReleased", "keyPressed", "onPress", "onClick", "onClose", "removed", "tick"]);
+/** Whether a game method (owner, "name(desc)") is one that really pauses the game (see above). */
+export function reallyPauses(owner: string, method: string): boolean {
+  const name = method.slice(0, method.indexOf("("));
+  if (PAUSING_OWNERS.some((p) => owner.startsWith(p))) return true;
+  if (PAUSING_METHODS.has(`${owner}.${name}`)) return true;
+  // A screen's input handlers and lifecycle can start or leave a world.
+  return owner.startsWith("net/minecraft/client/gui/screens/") && PAUSING_NAMES.has(name);
+}

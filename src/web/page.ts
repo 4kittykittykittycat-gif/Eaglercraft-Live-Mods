@@ -13,7 +13,7 @@ import { CallTrace } from "./trace.ts";
 import { playerWords } from "../runtime/words.ts";
 import { launcherMessage, stateMessage } from "./messages.ts";
 import { HandleRefs, handleBridge, hookGlue, type BridgeSpec, type HookGlue, type Originals } from "../runtime/handles.ts";
-import type { HookTable } from "../runtime/hooktable.ts";
+import { reallyPauses, type HookTable } from "../runtime/hooktable.ts";
 import { ModLibrary, type SavedMod } from "./library.ts";
 import { FABRIC_PROVIDED, glfwKeyOf } from "../runtime/fabric.ts";
 import { ZipArchive } from "../zip.ts";
@@ -667,7 +667,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     whenReady: () => readyP,
     redirect(owner, method, fn) {
       const h = config.table.hooks.find((x) => x.at === "REDIRECT" && x.owner === owner && x.method === method);
-      if (!h || (h as { suspends?: boolean }).suspends) return false;
+      if (!h || ((h as { suspends?: boolean }).suspends && reallyPauses(owner, method))) return false;
       const setWoven = typeof m.game.setWoven === "function" ? (m.game.setWoven as GameFn) : null;
       if (!setWoven) return false;
       if (fn) redirects.set(h.id, fn);
