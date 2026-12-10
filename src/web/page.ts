@@ -32,6 +32,9 @@ export interface BridgeNames {
   ctors?: Record<string, string>;
   /** Peers (hookgen/peers.ts): game subclasses standing in for mod classes. */
   peers?: Record<string, { super: string; interfaces: string[]; ancestors: string[]; ctors: Record<string, string>; methods: { name: string; desc: string; abstract?: boolean; js?: false; sup?: string; orig?: string }[]; fields: Record<string, { get: string; set?: string }> }>;
+  /** Virtual dispatch the page does itself (weave-hooks): who declares each "name(desc)", and superclasses. */
+  declarers?: Record<string, string[]>;
+  supers?: Record<string, string>;
 }
 
 export interface PageConfig {
@@ -801,7 +804,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       }
       const runtime = new ModRuntime({
         table: config.table,
-        bridge: handleBridge({ methods, fields, ctors }, refs),
+        bridge: handleBridge({ methods, fields, ctors, declarers: config.bridge.declarers, supers: config.bridge.supers }, refs),
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
         vfs,

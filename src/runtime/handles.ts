@@ -17,6 +17,10 @@ import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
 export interface BridgeSpec {
+  /** Virtual dispatch the page does itself (weave-hooks): "name(desc)" -> the game classes declaring it. */
+  declarers?: Record<string, string[]>;
+  /** A game class -> its superclass (internal names). */
+  supers?: Record<string, string>;
   methods: Record<string, (self: number, args: unknown[]) => unknown>;
   /** "owner.<init>(desc)V" -> makes the object, returns its handle. */
   ctors?: Record<string, (args: unknown[]) => unknown>;
@@ -526,6 +530,24 @@ export function handleBridge(spec: BridgeSpec, refs: HandleRefs): Bridge {
         if (decl) {
           key = `${decl}.${name}${desc}`;
           fn = spec.methods[key];
+        }
+      }
+      // No virtual-call function in the build: dispatch here. From the receiver's class up, the first class
+      // that declares the method; its own body ("#direct"), or nothing if the build doesn't have that body.
+      if (!fn && self && spec.declarers && spec.supers) {
+        const declared = spec.declarers[`${name}${desc}`];
+        const real = refs.values?.classOf?.(self.handle as number);
+        if (declared && real) {
+          const set = new Set(declared);
+          for (let c: string | undefined = real.replace(/\./g, "/"), n = 0; c && n < 40; c = spec.supers[c], n++) {
+            if (!set.has(c)) continue;
+            const k = `${c}.${name}${desc}#direct`;
+            if (spec.methods[k]) {
+              key = k;
+              fn = spec.methods[k];
+            }
+            break;
+          }
         }
       }
       if (!fn) throw new HostError("UNSUPPORTED", `game method ${key} is not exposed by this build`, key);
