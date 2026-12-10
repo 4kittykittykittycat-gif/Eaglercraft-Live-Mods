@@ -524,4 +524,7 @@ test("a call-site value the game can't take: the game gets its own call's value,
     assert.equal(glue.fireCall(1, self, self, [], []), self, "the game's own inner() result, not handle 0");
     assert.equal(ran, 1, "the original ran once");
   }
+  // An int call whose original came back empty (it ended under the page): 0, never null.
+  const glue = hookGlue(stub(true), table, g.refs, { 3: () => null });
+  assert.equal(glue.fireCall(3, self, self, [], []), 0);
 });
