@@ -378,3 +378,102 @@ public class E {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/E", "run", "()Ljava/lang/String;", undefined, [])), "5520,ovf,ovf2,0true,[a, b, C],01ab0A2,ran,ran2");
 });
+
+test("DecimalFormatSymbols: the US symbols (CreativeCore reads them at startup)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "dfs-"));
+  put(join(dir, "src/mod/D.java"), `package mod;
+import java.text.*;
+public class D {
+  public static String run() {
+    DecimalFormatSymbols s = DecimalFormatSymbols.getInstance(java.util.Locale.US);
+    s.setDecimalSeparator('.');
+    DecimalFormat f = new DecimalFormat("#,##0.0", s);
+    return "" + s.getDecimalSeparator() + s.getGroupingSeparator() + (s instanceof Cloneable) + f.format(1234.56);
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/D.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/D", "run", "()Ljava/lang/String;", undefined, [])), ".,true1,234.6");
+});
+
+test("StackWalker.getCallerClass: the mod class that called (BetterStats)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "sw-"));
+  put(join(dir, "src/mod/W.java"), `package mod;
+public class W {
+  static Class<?> who() { return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass(); }
+  public static String run() { return Caller.call(); }
+}
+class Caller { static String call() { return W.who().getName(); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/W.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/W", "run", "()Ljava/lang/String;", undefined, [])), "mod.Caller");
+});
+
+test("Files.getLastModifiedTime / FileTime (Euphoria Patcher checks its config's age)", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "ft-"));
+  put(join(dir, "src/mod/T.java"), `package mod;
+import java.nio.file.*;
+import java.nio.file.attribute.FileTime;
+public class T {
+  public static String run() throws Exception {
+    Path p = Paths.get("config/x.txt");
+    Files.createDirectories(p.getParent());
+    Files.writeString(p, "hi");
+    FileTime t = Files.getLastModifiedTime(p);
+    Files.setLastModifiedTime(p, FileTime.fromMillis(1000L));
+    String miss;
+    try { Files.getLastModifiedTime(Paths.get("nope")); miss = "no"; } catch (NoSuchFileException e) { miss = "missing"; }
+    return (t.toMillis() > 0) + "," + Files.getLastModifiedTime(p).toMillis() + "," + (t.compareTo(FileTime.fromMillis(1000L)) > 0) + "," + miss;
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/T.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/T", "run", "()Ljava/lang/String;", undefined, [])), "true,1000,true,missing");
+});
+
+test("DateTimeFormatter made at class init (REI's initializer)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "dtf-"));
+  put(join(dir, "src/mod/F.java"), `package mod;
+import java.time.format.DateTimeFormatter;
+public class F {
+  static final DateTimeFormatter A = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withLocale(java.util.Locale.ROOT);
+  static final DateTimeFormatter B = DateTimeFormatter.ISO_LOCAL_DATE;
+  public static String run() { return A + "," + B + "," + (A instanceof DateTimeFormatter); }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/F.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/F", "run", "()Ljava/lang/String;", undefined, [])), "yyyy-MM-dd HH:mm,ISO_LOCAL_DATE,true");
+});
+
+test("Scanner over a config file (Smooth Scroll reads its config with one)", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "scan-"));
+  put(join(dir, "src/mod/R.java"), `package mod;
+import java.io.File;
+import java.nio.file.*;
+import java.util.Scanner;
+public class R {
+  public static String run() throws Exception {
+    Files.createDirectories(Paths.get("config"));
+    Files.writeString(Paths.get("config/s.cfg"), "speed 3\\nlabel hello world\\r\\n2.5 true");
+    StringBuilder o = new StringBuilder();
+    try (Scanner sc = new Scanner(new File("config/s.cfg"))) {
+      o.append(sc.next()).append(sc.nextInt()).append("|").append(sc.nextLine()).append("|").append(sc.nextLine());
+      o.append("|").append(sc.nextDouble()).append(sc.nextBoolean()).append(sc.hasNext()).append(sc.hasNextLine());
+    }
+    try { new Scanner(new File("nope")); } catch (java.io.FileNotFoundException e) { o.append(",missing"); }
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/R.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/R", "run", "()Ljava/lang/String;", undefined, [])), "speed3||label hello world|2.5truefalsefalse,missing");
+});

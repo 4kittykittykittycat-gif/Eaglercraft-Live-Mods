@@ -117,6 +117,11 @@ export class JFile {
     return this.rel ? this.p.slice(1) : this.p;
   }
 }
+/** java.util.Scanner over a file's or string's text (whitespace tokens, lines, ints, doubles). */
+export class JScanner {
+  pos = 0;
+  constructor(readonly text: string) {}
+}
 export class JReader {
   pos = 0;
   constructor(readonly text: string) {}
@@ -147,6 +152,11 @@ export class JOpenOption {
   ) {}
 }
 
+/** java.nio.file.attribute.FileTime: a file's last-modified time (ms). */
+export class JFileTime {
+  constructor(readonly ms: number) {}
+}
+
 export const NOT_VFS = Symbol("not vfs");
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -163,12 +173,14 @@ export function vfsInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JWriter) return WRITER.includes(cls);
   if (v instanceof JInStream) return INS.includes(cls);
   if (v instanceof JOutStream) return OUTS.includes(cls);
+  if (v instanceof JScanner) return ["java/util/Scanner", "java/util/Iterator", "java/io/Closeable", "java/lang/AutoCloseable"].includes(cls);
+  if (v instanceof JFileTime) return cls === "java/nio/file/attribute/FileTime" || cls === "java/lang/Comparable";
   if (v instanceof JOpenOption) return [v.cls, "java/nio/file/OpenOption", "java/nio/file/CopyOption", "java/lang/Enum"].includes(cls);
   return undefined;
 }
 
 export const isVfsObject = (v: unknown): boolean =>
-  v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption;
+  v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption || v instanceof JFileTime || v instanceof JScanner;
 
 /** Owners this file answers for (the rest of java/io/File* and java/nio/file stays blocked). */
 export function isVfsOwner(owner: string): boolean {
@@ -178,6 +190,8 @@ export function isVfsOwner(owner: string): boolean {
     owner === "java/nio/file/Paths" ||
     owner === "java/nio/file/Files" ||
     owner === "java/nio/file/StandardOpenOption" ||
+    owner === "java/nio/file/attribute/FileTime" ||
+    owner === "java/util/Scanner" ||
     owner === "java/nio/file/LinkOption" ||
     owner === "java/nio/file/StandardCopyOption" ||
     owner === "java/nio/file/NoSuchFileException" ||
@@ -358,6 +372,10 @@ function guavaFiles(name: string, desc: string, args: unknown[], vm: VM): unknow
 }
 
 export function vfsInvokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "java/nio/file/attribute/FileTime") {
+    if (name === "fromMillis") return new JFileTime(Number(args[0] as bigint));
+    return NOT_VFS;
+  }
   if (owner === GUAVA_FILES) return guavaFiles(name, desc, args, vm);
   const v = () => vfs(vm);
   if (owner === "java/nio/file/Paths" || owner === "java/nio/file/Path") {
@@ -483,6 +501,12 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
       return v().delete(p) ? 1 : 0;
     case "size":
       return BigInt(readFile(p, vm).length);
+    case "getLastModifiedTime":
+      if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      return new JFileTime(v().mtimes.get(p) ?? 0);
+    case "setLastModifiedTime":
+      if (args[1] instanceof JFileTime) v().mtimes.set(p, args[1].ms);
+      return args[0];
     case "copy":
     case "move": {
       if (!(args[1] instanceof JPath)) return NOT_VFS;
@@ -514,6 +538,18 @@ export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: V
       return args[0] === null ? mkFile(s(1)) : new JFile(join(args[0] as JFile, s(1)), (args[0] as JFile).rel);
     case "java/io/File(Ljava/lang/String;Ljava/lang/String;)V":
       return args[0] === null ? mkFile(s(1)) : mkFile(`${s(0)}/${s(1)}`);
+    case "java/util/Scanner(Ljava/io/File;)V":
+    case "java/util/Scanner(Ljava/io/File;Ljava/lang/String;)V":
+    case "java/util/Scanner(Ljava/io/File;Ljava/nio/charset/Charset;)V":
+    case "java/util/Scanner(Ljava/nio/file/Path;)V":
+    case "java/util/Scanner(Ljava/nio/file/Path;Ljava/lang/String;)V":
+    case "java/util/Scanner(Ljava/nio/file/Path;Ljava/nio/charset/Charset;)V": {
+      const p = pathOf(args[0], vm);
+      if (!vfs(vm).files.has(p)) vm.throwJava("java/io/FileNotFoundException", `${p} (No such file or directory)`);
+      return new JScanner(dec.decode(readFile(p, vm)));
+    }
+    case "java/util/Scanner(Ljava/lang/String;)V":
+      return new JScanner(vm.str(args[0]));
     case "java/io/FileReader(Ljava/io/File;)V":
     case "java/io/FileReader(Ljava/lang/String;)V":
     case "java/io/FileReader(Ljava/io/File;Ljava/nio/charset/Charset;)V":
@@ -599,6 +635,24 @@ export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: V
 
 export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JScanner) return scannerMethod(self, name, vm);
+  if (self instanceof JFileTime) {
+    switch (name) {
+      case "toMillis":
+        return BigInt(self.ms);
+      case "to":
+        return NOT_VFS;
+      case "compareTo":
+        return args[0] instanceof JFileTime ? Math.sign(self.ms - args[0].ms) : NOT_VFS;
+      case "equals":
+        return args[0] instanceof JFileTime && args[0].ms === self.ms ? 1 : 0;
+      case "hashCode":
+        return self.ms | 0;
+      case "toString":
+        return new Date(self.ms).toISOString().replace(".000Z", "Z");
+    }
+    return NOT_VFS;
+  }
   if (self instanceof JPath) return pathMethod(self, name, desc, args, vm);
   if (self instanceof JFile) return fileMethod(self, key, args, vm);
   if (self instanceof JReader) return readerMethod(self, key, args, vm);
@@ -931,3 +985,64 @@ function outMethod(o: JOutStream, key: string, args: unknown[], vm: VM): unknown
   return NOT_VFS;
 }
 
+
+function scannerMethod(sc: JScanner, name: string, vm: VM): unknown {
+  const t = sc.text;
+  const token = (peek: boolean): string | null => {
+    let i = sc.pos;
+    while (i < t.length && /\s/.test(t[i])) i++;
+    if (i >= t.length) return null;
+    let j = i;
+    while (j < t.length && !/\s/.test(t[j])) j++;
+    if (!peek) sc.pos = j;
+    return t.slice(i, j);
+  };
+  const need = (v: string | null) => (v === null ? vm.throwJava("java/util/NoSuchElementException", null) : v);
+  switch (name) {
+    case "hasNextLine":
+      return sc.pos < t.length ? 1 : 0;
+    case "nextLine": {
+      if (sc.pos >= t.length) vm.throwJava("java/util/NoSuchElementException", "No line found");
+      const nl = t.indexOf("\n", sc.pos);
+      const line = nl < 0 ? t.slice(sc.pos) : t.slice(sc.pos, nl);
+      sc.pos = nl < 0 ? t.length : nl + 1;
+      return line.endsWith("\r") ? line.slice(0, -1) : line;
+    }
+    case "hasNext":
+      return token(true) === null ? 0 : 1;
+    case "next":
+      return need(token(false));
+    case "hasNextInt": {
+      const x = token(true);
+      return x !== null && /^[+-]?\d+$/.test(x) && Math.abs(Number(x)) <= 2147483648 ? 1 : 0;
+    }
+    case "nextInt": {
+      const x = token(true);
+      if (x === null || !/^[+-]?\d+$/.test(x)) vm.throwJava(x === null ? "java/util/NoSuchElementException" : "java/util/InputMismatchException", x);
+      token(false);
+      return Number(x) | 0;
+    }
+    case "hasNextDouble": {
+      const x = token(true);
+      return x !== null && x.trim() !== "" && !Number.isNaN(Number(x)) ? 1 : 0;
+    }
+    case "nextDouble": {
+      const x = token(true);
+      if (x === null || Number.isNaN(Number(x))) vm.throwJava(x === null ? "java/util/NoSuchElementException" : "java/util/InputMismatchException", x);
+      token(false);
+      return Number(x);
+    }
+    case "hasNextBoolean": {
+      const x = token(true)?.toLowerCase();
+      return x === "true" || x === "false" ? 1 : 0;
+    }
+    case "nextBoolean": {
+      const x = need(token(false))!.toLowerCase();
+      if (x !== "true" && x !== "false") vm.throwJava("java/util/InputMismatchException", x);
+      return x === "true" ? 1 : 0;
+    }
+    case "close":
+      return undefined;
+  }
+  return NOT_VFS;
+}
