@@ -41,4 +41,7 @@ test("bridge: a virtual call the build has no function for dispatches from the r
   assert.equal(bridge.invoke("g/Base", "size", "()I", new HostRef("g/Base", 1, 1), []), 2, "Child inherits Mid's override");
   assert.equal(bridge.invoke("g/Base", "size", "()I", new HostRef("g/Base", 2, 2), []), 2);
   assert.throws(() => bridge.invoke("g/Base", "size", "()I", new HostRef("g/Base", 3, 3), []), /not exposed/, "Leaf's own body isn't there: no wrong (Base) body");
+  assert.equal(bridge.has?.("g/Base", "size()I"), true, "dispatchable: woven code may call it");
+  assert.equal(bridge.has?.("g/Leaf", "size()I"), false, "Leaf's own body isn't there");
+  assert.equal(bridge.has?.("g/Base", "other()I"), false);
 });

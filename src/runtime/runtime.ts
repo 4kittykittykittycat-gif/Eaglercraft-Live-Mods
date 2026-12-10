@@ -672,9 +672,13 @@ export class ModRuntime {
     // sites on it). One that can't keep this mod's new sites off: those parts stay off.
     for (const k of liveTouched) {
       const ids = new Set(this.weaver!.pendingIds(k));
-      const why = await this.weaver!.weave(k);
+      let why = await this.weaver!.weave(k);
       if (!why) continue;
       if (this.opts.partial === false) throw new HostError("UNSUPPORTED", `live weaving ${k}: ${why}`);
+      // A method the client build doesn't contain at all: only the integrated server (its own worker)
+      // runs it, and mixins don't reach that worker yet. Still a part off (world generation mods need it),
+      // said as what it is.
+      if (this.opts.table.notInClient?.includes(k)) why = "server-side: only the integrated server's worker runs it, and mixins don't reach that worker yet";
       for (let i = bindings.length - 1; i >= 0; i--) if (ids.has(bindings[i].hook.id)) bindings.splice(i, 1);
       const dot = k.lastIndexOf(".", k.indexOf("("));
       partOff(mod, `${shortName(k.slice(0, dot))}.${k.slice(dot + 1, k.indexOf("("))} (no hook in this build; live weaving: ${why})`.slice(0, 200));

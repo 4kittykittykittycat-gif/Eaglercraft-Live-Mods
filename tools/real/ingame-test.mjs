@@ -300,6 +300,12 @@ try {
           trail.push("world+screen:Escape");
           await page.keyboard.press("Escape").catch(() => {});
         }
+        // The game's pause menu (an Escape above opened it, or the page lost focus): back to the game,
+        // as a player would (run 48561021877 shards 2 and 8 sat in a loaded world's pause menu).
+        if (st === "pause") {
+          trail.push("pause:Escape");
+          await page.keyboard.press("Escape").catch(() => {});
+        }
         workerLines.push(`[${secs()}s] (test) still not in a world: state=${st}; worker lines so far: ${workerLines.length}`);
       }
       trail.push(st);

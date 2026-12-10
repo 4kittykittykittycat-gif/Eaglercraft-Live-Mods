@@ -120,6 +120,8 @@ export interface HookTable {
   absent?: string[];
   /** Call targets ("Lowner;name(desc)") that suspend the game's fiber: only before/after changes run live. */
   suspends?: string[];
+  /** Hooked game methods ("owner.name(desc)") with no function in the client build: it never runs them. */
+  notInClient?: string[];
   /** BaseIndex: class -> member keys the bridge provides ("name(desc)" methods, "name:desc" fields). */
   classes: Record<string, string[]>;
   /**
