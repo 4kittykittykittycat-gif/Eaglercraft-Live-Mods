@@ -289,3 +289,27 @@ test("Proxy.newProxyInstance: calls on the proxy go to the handler with the Meth
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/P", "run", "()Ljava/lang/String;", undefined, [])), "42,true,true");
 });
+
+test("commons-lang3 function helpers (PuzzlesLib's mods call Consumers.nop()): same output as the real library's behavior", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "cl3-"));
+  // Compile against stand-ins with the real signatures (the game ships commons-lang3; the test has no jar).
+  put(join(dir, "stub/org/apache/commons/lang3/function/Consumers.java"), "package org.apache.commons.lang3.function; public class Consumers { public static <T> java.util.function.Consumer<T> nop() { return null; } public static <T> void accept(java.util.function.Consumer<T> c, T t) {} }");
+  put(join(dir, "stub/org/apache/commons/lang3/function/Suppliers.java"), "package org.apache.commons.lang3.function; public class Suppliers { public static <T> T get(java.util.function.Supplier<T> s) { return null; } }");
+  put(join(dir, "src/mod/C.java"), `package mod;
+import org.apache.commons.lang3.function.*;
+public class C {
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    Consumers.<String>nop().accept("ignored");
+    Consumers.accept(s -> o.append(s), "hi");
+    Consumers.accept(null, "x");
+    o.append(Suppliers.get(() -> "-got")).append(Suppliers.get(null) == null);
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubout"), ...files(join(dir, "stub"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubout"), "-d", join(dir, "out"), join(dir, "src/mod/C.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/C", "run", "()Ljava/lang/String;", undefined, [])), "hi-gottrue");
+});

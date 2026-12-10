@@ -729,6 +729,15 @@ def(S(CMP, "comparingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util
 def(S(CMP, "comparingLong", "(Ljava/util/function/ToLongFunction;)Ljava/util/Comparator;"), ([f], vm) => comparator((a, b) => naturalCompare(call(vm, f, "ToLongFunction", [a]), call(vm, f, "ToLongFunction", [b]), vm)));
 def(S("java/util/function/Function", "identity", "()Ljava/util/function/Function;"), () => new JNativeFn("java/util/function/Function", ([x]) => x));
 def(S("java/util/function/UnaryOperator", "identity", "()Ljava/util/function/UnaryOperator;"), () => new JNativeFn("java/util/function/UnaryOperator", ([x]) => x));
+// commons-lang3's function helpers (the game ships commons-lang3; PuzzlesLib's mods call Consumers.nop()).
+const CL3F = "org/apache/commons/lang3/function";
+def(S(`${CL3F}/Consumers`, "nop", "()Ljava/util/function/Consumer;"), () => new JNativeFn("java/util/function/Consumer", () => undefined));
+def(S(`${CL3F}/Consumers`, "accept", "(Ljava/util/function/Consumer;Ljava/lang/Object;)V"), ([c, x], vm) => void (c !== null && vm.callVirtual(c, "accept", "(Ljava/lang/Object;)V", [x])));
+def(S(`${CL3F}/Suppliers`, "get", "(Ljava/util/function/Supplier;)Ljava/lang/Object;"), ([s], vm) => (s === null ? null : vm.callVirtual(s, "get", "()Ljava/lang/Object;", [])));
+def(S(`${CL3F}/Functions`, "identity", "()Ljava/util/function/Function;"), () => new JNativeFn("java/util/function/Function", ([x]) => x));
+def(S(`${CL3F}/Functions`, "apply", "(Ljava/util/function/Function;Ljava/lang/Object;)Ljava/lang/Object;"), ([f, x], vm) => (f === null ? null : vm.callVirtual(f, "apply", "(Ljava/lang/Object;)Ljava/lang/Object;", [x])));
+def(S(`${CL3F}/Predicates`, "truePredicate", "()Ljava/util/function/Predicate;"), () => new JNativeFn("java/util/function/Predicate", () => 1));
+def(S(`${CL3F}/Predicates`, "falsePredicate", "()Ljava/util/function/Predicate;"), () => new JNativeFn("java/util/function/Predicate", () => 0));
 // Character
 const CH = "java/lang/Character";
 const cp = (x: unknown) => String.fromCodePoint(Number(x));

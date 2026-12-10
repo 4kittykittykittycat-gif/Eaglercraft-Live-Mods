@@ -645,7 +645,8 @@ function main(): void {
       const fd = fieldsOf.get(owner)?.find((x) => x.name === name && x.desc === desc);
       if (!fd || !(fd.access & ACC_STATIC)) continue;
       const dotted = owner.replace(/\//g, ".");
-      const g = [`${dotted}.${name}`, `${dotted}::${name}`].map((n) => globalByName.get(n)).find((x) => x !== undefined);
+      // TeaVM names a static field's global "Owner#field" (run 48454535631: none of 28,328 matched without it).
+      const g = [`${dotted}#${name}`, `${dotted}.${name}`, `${dotted}::${name}`].map((n) => globalByName.get(n)).find((x) => x !== undefined);
       if (g === undefined) {
         skip("static field: no global of that name", key);
         continue;
@@ -712,7 +713,7 @@ function main(): void {
       if (!found || found.access & ACC_STATIC) continue;
       const dotted = found.owner.replace(/\//g, ".");
       const st = structByName.get(dotted) ?? structByName.get(found.owner);
-      const entry = st ? Object.entries(st.fields).find(([, n]) => n === name || n.endsWith(`.${name}`)) : undefined;
+      const entry = st ? Object.entries(st.fields).find(([, n]) => n === name || n.endsWith(`.${name}`) || n.endsWith(`#${name}`)) : undefined;
       const fields = st ? m.structs.get(st.type) : undefined;
       if (!st || !entry || !fields) {
         skip("instance field: no struct field of that name", key);

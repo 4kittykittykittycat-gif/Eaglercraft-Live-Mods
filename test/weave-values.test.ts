@@ -66,7 +66,7 @@ function weave(reqs: object[], classes?: Record<string, string[]>, fiber = false
   execFileSync("javac", ["--release", "21", "-d", join(dir, "official"), join(dir, "src/t/Foo.java")], { stdio: "ignore" });
   writeFileSync(join(dir, "classes.wasm"), module(fiber));
   writeFileSync(join(dir, "names.json"), JSON.stringify(fiber ? { ...NAMES, ...FIBER_NAMES } : NAMES));
-  writeFileSync(join(dir, "names.globals.json"), JSON.stringify({ 0: "t.Foo.count" }));
+  writeFileSync(join(dir, "names.globals.json"), JSON.stringify({ 0: "t.Foo#count" })); // TeaVM names globals "Owner#field"
   writeFileSync(join(dir, "table.json"), JSON.stringify({ hooks: [] }));
   writeFileSync(join(dir, "req.json"), JSON.stringify({ hooks: reqs, ...(classes ? { classes } : {}) }));
   writeFileSync(join(dir, "bridge.json"), JSON.stringify({ methods: { "t/Foo.inner(I)I": "b0" }, fields: {} }));
