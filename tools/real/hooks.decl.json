@@ -65,6 +65,18 @@
       "owner": "net/minecraft/client/gui/Hud",
       "method": "extractRenderState",
       "at": "TAIL"
+    },
+    {
+      "id": 10,
+      "owner": "net/minecraft/server/Bootstrap",
+      "method": "bootStrap",
+      "at": "HEAD"
+    },
+    {
+      "id": 11,
+      "owner": "net/minecraft/server/MinecraftServer",
+      "method": "tickServer",
+      "at": "HEAD"
     }
   ],
   "classes": {
