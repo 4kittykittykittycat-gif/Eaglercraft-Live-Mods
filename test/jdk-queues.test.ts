@@ -435,3 +435,18 @@ public class T {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/T", "run", "()Ljava/lang/String;", undefined, [])), "true,1000,true,missing");
 });
+
+test("DateTimeFormatter made at class init (REI's initializer)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "dtf-"));
+  put(join(dir, "src/mod/F.java"), `package mod;
+import java.time.format.DateTimeFormatter;
+public class F {
+  static final DateTimeFormatter A = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withLocale(java.util.Locale.ROOT);
+  static final DateTimeFormatter B = DateTimeFormatter.ISO_LOCAL_DATE;
+  public static String run() { return A + "," + B + "," + (A instanceof DateTimeFormatter); }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/F.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/F", "run", "()Ljava/lang/String;", undefined, [])), "yyyy-MM-dd HH:mm,ISO_LOCAL_DATE,true");
+});

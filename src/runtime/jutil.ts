@@ -901,6 +901,14 @@ def(S("java/util/HexFormat", "fromHexDigits", "(Ljava/lang/CharSequence;)I"), ([
 // Only the interpreted frames are seen (mod code); walk/forEach over frames aren't here.
 const STACK_WALKER = new JNamedConst("java/lang/StackWalker", "walker");
 for (const d of ["()", "(Ljava/lang/StackWalker$Option;)", "(Ljava/util/Set;)", "(Ljava/util/Set;I)", "([Ljava/lang/StackWalker$Option;)"]) def(S("java/lang/StackWalker", "getInstance", `${d}Ljava/lang/StackWalker;`), () => STACK_WALKER);
+// java.time.format.DateTimeFormatter: made at class init by mods that only format dates later (REI).
+// Formatting needs java.time's dates, which aren't here: that part says so when it runs.
+{
+  const DTF = "java/time/format/DateTimeFormatter";
+  const fmt = (p: string) => new JNamedConst(DTF, p);
+  def(S(DTF, "ofPattern", "(Ljava/lang/String;)Ljava/time/format/DateTimeFormatter;"), ([p], vm) => fmt(vm.str(p)));
+  def(S(DTF, "ofPattern", "(Ljava/lang/String;Ljava/util/Locale;)Ljava/time/format/DateTimeFormatter;"), ([p], vm) => fmt(vm.str(p)));
+}
 // log4j util Strings (mods call it directly).
 {
   const LS = "org/apache/logging/log4j/util/Strings";
@@ -1263,8 +1271,10 @@ export function primTypeRef(boxOwner: string): JClassRef | null {
 const LOG4J_LEVELS: Record<string, JNamedConst> = {};
 const EMPTY_COLLS: Record<string, unknown> = {};
 const WALKER_OPTIONS: Record<string, JNamedConst> = {};
+const DATE_FORMATS: Record<string, JNamedConst> = {};
 export function utilGetStatic(owner: string, name: string): unknown {
   if (owner === "java/util/logging/Level") return Object.hasOwn(JUL_LEVELS, name) ? JUL_LEVELS[name] : NOT_UTIL;
+  if (owner === "java/time/format/DateTimeFormatter" && /^(ISO_[A-Z_]+|BASIC_ISO_DATE|RFC_1123_DATE_TIME)$/.test(name)) return (DATE_FORMATS[name] ??= new JNamedConst(owner, name));
   if (owner === "java/lang/StackWalker$Option") return ["RETAIN_CLASS_REFERENCE", "SHOW_REFLECT_FRAMES", "SHOW_HIDDEN_FRAMES"].includes(name) ? (WALKER_OPTIONS[name] ??= new JNamedConst(owner, name)) : NOT_UTIL;
   if (owner === "org/apache/logging/log4j/Level") return ["OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TRACE", "ALL"].includes(name) ? (LOG4J_LEVELS[name] ??= new JNamedConst(owner, name)) : NOT_UTIL;
   if (owner === "java/util/Collections" && (name === "EMPTY_LIST" || name === "EMPTY_SET" || name === "EMPTY_MAP")) return (EMPTY_COLLS[name] ??= name === "EMPTY_LIST" ? list([], true) : name === "EMPTY_MAP" ? new JMap(true) : new JSet("hash", null, true));
@@ -1489,6 +1499,11 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
       for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > max) return 0;
       return 1;
     }
+    return NOT_UTIL;
+  }
+  if (self instanceof JNamedConst && self.owner === "java/time/format/DateTimeFormatter") {
+    if (name === "withLocale" || name === "withZone" || name === "withResolverStyle" || name === "withChronology" || name === "withDecimalStyle") return self;
+    if (name === "toString") return self.name;
     return NOT_UTIL;
   }
   if (self === STACK_WALKER && name === "getCallerClass") {
