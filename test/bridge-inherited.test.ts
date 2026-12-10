@@ -23,3 +23,22 @@ test("bridge: inherited fields and methods resolve to the declaring class the re
   assert.throws(() => bridge.getField("g/Child", "hp", "I", new HostRef("g/Child", 6, 6)), /not readable/);
   assert.equal(bridge.has?.("g/Child", "hp:I"), false, "has() is exact: the weaver walks the superclasses itself");
 });
+
+test("bridge: a virtual call the build has no function for dispatches from the receiver's class to the nearest declaring class's own body", () => {
+  const refs = new HandleRefs();
+  const classes: Record<number, string> = { 1: "g.Child", 2: "g.Mid", 3: "g.Leaf" };
+  refs.values = { classOf: (h: number) => classes[h] ?? null, isA: () => 0 } as unknown as typeof refs.values;
+  const bridge = handleBridge(
+    {
+      methods: { "g/Base.size()I#direct": () => 1, "g/Mid.size()I#direct": () => 2 },
+      fields: {},
+      // Base declares size(); Mid overrides it; Child (below Mid) doesn't; Leaf overrides with no body in the build.
+      declarers: { "size()I": ["g/Base", "g/Mid", "g/Leaf"] },
+      supers: { "g/Child": "g/Mid", "g/Mid": "g/Base", "g/Leaf": "g/Base" },
+    },
+    refs,
+  );
+  assert.equal(bridge.invoke("g/Base", "size", "()I", new HostRef("g/Base", 1, 1), []), 2, "Child inherits Mid's override");
+  assert.equal(bridge.invoke("g/Base", "size", "()I", new HostRef("g/Base", 2, 2), []), 2);
+  assert.throws(() => bridge.invoke("g/Base", "size", "()I", new HostRef("g/Base", 3, 3), []), /not exposed/, "Leaf's own body isn't there: no wrong (Base) body");
+});

@@ -1136,6 +1136,25 @@ function main(): void {
       const fields = (bridge.fields ??= {});
       for (const [k, getter] of Object.entries(built.fieldsAdded)) fields[k] = { ...fields[k], get: getter };
       for (const [k, gs] of Object.entries(built.instAdded)) fields[k] = { ...fields[k], ...gs };
+      // Virtual calls the build has no function for (an overridable method TeaVM dispatches inline): the
+      // page dispatches them itself, from the receiver's class up to the first class declaring the method,
+      // and runs that class's own body ("#direct"). It needs the superclasses and who declares what.
+      const directTails = new Set(Object.keys(bridge.methods).filter((k) => k.endsWith("#direct") && !k.includes(".<init>")).map((k) => k.slice(k.lastIndexOf(".", k.indexOf("(")) + 1, -"#direct".length)));
+      if (directTails.size) {
+        const declarers: Record<string, string[]> = {};
+        const supers: Record<string, string> = {};
+        for (const o of gameClassNames(gamePrefixes)) {
+          for (const c of methodsOf(o) ?? []) {
+            const tail = c.name + c.desc;
+            if (!directTails.has(tail) || c.access & (ACC_STATIC | ACC_PRIVATE)) continue;
+            (declarers[tail] ??= []).push(o);
+          }
+          const sup = superOf.get(o);
+          if (sup) supers[o] = sup;
+        }
+        Object.assign(bridge as Record<string, unknown>, { declarers, supers });
+        report.virtualDispatch = { methods: directTails.size, classes: Object.keys(supers).length };
+      }
       writeFileSync(bridgePath, JSON.stringify(bridge));
     }
     report.bytes = { before: m.bytes.length, after: woven.length };
