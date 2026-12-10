@@ -175,6 +175,12 @@ export class LiveWeaver {
       }
       mine.push(h);
     };
+    // The method's local variables in scope at a bytecode position (the official class's own table, so
+    // @Local and locals capture see what Mixin would): slot order. None without a table.
+    const localsAt = (m: Member, pc: number) => {
+      const vars = (m.code!.locals ?? []).filter((v) => v.start <= pc && pc < v.start + v.length).sort((a, b) => a.slot - b.slot);
+      return vars.length ? { locals: vars.map((v) => ({ slot: v.slot, desc: v.desc, name: v.name })) } : {};
+    };
     for (const m of cands) {
       const isStatic = (m.access & ACC.STATIC) !== 0;
       const ret = parseMethodDesc(m.desc).ret;
@@ -189,14 +195,14 @@ export class LiveWeaver {
           const ordinal = seen.get(t) ?? 0;
           seen.set(t, ordinal + 1);
           if (ref.name === "<init>") continue;
-          want({ ...base, at: "INVOKE", target: t, ordinal, ...(INVOKES[x.op] ? { targetStatic: true } : {}) });
+          want({ ...base, at: "INVOKE", target: t, ordinal, ...(INVOKES[x.op] ? { targetStatic: true } : {}), ...localsAt(m, x.pc) });
         }
       } else if (pos === "FIELD") {
-        for (const a of fieldAccesses(cf, m.code!.bytes)) want({ ...base, at: "FIELD", target: a.target, fieldOp: a.op, ordinal: a.ordinal, ...(a.static ? { targetStatic: true } : {}) });
+        for (const a of fieldAccesses(cf, m.code!.bytes)) want({ ...base, at: "FIELD", target: a.target, fieldOp: a.op, ordinal: a.ordinal, ...(a.static ? { targetStatic: true } : {}), ...localsAt(m, a.pc) });
       } else if (pos === "METHOD") want({ ...base, at: "METHOD" });
       else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
       else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
-      else if (pos === "NEW") for (const n of newSites(cf, m.code!.bytes)) want({ ...base, at: "NEW", target: n.target, ordinal: n.ordinal });
+      else if (pos === "NEW") for (const n of newSites(cf, m.code!.bytes)) want({ ...base, at: "NEW", target: n.target, ordinal: n.ordinal, ...localsAt(m, n.pc) });
       else if (pos === "STORE" || pos === "LOAD") {
         // The variable as Mixin picks it: by slot, name, or ordinal among the locals of its type (the
         // implicit pick, no index/name/ordinal, needs the only one of its type: localOrdinal unset).
@@ -344,12 +350,18 @@ export class LiveWeaver {
   private build(rec: LiveMethod, all: HookDecl[]): Member & WovenCode {
     const { member, isStatic, cf } = rec;
     const actions: WeaveAction[] = [];
+    // Woven sites hand over the frame's locals by slot; a hook's handlers take them in its decl's order.
+    const slotsOf = new Map(all.filter((h) => Array.isArray(h.locals)).map((h) => [h.id, (h.locals as { slot: number }[]).map((l) => l.slot)]));
+    const fireCall: CallApi["fireCall"] = (id, self, receiver, args, enclosing, original, frame) => {
+      const slots = slotsOf.get(id);
+      return this.host.fireCall(id, self, receiver, args, enclosing, original, slots ? slots.map((k) => frame[k]) : []);
+    };
     let cur: Member = member;
     const calls: CallSite[] = all.filter((h) => h.at === "INVOKE").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
     if (calls.length) {
       const vm = this.host.vm();
       const out = weaveCalls(cf, cur, isStatic, calls, {
-        fireCall: this.host.fireCall,
+        fireCall,
         invoke: (owner, name, desc, kind, receiver, args) => (kind === "static" ? vm.invokeStatic(owner, name, desc, args) : vm.invokeVirtual(owner, name, desc, receiver, args)),
       }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
@@ -358,7 +370,7 @@ export class LiveWeaver {
     if (fields.length) {
       const vm = this.host.vm();
       const out = weaveFields(cf, cur, isStatic, fields, {
-        fireCall: this.host.fireCall,
+        fireCall,
         field: (owner, name, desc, op, isStaticField, receiver, value) => {
           if (op === "get") return vm.getGameField(owner, name, desc, isStaticField ? null : receiver);
           vm.setGameField(owner, name, desc, isStaticField ? null : receiver, value);
@@ -375,7 +387,7 @@ export class LiveWeaver {
     const news = all.filter((h) => h.at === "NEW").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
     if (news.length) {
       const vm = this.host.vm();
-      const out = weaveNews(cf, cur, isStatic, news, { fireCall: this.host.fireCall, construct: (owner, desc, args) => vm.newObjectLive(owner, desc, args) }, actions);
+      const out = weaveNews(cf, cur, isStatic, news, { fireCall, construct: (owner, desc, args) => vm.newObjectLive(owner, desc, args) }, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     const locs = all.filter((h) => (h.at === "STORE" || h.at === "LOAD") && h.local).map((h) => ({ id: h.id, op: h.at as "STORE" | "LOAD", slot: h.local!.slot, desc: h.local!.desc, ordinal: h.ordinal ?? 0 }));

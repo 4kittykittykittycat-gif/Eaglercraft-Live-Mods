@@ -30,6 +30,7 @@ import net.minecraft.client.Calc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.*;
+import com.llamalad7.mixinextras.sugar.Local;
 @Mixin(Calc.class)
 public class CalcMixin {
 ${mixin}
@@ -405,4 +406,17 @@ test("live weaving: an INVOKE target the game method doesn't call is a part off 
   assert.equal(info.status, "active", `${info.reason}`);
   assert.equal(info.partsOff?.length, 1, JSON.stringify(info.partsOff));
   assert.match(info.partsOff![0], /no matching site.*target Lnet\/minecraft\/client\/Calc;missing\(I\)I.*calls\/fields of that name: none/);
+});
+
+test("live weaving: @Local and locals capture at a woven call site get the game method's locals (official local variable table)", { skip: !java && "no java on PATH" }, async () => {
+  const game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { int doubled = a * 2; String tag = "t" + a; return doubled + bump(a) + tag.length(); } public int bump(int a) { return base; } public int other(int a) { return a; } }`;
+  const dir = build(`
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;bump(I)I"))
+  private int lm$bump(Calc self, int a, @Local(ordinal = 1) int doubled, @Local String tag) { return doubled * 100 + tag.length(); }`, game);
+  const { rt, self } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+  // a=3: doubled 6, tag "t3": bump -> 6*100 + 2 = 602; total 6 + 602 + 2.
+  assert.equal(rt.runRedirect(0, self, [3]), 610);
 });
