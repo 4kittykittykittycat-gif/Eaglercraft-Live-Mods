@@ -1887,7 +1887,7 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
     const r = jextra.extraConstruct(owner, desc, args, vm);
     if (r !== jextra.NOT_EXTRA) return r;
   }
-  if (owner.startsWith("java/io/")) {
+  if (owner.startsWith("java/io/") || owner === "java/util/Scanner") {
     const r = vfs.vfsConstruct(owner, desc, args, vm);
     if (r !== vfs.NOT_VFS) return r;
   }

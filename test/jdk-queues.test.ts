@@ -450,3 +450,30 @@ public class F {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/F", "run", "()Ljava/lang/String;", undefined, [])), "yyyy-MM-dd HH:mm,ISO_LOCAL_DATE,true");
 });
+
+test("Scanner over a config file (Smooth Scroll reads its config with one)", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "scan-"));
+  put(join(dir, "src/mod/R.java"), `package mod;
+import java.io.File;
+import java.nio.file.*;
+import java.util.Scanner;
+public class R {
+  public static String run() throws Exception {
+    Files.createDirectories(Paths.get("config"));
+    Files.writeString(Paths.get("config/s.cfg"), "speed 3\\nlabel hello world\\r\\n2.5 true");
+    StringBuilder o = new StringBuilder();
+    try (Scanner sc = new Scanner(new File("config/s.cfg"))) {
+      o.append(sc.next()).append(sc.nextInt()).append("|").append(sc.nextLine()).append("|").append(sc.nextLine());
+      o.append("|").append(sc.nextDouble()).append(sc.nextBoolean()).append(sc.hasNext()).append(sc.hasNextLine());
+    }
+    try { new Scanner(new File("nope")); } catch (java.io.FileNotFoundException e) { o.append(",missing"); }
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/R.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/R", "run", "()Ljava/lang/String;", undefined, [])), "speed3||label hello world|2.5truefalsefalse,missing");
+});
