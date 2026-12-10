@@ -80,10 +80,10 @@ function main(): void {
   const nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
   const reqDecl = JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[]; classes?: Record<string, string[]> };
   // LM_WEAVE_SKIP_AT (diagnostics): hook positions not to weave, e.g. "INVOKE,METHOD". LM_WEAVE_SKIP_OWNER: a
-  // class-name prefix to leave out (bisecting a woven hook that breaks the game).
+  // prefix of "owner.method(desc)" to leave out (a class, or one method of it) (bisecting a woven hook that breaks the game).
   const skipAt = new Set((process.env.LM_WEAVE_SKIP_AT ?? "").split(",").filter(Boolean));
   const skipOwner = (process.env.LM_WEAVE_SKIP_OWNER ?? "").split(",").filter(Boolean);
-  const allReqs = reqDecl.hooks.filter((h) => !skipAt.has(h.at) && !skipOwner.some((p) => h.owner.startsWith(p)));
+  const allReqs = reqDecl.hooks.filter((h) => !skipAt.has(h.at) && !skipOwner.some((p) => `${h.owner}.${h.method}`.startsWith(p)));
   if (skipAt.size || skipOwner.length) console.log(`weave-hooks: skipping ${reqDecl.hooks.length - allReqs.length} requests (LM_WEAVE_SKIP_AT=${[...skipAt]} LM_WEAVE_SKIP_OWNER=${skipOwner})`);
   // The build's bridge (game members the page can call), next to the hook table: missing static methods
   // (and methods nothing can override) the mods use are woven as exports lmw_b<n> and added to it.
@@ -633,6 +633,15 @@ function main(): void {
   // Static fields the mods read that the build left out: a getter on the field's global (its name as
   // TeaVM writes it: "pkg.Class.field" or "pkg.Class::field"), after the class's lazy initializer if any.
   const staticWork: { key: string; g: number; desc: string; init: number | undefined }[] = [];
+  // Class initializers by class ("pkg.Class@initializer" / "pkg.Class::@initializer"), found once: a
+  // search of every function name per field took the step from 2 minutes to over 10 with 28k fields.
+  const initsByClass = new Map<string, number[]>();
+  for (const f of m.find(/@initializer$/)) {
+    const n = m.names.get(f) ?? m.importNames.get(f);
+    if (!n) continue;
+    const cls = n.replace(/(::)?@initializer$/, "");
+    (initsByClass.get(cls) ?? initsByClass.set(cls, []).get(cls)!).push(f);
+  }
   for (const [owner, members] of Object.entries(bridge && globalByName.size ? (reqDecl.classes ?? {}) : {})) {
     for (const mem of members) {
       const colon = mem.indexOf(":");
@@ -651,7 +660,7 @@ function main(): void {
         skip("static field: no global of that name", key);
         continue;
       }
-      const init = m.find(new RegExp(`^${dotted.replace(/[.$]/g, (c) => `\\${c}`)}(::)?@initializer$`)).filter(defined).find((f) => {
+      const init = (initsByClass.get(dotted) ?? []).filter(defined).find((f) => {
         const t = m.typeOfFunc(f);
         return t.params.length === 0 && t.results.length === 0;
       });

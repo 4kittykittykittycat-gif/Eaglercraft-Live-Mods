@@ -313,3 +313,68 @@ public class C {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/C", "run", "()Ljava/lang/String;", undefined, [])), "hi-gottrue");
 });
+
+test("Validate, log4j Strings and Level, Guava Queues (member gaps from the last real-client report)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "libgap-"));
+  put(join(dir, "stub/org/apache/commons/lang3/Validate.java"), "package org.apache.commons.lang3; public class Validate { public static <T> T notNull(T o, String m, Object... a) { return o; } public static void isTrue(boolean b, String m, Object... a) {} }");
+  put(join(dir, "stub/org/apache/logging/log4j/util/Strings.java"), "package org.apache.logging.log4j.util; public class Strings { public static boolean isEmpty(CharSequence s) { return false; } public static boolean isBlank(String s) { return false; } }");
+  put(join(dir, "stub/org/apache/logging/log4j/Level.java"), "package org.apache.logging.log4j; public class Level { public static final Level INFO = null; }");
+  put(join(dir, "stub/com/google/common/collect/Queues.java"), "package com.google.common.collect; public class Queues { public static <E> java.util.concurrent.ConcurrentLinkedQueue<E> newConcurrentLinkedQueue() { return null; } }");
+  put(join(dir, "src/mod/V.java"), `package mod;
+import org.apache.commons.lang3.Validate;
+import org.apache.logging.log4j.util.Strings;
+import org.apache.logging.log4j.Level;
+import com.google.common.collect.Queues;
+public class V {
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    o.append(Validate.notNull("a", "x %s", 1));
+    try { Validate.notNull(null, "missing %s", "thing"); } catch (NullPointerException e) { o.append(",").append(e.getMessage()); }
+    try { Validate.isTrue(false, "bad %s", 2); } catch (IllegalArgumentException e) { o.append(",").append(e.getMessage()); }
+    o.append(",").append(Strings.isEmpty("")).append(Strings.isEmpty(null)).append(Strings.isBlank(" x "));
+    o.append(",").append(Level.INFO == Level.INFO).append(Level.INFO);
+    java.util.concurrent.ConcurrentLinkedQueue<String> q = Queues.newConcurrentLinkedQueue();
+    q.add("p"); q.add("q");
+    o.append(",").append(q.poll()).append(q.size());
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubout"), ...files(join(dir, "stub"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubout"), "-d", join(dir, "out"), join(dir, "src/mod/V.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/V", "run", "()Ljava/lang/String;", undefined, [])), "a,missing thing,bad 2,truetruefalse,trueINFO,p1");
+});
+
+test("Math exact arithmetic, Collections.EMPTY_LIST and thread pool tuning (jdk gaps from the last report)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jdkgap-"));
+  put(join(dir, "src/mod/E.java"), `package mod;
+import java.util.*;
+import java.util.concurrent.*;
+public class E {
+  public static String run() {
+    StringBuilder o = new StringBuilder();
+    o.append(Math.toIntExact(5L)).append(Math.addExact(2, 3)).append(Math.multiplyExact(4L, 5L));
+    try { Math.toIntExact(1L << 40); } catch (ArithmeticException e) { o.append(",ovf"); }
+    try { Math.addExact(Integer.MAX_VALUE, 1); } catch (ArithmeticException e) { o.append(",ovf2"); }
+    o.append(",").append(Collections.EMPTY_LIST.size()).append(Collections.EMPTY_MAP.isEmpty());
+    java.util.List<String> names = new ArrayList<>(List.of("b", "a", "C"));
+    names.sort(java.text.Collator.getInstance());
+    o.append(",").append(names);
+    java.util.HexFormat h = java.util.HexFormat.of();
+    o.append(",").append(h.formatHex(new byte[] {1, (byte) 0xab})).append(h.withUpperCase().toHexDigits((byte) 10)).append(h.parseHex("ff01").length);
+    ThreadPoolExecutor p = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>());
+    p.allowCoreThreadTimeOut(true);
+    ScheduledThreadPoolExecutor s = new ScheduledThreadPoolExecutor(1);
+    s.setRemoveOnCancelPolicy(true);
+    p.execute(() -> o.append(",ran"));
+    ExecutorService t = Executors.newThreadPerTaskExecutor(Executors.defaultThreadFactory());
+    t.execute(() -> o.append(",ran2"));
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/E.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/E", "run", "()Ljava/lang/String;", undefined, [])), "5520,ovf,ovf2,0true,[a, b, C],01ab0A2,ran,ran2");
+});

@@ -330,7 +330,7 @@ const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/Sequenced
 export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
-  if (v instanceof JNativeFn) return cls === v.iface;
+  if (v instanceof JNativeFn) return cls === v.iface || (v.iface === "java/text/Collator" && cls === "java/util/Comparator");
   if (v instanceof JLocalRef) return /^com\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref$/.test(cls);
   if (v instanceof JFieldUpdater) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", L: "Reference" }[v.kind]}FieldUpdater`;
   if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "linked" ? ["java/util/concurrent/CopyOnWriteArraySet"] : v.kind === "tree" ? ["java/util/concurrent/ConcurrentSkipListSet"] : []), ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
@@ -353,7 +353,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JPair) return ["org/apache/commons/lang3/tuple/Pair", "org/apache/commons/lang3/tuple/ImmutablePair", "java/util/Map$Entry"].includes(cls);
   if (v instanceof JMutable) return cls === "org/apache/commons/lang3/mutable/MutableObject" || cls === "org/apache/commons/lang3/mutable/Mutable";
   if (v instanceof JThreadFactoryBuilder) return cls === TFB;
-  if (v instanceof JExecutor) return ["java/util/concurrent/Executor", "java/util/concurrent/ExecutorService", "java/util/concurrent/ScheduledExecutorService", "java/lang/AutoCloseable"].includes(cls);
+  if (v instanceof JExecutor) return ["java/util/concurrent/Executor", "java/util/concurrent/ExecutorService", "java/util/concurrent/ScheduledExecutorService", "java/lang/AutoCloseable", "java/util/concurrent/AbstractExecutorService", "java/util/concurrent/ThreadPoolExecutor", "java/util/concurrent/ScheduledThreadPoolExecutor"].includes(cls);
   if (v instanceof JFuture) return ["java/util/concurrent/Future", "java/util/concurrent/CompletableFuture", "java/util/concurrent/CompletionStage", "java/util/concurrent/ScheduledFuture"].includes(cls);
   if (v instanceof JAtomic) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", Z: "Boolean", L: "Reference" }[v.kind]}` || (v.kind !== "Z" && v.kind !== "L" && cls === "java/lang/Number");
   if (v instanceof JWatch) return cls === (v.kind === "fs" ? "java/nio/file/FileSystem" : v.kind === "service" ? "java/nio/file/WatchService" : "java/nio/file/WatchKey");
@@ -882,6 +882,33 @@ def(S(JUL, "getLogger", "(Ljava/lang/String;Ljava/lang/String;)Ljava/util/loggin
 def(S(JUL, "getGlobal", "()Ljava/util/logging/Logger;"), () => julLogger("global"));
 def(S(JUL, "getAnonymousLogger", "()Ljava/util/logging/Logger;"), () => new JJulLogger(""));
 def(S("java/util/logging/Level", "parse", "(Ljava/lang/String;)Ljava/util/logging/Level;"), ([n], vm) => JUL_LEVELS[vm.str(n).toUpperCase()] ?? vm.throwJava("java/lang/IllegalArgumentException", `Bad level "${vm.str(n)}"`));
+// java.text.Collator: the browser's locale-aware compare (Intl.Collator), the strength left at the default.
+{
+  const collator = (_a: unknown[], vm: VM) => {
+    const c = new Intl.Collator();
+    return new JNativeFn("java/text/Collator", ([x, y]) => (x === null || y === null ? vm.throwJava("java/lang/NullPointerException", null) : Math.sign(c.compare(vm.str(x), vm.str(y)))));
+  };
+  def(S("java/text/Collator", "getInstance", "()Ljava/text/Collator;"), collator);
+  def(S("java/text/Collator", "getInstance", "(Ljava/util/Locale;)Ljava/text/Collator;"), collator);
+}
+// java.util.HexFormat without delimiters, prefixes or suffixes (the common use: bytes to hex and back).
+const HEX_FORMATS = { lower: new JNamedConst("java/util/HexFormat", "lower"), upper: new JNamedConst("java/util/HexFormat", "upper") };
+def(S("java/util/HexFormat", "of", "()Ljava/util/HexFormat;"), () => HEX_FORMATS.lower);
+def(S("java/util/HexFormat", "isHexDigit", "(I)Z"), ([c]) => (/^[0-9a-fA-F]$/.test(String.fromCharCode(c as number)) ? 1 : 0));
+def(S("java/util/HexFormat", "fromHexDigit", "(I)I"), ([c], vm) => { const v = parseInt(String.fromCharCode(c as number), 16); return Number.isNaN(v) ? vm.throwJava("java/lang/NumberFormatException", "not a hex digit") : v; });
+def(S("java/util/HexFormat", "fromHexDigits", "(Ljava/lang/CharSequence;)I"), ([t], vm) => parseInt(vm.str(t), 16) | 0);
+// log4j util Strings (mods call it directly).
+{
+  const LS = "org/apache/logging/log4j/util/Strings";
+  const cs = (v: unknown, vm: VM) => (v === null || v === undefined ? null : vm.str(v));
+  def(S(LS, "isEmpty", "(Ljava/lang/CharSequence;)Z"), ([v], vm) => (cs(v, vm) ?? "") === "" ? 1 : 0);
+  def(S(LS, "isNotEmpty", "(Ljava/lang/CharSequence;)Z"), ([v], vm) => (cs(v, vm) ?? "") === "" ? 0 : 1);
+  def(S(LS, "isBlank", "(Ljava/lang/String;)Z"), ([v], vm) => (cs(v, vm) ?? "").trim() === "" ? 1 : 0);
+  def(S(LS, "isNotBlank", "(Ljava/lang/String;)Z"), ([v], vm) => (cs(v, vm) ?? "").trim() === "" ? 0 : 1);
+  def(S(LS, "trimToNull", "(Ljava/lang/String;)Ljava/lang/String;"), ([v], vm) => { const t = (cs(v, vm) ?? "").trim(); return t === "" ? null : t; });
+  def(S(LS, "quote", "(Ljava/lang/String;)Ljava/lang/String;"), ([v], vm) => `'${cs(v, vm)}'`);
+  def(S(LS, "dquote", "(Ljava/lang/String;)Ljava/lang/String;"), ([v], vm) => `"${cs(v, vm)}"`);
+}
 // ---- commons-lang / commons-io: the parts mods use (the libraries themselves aren't bridged).
 const SU = "org/apache/commons/lang3/StringUtils";
 const CS = "Ljava/lang/CharSequence;", STR = "Ljava/lang/String;";
@@ -940,6 +967,27 @@ def(S("org/apache/commons/lang3/RandomStringUtils", "random", `(I${STR})${STR}`)
   return Array.from({ length: n as number }, () => cs[Math.floor(Math.random() * cs.length)]).join("");
 });
 def(S("org/apache/commons/lang3/RandomStringUtils", "randomAlphanumeric", `(I)${STR}`), ([n]) => Array.from({ length: n as number }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 62)]).join(""));
+// commons-lang3 Validate: the checks throw what the library throws.
+{
+  const V = "org/apache/commons/lang3/Validate";
+  const O = "Ljava/lang/Object;";
+  const fmt = (m: unknown, a: unknown, vm: VM) => {
+    let msg = m === null || m === undefined ? "" : vm.str(m);
+    const xs = a instanceof JArray ? Array.from(a.data as ArrayLike<unknown>) : [];
+    let i = 0;
+    msg = msg.replace(/%s/g, () => (i < xs.length ? vm.str(xs[i++]) : "%s"));
+    return msg;
+  };
+  def(S(V, "notNull", `(${O})${O}`), ([o], vm) => (o === null ? vm.throwJava("java/lang/NullPointerException", "The validated object is null") : o));
+  def(S(V, "notNull", `(${O}${STR}[${O})${O}`), ([o, m, a], vm) => (o === null ? vm.throwJava("java/lang/NullPointerException", fmt(m, a, vm)) : o));
+  def(S(V, "isTrue", "(Z)V"), ([b], vm) => (b ? undefined : vm.throwJava("java/lang/IllegalArgumentException", "The validated expression is false")));
+  def(S(V, "isTrue", `(Z${STR}[${O})V`), ([b, m, a], vm) => (b ? undefined : vm.throwJava("java/lang/IllegalArgumentException", fmt(m, a, vm))));
+  def(S(V, "isTrue", `(Z${STR}J)V`), ([b, m, x], vm) => (b ? undefined : vm.throwJava("java/lang/IllegalArgumentException", vm.str(m).replace("%s", String(x)))));
+  def(S(V, "validState", "(Z)V"), ([b], vm) => (b ? undefined : vm.throwJava("java/lang/IllegalStateException", "The validated state is false")));
+  def(S(V, "validState", `(Z${STR}[${O})V`), ([b, m, a], vm) => (b ? undefined : vm.throwJava("java/lang/IllegalStateException", fmt(m, a, vm))));
+  def(S(V, "notEmpty", `(${CS})${CS}`), ([o], vm) => (o === null ? vm.throwJava("java/lang/NullPointerException", "The validated character sequence is empty") : vm.str(o) === "" ? vm.throwJava("java/lang/IllegalArgumentException", "The validated character sequence is empty") : o));
+  def(S(V, "notBlank", `(${CS})${CS}`), ([o], vm) => (o === null ? vm.throwJava("java/lang/NullPointerException", "The validated character sequence is blank") : vm.str(o).trim() === "" ? vm.throwJava("java/lang/IllegalArgumentException", "The validated character sequence is blank") : o));
+}
 const AU = "org/apache/commons/lang3/ArrayUtils";
 for (const [p, w] of [["D", "Double"], ["F", "Float"], ["I", "Integer"], ["J", "Long"], ["Z", "Boolean"], ["S", "Short"], ["B", "Byte"], ["C", "Character"]] as const) {
   def(S(AU, "toObject", `([${p})[Ljava/lang/${w};`), ([arr]) => (arr === null ? null : new JArray(`[Ljava/lang/${w};`, Array.from((arr as JArray).data as ArrayLike<unknown>, (x) => box(p, x)))));
@@ -1059,6 +1107,10 @@ for (const [n, d] of [
   ["newSingleThreadScheduledExecutor", "()Ljava/util/concurrent/ScheduledExecutorService;"],
   ["newSingleThreadScheduledExecutor", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ScheduledExecutorService;"],
   ["newScheduledThreadPool", "(I)Ljava/util/concurrent/ScheduledExecutorService;"],
+  ["newScheduledThreadPool", "(ILjava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ScheduledExecutorService;"],
+  ["newThreadPerTaskExecutor", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"],
+  ["newWorkStealingPool", "(I)Ljava/util/concurrent/ExecutorService;"],
+  ["newCachedThreadPool", "(Ljava/util/concurrent/ThreadFactory;)Ljava/util/concurrent/ExecutorService;"],
 ] as const)
   def(S(EX, n, d), () => new JExecutor());
 // (Executors here ignore thread factories; a mod that makes a thread with one gets a Thread whose
@@ -1174,6 +1226,11 @@ function iterItems(v: unknown, vm: VM): unknown[] {
   def(S(G + "Lists", "newArrayListWithExpectedSize", "(I)Ljava/util/ArrayList;"), () => list([]));
   for (const [name, ret] of [["newHashMap", "Ljava/util/HashMap;"], ["newLinkedHashMap", "Ljava/util/LinkedHashMap;"], ["newConcurrentMap", "Ljava/util/concurrent/ConcurrentMap;"], ["newIdentityHashMap", "Ljava/util/IdentityHashMap;"]] as const) def(S(G + "Maps", name, `()${ret}`), () => new JMap());
   def(S(G + "Maps", "newHashMapWithExpectedSize", "(I)Ljava/util/HashMap;"), () => new JMap());
+  // Queues: one thread here, so every queue kind is the array-backed list ArrayDeque uses.
+  for (const [name, ret] of [["newConcurrentLinkedQueue", "Ljava/util/concurrent/ConcurrentLinkedQueue;"], ["newArrayDeque", "Ljava/util/ArrayDeque;"], ["newLinkedBlockingQueue", "Ljava/util/concurrent/LinkedBlockingQueue;"], ["newLinkedBlockingDeque", "Ljava/util/concurrent/LinkedBlockingDeque;"], ["newConcurrentLinkedDeque", "Ljava/util/concurrent/ConcurrentLinkedDeque;"]] as const) {
+    def(S(G + "Queues", name, `()${ret}`), () => list([]));
+    def(S(G + "Queues", name, `(Ljava/lang/Iterable;)${ret}`), ([c], vm) => list(items(c, vm)));
+  }
   def(S(G + "Maps", "newLinkedHashMapWithExpectedSize", "(I)Ljava/util/LinkedHashMap;"), () => new JMap());
   for (const [name, kind, ret] of [["newHashSet", "hash", "Ljava/util/HashSet;"], ["newLinkedHashSet", "linked", "Ljava/util/LinkedHashSet;"]] as const) {
     def(S(G + "Sets", name, `()${ret}`), () => new JSet(kind));
@@ -1199,8 +1256,12 @@ export function primTypeRef(boxOwner: string): JClassRef | null {
   return Object.hasOwn(PRIM_TYPE, boxOwner) ? (PRIM_REFS[boxOwner] ??= new JClassRef(PRIM_TYPE[boxOwner])) : null;
 }
 
+const LOG4J_LEVELS: Record<string, JNamedConst> = {};
+const EMPTY_COLLS: Record<string, unknown> = {};
 export function utilGetStatic(owner: string, name: string): unknown {
   if (owner === "java/util/logging/Level") return Object.hasOwn(JUL_LEVELS, name) ? JUL_LEVELS[name] : NOT_UTIL;
+  if (owner === "org/apache/logging/log4j/Level") return ["OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TRACE", "ALL"].includes(name) ? (LOG4J_LEVELS[name] ??= new JNamedConst(owner, name)) : NOT_UTIL;
+  if (owner === "java/util/Collections" && (name === "EMPTY_LIST" || name === "EMPTY_SET" || name === "EMPTY_MAP")) return (EMPTY_COLLS[name] ??= name === "EMPTY_LIST" ? list([], true) : name === "EMPTY_MAP" ? new JMap(true) : new JSet("hash", null, true));
   if (owner === "java/nio/charset/CodingErrorAction") return Object.hasOwn(CODING_ACTIONS, name) ? CODING_ACTIONS[name] : NOT_UTIL;
   if (owner === JUL && name === "GLOBAL_LOGGER_NAME") return "global";
   if (name === "TYPE" && Object.hasOwn(PRIM_TYPE, owner)) return (PRIM_REFS[owner] ??= new JClassRef(PRIM_TYPE[owner])); // Integer.TYPE == int.class (one object)
@@ -1424,6 +1485,40 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
     }
     return NOT_UTIL;
   }
+  if (self instanceof JNamedConst && self.owner === "java/util/HexFormat") {
+    const up = self.name === "upper";
+    const hex = (v: bigint | number, digits: number) => {
+      const t = (BigInt.asUintN(digits * 4, BigInt(v))).toString(16).padStart(digits, "0");
+      return up ? t.toUpperCase() : t;
+    };
+    switch (name) {
+      case "withUpperCase": return HEX_FORMATS.upper;
+      case "withLowerCase": return HEX_FORMATS.lower;
+      case "isUpperCase": return up ? 1 : 0;
+      case "formatHex":
+        if (desc.startsWith("([B)") || desc.startsWith("([BII)")) {
+          const d = (args[0] as JArray).data as Int8Array;
+          const from = desc.startsWith("([BII)") ? (args[1] as number) : 0, to = desc.startsWith("([BII)") ? (args[2] as number) : d.length;
+          let o = "";
+          for (let i = from; i < to; i++) o += hex(d[i], 2);
+          return o;
+        }
+        return NOT_UTIL;
+      case "parseHex": {
+        const t = vm.str(args[0]);
+        if (t.length % 2 || /[^0-9a-fA-F]/.test(t)) vm.throwJava("java/lang/IllegalArgumentException", `not a hex string: ${t}`);
+        return new JArray("[B", Int8Array.from({ length: t.length / 2 }, (_, i) => parseInt(t.slice(i * 2, i * 2 + 2), 16)));
+      }
+      case "toHexDigits":
+        if (desc === "(B)Ljava/lang/String;") return hex(args[0] as number, 2);
+        if (desc === "(S)Ljava/lang/String;" || desc === "(C)Ljava/lang/String;") return hex(args[0] as number, 4);
+        if (desc === "(I)Ljava/lang/String;") return hex(args[0] as number, 8);
+        if (desc === "(J)Ljava/lang/String;") return hex(args[0] as bigint, 16);
+        return NOT_UTIL;
+      case "toString": return `uppercase: ${up}, delimiter: "", prefix: "", suffix: ""`;
+    }
+    return NOT_UTIL;
+  }
   if (self instanceof JNamedConst) {
     if (name === "toString" || name === "name") return self.name;
     if (name === "hashCode") return stringHash(self.name);
@@ -1537,6 +1632,23 @@ function executorMethod(x: JExecutor, name: string, desc: string, a: unknown[], 
       return x.shut ? 1 : 0;
     case "awaitTermination":
       return 1;
+    // Pool tuning (ThreadPoolExecutor / ScheduledThreadPoolExecutor): nothing to tune with one thread.
+    case "allowCoreThreadTimeOut":
+    case "setRemoveOnCancelPolicy":
+    case "setKeepAliveTime":
+    case "setCorePoolSize":
+    case "setMaximumPoolSize":
+    case "setThreadFactory":
+    case "setRejectedExecutionHandler":
+    case "setExecuteExistingDelayedTasksAfterShutdownPolicy":
+    case "setContinueExistingPeriodicTasksAfterShutdownPolicy":
+      return undefined;
+    case "prestartAllCoreThreads":
+    case "getActiveCount":
+    case "getPoolSize":
+      return 0;
+    case "prestartCoreThread":
+      return 0;
   }
   return NOT_UTIL;
 }
@@ -2337,6 +2449,11 @@ const uuidString = (u: JUuid): string => {
 };
 
 function nativeFnMethod(f: JNativeFn, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (f.iface === "java/text/Collator") {
+    if (name === "setStrength" || name === "setDecomposition") return undefined;
+    if (name === "getStrength") return 2; // TERTIARY
+    if (name === "equals" && desc === "(Ljava/lang/String;Ljava/lang/String;)Z") return Number(f.f(a)) === 0 ? 1 : 0;
+  }
   if (f.iface === "java/util/Comparator") {
     if (name === "reversed") return comparator((x, y) => Number(f.f([y, x])));
     if (name === "thenComparing" && desc === "(Ljava/util/Comparator;)Ljava/util/Comparator;") return comparator((x, y) => Number(f.f([x, y])) || cmpWith(vm, a[0])(x, y));
