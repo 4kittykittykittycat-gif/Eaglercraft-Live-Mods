@@ -65,12 +65,13 @@ test("frame-budget watchdog strikes a mod that is slow on many frames in a row",
   assert.ok(m.errors.every((e) => e.code === "BUDGET"));
 });
 
-test("duplicate mod ids are rejected", async () => {
+test("a second jar with a mod id already loaded is that mod (one copy runs, as on Fabric), not an error", async () => {
   const { runtime } = setup();
-  await runtime.addJar(fixture("good"), "good.jar");
+  const first = await runtime.addJar(fixture("good"), "good.jar");
   const again = await runtime.addJar(fixture("good"), "good-copy.jar");
-  assert.equal(again.status, "rejected");
-  assert.match(again.reason, /already loaded/);
+  assert.equal(again.status, first.status);
+  assert.equal(again.id, first.id);
+  assert.equal(runtime.list().filter((m) => m.id === first.id).length, 1, "loaded once");
 });
 
 test("scanner and binder agree: a missing hook is NO_HOOK at scan time (strict loading refuses the mod)", async () => {

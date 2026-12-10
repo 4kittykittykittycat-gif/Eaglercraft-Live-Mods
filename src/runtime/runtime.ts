@@ -370,9 +370,12 @@ export class ModRuntime {
       return [...new Set([...list.filter((p) => p.mod === mod), ...list.filter((p) => p.mod !== mod)].map((p) => p.cls))];
     };
 
-    if (this.mods.some((m) => m.id === id && m.status !== "rejected")) {
-      mod.reason = `a mod with id "${id}" is already loaded`;
-      return this.reject(mod);
+    // Fabric loads one copy of a mod id (a library bundled in one jar and shipped on its own, a jar
+    // added twice): the second jar is that same mod, already running, not an error.
+    const loaded = this.mods.find((m) => m.id === id && m.status !== "rejected");
+    if (loaded) {
+      this.log(loaded, `${fileName}: the same mod id again; one copy runs, as on Fabric`);
+      return infoOf(loaded);
     }
     if (report.verdict === "NOT_SUPPORTED" || report.verdict === "NEEDS_CATALOG_BUILD") {
       const blocking = report.findings.filter((f) => f.severity === "catalog" || f.severity === "unsupported");
