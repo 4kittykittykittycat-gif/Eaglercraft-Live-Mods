@@ -80,10 +80,10 @@ function main(): void {
   const nextId = Math.max(WOVEN_FIRST_ID, ...table.hooks.map((h) => h.id + 1));
   const reqDecl = JSON.parse(readFileSync(reqPath, "utf8")) as { hooks: Req[]; classes?: Record<string, string[]> };
   // LM_WEAVE_SKIP_AT (diagnostics): hook positions not to weave, e.g. "INVOKE,METHOD". LM_WEAVE_SKIP_OWNER: a
-  // class-name prefix to leave out (bisecting a woven hook that breaks the game).
+  // prefix of "owner.method(desc)" to leave out (a class, or one method of it) (bisecting a woven hook that breaks the game).
   const skipAt = new Set((process.env.LM_WEAVE_SKIP_AT ?? "").split(",").filter(Boolean));
   const skipOwner = (process.env.LM_WEAVE_SKIP_OWNER ?? "").split(",").filter(Boolean);
-  const allReqs = reqDecl.hooks.filter((h) => !skipAt.has(h.at) && !skipOwner.some((p) => h.owner.startsWith(p)));
+  const allReqs = reqDecl.hooks.filter((h) => !skipAt.has(h.at) && !skipOwner.some((p) => `${h.owner}.${h.method}`.startsWith(p)));
   if (skipAt.size || skipOwner.length) console.log(`weave-hooks: skipping ${reqDecl.hooks.length - allReqs.length} requests (LM_WEAVE_SKIP_AT=${[...skipAt]} LM_WEAVE_SKIP_OWNER=${skipOwner})`);
   // The build's bridge (game members the page can call), next to the hook table: missing static methods
   // (and methods nothing can override) the mods use are woven as exports lmw_b<n> and added to it.
