@@ -751,7 +751,11 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
         (recv, xs) => wrap(refs, tsig.ret, callOwn(out(id, recvDesc, recv, () => receiver), argsOut(id, tsig.params, xs, rawArgs))),
         wrapAll(s.locals, rawLocals),
       );
-      const gameValue = () => (ownRaw ? ownRaw.v : callOwn(receiver, rawArgs));
+      // A primitive the game's call didn't give (it ended under the page: a suspend): false/0, never null.
+      const gameValue = () => {
+        const v = ownRaw ? ownRaw.v : callOwn(receiver, rawArgs);
+        return (v === null || v === undefined) && tsig.ret.length === 1 ? defaultRaw(tsig.ret) : v;
+      };
       cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
       if (r.cancel) return cancelled ? undefined : tsig.ret === "V" ? undefined : gameValue();
       return out(id, tsig.ret, r.value, gameValue);

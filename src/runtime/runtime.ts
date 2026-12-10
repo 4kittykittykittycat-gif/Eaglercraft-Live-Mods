@@ -1543,8 +1543,15 @@ const SUSPENDING_CALLS: ReadonlySet<string> = new Set([
   "Lnet/minecraft/client/Minecraft;renderFrame(Z)V",
   "Lnet/minecraft/client/Options;save()V",
 ]);
+/**
+ * Calls by name (any descriptor): a screen's click or key press can start a world, which waits for the
+ * browser. Under a page frame (architectury's MouseHandler @WrapOperation on Screen.mouseClicked) the
+ * original came back empty, the handler threw, and the game trapped on the value: no shard reached a
+ * world (runs 48468515039, 48533115965).
+ */
+const SUSPENDING_NAMES: readonly string[] = ["Lnet/minecraft/client/gui/screens/Screen;mouseClicked(", "Lnet/minecraft/client/gui/screens/Screen;keyPressed(", "Lnet/minecraft/client/gui/screens/Screen;mouseReleased("];
 function suspends(target: string, table: HookTable): boolean {
-  return SUSPENDING_CALLS.has(target) || (table.suspends ?? []).includes(target);
+  return SUSPENDING_CALLS.has(target) || SUSPENDING_NAMES.some((p) => target.startsWith(p)) || (table.suspends ?? []).includes(target);
 }
 /**
  * The value a cancelled hook returns from a method of type `desc`. A cancel with no return value set
