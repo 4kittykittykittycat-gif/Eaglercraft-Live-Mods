@@ -166,6 +166,8 @@ jobs:
           rm -rf work/web-built && cp -rL work/project/target_teavm_wasm_gc/build/web work/web-built && du -sh work/web-built
           # Names out of the served module, into a map next to it (never published: the cache only).
           node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/names.ts work/web-built/classes.wasm work/web-built/classes.names.json 2>&1 | tee -a client.log || true
+          # The integrated server's module too (server mixins, TASKS-90 D2).
+          [ -f work/web-built/server-worker.wasm ] && node --max-old-space-size=6144 node_modules/.bin/tsx spikes/wasm-weave/names.ts work/web-built/server-worker.wasm work/web-built/server-worker.names.json 2>&1 | tee -a client.log || true
 
       - name: Save the built client
         if: steps.client.outcome == 'success'
@@ -248,6 +250,15 @@ jobs:
           node --max-old-space-size=8192 node_modules/.bin/tsx tools/real/weave-hooks.ts work/web-built/classes.wasm work/web-built/classes.names.json work/hooked/hooktable.json work/hooks.all.decl.json work/official report/weave-hooks.json 2>&1 | tee -a weave-hooks.log
           # Served as the plain file: the compressed copies are of the unwoven module.
           if grep -q '"after"' report/weave-hooks.json; then rm -f work/web-built/classes.wasm.br* work/web-built/classes.wasm.gz*; fi
+          # The integrated server's module (server mixins, TASKS-90 D2): redirect slots and bridge exports for
+          # its methods, from its own copy of the hook table. Its flags stay off until the worker's runtime
+          # switches them on, so the server runs as before.
+          if [ -f work/web-built/server-worker.names.json ] && [ "${LM_SERVER_WEAVE:-1}" = 1 ]; then
+            rm -rf work/hooked-server && mkdir -p work/hooked-server && cp work/hooked/hooktable.json work/hooked-server/ && { cp work/hooked/bridge.json work/hooked-server/ 2>/dev/null || true; }
+            LM_WEAVE_SKIP_OWNER= node --max-old-space-size=8192 node_modules/.bin/tsx tools/real/weave-hooks.ts work/web-built/server-worker.wasm work/web-built/server-worker.names.json work/hooked-server/hooktable.json work/hooks.all.decl.json work/official report/weave-hooks-server.json 2>&1 | tail -25 | sed 's/^/[server] /' | tee -a weave-hooks.log
+            if grep -q '"after"' report/weave-hooks-server.json 2>/dev/null; then rm -f work/web-built/server-worker.wasm.br* work/web-built/server-worker.wasm.gz*; cp work/hooked-server/hooktable.json work/web-built/server-hooktable.json; cp work/hooked-server/bridge.json work/web-built/server-bridge.json 2>/dev/null || true; fi
+            ls -la work/web-built | grep -E 'server' | tee -a weave-hooks.log
+          fi
           ls -la work/web-built | grep classes | tee -a weave-hooks.log
 
       # The patched game's compiled classes (hooks included) next to the client, for live weaving

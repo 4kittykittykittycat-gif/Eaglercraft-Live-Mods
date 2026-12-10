@@ -73,6 +73,13 @@ if [ "${LM_KEEP_NAMES:-0}" = 1 ]; then
   sed -i -E 's#^(\s*)obfuscated: !diagnostic,#\1obfuscated: false, // LM_KEEP_NAMES (was: !diagnostic)#; s#^(\s*)obfuscated: true,#\1obfuscated: false, // LM_KEEP_NAMES (was: true)#' "$lw"
   echo "LM_KEEP_NAMES: $(grep -c 'LM_KEEP_NAMES' "$lw") obfuscation setting(s) turned off in $lw"
   grep -n "obfuscated:" "$lw" || true
+  # The integrated server's own module (server-worker.wasm, a separate link of the same :game classes):
+  # names too, for weaving server mixins into it (TASKS-90 D2). Its names move out like the client's.
+  ls="$proj/wasm-toolchain/link-server-standalone.js"; sg="$proj/target_teavm_wasm_gc_server/build.gradle.kts"
+  [ -f "$ls" ] && sed -i -E 's#^(\s*)obfuscated: !diagnostic,#\1obfuscated: false /* LM_KEEP_NAMES (was: !diagnostic) */,#; s#^(\s*)obfuscated: true,#\1obfuscated: false, // LM_KEEP_NAMES (was: true)#' "$ls"
+  [ -f "$sg" ] && sed -i -E 's#^(\s*)obfuscated = true$#\1obfuscated = false // LM_KEEP_NAMES (was: true)#' "$sg"
+  echo "LM_KEEP_NAMES (server): $(cat "$ls" "$sg" 2>/dev/null | grep -c 'LM_KEEP_NAMES') setting(s) turned off"
+  grep -n "obfuscated" "$ls" "$sg" 2>/dev/null | head -6 || true
   # For the next step (keeping targeted methods out of TeaVM's inliner): the patched target's filter.
   wt="$proj/wasm-toolchain/teavm-eagler-patch/src/WasmGCTarget.java"
   [ -f "$wt" ] && { echo "== inlining filter in $wt"; grep -n -B2 -A14 "InliningFilter" "$wt" | head -60; } || true
