@@ -396,3 +396,17 @@ public class D {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(String(vm.call("mod/D", "run", "()Ljava/lang/String;", undefined, [])), ".,true1,234.6");
 });
+
+test("StackWalker.getCallerClass: the mod class that called (BetterStats)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "sw-"));
+  put(join(dir, "src/mod/W.java"), `package mod;
+public class W {
+  static Class<?> who() { return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass(); }
+  public static String run() { return Caller.call(); }
+}
+class Caller { static String call() { return W.who().getName(); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/W.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(String(vm.call("mod/W", "run", "()Ljava/lang/String;", undefined, [])), "mod.Caller");
+});

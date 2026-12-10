@@ -897,6 +897,10 @@ def(S("java/util/HexFormat", "of", "()Ljava/util/HexFormat;"), () => HEX_FORMATS
 def(S("java/util/HexFormat", "isHexDigit", "(I)Z"), ([c]) => (/^[0-9a-fA-F]$/.test(String.fromCharCode(c as number)) ? 1 : 0));
 def(S("java/util/HexFormat", "fromHexDigit", "(I)I"), ([c], vm) => { const v = parseInt(String.fromCharCode(c as number), 16); return Number.isNaN(v) ? vm.throwJava("java/lang/NumberFormatException", "not a hex digit") : v; });
 def(S("java/util/HexFormat", "fromHexDigits", "(Ljava/lang/CharSequence;)I"), ([t], vm) => parseInt(vm.str(t), 16) | 0);
+// java.lang.StackWalker: getCallerClass (mods use it to find which of their classes called a helper).
+// Only the interpreted frames are seen (mod code); walk/forEach over frames aren't here.
+const STACK_WALKER = new JNamedConst("java/lang/StackWalker", "walker");
+for (const d of ["()", "(Ljava/lang/StackWalker$Option;)", "(Ljava/util/Set;)", "(Ljava/util/Set;I)", "([Ljava/lang/StackWalker$Option;)"]) def(S("java/lang/StackWalker", "getInstance", `${d}Ljava/lang/StackWalker;`), () => STACK_WALKER);
 // log4j util Strings (mods call it directly).
 {
   const LS = "org/apache/logging/log4j/util/Strings";
@@ -1258,8 +1262,10 @@ export function primTypeRef(boxOwner: string): JClassRef | null {
 
 const LOG4J_LEVELS: Record<string, JNamedConst> = {};
 const EMPTY_COLLS: Record<string, unknown> = {};
+const WALKER_OPTIONS: Record<string, JNamedConst> = {};
 export function utilGetStatic(owner: string, name: string): unknown {
   if (owner === "java/util/logging/Level") return Object.hasOwn(JUL_LEVELS, name) ? JUL_LEVELS[name] : NOT_UTIL;
+  if (owner === "java/lang/StackWalker$Option") return ["RETAIN_CLASS_REFERENCE", "SHOW_REFLECT_FRAMES", "SHOW_HIDDEN_FRAMES"].includes(name) ? (WALKER_OPTIONS[name] ??= new JNamedConst(owner, name)) : NOT_UTIL;
   if (owner === "org/apache/logging/log4j/Level") return ["OFF", "FATAL", "ERROR", "WARN", "INFO", "DEBUG", "TRACE", "ALL"].includes(name) ? (LOG4J_LEVELS[name] ??= new JNamedConst(owner, name)) : NOT_UTIL;
   if (owner === "java/util/Collections" && (name === "EMPTY_LIST" || name === "EMPTY_SET" || name === "EMPTY_MAP")) return (EMPTY_COLLS[name] ??= name === "EMPTY_LIST" ? list([], true) : name === "EMPTY_MAP" ? new JMap(true) : new JSet("hash", null, true));
   if (owner === "java/nio/charset/CodingErrorAction") return Object.hasOwn(CODING_ACTIONS, name) ? CODING_ACTIONS[name] : NOT_UTIL;
@@ -1484,6 +1490,12 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
       return 1;
     }
     return NOT_UTIL;
+  }
+  if (self === STACK_WALKER && name === "getCallerClass") {
+    const frames = (vm as unknown as { callStack?(): { cls: string }[] }).callStack?.() ?? [];
+    // frames[0] is the method that asked; its caller is next (CallerSensitive semantics).
+    const caller = frames[1] ?? vm.throwJava("java/lang/IllegalCallerException", "no caller frame");
+    return new JClassRef((caller as { cls: string }).cls.replace(/\./g, "/"));
   }
   if (self instanceof JNamedConst && self.owner === "java/util/HexFormat") {
     const up = self.name === "upper";
