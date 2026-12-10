@@ -733,18 +733,28 @@ export function hookGlue(runtime: ModRuntime, table: HookTable, refs: HandleRefs
       const t = s.t!, tsig = s.tsig!;
       const original = orig(id);
       const recvDesc = `L${t.owner};`;
+      // The game's own result, when the handlers ran the call: what the game gets if their value can't
+      // be handed over. A made-up default (0 = null) traps as an illegal cast in the generated code
+      // when the game doesn't expect null (architectury's MouseHandler wrapper, run 48468515039).
+      let ownRaw: { v: unknown } | null = null;
+      const callOwn = (recvRaw: unknown, argsRaw: unknown[]) => {
+        const v = original(t.static ? 0 : Number(recvRaw), argsRaw);
+        ownRaw = { v };
+        return v;
+      };
       const r = runtime.fireCall(
         id,
         refs.ref(s.owner, self),
         receiver ? refs.ref(t.owner, receiver) : null,
         wrapAll(tsig.params, rawArgs),
         wrapAll(s.params, rawEnclosing),
-        (recv, xs) => wrap(refs, tsig.ret, original(t.static ? 0 : Number(out(id, recvDesc, recv, () => receiver)), argsOut(id, tsig.params, xs, rawArgs))),
+        (recv, xs) => wrap(refs, tsig.ret, callOwn(out(id, recvDesc, recv, () => receiver), argsOut(id, tsig.params, xs, rawArgs))),
         wrapAll(s.locals, rawLocals),
       );
+      const gameValue = () => (ownRaw ? ownRaw.v : callOwn(receiver, rawArgs));
       cancelled = r.cancel && cancelWith(id, s.ret, r.cancelValue) === 1;
-      if (r.cancel) return cancelled ? undefined : defaultRaw(tsig.ret);
-      return out(id, tsig.ret, r.value, () => defaultRaw(tsig.ret));
+      if (r.cancel) return cancelled ? undefined : tsig.ret === "V" ? undefined : gameValue();
+      return out(id, tsig.ret, r.value, gameValue);
     },
     fireCallPre(id, self, receiver, rawArgs, rawEnclosing, rawLocals = []) {
       const s = shapes.get(id)!;
