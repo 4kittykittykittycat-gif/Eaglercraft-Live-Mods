@@ -156,6 +156,12 @@ export interface RuntimeOptions {
   onHooksChanged?: (active: ReadonlySet<number>, split: ReadonlySet<number>) => void;
   onEvent?: (e: { mod: string; type: "loaded" | "rejected" | "strike" | "disabled" | "log"; detail: string }) => void;
   /**
+   * Which realm this runtime is in (TASKS-90 D2): "client" (the page; default) or "server" (the
+   * integrated server's worker, its own module). The server runs "main" entrypoints only, and mixins
+   * into client-only classes stay out there (the page has them); the client leaves net/minecraft/server.
+   */
+  side?: "client" | "server";
+  /**
    * Live weaving (src/weave/live.ts): the game's class bytes and its redirect slots. With it, a mixin
    * whose target has no compiled hook is woven into the game method's bytecode at load time instead of
    * staying off.
@@ -487,7 +493,7 @@ export class ModRuntime {
       if (outer) {
         const mods = this.batch ?? [];
         this.batch = null;
-        for (const phase of ["main", "client"] as const)
+        for (const phase of this.opts.side === "server" ? (["main"] as const) : (["main", "client"] as const))
           for (const mod of mods) if (mod.status === "active") this.runEntrypoints(mod, phase);
         this.refreshActive();
       }
@@ -576,9 +582,12 @@ export class ModRuntime {
                   // Mixins into other mods (optional integrations) and into the integrated server
                   // (it runs in a worker) have nothing to bind to here: those parts stay off, as the
                   // verdict says (MIXIN_FOREIGN_TARGET / SERVER_SIDE_CODE). Game targets must bind.
-                  const clientGame = (target.startsWith("net/minecraft/") || target.startsWith("com/mojang/")) && !target.startsWith("net/minecraft/server/");
-                  if (!clientGame) {
-                    this.log(mod, `skipped ${target}.${sel.raw}: ${target.startsWith("net/minecraft/server/") ? "integrated-server code" : "another mod's class"} (not loaded here)`);
+                  const server = this.opts.side === "server";
+                  const clientOnly = target.startsWith("net/minecraft/client/") || target.startsWith("com/mojang/blaze3d/");
+                  const ours = (target.startsWith("net/minecraft/") || target.startsWith("com/mojang/")) && (server ? !clientOnly : !target.startsWith("net/minecraft/server/"));
+                  if (!ours) {
+                    const why = server && clientOnly ? "client code (the page has it, not the server)" : target.startsWith("net/minecraft/server/") ? "integrated-server code" : "another mod's class";
+                    this.log(mod, `skipped ${target}.${sel.raw}: ${why} (not loaded here)`);
                     continue;
                   }
                   // Not in this game version: Fabric skips an optional injection (require 0: the
@@ -791,6 +800,7 @@ export class ModRuntime {
     const eps = this.entrypoints.get(mod) ?? {};
     for (const [key, method] of [["main", "onInitialize"], ["client", "onInitializeClient"]] as const) {
       if (only && key !== only) continue;
+      if (key === "client" && this.opts.side === "server") continue;
       for (const ep of eps[key] ?? []) {
         try {
           this.runEntrypoint(mod, ep, method);

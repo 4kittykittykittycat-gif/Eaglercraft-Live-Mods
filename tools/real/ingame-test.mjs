@@ -599,8 +599,18 @@ try {
     await page.waitForTimeout(8000);
     await shot("in-world.png");
     const t1 = lines.filter((l) => l.includes("[hello] client ticks")).length;
+    // Server mixins (TASKS-90 D2): the integrated server's worker loads the saved mods into its own module
+    // and reports them; a mod's server-side parts count by that report (modlab.list() merges it).
+    if (existsSync(join(webDir, "server-hooktable.json"))) {
+      let n = 0;
+      for (let i = 0; i < 36 && !(n > 0); i++) {
+        n = await page.evaluate(() => (window.modlab.serverModCount ? window.modlab.serverModCount() : -1)).catch(() => -1);
+        if (!(n > 0)) await page.waitForTimeout(5000);
+      }
+      check("the integrated server's worker loads the mods (server mixins)", n > 0, `server worker reported ${n} mod(s)`);
+    }
     const mods = await page.evaluate(() =>
-      window.modlab.runtime.list().map((m) => ({ id: m.id, status: m.status, verdict: m.verdict, strikes: m.strikes, calls: m.calls, hooks: m.hooks, reason: m.reason, partsOff: m.partsOff ?? [], errors: m.errors.slice(-4).map((e) => `${e.code} ${e.where}: ${e.message}`), log: m.log.slice(-8) })),
+      (window.modlab.list ? window.modlab.list() : window.modlab.runtime.list()).map((m) => ({ id: m.id, status: m.status, verdict: m.verdict, strikes: m.strikes, calls: m.calls, hooks: m.hooks, reason: m.reason, partsOff: m.partsOff ?? [], errors: m.errors.slice(-4).map((e) => `${e.code} ${e.where}: ${e.message}`), log: m.log.slice(-8) })),
     );
     writeFileSync(join(outDir, "in-world.json"), JSON.stringify(mods, null, 2));
     for (const m of mods) console.log(`  in world: ${m.id} ${m.status} strikes=${m.strikes} calls=${m.calls} partsOff=${m.partsOff.length}${m.partsOff.length ? ` [${m.partsOff.slice(0, 4).join("; ")}]` : ""}${m.errors.length ? ` errors: ${m.errors.join(" | ")}` : ""}`);

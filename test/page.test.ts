@@ -27,8 +27,9 @@ function fakeClient(game: JsToyGame, g: Record<string, unknown>) {
   return {
     names,
     start() {
-      const m = g.modlab as { game: Record<string, unknown>; gameReady(): void };
-      Object.assign(m.game, fns);
+      // As the generated Install: modlab and modlab.game made if missing.
+      const m = (g.modlab ??= {}) as { game?: Record<string, unknown>; gameReady(): void };
+      Object.assign((m.game ??= {}), fns);
       m.gameReady();
     },
   };
@@ -224,4 +225,56 @@ test("page: the game's calls into the page never throw back into the Wasm (a fai
   m.fireVoid(99998, 0, 55);
   assert.equal(m.fireVoid(100001, 1), 55);
   assert.ok((m.events as unknown as string[]).some((e) => /fireValue hook 3 failed/.test(e)), "the failure is logged");
+});
+
+test("server worker (TASKS-90 D2): the bootstrap stub loads the runtime on the server module's first gameReady, the saved mods load there, and the page hears of them", async () => {
+  const vm = await import("node:vm");
+  const { workerStub } = await import("../tools/worker-stub.mjs");
+  const { ModLibrary } = await import("../src/web/library.ts");
+  const library = new ModLibrary(false);
+
+  // The page (client realm) with goodmod imported: saved, enabled.
+  const pg: Record<string, unknown> = {};
+  const pgame = new JsToyGame();
+  const pclient = fakeClient(pgame, pg);
+  const page = installModlab({ table, bridge: pclient.names, ui: false, library }, pg);
+  pgame.attach(page);
+  pclient.start();
+  await page.importFiles([{ name: "good.jar", bytes: jar("good") }]);
+  assert.equal(page.serverModCount(), 0);
+
+  // The worker realm: the stub first (as web-inject puts it at the top of worker-bootstrap.js).
+  const sgame = new JsToyGame();
+  let loaded: string[] = [];
+  const w: Record<string, unknown> = { console, Promise, Reflect, Proxy, Object, Array, JSON, Math, Map, Set, Error, Uint8Array, setTimeout, queueMicrotask };
+  w.self = w;
+  w.globalThis = w;
+  class Instance {
+    exports = { lmw_b0: () => 1, other: () => 2 };
+  }
+  w.WebAssembly = { Instance, instantiate: async () => ({ instance: new (w.WebAssembly as { Instance: new () => object }).Instance() }) };
+  vm.createContext(w);
+  vm.runInContext(workerStub(), w);
+  // The kit's bootstrap instantiates the server module: its woven exports are taken by the stub.
+  await (w.WebAssembly as { instantiate(): Promise<unknown> }).instantiate();
+  assert.equal(typeof (w.__lmWovenExports as Record<string, unknown>).lmw_b0, "function");
+  assert.equal((w.__lmWovenExports as Record<string, unknown>).other, undefined);
+  // importScripts: the config, then the bundle (worker-entry.ts: installModlab with side "server").
+  w.importScripts = (...files: string[]) => {
+    loaded = files;
+    w.modlabConfig = { table, bridge: sclient.names, side: "server" };
+    installModlab({ ...(w.modlabConfig as object as Parameters<typeof installModlab>[0]), side: "server", ui: false, library }, w);
+  };
+  const sclient = fakeClient(sgame, w);
+  // The server module's generated Install: functions, then gameReady (the stub's).
+  sclient.start();
+  assert.deepEqual(loaded, ["modlab-config-server.js", "modlab-worker.js"]);
+  const server = w.modlab as ReturnType<typeof installModlab>;
+  assert.equal(server.ready, true, "the runtime found the game's functions already registered");
+  sgame.attach(server);
+  // The saved, enabled mods load in the worker, and the page hears of them.
+  for (let i = 0; i < 100 && page.serverModCount() === 0; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(server.list().find((x) => x.id === "goodmod")?.status, "active");
+  assert.equal(page.serverModCount(), 1);
+  assert.deepEqual(page.list().find((x) => x.id === "goodmod")?.partsOff ?? [], []);
 });

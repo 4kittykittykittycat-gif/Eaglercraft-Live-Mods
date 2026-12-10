@@ -5,6 +5,7 @@
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { workerStub } from "./worker-stub.mjs";
 
 const inline = process.argv.includes("--inline"); // embed both scripts (single-file HTML builds)
 // Sandbox phase 1 (docs/SANDBOX.md): the one launcher origin allowed to hand this game jars by
@@ -24,6 +25,25 @@ const table = JSON.parse(readFileSync(join(hookedDir, "hooktable.json"), "utf8")
 const bridge = JSON.parse(readFileSync(join(hookedDir, "bridge.json"), "utf8"));
 writeFileSync(join(webDir, "modlab-config.js"), `globalThis.modlabConfig = ${JSON.stringify({ table, bridge, minecraftVersion: table.minecraftVersion ?? "26.2", ...(launcherOrigin ? { launcherOrigin } : {}) })};\n`);
 await build({ entryPoints: [new URL("../src/web/entry.ts", import.meta.url).pathname], bundle: true, format: "iife", target: "es2022", outfile: join(webDir, "modlab-page.js"), logLevel: "warning" });
+
+// Server mixins (TASKS-90 D2): when the build wove the integrated server's module (server-hooktable.json),
+// the worker gets its own config and bundle, loaded by a stub at the top of worker-bootstrap.js when the
+// server module's Install first calls modlab.gameReady() (the mesh workers never do: nothing loads there).
+const serverTable = join(webDir, "server-hooktable.json");
+const bootPath = join(webDir, "worker-bootstrap.js");
+if (existsSync(serverTable) && existsSync(bootPath) && process.env.LM_SERVER_MODS !== "0") {
+  const sTable = JSON.parse(readFileSync(serverTable, "utf8"));
+  const sBridgePath = join(webDir, "server-bridge.json");
+  const sBridge = existsSync(sBridgePath) ? JSON.parse(readFileSync(sBridgePath, "utf8")) : bridge;
+  writeFileSync(join(webDir, "modlab-config-server.js"), `globalThis.modlabConfig = ${JSON.stringify({ table: sTable, bridge: sBridge, minecraftVersion: sTable.minecraftVersion ?? "26.2", side: "server" })};\n`);
+  await build({ entryPoints: [new URL("../src/web/worker-entry.ts", import.meta.url).pathname], bundle: true, format: "iife", target: "es2022", outfile: join(webDir, "modlab-worker.js"), logLevel: "warning" });
+  let boot = readFileSync(bootPath, "utf8");
+  if (!boot.includes("/* modlab-worker */")) {
+    const stub = workerStub();
+    writeFileSync(bootPath, stub + boot);
+    console.log(`web-inject: server mods runtime stub added to ${bootPath} (${sTable.hooks.length} server hooks)`);
+  }
+}
 
 const htmlPath = join(webDir, htmlName);
 if (existsSync(htmlPath)) {

@@ -52,6 +52,8 @@ export interface PageConfig {
    * on/off come only from there, as messages checked by messages.ts; unset: no messages are accepted.
    */
   launcherOrigin?: string;
+  /** The integrated server's worker (TASKS-90 D2): its own module, hook table and bridge; no UI. */
+  side?: "client" | "server";
 }
 
 /** One row of the in-game Mods screens (built-ins first, then saved jars). */
@@ -136,6 +138,8 @@ export interface Modlab {
   whenReady(): Promise<void>;
   loadJar(bytes: Uint8Array | ArrayBuffer, name: string): Promise<ModInfo>;
   list(): ModInfo[];
+  /** Mods the integrated server's worker reported (TASKS-90 D2); 0 before it has loaded them. */
+  serverModCount(): number;
   setEnabled(id: string, on: boolean): boolean;
   events: string[];
   library: ModLibrary;
@@ -189,6 +193,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   // Woven call sites' originals (tools/real/weave-hooks.ts exports lmw_o<id> from the client's module):
   // taken from the instance when the game's loader instantiates it. Only those names, only functions.
   const wovenExports: Record<string, GameFn> = {};
+  // Taken before this bundle loaded (the server worker's stub instantiates first; web-inject.mjs).
+  Object.assign(wovenExports, (g as { __lmWovenExports?: Record<string, GameFn> }).__lmWovenExports ?? {});
   const W = g.WebAssembly as typeof WebAssembly | undefined;
   if (W && typeof W.instantiate === "function" && !(W as { __lmWoven?: boolean }).__lmWoven) {
     const take = (r: unknown) => {
@@ -245,6 +251,39 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
     addEventListener("mouseup", (e) => held.delete(-1 - e.button), true);
     addEventListener("blur", () => held.clear());
   }
+  // The two realms (TASKS-90 D2): the integrated server's worker loads the same saved mods into its own
+  // module and says what ran there; the page counts a mod's server-side parts by that answer.
+  const side = config.side ?? "client";
+  const sides = typeof BroadcastChannel === "function" ? new BroadcastChannel("livemods-sides") : null;
+  // Node (tests) keeps a process alive while a channel is open; browsers have no unref.
+  (sides as { unref?: () => void } | null)?.unref?.();
+  /** From the server worker: each mod's state there (id -> status and parts off). */
+  const serverMods = new Map<string, { status: string; partsOff: string[]; reason: string }>();
+  const SERVER_PART = "server-side: only the integrated server's worker runs it";
+  const tellPage = () => {
+    if (side !== "server" || !sides || !m.runtime) return;
+    sides.postMessage({ type: "lm-server-mods", mods: m.runtime.list().map((i) => ({ id: i.id, status: i.status, reason: i.reason, partsOff: i.partsOff ?? [] })) });
+  };
+  if (side === "client" && sides) {
+    sides.onmessage = (e: MessageEvent) => {
+      const d = e.data as { type?: string; mods?: { id: string; status: string; reason: string; partsOff: string[] }[] };
+      if (d?.type !== "lm-server-mods" || !Array.isArray(d.mods)) return;
+      for (const x of d.mods) if (typeof x?.id === "string") serverMods.set(x.id, { status: String(x.status), reason: String(x.reason ?? ""), partsOff: Array.isArray(x.partsOff) ? x.partsOff.map(String).slice(0, 200) : [] });
+      log(`server worker: ${d.mods.length} mod(s), ${d.mods.filter((x) => x.status === "active").length} active there`);
+    };
+  }
+  /** A mod as the page sees it, with its server-side parts as the worker reported them. */
+  const withServer = (i: ModInfo): ModInfo => {
+    const sv = serverMods.get(i.id);
+    if (!sv || side !== "client") return i;
+    const own = i.partsOff ?? [];
+    // Parts that only the server can run: done there when the worker has the mod active, unless the
+    // worker reports the same method off. Everything the worker reports off counts too.
+    const offThere = (p: string) => sv.partsOff.some((q) => q.split(" ")[0] === p.split(" ")[0]);
+    const kept = sv.status === "active" ? own.filter((p) => !p.includes(SERVER_PART) || offThere(p)) : own;
+    const fromServer = sv.status === "active" ? sv.partsOff.map((p) => `server: ${p}`) : [`server: the mod didn't load there (${sv.reason})`];
+    return { ...i, partsOff: [...kept, ...fromServer] };
+  };
   let resolveReady!: () => void;
   const readyP = new Promise<void>((r) => (resolveReady = r));
   const need = () => {
@@ -808,6 +847,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         minecraftVersion: config.minecraftVersion ?? "26.2",
         providedMods: new Map(Object.entries({ ...DEFAULT_PROVIDED, ...config.provided })),
         vfs,
+        side: config.side ?? "client",
         // Live weaving (src/weave/live.ts): only in a build with redirect slots (LM_REDIRECT=1).
         live: config.table.hooks.some((h) => h.at === "REDIRECT")
           ? {
@@ -871,6 +911,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
         await filesLoaded; // mods read their config files as they start
         await activateAll([...saved.values()].filter((s) => s.enabled && !loadedId.has(s.key)));
         if (list.length) log(`library: ${list.length} saved mod(s), ${list.filter((x) => x.enabled).length} enabled`);
+        tellPage();
       });
       refresh();
     },
@@ -880,9 +921,11 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const info = await m.runtime!.addJar(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), name);
       log(`${name}: ${info.id} ${info.verdict} ${info.status}${info.reason ? ` (${info.reason})` : ""} hooks=[${info.hooks.join(",")}]`);
       ui?.refresh();
+      tellPage();
       return info;
     },
-    list: () => m.runtime?.list() ?? [],
+    list: () => (m.runtime?.list() ?? []).map(withServer),
+    serverModCount: () => serverMods.size,
     setEnabled(id, on) {
       const r = m.runtime?.setEnabled(id, on) ?? false;
       ui?.refresh();
