@@ -105,6 +105,10 @@ const WORKER_SHARED = [
   "net/minecraft/client/resources/model/",
   "net/minecraft/client/color/",
 ];
+/** Server classes whose first hook registers the server module's functions (in the worker only). */
+export const isServerAnchor = (owner: string): boolean => owner.startsWith("net/minecraft/server/") && !owner.startsWith("net/minecraft/server/packs/");
+/** Generic game functions (no game class in them): the server module's registrations. */
+const SERVER_SAFE = /^(setHook|setSplit|setWoven|lm(Str|StrOf|Kind|Box|BoxJ|NumOf|LongOf|ArrLen|ArrGet|ArrSet|ArrGetN|ArrSetN|ArrGetJ|ArrSetJ|ClassOf|LastError|NewColl|CollAdd|MapPut|IterOf|Opt|OptGet|StreamArr))$/;
 export const isClientOnly = (owner: string): boolean =>
   (owner.startsWith("net/minecraft/client/") && !WORKER_SHARED.some((p) => owner.startsWith(p))) || owner.startsWith("com/mojang/blaze3d/") || owner.startsWith("com/mojang/realmsclient/");
 
@@ -205,6 +209,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
       const raws = sig.params.map((p, i) => toRaw(p, `p${i}`));
       const body: string[] = [];
       if (gated && isClientOnly(m.owner)) body.push(`    if (!installed) install();`);
+      if (gated && isServerAnchor(m.owner)) body.push(`    if (!serverInstalled) serverInstall();`);
       body.push(`    if (!(${m.hooks.map((h) => `ON[${h.id}]`).join(" || ")})) return;`, `    final int hs = H.of(self);`);
       for (const h of m.hooks) {
         const nat = `v${h.id}`;
@@ -243,6 +248,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     const body: string[] = [];
     const java = m.java ?? [];
     if (gated && isClientOnly(m.owner)) body.push(`    if (!installed) install();`);
+    if (gated && isServerAnchor(m.owner)) body.push(`    if (!serverInstalled) serverInstall();`);
     if (!java.length) body.push(`    if (!(${anyOn})) { ${ret_(callVanilla)} }`);
     if (needsCtx) {
       body.push(`    final int sp = ${ctx}_sp;`, `    if (sp >= DEPTH) { ${ret_(callVanilla)} }`);
@@ -584,7 +590,7 @@ export function generateJava(methods: GenMethod[], bridge: GenBridge[], hookCoun
     "modlab/gen/Hooks.java",
     `${header}\npublic final class Hooks {\n  private Hooks() {}\n\n  public static final boolean[] ON = new boolean[${Math.max(1, hookCount)}];\n  /** Call sites whose handlers let the game make the call itself (see c<id>). */\n  public static final boolean[] SPLIT = new boolean[${Math.max(1, hookCount)}];\n  static final int DEPTH = 64;\n${
       gated
-        ? "\n  static boolean installed;\n\n  /** First hook on a client-only class: register the game functions with the page. */\n  static void install() {\n    installed = true;\n    Install.run();\n  }\n"
+        ? "\n  static boolean installed;\n\n  /** First hook on a client-only class: register the game functions with the page. */\n  static void install() {\n    installed = true;\n    Install.run();\n  }\n\n  static boolean serverInstalled;\n\n  /** First hook on a server class: in the integrated server's worker only, its generic functions (ServerInstall). */\n  static void serverInstall() {\n    serverInstalled = true;\n    ServerInstall.run();\n  }\n"
         : backend === "teavm"
           ? "\n  static {\n    Install.run();\n  }\n"
           : slots.length
@@ -645,6 +651,9 @@ public final class JavaHookError {
   }
   out.set("modlab/gen/Exports.java", `${header}\npublic final class Exports {\n  private Exports() {}\n\n${mainLines.join("\n")}\n}\n`);
   if (backend === "teavm") out.set("modlab/gen/Install.java", installSource(header, installed, home, exportBackend === "plain" ? out : undefined));
+  // The integrated server's module (server mixins, TASKS-90 D2): the functions that reach no client-only
+  // class, registered in the worker only (Install's would pull client classes into the server link).
+  if (backend === "teavm") out.set("modlab/gen/ServerInstall.java", installSource(header, installed.filter((f) => SERVER_SAFE.test(f.name)), home, exportBackend === "plain" ? out : undefined, "ServerInstall"));
   out.set(
     "modlab/gen/H.java",
     `${header}
@@ -754,7 +763,9 @@ public interface JvmDispatch {
 /** Generated game functions per spill class (E0, E1, ...): small enough for the class file's constant pool. */
 const SPILL_PER_CLASS = 1200;
 
-function installSource(header: string, fns: { name: string; ret: string; params: string[] }[], home: ReadonlyMap<string, string> = new Map(), extra?: Map<string, string>): string {
+function installSource(header: string, fns: { name: string; ret: string; params: string[] }[], home: ReadonlyMap<string, string> = new Map(), extra?: Map<string, string>, cls = "Install"): string {
+  const server = cls !== "Install";
+  const dspName = server ? "SDsp" : "Dsp";
   const shapes = new Map<string, { n: number; ret: string; params: string[]; names: string[] }>();
   const skipped: string[] = [];
   for (const f of fns) {
@@ -792,7 +803,7 @@ function installSource(header: string, fns: { name: string; ret: string; params:
       // constant pool stays small however many functions there are.
       const k = extra ? Math.floor(dspCount++ / 30) : -1;
       const out = k >= 0 ? (dsp[k] ??= []) : lines;
-      where.push(k >= 0 ? `Dsp${k}.` : "");
+      where.push(k >= 0 ? `${dspName}${k}.` : "");
       out.push(`  static ${ret} d${n}_${c}(${all}) {`, `    switch (id) {`);
       names.forEach((name, i) => {
         const cls = home.get(name) ?? "Exports";
@@ -802,10 +813,10 @@ function installSource(header: string, fns: { name: string; ret: string; params:
     }
     const body = Array.from({ length: parts }, (_, c) => (c < parts - 1 ? `    if (id < ${(c + 1) * CASES}) ${ret === "void" ? `{ ${where[c]}d${n}_${c}(${pass}); return; }` : `return ${where[c]}d${n}_${c}(${pass});`}` : `    ${ret === "void" ? "" : "return "}${where[c]}d${n}_${c}(${pass});`));
     lines.push(`  static ${ret} d${n}(${all}) {`, ...body, `  }`, ``);
-    regs.push(`    regD${n}(Install::d${n});`);
+    regs.push(`    regD${n}(${cls}::d${n});`);
     sh.names.forEach((name, i) => table.push(longMark ? `${name} ${n} ${i} ${longMark}` : `${name} ${n} ${i}`));
   }
-  dsp.forEach((l, k) => extra?.set(`modlab/gen/Dsp${k}.java`, `${header}\n/** Game function dispatch (part ${k + 1} of ${dsp.length}); Install registers the entry points. */\nfinal class Dsp${k} {\n  private Dsp${k}() {}\n\n${l.join("\n")}\n}\n`));
+  dsp.forEach((l, k) => extra?.set(`modlab/gen/${dspName}${k}.java`, `${header}\n/** Game function dispatch (part ${k + 1} of ${dsp.length}); ${cls} registers the entry points. */\nfinal class ${dspName}${k} {\n  private ${dspName}${k}() {}\n\n${l.join("\n")}\n}\n`));
   // The name table, in string constants well under the class-file limit (65535 bytes each).
   const chunks: string[] = [];
   let cur = "";
@@ -823,11 +834,15 @@ function installSource(header: string, fns: { name: string; ret: string; params:
     "var g = globalThis.modlab.game, d = g.$d; s.split(';').forEach(function (e) { var p = e.split(' '); var f = d[+p[1]], id = +p[2]; if (p.length > 3) { var ls = p[3].split(','), r = ls.indexOf('R') >= 0, li = ls.filter(function (x) { return x !== 'R' && x !== ''; }).map(Number); g[p[0]] = function () { var a = [id]; for (var i = 0; i < arguments.length; i++) a.push(li.indexOf(i) >= 0 ? String(arguments[i]) : arguments[i]); var v = f.apply(null, a); return r ? BigInt(v) : v; }; } else g[p[0]] = function () { var a = [id]; for (var i = 0; i < arguments.length; i++) a.push(arguments[i]); return f.apply(null, a); }; });";
   return `${header}
 /** GENERATED: registers game functions with the page (see javagen.ts installSource).${skipped.length ? ` Not installed (long values): ${skipped.join(", ")}.` : ""} */
-final class Install {
-  private Install() {}
+final class ${cls} {
+  private ${cls}() {}
 
   private static boolean done;
-
+${server ? `
+  /** The integrated server's worker (no document; importScripts): the page realm keeps Install's. */
+  @org.teavm.jso.JSBody(script = "return typeof document === 'undefined' && typeof importScripts === 'function';")
+  static native boolean inWorker();
+` : ""}
 ${lines.join("\n")}
   @org.teavm.jso.JSBody(params = {"s"}, script = "${script}")
   static native void names(String s);
@@ -838,9 +853,10 @@ ${lines.join("\n")}
   static void run() {
     if (done) return;
     done = true;
+${server ? "    if (!inWorker()) return;" : ""}
     W.off = W.never();
     if (W.off) W.keep();
-    JavaSlots.fill();
+${server ? "" : "    JavaSlots.fill();"}
 ${regs.join("\n")}
 ${chunks.map((c) => `    names("${c}");`).join("\n")}
     ready();
