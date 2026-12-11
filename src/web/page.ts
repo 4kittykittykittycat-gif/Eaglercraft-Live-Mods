@@ -260,10 +260,21 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   /** From the server worker: each mod's state there (id -> status and parts off). */
   const serverMods = new Map<string, { status: string; partsOff: string[]; reason: string }>();
   const SERVER_PART = "server-side: only the integrated server's worker runs it";
+  let toldPage = "";
   const tellPage = () => {
     if (side !== "server" || !sides || !m.runtime) return;
-    sides.postMessage({ type: "lm-server-mods", mods: m.runtime.list().map((i) => ({ id: i.id, status: i.status, reason: i.reason, partsOff: i.partsOff ?? [] })) });
+    const mods = m.runtime.list().map((i) => ({ id: i.id, status: i.status, reason: i.reason, partsOff: i.partsOff ?? [] }));
+    const sig = JSON.stringify(mods);
+    if (sig === toldPage) return;
+    toldPage = sig;
+    sides.postMessage({ type: "lm-server-mods", mods });
   };
+  // The worker loads its mods while the world starts, which can take minutes: the page hears how far it
+  // got every few seconds (only when something changed), not only once the whole batch is in.
+  if (side === "server" && sides && typeof setInterval === "function") {
+    const timer = setInterval(tellPage, 3000) as unknown as { unref?: () => void };
+    timer.unref?.();
+  }
   if (side === "client" && sides) {
     sides.onmessage = (e: MessageEvent) => {
       const d = e.data as { type?: string; mods?: { id: string; status: string; reason: string; partsOff: string[] }[] };

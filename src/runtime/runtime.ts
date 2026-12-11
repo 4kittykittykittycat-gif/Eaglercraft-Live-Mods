@@ -199,7 +199,8 @@ export class ModRuntime {
   private readonly pending = new Map<ModState, Binding[]>();
   private readonly entrypoints = new Map<ModState, Record<string, EntrypointRef[]>>();
   /** Jars turned away only because a mod they need isn't loaded yet: retried when one loads. */
-  private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string }>();
+  /** Jars rejected only for missing mods, with the mod ids they need; retried once those are in. */
+  private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string; needs: string[] }>();
   /** Classes of active mods, callable by other mods (library mods' APIs). First one wins. */
   /** META-INF/services providers of all loaded mods: service (internal name) -> provider classes. */
   private readonly services = new Map<string, { cls: string; mod: ModState }[]>();
@@ -386,7 +387,8 @@ export class ModRuntime {
     if (report.verdict === "NOT_SUPPORTED" || report.verdict === "NEEDS_CATALOG_BUILD") {
       const blocking = report.findings.filter((f) => f.severity === "catalog" || f.severity === "unsupported");
       if (blocking.length && blocking.every((f) => f.rule === "MISSING_DEPENDENCY")) {
-        this.waiting.set(id, { bytes, fileName });
+        const needs = blocking.map((f) => /requires mod "([^"]+)"/.exec(f.message)?.[1]).filter((x): x is string => !!x);
+        this.waiting.set(id, { bytes, fileName, needs: needs.length === blocking.length ? needs : [] });
         mod.reason = `${report.summary} (it loads by itself once that mod is added)`;
       }
       return this.reject(mod);
@@ -425,8 +427,12 @@ export class ModRuntime {
 
   /** A mod became active: jars that were waiting for a dependency get another go. */
   private async retryWaiting(): Promise<void> {
+    // Only a jar whose missing mods are all here now: retrying every waiting jar after each load
+    // re-scanned them all, again and again (the server worker spent minutes on it at world load).
+    const have = (dep: string) => this.opts.providedMods.has(dep) || this.mods.some((m) => m.status === "active" && m.report.mod?.id === dep);
     for (const [id, jar] of [...this.waiting]) {
       if (!this.waiting.has(id)) continue;
+      if (jar.needs.length && !jar.needs.every(have)) continue;
       this.waiting.delete(id);
       const old = this.mods.findIndex((m) => m.id === id && m.status === "rejected");
       if (old >= 0) this.mods.splice(old, 1);
@@ -541,19 +547,23 @@ export class ModRuntime {
       const mixinNames = new Map<string, MixinPlugin | null>();
       const defaultRequire = new Map<string, number | undefined>();
       const absent = new Set(this.opts.table.absent ?? []);
+      // Each realm applies its own side's mixins (TASKS-90 D2): the page common + client, the integrated
+      // server's worker common + server, as Fabric does on a client and on a dedicated server.
+      const onServer = this.opts.side === "server";
       for (const cfg of jar.mixinConfigs) {
-        if (cfg.environment === "server") continue;
+        if (cfg.environment === (onServer ? "client" : "server")) continue;
+        const sided = onServer ? cfg.server : cfg.client;
         let plugin: MixinPlugin | null = null;
         if (cfg.plugin) {
           // acceptTargets gets the classes this config's mixins target.
           const targets = new Set<string>();
-          for (const simple of [...cfg.common, ...cfg.client]) {
+          for (const simple of [...cfg.common, ...sided]) {
             const cf = mod.vm.ownClass((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"))?.cf;
             for (const t of (cf && readMixin(cf)?.targets) || []) targets.add(t);
           }
           plugin = this.mixinPlugin(mod, cfg.plugin, cfg.package, [...targets]);
         }
-        for (const simple of [...cfg.common, ...cfg.client, ...(plugin?.extra ?? [])]) {
+        for (const simple of [...cfg.common, ...sided, ...(plugin?.extra ?? [])]) {
           const n = (cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/");
           mixinNames.set(n, plugin);
           defaultRequire.set(n, cfg.defaultRequire);

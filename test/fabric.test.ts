@@ -218,3 +218,23 @@ test("FabricParticleTypes.simple() makes a real game particle type (Falling Leav
   fabricInvokeStatic("net/fabricmc/fabric/api/particle/v1/FabricParticleTypes", "simple", "(Z)Lnet/minecraft/core/particles/SimpleParticleType;", [1], vm);
   assert.deepEqual(made[1], ["net/minecraft/core/particles/SimpleParticleType", "(Z)V", 1]);
 });
+
+test("Fabric Loader live: a mod waiting for a library is retried only once that library is in", async () => {
+  const fx = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/jars/${n}.jar`, import.meta.url)));
+  const rejected: string[] = [];
+  const rt = new ModRuntime({
+    table,
+    bridge: handleBridge({ methods: {} }, new HandleRefs()),
+    minecraftVersion: "26.2",
+    providedMods: provided,
+    onEvent: (e) => e.type === "rejected" && rejected.push(e.mod),
+  });
+  assert.equal((await rt.addJar(fx("loader"), "loader.jar")).status, "rejected");
+  assert.deepEqual(rejected, ["loadermod"]);
+  // An unrelated mod loading does not re-scan the waiting one (that cost minutes in the server worker).
+  assert.equal((await rt.addJar(jar, "fabric.jar")).status, "active");
+  assert.deepEqual(rejected, ["loadermod"], "not retried for an unrelated mod");
+  // Its library arrives: now it loads by itself.
+  assert.equal((await rt.addJar(fx("deplib"), "deplib.jar")).status, "active");
+  assert.equal(rt.list().find((m) => m.id === "loadermod")?.status, "active");
+});
