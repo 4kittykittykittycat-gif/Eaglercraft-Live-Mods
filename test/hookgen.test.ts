@@ -355,3 +355,35 @@ test("hookgen: real clients spill generated game functions into E<k> classes, di
   assert.ok(!/^\s+lastError = /m.test(e0), "E classes set Exports.lastError");
   assert.match(exp, /static Throwable lastError;/);
 });
+
+test("hookgen: a hook on a server class registers the generic functions in the server's worker only (ServerInstall), never Install's client ones", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "hookgen-server-"));
+  const put = (p: string, data: string | Uint8Array) => (mkdirSync(dirname(p), { recursive: true }), writeFileSync(p, data));
+  put(join(dir, "src/net/minecraft/client/Main.java"), "package net.minecraft.client; public class Main { public void tick() {} }");
+  put(join(dir, "src/net/minecraft/server/Bootstrap.java"), "package net.minecraft.server; public class Bootstrap { public static void bootStrap() {} }");
+  run("javac", ["--release", "21", "-d", join(dir, "classes"), ...files(join(dir, "src"), ".java")]);
+  const classes = new Map<string, Uint8Array>();
+  for (const f of files(join(dir, "classes"), ".class")) classes.set(relative(join(dir, "classes"), f).slice(0, -6), new Uint8Array(readFileSync(f)));
+  const d: HookTable = {
+    ...decl,
+    hooks: [
+      { id: 0, owner: "net/minecraft/client/Main", method: "tick", at: "HEAD" },
+      { id: 1, owner: "net/minecraft/server/Bootstrap", method: "bootStrap", at: "HEAD" },
+    ],
+    classes: { "net/minecraft/client/Main": ["tick"] },
+  };
+  const t = generateHooks(classes, d, { backend: "teavm" });
+  const hooksJava = t.sources.get("modlab/gen/Hooks.java")!;
+  // The server class's hook registers through ServerInstall, the client class's through Install.
+  const serverHook = hooksJava.slice(hooksJava.indexOf("net/minecraft/server/Bootstrap.bootStrap"));
+  assert.match(serverHook.slice(0, 400), /if \(!serverInstalled\) serverInstall\(\);/);
+  assert.doesNotMatch(serverHook.slice(0, 400), /install\(\);\n(?!.*serverInstall)/);
+  const si = t.sources.get("modlab/gen/ServerInstall.java")!;
+  assert.match(si, /final class ServerInstall/);
+  assert.match(si, /if \(!inWorker\(\)\) return;\s+W\.off = W\.never\(\);\s+if \(W\.off\) W\.keep\(\);/);
+  assert.doesNotMatch(si, /JavaSlots/);
+  assert.match(si, /setHook/);
+  assert.match(si, /lmStr/);
+  // Nothing that names a game class (the client's bridge member, isA over game types).
+  assert.doesNotMatch(si, /net\.minecraft|lmIsA|tick/);
+});

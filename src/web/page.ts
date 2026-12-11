@@ -748,17 +748,22 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           return ret === "Ljava/lang/String;" ? lmStrOf(r) : r;
         };
       };
+      // Only members this module has (the server's worker registers the generic functions alone, and
+      // has its own woven exports): a missing one is "not exposed", never a reachable-looking member.
+      const present = (name: string) => typeof game[name] === "function" || typeof wovenExports[name] === "function";
       for (const [key, name] of Object.entries(config.bridge.methods)) {
+        if (!present(name)) continue;
         const call = !(name in game) && wovenExports[name] ? wovenFn(name, key.slice(key.indexOf("(")).replace(/#direct$/, "")) : null;
         methods[key] = trace.wrap("bridge", key, (self: number, args: unknown[]) => (call ?? fn(name))(self, ...args));
       }
       const fields: NonNullable<BridgeSpec["fields"]> = {};
       for (const [key, f] of Object.entries(config.bridge.fields)) {
+        if (!present(f.get)) continue;
         const wovenString = !(f.get in game) && !!wovenExports[f.get] && key.endsWith(":Ljava/lang/String;");
         fields[key] = { get: (self) => (wovenString ? lmStrOf(fn(f.get)(self)) : fn(f.get)(self)), set: f.set ? (self, v) => void fn(f.set!)(self, wovenString ? lmStr(v) : v) : undefined };
       }
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
-      for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) ctors[key] = (args) => fn(name)(0, ...args);
+      for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) if (present(name)) ctors[key] = (args) => fn(name)(0, ...args);
       const originals: Originals = {};
       for (const h of config.table.hooks) {
         if (!(h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW" || h.at === "METHOD")) continue;
