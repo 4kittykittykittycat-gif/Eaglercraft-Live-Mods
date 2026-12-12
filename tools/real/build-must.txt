@@ -168,6 +168,7 @@ member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData buffe
 member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData heightmaps
 member net/minecraft/network/protocol/game/ServerboundPlayerActionPacket <init>(Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V
 member net/minecraft/network/protocol/game/ServerboundUseItemPacket <init>(Lnet/minecraft/world/InteractionHand;IFF)V
+member net/minecraft/resources/Identifier withDefaultNamespace(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;
 member net/minecraft/server/level/ServerLevel getLogicalHeight()I
 member net/minecraft/server/level/ServerLevel getRawBrightness(Lnet/minecraft/core/BlockPos;I)I
 member net/minecraft/server/level/ServerLevel isAllowedToEnterPortal(Lnet/minecraft/world/level/Level;)Z
