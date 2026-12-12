@@ -23,7 +23,7 @@ test("fix-map: every blocker becomes a fix; the plan completes the cheapest mods
     ]),
   );
   writeFileSync(join(dir, "ingame-1/console.log"), "[9s] log: [modlab] lib: strike UNCAUGHT in entrypoint a.B: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"x.Y.z()\" because value is null (at a.B.init < a.B)\n");
-  const out = execFileSync("python3", ["-I", tool, dir, "--goal", "10", "--json", join(dir, "fm.json")], { encoding: "utf8" });
+  const out = execFileSync("python3", ["-I", tool, dir, "--goal", "10", "--done", "/dev/null", "--json", join(dir, "fm.json")], { encoding: "utf8" });
   assert.match(out, /1\/\d+ fully working/);
   const fm = JSON.parse(readFileSync(join(dir, "fm.json"), "utf8"));
   assert.deepEqual(fm.fully, ["good"]);
