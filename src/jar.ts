@@ -42,6 +42,8 @@ export interface FabricModJson {
   recommends: Record<string, string[]>;
   breaks: Record<string, string[]>;
   jars: string[];
+  /** Other mod ids this mod counts as ("provides"): Fabric resolves dependencies on them to it. */
+  provides?: string[];
   languageAdapters: Record<string, string>;
   /** The "custom" section (raw JSON values), for ModMetadata.getCustomValue. */
   custom?: Record<string, unknown>;
@@ -259,6 +261,7 @@ export function parseFabricModJson(text: string): FabricModJson {
     recommends: versionMap(j.recommends),
     breaks: versionMap(j.breaks),
     jars,
+    ...(Array.isArray(j.provides) ? { provides: (j.provides as unknown[]).filter((x): x is string => typeof x === "string" && x.length > 0).slice(0, 32) } : {}),
     languageAdapters,
     ...(j.custom && typeof j.custom === "object" && !Array.isArray(j.custom) ? { custom: j.custom as Record<string, unknown> } : {}),
     ...(j.contact && typeof j.contact === "object" ? { contact: Object.fromEntries(Object.entries(j.contact as Record<string, unknown>).filter(([, v]) => typeof v === "string")) as Record<string, string> } : {}),

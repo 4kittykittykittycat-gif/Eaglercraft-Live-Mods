@@ -99,25 +99,51 @@ function popArgs(stack: unknown[], params: string[]): unknown[] {
  * @ModifyArg(s), @WrapWithCondition, @ModifyExpressionValue, @Inject at INVOKE, in Mixin's order). A
  * cancel returns from the method with the cancel value.
  */
-export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: CallSite[], api: CallApi, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+export function weaveCalls(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, sites: CallSite[], api: CallApi, actions: WeaveAction[] = [], compiled?: CompiledCalls): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
   if (!m.code) throw new Error(`weave: ${m.name} has no code`);
   const code = m.code.bytes;
   const ret = parseMethodDesc(m.desc).ret;
   const ed = new CodeEditor(code, m.code.handlers);
   const seen = new Map<string, number>();
-  const calls: { pc: number; key: string; owner: string; name: string; desc: string; kind: "virtual" | "special" | "static" | "interface"; ordinal: number }[] = [];
+  const calls: { pc: number; key: string; owner: string; name: string; desc: string; kind: "virtual" | "special" | "static" | "interface"; ordinal: number; hook?: CompiledHook }[] = [];
   for (const x of decode(code)) {
     const kind = INVOKES[x.op];
     if (!kind) continue;
     const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
-    const key = `L${ref.owner};${ref.name}${ref.desc}`;
+    // A call hookgen already made a compiled hook (Hooks.c<id>): it counts as the call it wraps, as in
+    // the official code Mixin sees.
+    const hook = compiled?.of(ref.owner, ref.name);
+    const key = hook?.kind === "c" && hook.callTarget ? hook.callTarget : `L${ref.owner};${ref.name}${ref.desc}`;
     const ordinal = seen.get(key) ?? 0;
     seen.set(key, ordinal + 1);
-    calls.push({ pc: x.pc, key, owner: ref.owner, name: ref.name, desc: ref.desc, kind, ordinal });
+    calls.push({ pc: x.pc, key, owner: ref.owner, name: ref.name, desc: ref.desc, kind, ordinal, ...(hook ? { hook } : {}) });
   }
   for (const s of sites) {
     const c = calls.find((x) => x.key === s.target && x.ordinal === s.ordinal);
     if (!c) throw new Error(`weave: no call ${s.target} #${s.ordinal} in ${m.name}${m.desc}`);
+    if (c.hook && compiled) {
+      // The mod's site around the compiled one: its original is the compiled hook (other mods' handlers),
+      // whose own original is the game's call.
+      const h = c.hook;
+      actions.push((f) => {
+        const self = isStatic ? null : f.locals[0];
+        const enclosing = argsOf(f.locals, m.desc, isStatic);
+        const { receiver, args, locals } = splitCompiled(h, popArgs(f.stack, parseMethodDesc(c.desc).params));
+        try {
+          const r = api.fireCall(s.id, self, receiver, args, enclosing, (rc, xs) => runCompiledCall(h, compiled, self, rc, xs, enclosing, locals), f.locals);
+          if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.cancelValue };
+          if (h.ret !== "V") {
+            f.stack.push(r.value);
+            if (wide(h.ret)) f.stack.push(TOP_SLOT);
+          }
+        } catch (e) {
+          if (e instanceof CompiledCancel) return { ret: true, value: ret === "V" ? undefined : e.value };
+          throw e;
+        }
+      });
+      ed.replace(c.pc, weaveInsn(actions.length - 1));
+      continue;
+    }
     const sig = parseMethodDesc(c.desc);
     actions.push((f) => {
       const args = popArgs(f.stack, sig.params);
@@ -443,6 +469,203 @@ export function weaveNews(cf: Parameters<typeof newSites>[0], m: Member, isStati
       for (let k = 0; k < f.locals.length; k++) if (f.locals[k] === pending) f.locals[k] = r.value;
     });
     ed.replace(c.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Compiled hooks inside a woven body
+
+/** The generated class hookgen's edits call (src/hookgen/hookgen.ts HOOKS). */
+export const HOOKS_CLASS = "modlab/gen/Hooks";
+
+/**
+ * A hook hookgen compiled into the method's body: Hooks.c<id>(receiver?, args..., locals...) for a call,
+ * field or new site; Hooks.k<id>(v) for a constant or a local. In a woven copy these run through the
+ * runtime as the generated glue would (same handlers, same order).
+ */
+export interface CompiledHook {
+  id: number;
+  kind: "c" | "k";
+  /** "c": what the site does when no handler replaces it. */
+  at?: string;
+  /** "c" at INVOKE: "Lowner;name(desc)ret" (the official call, for matching mods' INVOKE sites). */
+  callTarget?: string;
+  owner?: string;
+  name?: string;
+  desc?: string;
+  targetStatic?: boolean;
+  fieldOp?: "get" | "put";
+  /** Number of the site's own arguments (the helper's parameters after the receiver, before locals). */
+  nArgs: number;
+  /** The helper's return descriptor. */
+  ret: string;
+}
+
+export interface CompiledCalls {
+  /** The compiled hook a call to owner.name is, or null. */
+  of(owner: string, name: string): CompiledHook | null;
+  fireCall: CallApi["fireCall"];
+  fireConst(id: number, self: unknown, value: unknown, enclosing: unknown[], locals: unknown[]): unknown;
+  invoke: CallApi["invoke"];
+  field(owner: string, name: string, desc: string, op: "get" | "put", isStatic: boolean, receiver: unknown, value: unknown): unknown;
+  construct(owner: string, desc: string, args: unknown[]): unknown;
+}
+
+/** A compiled hook's cancel, from inside a mod's original(): the woven method returns its value. */
+export class CompiledCancel {
+  constructor(readonly value: unknown) {}
+}
+
+/** A compiled hook from the table's declaration (its id, position and target). */
+export function compiledHookOf(kind: "c" | "k", decl: { id: number; at: string; target?: string; targetStatic?: boolean; fieldOp?: "get" | "put" }, helperDesc: string): CompiledHook | null {
+  const sig = parseMethodDesc(helperDesc);
+  if (kind === "k") return { id: decl.id, kind, nArgs: 1, ret: sig.ret };
+  const t = decl.target;
+  if (!t) return null;
+  const semi = t.indexOf(";");
+  const owner = t.slice(1, semi);
+  const rest = t.slice(semi + 1);
+  if (decl.at === "FIELD") {
+    const colon = rest.indexOf(":");
+    const name = rest.slice(0, colon), desc = rest.slice(colon + 1);
+    return { id: decl.id, kind, at: "FIELD", owner, name, desc, targetStatic: !!decl.targetStatic, fieldOp: decl.fieldOp ?? "get", nArgs: decl.fieldOp === "put" ? 1 : 0, ret: sig.ret };
+  }
+  const paren = rest.indexOf("(");
+  const name = rest.slice(0, paren), desc = rest.slice(paren);
+  const n = parseMethodDesc(desc).params.length;
+  if (decl.at === "NEW" || name === "<init>") return { id: decl.id, kind, at: "NEW", owner, name, desc, targetStatic: true, nArgs: n, ret: sig.ret };
+  return { id: decl.id, kind, at: "INVOKE", callTarget: t, owner, name, desc, targetStatic: !!decl.targetStatic, nArgs: n, ret: sig.ret };
+}
+
+/** The helper's arguments as the site's receiver, its own arguments and the locals that follow. */
+function splitCompiled(h: CompiledHook, all: unknown[]): { receiver: unknown; args: unknown[]; locals: unknown[] } {
+  const r = h.targetStatic ? 0 : 1;
+  return { receiver: r ? all[0] : null, args: all.slice(r, r + h.nArgs), locals: all.slice(r + h.nArgs) };
+}
+
+/** The game's own operation behind a compiled call/field/new site. */
+function compiledOriginal(h: CompiledHook, api: CompiledCalls): (receiver: unknown, args: unknown[]) => unknown {
+  if (h.at === "FIELD") return (rc, xs) => api.field(h.owner!, h.name!, h.desc!, h.fieldOp!, !!h.targetStatic, rc, xs[0]);
+  if (h.at === "NEW") return (_rc, xs) => api.construct(h.owner!, h.desc!, xs);
+  return (rc, xs) => api.invoke(h.owner!, h.name!, h.desc!, h.targetStatic ? "static" : "virtual", rc, xs);
+}
+
+/** Runs a compiled call hook (its handlers around the game's operation); a cancel becomes CompiledCancel. */
+function runCompiledCall(h: CompiledHook, api: CompiledCalls, self: unknown, receiver: unknown, args: unknown[], enclosing: unknown[], locals: unknown[]): unknown {
+  const r = api.fireCall(h.id, self, receiver, args, enclosing, compiledOriginal(h, api), locals);
+  if (r.cancel) throw new CompiledCancel(r.cancelValue);
+  return r.value;
+}
+
+/**
+ * Every compiled hook call left in the method (Hooks.c / Hooks.k) becomes a weave action that runs it
+ * through the runtime. Without this a woven copy of a hooked method ($vanilla body) would call the
+ * generated class, which the interpreter can't reach.
+ */
+export function weaveCompiled(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, m: Member, isStatic: boolean, api: CompiledCalls, actions: WeaveAction[]): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const code = m.code.bytes;
+  const ret = parseMethodDesc(m.desc).ret;
+  const ed = new CodeEditor(code, m.code.handlers);
+  for (const x of decode(code)) {
+    if (x.op !== 0xb8) continue;
+    const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+    if (ref.owner !== HOOKS_CLASS) continue;
+    const h = api.of(ref.owner, ref.name);
+    if (!h) throw new Error(`weave: compiled hook ${ref.name} isn't in the hook table`);
+    const params = parseMethodDesc(ref.desc).params;
+    actions.push((f) => {
+      const self = isStatic ? null : f.locals[0];
+      const enclosing = argsOf(f.locals, m.desc, isStatic);
+      const all = popArgs(f.stack, params);
+      let value: unknown;
+      if (h.kind === "k") value = api.fireConst(h.id, self, all[0], enclosing, []);
+      else {
+        const { receiver, args, locals } = splitCompiled(h, all);
+        const r = api.fireCall(h.id, self, receiver, args, enclosing, compiledOriginal(h, api), locals);
+        if (r.cancel) return { ret: true, value: ret === "V" ? undefined : r.cancelValue };
+        value = r.value;
+      }
+      if (h.ret !== "V") {
+        f.stack.push(value);
+        if (wide(h.ret)) f.stack.push(TOP_SLOT);
+      }
+    });
+    ed.replace(x.pc, weaveInsn(actions.length - 1));
+  }
+  const out = ed.build();
+  return { bytes: out.bytes, handlers: out.handlers, actions };
+}
+
+// ---------------------------------------------------------------------------------------------
+// VAR: @ModifyVariable at a call, the store after a call, a field access or a return
+
+export type VarAt = "INVOKE" | "INVOKE_ASSIGN" | "FIELD" | "RETURN" | "TAIL";
+
+/** One place a VAR hook can sit: the instruction it runs before (or, INVOKE_ASSIGN, after). */
+export interface VarAnchor {
+  /** Insert before this pc. */
+  pc: number;
+  /** Where locals are looked up (in scope there). */
+  scopeAt: number;
+  target?: string;
+  fieldOp?: "get" | "put";
+  targetStatic?: boolean;
+  ordinal: number;
+}
+
+const STORE_OPS = new Set([0x36, 0x37, 0x38, 0x39, 0x3a, ...Array.from({ length: 20 }, (_, i) => 0x3b + i)]);
+
+/** The anchors of one kind in a method body (calls counted as the official code has them: compiled ones by their target). */
+export function varAnchors(cf: { cp: { memberRef(i: number): { owner: string; name: string; desc: string } } }, code: Uint8Array, at: VarAt, compiledTarget?: (owner: string, name: string) => string | null): VarAnchor[] {
+  const insns = decode(code);
+  if (at === "RETURN" || at === "TAIL") {
+    const rets = insns.filter((x) => RETURNS.has(x.op));
+    const list = rets.map((x, i) => ({ pc: x.pc, scopeAt: x.pc, ordinal: i }));
+    return at === "TAIL" ? list.slice(-1).map((a) => ({ ...a, ordinal: 0 })) : list;
+  }
+  if (at === "FIELD") return fieldAccesses(cf, code).map((f) => ({ pc: f.pc, scopeAt: f.pc, target: f.target, fieldOp: f.op, ...(f.static ? { targetStatic: true } : {}), ordinal: f.ordinal }));
+  const seen = new Map<string, number>();
+  const out: VarAnchor[] = [];
+  for (let i = 0; i < insns.length; i++) {
+    const x = insns[i];
+    const kind = INVOKES[x.op];
+    if (!kind) continue;
+    const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
+    if (ref.name === "<init>") continue;
+    const t = compiledTarget?.(ref.owner, ref.name) ?? (ref.owner === HOOKS_CLASS ? null : `L${ref.owner};${ref.name}${ref.desc}`);
+    if (!t) continue;
+    const ordinal = seen.get(t) ?? 0;
+    seen.set(t, ordinal + 1);
+    if (at === "INVOKE") out.push({ pc: x.pc, scopeAt: x.pc, target: t, ...(kind === "static" ? { targetStatic: true } : {}), ordinal });
+    else {
+      // INVOKE_ASSIGN: right after the store of the call's result (the next instruction a store).
+      const next = insns[i + 1];
+      const after = insns[i + 2];
+      if (!next || !(STORE_OPS.has(next.op) || (next.op === 0xc4 && STORE_OPS.has(code[next.pc + 1]))) || !after) continue;
+      out.push({ pc: after.pc, scopeAt: after.pc, target: t, ...(kind === "static" ? { targetStatic: true } : {}), ordinal });
+    }
+  }
+  return out;
+}
+
+export interface VarSite {
+  id: number;
+  pc: number;
+  slot: number;
+}
+
+/** Each VAR site: before its anchor, the local goes through the runtime (ModRuntime.fireConst) and back. */
+export function weaveVars(m: Member, isStatic: boolean, sites: VarSite[], api: { fireConst(id: number, self: unknown, value: unknown, enclosing: unknown[], locals: unknown[]): unknown }, actions: WeaveAction[] = []): { bytes: Uint8Array; handlers: ExceptionHandler[]; actions: WeaveAction[] } {
+  if (!m.code) throw new Error(`weave: ${m.name} has no code`);
+  const ed = new CodeEditor(m.code.bytes, m.code.handlers);
+  for (const s of sites) {
+    actions.push((f) => {
+      f.locals[s.slot] = api.fireConst(s.id, isStatic ? null : f.locals[0], f.locals[s.slot], argsOf(f.locals, m.desc, isStatic), []);
+    });
+    ed.insertBefore(s.pc, weaveInsn(actions.length - 1));
   }
   const out = ed.build();
   return { bytes: out.bytes, handlers: out.handlers, actions };

@@ -24,6 +24,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
+import { builtinEventHooks } from "../../src/runtime/fabric.ts";
 import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, readS, s as sleb, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
@@ -83,6 +84,10 @@ function main(): void {
   // prefix of "owner.method(desc)" to leave out (a class, or one method of it) (bisecting a woven hook that breaks the game).
   const skipAt = new Set((process.env.LM_WEAVE_SKIP_AT ?? "").split(",").filter(Boolean));
   const skipOwner = (process.env.LM_WEAVE_SKIP_OWNER ?? "").split(",").filter(Boolean);
+  // The built-in Fabric events' hooks (src/runtime/fabric.ts): server tick/lifecycle events fire in the
+  // server worker from these, whether or not a mod's mixin asked for the same method.
+  const asked = new Set(reqDecl.hooks.map((h) => `${h.owner}.${selector(h.method).name}@${h.at}`));
+  for (const e of builtinEventHooks()) if (!asked.has(`${e.owner}.${e.method}@${e.at}`)) reqDecl.hooks.push({ owner: e.owner, method: e.method, at: e.at });
   const allReqs = reqDecl.hooks.filter((h) => !skipAt.has(h.at) && !skipOwner.some((p) => `${h.owner}.${h.method}`.startsWith(p)));
   if (skipAt.size || skipOwner.length) console.log(`weave-hooks: skipping ${reqDecl.hooks.length - allReqs.length} requests (LM_WEAVE_SKIP_AT=${[...skipAt]} LM_WEAVE_SKIP_OWNER=${skipOwner})`);
   // The build's bridge (game members the page can call), next to the hook table: missing static methods
@@ -813,6 +818,9 @@ function main(): void {
   /** Hooked game methods with no function in the client ("owner.name(desc)"): see the redirect loop. */
   const notInClient: string[] = [];
   const wantedEarly = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
+  // A hooked method's body is name$vanilla<index> (hookgen): live weaving redirects that one, so it counts
+  // as the method the mods want.
+  const bodyName = (n: string) => n.replace(/\$vanilla\d*$/, "");
   let redirOn = true;
   if (process.env.LM_REDIRECT === "1" && onF !== undefined) {
     const owners = gameClassNames(gamePrefixes);
@@ -848,9 +856,10 @@ function main(): void {
     // W.ON (javagen) holds the flags of ids WOVEN_FIRST_ID .. +65,535: a slot past it could never be
     // switched on. The methods the mods' hook lists name get theirs first; the rest in class order.
     const wanted = wantedEarly;
-    redirWork.sort((a, b) => Number(wanted.has(`${b.site.owner}.${b.site.name}`)) - Number(wanted.has(`${a.site.owner}.${a.site.name}`)));
+    const isWanted = (w: { site: { owner: string; name: string } }) => wanted.has(`${w.site.owner}.${bodyName(w.site.name)}`);
+    redirWork.sort((a, b) => Number(isWanted(b)) - Number(isWanted(a)));
     report.redirectCandidates = redirWork.length;
-    report.redirectWanted = redirWork.filter((w) => wanted.has(`${w.site.owner}.${w.site.name}`)).length;
+    report.redirectWanted = redirWork.filter(isWanted).length;
   }
   // The build's W.ON size (javagen): 1 << 18 since the B6 build; older cached builds have 1 << 16.
   const ON_LIMIT = WOVEN_FIRST_ID + Number(process.env.LM_WOVEN_FLAGS || 65536);

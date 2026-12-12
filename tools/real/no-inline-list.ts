@@ -89,5 +89,7 @@ if (jarPath && process.env.LM_NO_INLINE_CALLEES !== "0") {
 }
 // The first line versions the patch (the list is the build cache key: a new line here forces the build
 // that applies it). v2: compiled into the kit's teavm-core jar (v1 only edited a source copy).
-writeFileSync(outPath, [`# no-inline v2${process.env.LM_NO_INLINE_CALLS === "0" ? " hooks-only" : ""}`, ...[...out].sort()].join("\n") + "\n");
+// "*$vanilla": every hooked method's body (hookgen's name$vanilla<index>) stays a function of its own, so
+// live weaving can redirect it (src/weave/live.ts bodyOf). The line is in the file, so in the cache key.
+writeFileSync(outPath, [`# no-inline v3${process.env.LM_NO_INLINE_CALLS === "0" ? " hooks-only" : ""}`, "*$vanilla", ...[...out].sort()].join("\n") + "\n");
 console.log(`no-inline: ${out.size} game methods (from ${hooks} hook points and the mods' game calls in ${mods.length} jars; ${callees} more called by hooked methods) -> ${outPath}`);

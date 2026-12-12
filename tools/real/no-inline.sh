@@ -19,6 +19,11 @@ old = "            return method.getAnnotations().get(Async.class.getName()) == 
 new = """            if (method.getAnnotations().get(Async.class.getName()) != null) {
                 return false;
             }
+            // "*$vanilla" in the list: hooked methods' bodies (hookgen's name$vanilla<index>) stay functions
+            // of their own too, so live weaving's redirect slot reaches them.
+            if (lmNoInline().contains("*$vanilla") && methodRef.getName().contains("$vanilla")) {
+                return false;
+            }
             return !lmNoInline().contains(methodRef.getClassName() + "." + methodRef.getName()); // LM_NO_INLINE"""
 if s.count(old) != 1:
     sys.exit("FATAL: no-inline: the inlining filter isn't where it was in " + p)

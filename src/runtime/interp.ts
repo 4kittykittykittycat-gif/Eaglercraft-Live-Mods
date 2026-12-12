@@ -307,6 +307,23 @@ export class Interp implements lib.VM {
     this.classes.changed();
   }
 
+  /**
+   * Lookup.defineClass / defineHiddenClass: class bytes the mod made at run time become one more of
+   * its own classes, interpreted in the same sandbox (Cardinal Components, LambDynamicLights...).
+   * Defining the same name again keeps the first (a hidden class per call is one class here).
+   */
+  defineModClass(bytes: Uint8Array): string {
+    let name: string;
+    try {
+      name = parseClass(bytes).name;
+    } catch (err) {
+      this.throwJava("java/lang/ClassFormatError", (err as Error).message);
+    }
+    if (this.mixins.has(name) || isJdk(name) || name.startsWith("net/minecraft/") || name.startsWith("com/mojang/")) this.throwJava("java/lang/LinkageError", `can't define ${dotted(name)} here`);
+    if (!this.classes.hasOwn(name)) this.addLazyClass(name, bytes.slice());
+    return name;
+  }
+
   /** This mod's own classes (not mixins), parsed or not: what other mods can call (a library mod's API). */
   ownClassNames(): string[] {
     const out: string[] = [...this.classes.pending.keys()];

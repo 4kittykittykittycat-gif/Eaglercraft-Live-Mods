@@ -466,3 +466,85 @@ test("live weaving: an optional injection (require 0) with no site in the game m
   assert.equal(info.status, "active", `${info.reason}`);
   assert.deepEqual(info.partsOff ?? [], []);
 });
+
+test("live weaving: a hooked method (stub + name$vanilla) is woven from its real body; the build's compiled hooks in it still run", { skip: !java && "no java on PATH" }, async () => {
+  // What hookgen ships: calc() is a stub calling Hooks.m1, the body is calc$vanilla, where another
+  // mod's compiled call hook (Hooks.c7 around other(I)I) and a constant hook (Hooks.k9) sit.
+  const game = `package net.minecraft.client; public class Calc { public int base = 10;
+    public int calc(int a) { return modlab.gen.Hooks.m1(this, a); }
+    public int calc$vanilla4(int a) { return modlab.gen.Hooks.c7(this, a) + bump(a) + modlab.gen.Hooks.k9(3); }
+    public int bump(int a) { return base; } public int other(int a) { return a; } }`;
+  const hooks = `package modlab.gen; public class Hooks {
+    public static int m1(net.minecraft.client.Calc c, int a) { return 0; }
+    public static int c7(net.minecraft.client.Calc c, int a) { return 0; }
+    public static int k9(int v) { return v; } }`;
+  const dir = build(
+    `
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;bump(I)I"))
+  private int lm$bump(Calc self, int a) { return 5; }`,
+    game,
+    { "../../../modlab/gen/Hooks": hooks },
+  );
+  const table: HookTable = {
+    schema: 1,
+    kind: "hooktable",
+    baseBuildId: "live-weave-test",
+    minecraftVersion: "26.2",
+    hooks: [
+      { id: 0, owner: GAME, method: "calc$vanilla4(I)I", at: "REDIRECT" },
+      { id: 7, owner: GAME, method: "calc(I)I", at: "INVOKE", target: "Lnet/minecraft/client/Calc;other(I)I" },
+      { id: 9, owner: GAME, method: "calc(I)I", at: "CONSTANT", constant: { kind: "int", value: 3 } } as HookTable["hooks"][number],
+    ],
+    classes: { [GAME]: ["calc(I)I", "calc$vanilla4(I)I", "bump(I)I", "other(I)I", "base:I"] },
+  };
+  const calls: string[] = [];
+  const redirected: string[] = [];
+  const rt = new ModRuntime({
+    table,
+    bridge: {
+      has: (_o: string, m: string) => (table.classes[GAME] as string[]).includes(m),
+      invoke(_o: string, name: string, desc: string, _s: HostRef | null, args: unknown[]) {
+        calls.push(`${name}${desc}`);
+        if (name === "other") return Number(args[0]);
+        if (name === "bump") return 10;
+        throw new HostError("UNSUPPORTED", `no ${name}`);
+      },
+      getField: () => 10,
+      setField: () => undefined,
+    },
+    minecraftVersion: "26.2",
+    providedMods: ENV.providedMods,
+    live: {
+      classBytes: async (owner) => {
+        const p = join(dir, "out", `${owner}.class`);
+        return existsSync(p) ? new Uint8Array(readFileSync(p)) : null;
+      },
+      redirect: (owner, method, on) => (method === "calc$vanilla4(I)I" ? (redirected.push(`${on ? "on" : "off"} ${owner}.${method}`), true) : false),
+    },
+  });
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], [], "the site is in calc$vanilla, where the woven copy finds it");
+  assert.deepEqual(redirected, [`on ${GAME}.calc$vanilla4(I)I`], "the body's own slot is switched on (the stub's compiled hooks still run around it)");
+  // other(3) through the compiled hook c7 (no handlers: the game's call) + bump redirected to 5 + k9(3).
+  assert.equal(rt.runRedirect(0, new HostRef(GAME, 1, 1), [3]), 3 + 5 + 3);
+  assert.ok(calls.includes("other(I)I"), "the compiled call site ran the game's call");
+  assert.ok(!calls.includes("bump(I)I"), "the mod's redirect replaced bump");
+});
+
+test("live weaving: @ModifyVariable at INVOKE and INVOKE_ASSIGN (VAR sites) in a method with no compiled hook", { skip: !java && "no java on PATH" }, async () => {
+  const dir = build(
+    `
+  @ModifyVariable(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;bump(I)I"))
+  private int lm$a(int a) { return a + 100; }
+  @ModifyVariable(method = "calc", at = @At(value = "INVOKE_ASSIGN", target = "Lnet/minecraft/client/Calc;bump(I)I"), name = "b")
+  private int lm$b(int b) { return b * 2; }`,
+    `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { int b = bump(a); return a * 10 + b; } public int bump(int a) { return base; } public int other(int a) { return a; } }`,
+  );
+  const { rt, self } = runtimeFor(dir);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], []);
+  // a becomes 103 before the call (its argument was already pushed, as in Mixin), b = 10 * 2 after the store.
+  assert.equal(rt.runRedirect(0, self, [3]), 103 * 10 + 20);
+});

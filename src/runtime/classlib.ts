@@ -28,6 +28,7 @@ import * as jtext from "./jtext.ts";
 import * as jextra from "./jextra.ts";
 import * as jabstract from "./jabstract.ts";
 import * as proxy from "./proxy.ts";
+import * as mh from "./mhandles.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -360,6 +361,8 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (typeof v === "string") return KIND_TYPES.string.includes(cls);
   if (v instanceof JBox) return v.cls === cls || BOX_SUPERS[v.cls]?.includes(cls) === true;
   if (v instanceof JStringBuilder) return KIND_TYPES.sb.includes(cls);
+  // An immutable list made here (List.of, ImmutableList.toImmutableList()) passes as Guava's ImmutableList.
+  if (v instanceof JList && v.immutable && (cls === "com/google/common/collect/ImmutableList" || cls === "com/google/common/collect/ImmutableCollection")) return true;
   if (v instanceof JList) return KIND_TYPES.list.includes(cls) || (!!v.view && v.view.kind !== "values" && ["java/util/Set", "java/util/AbstractSet", "java/util/SequencedSet"].includes(cls)) || (!!v.pq && ["java/util/PriorityQueue", "java/util/AbstractQueue", "java/util/concurrent/PriorityBlockingQueue"].includes(cls));
   if (v instanceof JMap) return KIND_TYPES.map.includes(cls);
   if (v instanceof JIterator) return KIND_TYPES.iter.includes(cls);
@@ -367,6 +370,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JPrintStream) return KIND_TYPES.stream.includes(cls);
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
   if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
+  if (mh.isMhObject(v)) return mh.mhInstanceOf(v, cls);
   if (proxy.isProxyObject(v)) return proxy.proxyInstanceOf(v, cls, () => false) ?? false;
   if (threads.isThreadObject(v)) return threads.threadInstanceOf(v, cls);
   if (jtext.isTextObject(v)) return jtext.textInstanceOf(v, cls);
@@ -1068,6 +1072,18 @@ function reflectArray(name: string, desc: string, a: unknown[], vm: VM): unknown
 }
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  // The default file system is the virtual mod storage (JEI, Mezz Config, Particle Core); the rest of
+  // FileSystems (new/zip file systems) stays blocked.
+  if (owner === "java/nio/file/FileSystems" && name === "getDefault") return vfs.DEFAULT_FS;
+  if (owner === "net/minecraft/util/StringRepresentable" && (name === "fromEnum" || name === "fromValues")) {
+    const r = modEnumCodec(args[0], vm);
+    if (r !== NO) return r;
+  }
+  // java.lang.invoke (mhandles.ts): handles are names; calling one goes through the normal checks.
+  if (owner === "java/lang/invoke/MethodHandles" || owner === "java/lang/invoke/MethodType") {
+    const r = mh.mhInvokeStatic(owner, name, desc, args, vm as mh.MhVM);
+    if (r !== mh.NOT_MH) return r;
+  }
   if (owner === "java/lang/reflect/Array") {
     const r = reflectArray(name, desc, args, vm);
     if (r !== NO) return r;
@@ -1539,6 +1555,10 @@ export const isDelegateBase = (owner: string): boolean => DELEGATE_BASES.has(own
 export const delegateOf = (v: unknown): unknown => (v instanceof JObject ? v.fields.get("@delegate") : undefined);
 
 export function invokeVirtual(self: unknown, owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (mh.isMhObject(self)) {
+    const r = mh.mhInvokeVirtual(self, name, desc, args, vm as mh.MhVM);
+    if (r !== mh.NOT_MH) return r;
+  }
   const del = delegateOf(self);
   if (del !== undefined && del !== self) return invokeVirtual(del, owner, name, desc, args, vm);
   if (self instanceof JList && self.view) {
@@ -1773,6 +1793,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       if (self instanceof JMap) return new JClassRef(self.tree ? "java/util/TreeMap" : "java/util/HashMap");
       if (self instanceof JClassRef) return new JClassRef("java/lang/Class");
       if (jextra.isExtraObject(self)) return new JClassRef(jextra.extraClassName(self));
+      if (mh.isMhObject(self)) return new JClassRef(mh.mhClassName(self)!);
       return new JClassRef("java/lang/Object");
   }
   return NO;
@@ -1984,6 +2005,8 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
   // Guava's AbstractInvocationHandler (Puzzles Lib, Architectury event factories): an empty base here;
   // proxy.ts gives its invoke() behaviour.
   if (owner === "com/google/common/reflect/AbstractInvocationHandler") return desc === "()V";
+  // Guava's CacheLoader: the mod's load() is all a cache built here (jutil.ts JCache) calls.
+  if (owner === "com/google/common/cache/CacheLoader") return desc === "()V";
   if (owner === "java/lang/Thread") {
     // A mod class extending Thread: its start() runs run() at once (see threads.ts).
     self.fields.set("@threadName", typeof args[args.length - 1] === "string" ? args[args.length - 1] : "Thread-0");
@@ -2225,6 +2248,16 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
       return info()?.isEnum ? 1 : 0;
     case "isRecord()Z":
       return info()?.superName === "java/lang/Record" ? 1 : 0;
+    // Nesting from the binary name (javac's naming): Outer$1 anonymous, Outer$1Local local, Outer$Inner member.
+    case "isAnonymousClass()Z":
+      return /\$\d+$/.test(c.name) ? 1 : 0;
+    case "isLocalClass()Z":
+      return /\$\d+[A-Za-z_]/.test(c.name) ? 1 : 0;
+    case "isMemberClass()Z":
+      return /\$[A-Za-z_][^$]*$/.test(c.name) && !c.name.startsWith("[") ? 1 : 0;
+    case "isHidden()Z":
+    case "isSealed()Z":
+      return 0;
     case "getEnumConstants()[Ljava/lang/Object;": {
       const i = info();
       if (!i) {
@@ -2287,3 +2320,28 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
 }
 
 jtext.setBox(box);
+
+/**
+ * StringRepresentable.fromEnum(() -> values()) for a MOD enum: the game's version casts the values to
+ * its own enum type and threw ClassCastException (run 48689518846: Fzzy Config, Forge Config API Port,
+ * MaLiLib, Tom's Storage, in their enums' static init). Made here from game parts instead: a Codec by
+ * serialized name (DFU's Codec.stringResolver, else Codec.STRING.xmap). Game enums: the game's own.
+ */
+function modEnumCodec(supplier: unknown, vm: VM): unknown {
+  const values = jutil.call(vm, supplier, "Supplier", []);
+  if (!(values instanceof JArray)) return NO;
+  const items = Array.from(values.data as ArrayLike<unknown>);
+  if (!items.length || !items.every((x) => x instanceof JObject && !x.host)) return NO;
+  const nameOf = (e: unknown) => vm.callVirtual(e, "getSerializedName", "()Ljava/lang/String;", []);
+  const enc = new jutil.JNativeFn("java/util/function/Function", ([e]) => nameOf(e));
+  const dec = new jutil.JNativeFn("java/util/function/Function", ([n]) => items.find((e) => nameOf(e) === n) ?? null);
+  const C = "com/mojang/serialization/Codec";
+  try {
+    if (vm.invokeStaticGame) return vm.invokeStaticGame(C, "stringResolver", `(Ljava/util/function/Function;Ljava/util/function/Function;)L${C};`, [enc, dec]);
+  } catch (e) {
+    if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
+  }
+  const str = vm.getGameField?.(C, "STRING", "Lcom/mojang/serialization/PrimitiveCodec;", null);
+  if (!str || !vm.invokeVirtual) throw new HostError("UNSUPPORTED", "StringRepresentable.fromEnum for a mod enum: no Codec.stringResolver or Codec.STRING in this build", "net/minecraft/util/StringRepresentable.fromEnum");
+  return vm.invokeVirtual(C, "xmap", `(Ljava/util/function/Function;Ljava/util/function/Function;)L${C};`, str, [dec, enc]);
+}

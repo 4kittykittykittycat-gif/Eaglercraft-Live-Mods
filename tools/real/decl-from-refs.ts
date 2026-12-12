@@ -101,10 +101,17 @@ const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Obj
 const coreFile = process.env.LM_CORE_MODS;
 const core = coreFile ? new Set(readFileSync(coreFile, "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))) : null;
 const frozenOut: string[] = [];
+// LM_PEERS_EVERY_MOD=1 (TASKS-90 #6): the peers of mods outside LM_CORE_MODS too (a mod class extending a
+// client game class, KeyMapping, ToastManager...), the most used first, at most LM_PEERS_MAX (default 80).
+// A peer is one generated subclass: far less link memory than the members a whole mod adds.
+// On by default in the lab shape (LM_EXPORT_ALL=1, lab/eighty's lab.env); LM_PEERS_EVERY_MOD=0 turns it off.
+const peersEvery = process.env.LM_PEERS_EVERY_MOD === "1" || (process.env.LM_PEERS_EVERY_MOD !== "0" && process.env.LM_EXPORT_ALL === "1");
+const extraPeers = new Map<string, Set<string>>();
 for (const m of mods) {
   currentMod = m.modId ?? "?";
   if (core && !core.has(currentMod)) {
     frozenOut.push(currentMod);
+    if (peersEvery) for (const k of m.peers ?? []) if (peerOk(k)) (extraPeers.get(k) ?? extraPeers.set(k, new Set()).get(k)!).add(currentMod);
     continue;
   }
   for (const h of m.hooks) {
@@ -294,7 +301,31 @@ for (const m of mods) {
 const budget = Number(process.env.LM_BRIDGE_MAX || 0);
 const added = [...usedBy.keys()].filter((k) => !baseMembers.has(k));
 if (budget > 0 && added.length > budget) {
-  const rank = added.sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b));
+  // Whole mods first, cheapest first: a mod only works fully with every member it uses, so the budget goes
+  // to the mods it can complete (members shared with mods already in cost nothing more), then the rest by
+  // how many mods use a member. Ranking by use alone spent it on mods that need hundreds of members and
+  // still wouldn't work (TASKS-90 #3).
+  const addedSet = new Set(added);
+  const needs = new Map<string, Set<string>>();
+  for (const k of added) for (const mod of usedBy.get(k)!) (needs.get(mod) ?? needs.set(mod, new Set()).get(mod)!).add(k);
+  const keep = new Set<string>();
+  const open = new Set(needs.keys());
+  for (;;) {
+    let best: string | null = null;
+    let cost = Infinity;
+    for (const mod of open) {
+      let c = 0;
+      for (const k of needs.get(mod)!) if (!keep.has(k)) c++;
+      if (c < cost || (c === cost && best !== null && mod < best)) [best, cost] = [mod, c];
+    }
+    if (best === null || keep.size + cost > budget) break;
+    for (const k of needs.get(best)!) keep.add(k);
+    open.delete(best);
+  }
+  const completed = needs.size - open.size;
+  const rest = added.filter((k) => !keep.has(k) && addedSet.has(k)).sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b));
+  const rank = [...[...keep].sort(), ...rest];
+  console.log(`decl-from-refs: bridge budget ${budget}: ${completed} mod(s) get every member they use`);
   const drop = new Set(rank.slice(budget));
   const lost = new Map<string, number>();
   for (const k of drop) {
@@ -307,6 +338,12 @@ if (budget > 0 && added.length > budget) {
   for (const [mod, n] of [...lost].sort((a, b) => b[1] - a[1])) console.log(`  over the bridge budget: ${mod} loses ${n} member(s)`);
 }
 
+if (extraPeers.size) {
+  const max = Number(process.env.LM_PEERS_MAX || 80);
+  const fresh = [...extraPeers].filter(([k]) => !peers.has(k)).sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]));
+  for (const [k] of fresh.slice(0, max)) peers.add(k);
+  console.log(`decl-from-refs: ${Math.min(max, fresh.length)} peer(s) for mods outside LM_CORE_MODS (of ${fresh.length}; LM_PEERS_MAX ${max})`);
+}
 const out: HookTable = { ...base, hooks, classes, ...(peers.size ? { peers: [...peers].sort() } : {}), ...(extendable.size ? { extendable: [...extendable].sort() } : {}) };
 writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
 if (officialDir) console.log(`decl-from-refs: official locals: ${hooks.filter((h) => h.officialLocals).length} capture sites lined up, ${officialNamed} STORE/LOAD locals named`);

@@ -199,7 +199,8 @@ export class ModRuntime {
   private readonly pending = new Map<ModState, Binding[]>();
   private readonly entrypoints = new Map<ModState, Record<string, EntrypointRef[]>>();
   /** Jars turned away only because a mod they need isn't loaded yet: retried when one loads. */
-  private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string }>();
+  /** Jars rejected only for missing mods, with the mod ids they need; retried once those are in. */
+  private readonly waiting = new Map<string, { bytes: Uint8Array; fileName: string; needs: string[] }>();
   /** Classes of active mods, callable by other mods (library mods' APIs). First one wins. */
   /** META-INF/services providers of all loaded mods: service (internal name) -> provider classes. */
   private readonly services = new Map<string, { cls: string; mod: ModState }[]>();
@@ -236,7 +237,7 @@ export class ModRuntime {
     return {
       modId: mod.id,
       events: this.fabricEvents,
-      isModLoaded: (id) => this.opts.providedMods.has(id) || (this.opts.providedMods.has("fabric-api") && isFabricApiModule(id)) || this.mods.some((m) => m.id === id && m.status === "active"),
+      isModLoaded: (id) => this.opts.providedMods.has(id) || (this.opts.providedMods.has("fabric-api") && isFabricApiModule(id)) || this.mods.some((m) => m.status === "active" && (m.id === id || !!m.report.mod?.provides?.includes(id))),
       listenersChanged: () => this.refreshActive(),
       minecraft: () => this.opts.minecraft?.() ?? null,
       commandDispatcher: () => this.commandDispatcher,
@@ -307,7 +308,8 @@ export class ModRuntime {
     const { table, caps = CAPS_LIVE } = this.opts;
     // Mods loaded live count as installed for other mods' dependencies (a library mod first, then its users).
     const providedMods = new Map(this.opts.providedMods);
-    for (const m of this.mods) if (m.status === "active" && m.report.mod) providedMods.set(m.report.mod.id, m.report.mod.version);
+    // A mod's "provides" ids count as installed too (Balm provides balm-fabric), as on Fabric.
+    for (const m of this.mods) if (m.status === "active" && m.report.mod) for (const pid of [m.report.mod.id, ...(m.report.mod.provides ?? [])]) providedMods.set(pid, m.report.mod.version);
     const base = baseIndexOf(table);
     const report = await scanBytes(bytes, fileName, {
       minecraftVersion: this.opts.minecraftVersion,
@@ -386,7 +388,8 @@ export class ModRuntime {
     if (report.verdict === "NOT_SUPPORTED" || report.verdict === "NEEDS_CATALOG_BUILD") {
       const blocking = report.findings.filter((f) => f.severity === "catalog" || f.severity === "unsupported");
       if (blocking.length && blocking.every((f) => f.rule === "MISSING_DEPENDENCY")) {
-        this.waiting.set(id, { bytes, fileName });
+        const needs = blocking.map((f) => /requires mod "([^"]+)"/.exec(f.message)?.[1]).filter((x): x is string => !!x);
+        this.waiting.set(id, { bytes, fileName, needs: needs.length === blocking.length ? needs : [] });
         mod.reason = `${report.summary} (it loads by itself once that mod is added)`;
       }
       return this.reject(mod);
@@ -410,6 +413,7 @@ export class ModRuntime {
       return this.reject(mod);
     }
 
+    this.dropRejected(id);
     this.mods.push(mod);
     if (this.opts.safeMode) {
       mod.status = "disabled";
@@ -425,8 +429,12 @@ export class ModRuntime {
 
   /** A mod became active: jars that were waiting for a dependency get another go. */
   private async retryWaiting(): Promise<void> {
+    // Only a jar whose missing mods are all here now: retrying every waiting jar after each load
+    // re-scanned them all, again and again (the server worker spent minutes on it at world load).
+    const have = (dep: string) => this.opts.providedMods.has(dep) || this.mods.some((m) => m.status === "active" && (m.report.mod?.id === dep || !!m.report.mod?.provides?.includes(dep)));
     for (const [id, jar] of [...this.waiting]) {
       if (!this.waiting.has(id)) continue;
+      if (jar.needs.length && !jar.needs.every(have)) continue;
       this.waiting.delete(id);
       const old = this.mods.findIndex((m) => m.id === id && m.status === "rejected");
       if (old >= 0) this.mods.splice(old, 1);
@@ -434,8 +442,18 @@ export class ModRuntime {
     }
   }
 
+  /**
+   * Earlier rejected records of this mod id go when it loads again (a library arrived, a re-import): one
+   * record per mod, its latest outcome (run 48689518846: Cut Through showed "requires puzzleslib" next to
+   * its real record, and the score read the stale one).
+   */
+  private dropRejected(id: string): void {
+    for (let i = this.mods.length - 1; i >= 0; i--) if (this.mods[i].id === id && this.mods[i].status === "rejected") this.mods.splice(i, 1);
+  }
+
   private reject(mod: ModState): ModInfo {
     mod.status = "rejected";
+    this.dropRejected(mod.id);
     this.mods.push(mod);
     this.event(mod, "rejected", mod.reason);
     return infoOf(mod);
@@ -541,19 +559,23 @@ export class ModRuntime {
       const mixinNames = new Map<string, MixinPlugin | null>();
       const defaultRequire = new Map<string, number | undefined>();
       const absent = new Set(this.opts.table.absent ?? []);
+      // Each realm applies its own side's mixins (TASKS-90 D2): the page common + client, the integrated
+      // server's worker common + server, as Fabric does on a client and on a dedicated server.
+      const onServer = this.opts.side === "server";
       for (const cfg of jar.mixinConfigs) {
-        if (cfg.environment === "server") continue;
+        if (cfg.environment === (onServer ? "client" : "server")) continue;
+        const sided = onServer ? cfg.server : cfg.client;
         let plugin: MixinPlugin | null = null;
         if (cfg.plugin) {
           // acceptTargets gets the classes this config's mixins target.
           const targets = new Set<string>();
-          for (const simple of [...cfg.common, ...cfg.client]) {
+          for (const simple of [...cfg.common, ...sided]) {
             const cf = mod.vm.ownClass((cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/"))?.cf;
             for (const t of (cf && readMixin(cf)?.targets) || []) targets.add(t);
           }
           plugin = this.mixinPlugin(mod, cfg.plugin, cfg.package, [...targets]);
         }
-        for (const simple of [...cfg.common, ...cfg.client, ...(plugin?.extra ?? [])]) {
+        for (const simple of [...cfg.common, ...sided, ...(plugin?.extra ?? [])]) {
           const n = (cfg.package ? `${cfg.package}.${simple}` : simple).replace(/\./g, "/");
           mixinNames.set(n, plugin);
           defaultRequire.set(n, cfg.defaultRequire);
@@ -687,7 +709,7 @@ export class ModRuntime {
       // A method the client build doesn't contain at all: only the integrated server (its own worker)
       // runs it, and mixins don't reach that worker yet. Still a part off (world generation mods need it),
       // said as what it is.
-      if (this.opts.table.notInClient?.includes(k)) why = "server-side: only the integrated server's worker runs it, and mixins don't reach that worker yet";
+      if (this.opts.table.notInClient?.includes(k)) why = "server-side: only the integrated server's worker runs it (its mixins apply there)";
       for (let i = bindings.length - 1; i >= 0; i--) if (ids.has(bindings[i].hook.id)) bindings.splice(i, 1);
       const dot = k.lastIndexOf(".", k.indexOf("("));
       partOff(mod, `${shortName(k.slice(0, dot))}.${k.slice(dot + 1, k.indexOf("("))} (no hook in this build; live weaving: ${why})`.slice(0, 200));
@@ -1360,7 +1382,7 @@ export class ModRuntime {
         continue;
       }
       const old = v;
-      v = this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old);
+      v = sameKind(old, this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old));
     }
     return v;
   }
@@ -1838,4 +1860,17 @@ function shortName(s: string): string {
 function partOff(mod: ModInfo, label: string): void {
   const list = (mod.partsOff ??= []);
   if (!list.includes(label) && list.length < 50) list.push(label);
+}
+
+/**
+ * A changed constant/variable keeps the game's type at the boundary: a long stays a BigInt, an int a
+ * number. A handler of another numeric type (an int @ModifyConstant bound to a long constant of the same
+ * value) returned -1 for NbtAccounter.defaultQuota's long, and Wasm threw "Cannot convert -1 to a BigInt"
+ * out of the game (run 48689518846, shard 8: no world).
+ */
+export function sameKind(old: unknown, v: unknown): unknown {
+  if (typeof old === "bigint" && typeof v === "number") return Number.isFinite(v) ? BigInt(Math.trunc(v)) : old;
+  if (typeof old === "number" && typeof v === "bigint") return Number(BigInt.asIntN(32, v));
+  if ((typeof old === "bigint" || typeof old === "number") && (v === null || v === undefined)) return old;
+  return v;
 }

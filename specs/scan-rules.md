@@ -56,7 +56,8 @@ Annotations are read from **both** `RuntimeVisibleAnnotations` and `RuntimeInvis
 | `NATIVE_LOAD` | unsupported | `System`/`Runtime` `.load`/`.loadLibrary` |
 | `NATIVE_BRIDGE` | unsupported | `com/sun/jna/`, `jnr/`, `java/lang/foreign/` |
 | `PROCESS_EXEC` | unsupported | `ProcessBuilder`, `Runtime.exec` |
-| `CLASS_DEFINITION` | unsupported | `defineClass` / `defineHiddenClass` |
+| `CLASS_DEFINITION` | unsupported | `defineClass` / `defineHiddenClass` on a `ClassLoader` or other `java/lang` owner (not `MethodHandles$Lookup`) |
+| `CLASS_DEFINITION_LIVE` | info | `MethodHandles$Lookup.defineClass` / `defineHiddenClass`: the bytes become one more interpreted class of the mod (`src/runtime/mhandles.ts`) |
 | `INSTRUMENTATION` | limit | `java/lang/instrument/`, attach API: blocked if reached (bundled libraries carry agent classes unused) |
 | `VULKAN` | unsupported | `org/lwjgl/vulkan/` |
 | `UNSAFE` | limit | `sun/misc/Unsafe`, `jdk/internal/`: blocked if reached (a `SECURITY` strike); libraries often keep it on a fallback path |

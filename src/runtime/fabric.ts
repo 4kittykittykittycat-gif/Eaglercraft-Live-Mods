@@ -220,6 +220,18 @@ const HUD_REGISTRY = "net/fabricmc/fabric/api/client/rendering/v1/hud/HudElement
 const HUD_CALLBACK = "net/fabricmc/fabric/api/client/rendering/v1/HudRenderCallback";
 const SCREEN_INIT = `(L${MC};L${SCREEN};II)V`;
 /** Events of one screen (ScreenEvents.afterRender(screen), ScreenMouseEvents.allowMouseClick(screen)...): accepted, don't fire yet. */
+/**
+ * Server events (TASKS-90 #7): the integrated server runs in its own worker, where mods' main
+ * entrypoints run too (RuntimeOptions.side "server"). These fire there from hooks on the server's own
+ * methods (woven post-link into the server module: tools/real/weave-hooks.ts adds them to every run's
+ * requests). On the page they are registered and never fire, as on a dedicated client.
+ */
+const SERVER = "net/minecraft/server/MinecraftServer";
+const SERVER_LEVEL = "net/minecraft/server/level/ServerLevel";
+const INTEGRATED = "net/minecraft/client/server/IntegratedServer";
+const SERVER_TICK = "net/fabricmc/fabric/api/event/lifecycle/v1/ServerTickEvents";
+const SERVER_LIFE = "net/fabricmc/fabric/api/event/lifecycle/v1/ServerLifecycleEvents";
+const SERVER_ARG = `(L${SERVER};)V`;
 const PER_SCREEN_EVENTS = ["net/fabricmc/fabric/api/client/screen/v1/ScreenMouseEvents", "net/fabricmc/fabric/api/client/screen/v1/ScreenKeyboardEvents"];
 
 export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
@@ -235,6 +247,15 @@ export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
   [`${CLIENT_TICK}.START_CLIENT_TICK`]: { sam: "onStartTick", desc: MC_ARG, hook: { owner: MC, method: "tick()V", at: "HEAD" } },
   [`${CLIENT_TICK}.END_CLIENT_TICK`]: { sam: "onEndTick", desc: MC_ARG, hook: { owner: MC, method: "tick()V", at: "TAIL" } },
   [`${CLIENT_LIFE}.CLIENT_STARTED`]: { sam: "onClientStarted", desc: MC_ARG, fireOnRegister: true },
+  [`${SERVER_TICK}.START_SERVER_TICK`]: { sam: "onStartTick", desc: SERVER_ARG, hook: { owner: SERVER, method: "tickServer", at: "HEAD" } },
+  [`${SERVER_TICK}.END_SERVER_TICK`]: { sam: "onEndTick", desc: SERVER_ARG, hook: { owner: SERVER, method: "tickServer", at: "TAIL" } },
+  [`${SERVER_TICK}.START_WORLD_TICK`]: { sam: "onStartTick", desc: `(L${SERVER_LEVEL};)V`, hook: { owner: SERVER_LEVEL, method: "tick", at: "HEAD" } },
+  [`${SERVER_TICK}.END_WORLD_TICK`]: { sam: "onEndTick", desc: `(L${SERVER_LEVEL};)V`, hook: { owner: SERVER_LEVEL, method: "tick", at: "TAIL" } },
+  // Fabric fires STARTING just before initServer() and STARTED once it returned (MinecraftServer.runServer).
+  [`${SERVER_LIFE}.SERVER_STARTING`]: { sam: "onServerStarting", desc: SERVER_ARG, hook: { owner: INTEGRATED, method: "initServer", at: "HEAD" } },
+  [`${SERVER_LIFE}.SERVER_STARTED`]: { sam: "onServerStarted", desc: SERVER_ARG, hook: { owner: INTEGRATED, method: "initServer", at: "TAIL" } },
+  [`${SERVER_LIFE}.SERVER_STOPPING`]: { sam: "onServerStopping", desc: SERVER_ARG, hook: { owner: SERVER, method: "stopServer", at: "HEAD" } },
+  [`${SERVER_LIFE}.SERVER_STOPPED`]: { sam: "onServerStopped", desc: SERVER_ARG, hook: { owner: SERVER, method: "stopServer", at: "TAIL" } },
   // Fired by the runtime when the game makes its client-command dispatcher (first command typed).
   [`${CLIENT_COMMANDS_CB}.EVENT`]: { sam: "register", desc: "(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/CommandBuildContext;)V" },
   [`${CLIENT_LIFE}.CLIENT_STOPPING`]: { sam: "onClientStopping", desc: MC_ARG },
@@ -256,7 +277,11 @@ const RENDERER_API = "net/fabricmc/fabric/api/client/renderer/v1/";
 const SILENT_EVENT_OWNERS = [
   // Attack/use key presses on the client: accepted, don't fire yet (no hook on the attack key).
   "net/fabricmc/fabric/api/event/client/player/ClientPreAttackCallback",
-  "net/fabricmc/fabric/api/event/lifecycle/v1/Server",
+  // Server tick and lifecycle events fire in the server worker (BUILTIN_EVENTS); the other server events don't yet.
+  "net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents",
+  "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents",
+  "net/fabricmc/fabric/api/event/lifecycle/v1/ServerBlockEntityEvents",
+  "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents",
   "net/fabricmc/fabric/api/networking/v1/Server",
   "net/fabricmc/fabric/api/client/networking/v1/ClientPlayConnectionEvents",
   "net/fabricmc/fabric/api/client/networking/v1/ClientConfigurationConnectionEvents",
@@ -946,4 +971,18 @@ function compareVersions(a: string, b: string): number {
     if (c) return c < 0 ? -1 : 1;
   }
   return 0;
+}
+
+/** Hooks the built-in events need ("owner", "method name", "HEAD"/"TAIL"): requested in every post-link weave. */
+export function builtinEventHooks(): { owner: string; method: string; at: "HEAD" | "TAIL" }[] {
+  const seen = new Set<string>();
+  const out: { owner: string; method: string; at: "HEAD" | "TAIL" }[] = [];
+  for (const e of Object.values(BUILTIN_EVENTS)) {
+    if (!e.hook) continue;
+    const k = `${e.hook.owner}.${e.hook.method}@${e.hook.at}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ ...e.hook });
+  }
+  return out;
 }
