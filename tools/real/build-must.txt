@@ -1,7 +1,15 @@
-# Build fixes from the fix map (tools/real/build-must.py origin/real-results-lab-eighty --goal 45). Read by
+# Build fixes from the fix map (tools/real/build-must.py origin/real-results-lab-eighty --goal 30). Read by
 # decl-from-refs.ts (member/peer lines) and no-inline-list.ts (noinline lines). Regenerate after a run.
 member com/google/common/base/CaseFormat LOWER_CAMEL:Lcom/google/common/base/CaseFormat;
+member com/google/common/base/CaseFormat LOWER_HYPHEN
+member com/google/common/base/CaseFormat LOWER_UNDERSCORE
+member com/google/common/base/CaseFormat LOWER_UNDERSCORE:Lcom/google/common/base/CaseFormat;
+member com/google/common/base/CaseFormat UPPER_CAMEL
+member com/google/common/base/CaseFormat UPPER_UNDERSCORE
+member com/google/common/base/CaseFormat to
 member com/google/common/collect/HashBasedTable create()Lcom/google/common/collect/HashBasedTable;
+member com/google/common/collect/MapMaker weakValues()Lcom/google/common/collect/MapMaker;
+member com/google/common/collect/Maps newHashMap()Ljava/util/HashMap;
 member com/google/common/collect/Maps unmodifiableBiMap(Lcom/google/common/collect/BiMap;)Lcom/google/common/collect/BiMap;
 member com/google/common/collect/Multimap asMap()Ljava/util/Map;
 member com/google/common/collect/Multimaps synchronizedMultimap(Lcom/google/common/collect/Multimap;)Lcom/google/common/collect/Multimap;
@@ -13,9 +21,14 @@ member com/mojang/blaze3d/audio/Channel source:I
 member com/mojang/blaze3d/audio/Library context
 member com/mojang/blaze3d/platform/Window fullscreen:Z
 member com/mojang/blaze3d/platform/Window handle:J
+member com/mojang/blaze3d/platform/Window monitorManager:Lcom/mojang/blaze3d/platform/MonitorManager;
+member com/mojang/datafixers/Products$P7 apply(Lcom/mojang/datafixers/kinds/Applicative;Lcom/mojang/datafixers/util/Function7;)Lcom/mojang/datafixers/kinds/App;
+member com/mojang/datafixers/Products$P9 apply(Lcom/mojang/datafixers/kinds/Applicative;Lcom/mojang/datafixers/util/Function9;)Lcom/mojang/datafixers/kinds/App;
+member com/mojang/serialization/MapCodec unitCodec(Ljava/util/function/Supplier;)Lcom/mojang/serialization/Codec;
 member com/mojang/serialization/codecs/RecordCodecBuilder$Instance group(Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/Products$P7;
 member com/mojang/serialization/codecs/RecordCodecBuilder$Instance group(Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/Products$P9;
 member com/terraformersmc/modmenu/util/NullScreenFactory <init>()V
+member it/unimi/dsi/fastutil/ints/Int2ObjectMap values()Lit/unimi/dsi/fastutil/objects/ObjectCollection;
 member it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap <init>()V
 member it/unimi/dsi/fastutil/longs/Long2FloatOpenHashMap <init>()V
 member it/unimi/dsi/fastutil/objects/Reference2ReferenceOpenHashMap <init>()V
@@ -81,14 +94,17 @@ member net/minecraft/network/Connection$1 val$connection:Lnet/minecraft/network/
 member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData buffer:[B
 member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData heightmaps
 member net/minecraft/network/protocol/game/ServerboundUseItemPacket <init>(Lnet/minecraft/world/InteractionHand;IFF)V
+member net/minecraft/server/packs/repository/PackRepository available:Ljava/util/Map;
 member net/minecraft/server/packs/resources/PreparableReloadListener$StateKey <init>()V
 member net/minecraft/tags/TagLoader directory:Ljava/lang/String;
+member net/minecraft/util/ExtraCodecs orCompressed(Lcom/mojang/serialization/Codec;Lcom/mojang/serialization/Codec;)Lcom/mojang/serialization/Codec;
 member net/minecraft/util/SmoothDouble <init>()V
 member net/minecraft/util/profiling/ProfilerFiller push(Ljava/lang/String;)V
 member net/minecraft/util/profiling/ProfilerFiller push(Ljava/util/function/Supplier;)V
 member net/minecraft/world/entity/Entity random:Lnet/minecraft/util/RandomSource;
 member net/minecraft/world/entity/EntityType$Builder sized(FF)Lnet/minecraft/world/entity/EntityType$Builder;
 member net/minecraft/world/entity/ItemOwner getVisualRotationYInDegrees()F
+member net/minecraft/world/entity/ai/attributes/RangedAttribute <init>(Ljava/lang/String;DDD)V
 member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/resources/Identifier;)V
 member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/resources/Identifier;I)V
 member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/stats/Stat;)V
@@ -101,6 +117,7 @@ member net/minecraft/world/item/CreativeModeTab$Row TOP:Lnet/minecraft/world/ite
 member net/minecraft/world/item/Item$TooltipContext registries()Lnet/minecraft/core/HolderLookup$Provider;
 member net/minecraft/world/item/ItemStack components:Lnet/minecraft/core/component/PatchedDataComponentMap;
 member net/minecraft/world/item/component/TooltipProvider addToTooltip(Lnet/minecraft/world/item/Item$TooltipContext;Ljava/util/function/Consumer;Lnet/minecraft/world/item/TooltipFlag;Lnet/minecraft/core/component/DataComponentGetter;)V
+member net/minecraft/world/level/Level addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;)V
@@ -111,6 +128,7 @@ member net/minecraft/world/level/block/state/StateDefinition$StateCollection fil
 member net/minecraft/world/level/block/state/properties/Property getInternalIndex(Ljava/lang/Comparable;)I
 member net/minecraft/world/level/pathfinder/Node type:Lnet/minecraft/world/level/pathfinder/PathType;
 member net/minecraft/world/level/pathfinder/Node y:I
+member net/minecraft/world/level/pathfinder/WalkNodeEvaluator mob:Lnet/minecraft/world/entity/Mob;
 member net/minecraft/world/level/saveddata/maps/MapItemSavedData dimension:Lnet/minecraft/resources/ResourceKey;
 member net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction enchantment:Lnet/minecraft/core/Holder;
 member net/minecraft/world/phys/shapes/BooleanOp apply(ZZ)Z
@@ -120,6 +138,7 @@ member org/apache/commons/lang3/mutable/MutableLong <init>(J)V
 member org/lwjgl/openal/ALC10 alcGetCurrentContext()J
 member org/slf4j/MarkerFactory getMarker(Ljava/lang/String;)Lorg/slf4j/Marker;
 noinline net.minecraft.client.Camera.extractRenderState
+noinline net.minecraft.client.KeyMapping.createNameSupplier
 noinline net.minecraft.client.KeyboardHandler.keyPress
 noinline net.minecraft.client.Minecraft.lambda$new$0
 noinline net.minecraft.client.Minecraft.lambda$new$1
@@ -165,8 +184,8 @@ peer com/google/common/reflect/TypeToken
 peer it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap
 peer net/minecraft/client/StringSplitter
 peer net/minecraft/client/gui/components/toasts/ToastManager
+peer net/minecraft/core/Holder$Reference
 peer net/minecraft/core/particles/SimpleParticleType
 peer net/minecraft/server/packs/resources/SimplePreparableReloadListener
 peer net/minecraft/tags/TagBuilder
 peer net/minecraft/world/inventory/MenuType
-# no descriptor in mod-refs for member super.mouseDragged#direct

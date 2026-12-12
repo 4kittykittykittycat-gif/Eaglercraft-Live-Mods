@@ -49,6 +49,7 @@ const LINES: [string, string][] = [
   ["package-spec", `Package p = J.class.getPackage(); o.append(p == null ? "nopkg" : String.valueOf(p.getSpecificationVersion()))`],
   ["manifest", `java.util.jar.Manifest m = new java.util.jar.Manifest(new java.io.ByteArrayInputStream("Manifest-Version: 1.0\\r\\nImplementation-Version: 3.2\\r\\nMain-Class: a.B\\r\\n\\r\\n".getBytes())); o.append(m.getMainAttributes().getValue("Implementation-Version")).append(m.getMainAttributes().getValue(java.util.jar.Attributes.Name.MAIN_CLASS)).append(m.getMainAttributes().getValue("Nope"))`],
   ["read-nbytes", `java.io.DataInputStream d = new java.io.DataInputStream(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3, 4})); o.append(d.readNBytes(2).length).append(d.read())`],
+  ["unary-identity", `o.append(java.util.function.IntUnaryOperator.identity().applyAsInt(7)).append(java.util.function.IntUnaryOperator.identity().andThen(x -> x * 2).applyAsInt(4)).append(java.util.function.LongUnaryOperator.identity().applyAsLong(9L)).append(java.util.function.DoubleUnaryOperator.identity().applyAsDouble(1.5))`],
 ];
 const SRC = `package mod;
 public class J {

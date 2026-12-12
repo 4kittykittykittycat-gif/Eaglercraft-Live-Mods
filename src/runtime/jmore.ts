@@ -250,6 +250,12 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
       const c = a[0];
       return new JNativeFn("java/util/Comparator", ([x, y]) => lambda(vm, c, "compare", "(Ljava/lang/Object;Ljava/lang/Object;)I", [entryPart(x, part, vm), entryPart(y, part, vm)]));
     }
+    case "java/util/function/IntUnaryOperator.identity()Ljava/util/function/IntUnaryOperator;":
+      return new JNativeFn("java/util/function/IntUnaryOperator", ([x]) => x);
+    case "java/util/function/LongUnaryOperator.identity()Ljava/util/function/LongUnaryOperator;":
+      return new JNativeFn("java/util/function/LongUnaryOperator", ([x]) => x);
+    case "java/util/function/DoubleUnaryOperator.identity()Ljava/util/function/DoubleUnaryOperator;":
+      return new JNativeFn("java/util/function/DoubleUnaryOperator", ([x]) => x);
     case "java/util/function/Predicate.not(Ljava/util/function/Predicate;)Ljava/util/function/Predicate;": {
       const t = a[0];
       if (t === null || t === undefined) vm.throwJava("java/lang/NullPointerException", null);

@@ -311,7 +311,7 @@ test("Entrypoints run with the built-in registries open (frozen cleared, intrusi
   const bridge = Object.assign(Object.create(base), {
     getField(owner: string, name: string, desc: string, self: unknown) {
       if (owner === "net/minecraft/core/registries/BuiltInRegistries") {
-        if (name === "ITEM") return items;
+        if (name === "ITEM" && desc === "Lnet/minecraft/core/DefaultedRegistry;") return items;
         throw new Error(`no ${name} in this test`);
       }
       if (owner === REG && name === "frozen") return state.frozen;
@@ -324,11 +324,8 @@ test("Entrypoints run with the built-in registries open (frozen cleared, intrusi
       if (name === "frozen") state.frozen = value as number;
       else state.holders = value;
     },
-    construct(owner: string) {
-      if (owner === "java/util/IdentityHashMap") return refs.ref(owner, 9);
-      throw new Error(`new ${owner}`);
-    },
     invoke(owner: string, name: string, desc: string, self: unknown, args: unknown[]) {
+      if (owner === "com/google/common/collect/Maps" && name === "newHashMap") return refs.ref("java/util/HashMap", 9);
       if (name === "size") return 0;
       return base.invoke(owner, name, desc, self as never, args);
     },

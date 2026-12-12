@@ -1,20 +1,29 @@
-# Build fixes from the fix map (tools/real/build-must.py origin/real-results-lab-eighty --goal 80). Read by
+# Build fixes from the fix map (tools/real/build-must.py origin/real-results-lab-eighty --goal 45). Read by
 # decl-from-refs.ts (member/peer lines) and no-inline-list.ts (noinline lines). Regenerate after a run.
+member com/google/common/base/CaseFormat LOWER_CAMEL:Lcom/google/common/base/CaseFormat;
 member com/google/common/collect/HashBasedTable create()Lcom/google/common/collect/HashBasedTable;
 member com/google/common/collect/Maps unmodifiableBiMap(Lcom/google/common/collect/BiMap;)Lcom/google/common/collect/BiMap;
 member com/google/common/collect/Multimap asMap()Ljava/util/Map;
 member com/google/common/collect/Multimaps synchronizedMultimap(Lcom/google/common/collect/Multimap;)Lcom/google/common/collect/Multimap;
+member com/google/common/collect/Tables newCustomTable(Ljava/util/Map;Lcom/google/common/base/Supplier;)Lcom/google/common/collect/Table;
 member com/google/gson/FormattingStyle PRETTY:Lcom/google/gson/FormattingStyle;
+member com/mojang/authlib/minecraft/UserApiService fetchProperties()Lcom/mojang/authlib/minecraft/UserApiService$UserProperties;
 member com/mojang/blaze3d/audio/Channel setPitch
 member com/mojang/blaze3d/audio/Channel source:I
 member com/mojang/blaze3d/audio/Library context
 member com/mojang/blaze3d/platform/Window fullscreen:Z
+member com/mojang/blaze3d/platform/Window handle:J
+member com/mojang/serialization/codecs/RecordCodecBuilder$Instance group(Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/Products$P7;
+member com/mojang/serialization/codecs/RecordCodecBuilder$Instance group(Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/Products$P9;
 member com/terraformersmc/modmenu/util/NullScreenFactory <init>()V
+member it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap <init>()V
 member it/unimi/dsi/fastutil/longs/Long2FloatOpenHashMap <init>()V
 member it/unimi/dsi/fastutil/objects/Reference2ReferenceOpenHashMap <init>()V
+member java/util/IdentityHashMap <init>()V
 member net/minecraft/Optionull mapOrElse(Ljava/lang/Object;Ljava/util/function/Function;Ljava/util/function/Supplier;)Ljava/lang/Object;
 member net/minecraft/client/Camera entity()Lnet/minecraft/world/entity/Entity;
 member net/minecraft/client/Camera entity:Lnet/minecraft/world/entity/Entity;
+member net/minecraft/client/Camera eyeHeight:F
 member net/minecraft/client/Camera level:Lnet/minecraft/world/level/Level;
 member net/minecraft/client/Camera minecraft
 member net/minecraft/client/Minecraft services()Lnet/minecraft/server/Services;
@@ -26,6 +35,7 @@ member net/minecraft/client/gui/screens/inventory/InventoryScreen <init>(Lnet/mi
 member net/minecraft/client/multiplayer/ClientPacketListener minecraft
 member net/minecraft/client/particle/WaterCurrentDownParticle angle
 member net/minecraft/client/player/KeyboardInput options:Lnet/minecraft/client/Options;
+member net/minecraft/client/renderer/block/FluidModel$Unbaked <init>(Lnet/minecraft/client/resources/model/sprite/Material;Lnet/minecraft/client/resources/model/sprite/Material;Lnet/minecraft/client/resources/model/sprite/Material;Lnet/minecraft/client/color/block/BlockTintSource;)V
 member net/minecraft/client/renderer/entity/EntityRenderer createRenderState()Lnet/minecraft/client/renderer/entity/state/EntityRenderState;
 member net/minecraft/client/renderer/entity/EntityRenderer createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;
 member net/minecraft/client/renderer/extract/LevelExtractor minecraft:Lnet/minecraft/client/Minecraft;
@@ -38,13 +48,37 @@ member net/minecraft/client/resources/sounds/SoundInstance getVolume()F
 member net/minecraft/core/BlockPos$MutableBlockPos setWithOffset(Lnet/minecraft/core/Vec3i;III)Lnet/minecraft/core/BlockPos$MutableBlockPos;
 member net/minecraft/core/BlockPos$MutableBlockPos setWithOffset(Lnet/minecraft/core/Vec3i;Lnet/minecraft/core/Direction;)Lnet/minecraft/core/BlockPos$MutableBlockPos;
 member net/minecraft/core/BlockPos$MutableBlockPos setWithOffset(Lnet/minecraft/core/Vec3i;Lnet/minecraft/core/Vec3i;)Lnet/minecraft/core/BlockPos$MutableBlockPos;
+member net/minecraft/core/HolderSet iterator()Ljava/util/Iterator;
 member net/minecraft/core/MappedRegistry <init>(Lnet/minecraft/resources/ResourceKey;Lcom/mojang/serialization/Lifecycle;)V
 member net/minecraft/core/MappedRegistry <init>(Lnet/minecraft/resources/ResourceKey;Lcom/mojang/serialization/Lifecycle;Z)V
+member net/minecraft/core/MappedRegistry frozen:Z
+member net/minecraft/core/MappedRegistry unregisteredIntrusiveHolders:Ljava/util/Map;
 member net/minecraft/core/Registry getOptional(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;
 member net/minecraft/core/RegistrySetBuilder <init>()V
+member net/minecraft/core/particles/ParticleTypes CHERRY_LEAVES:Lnet/minecraft/core/particles/SimpleParticleType;
+member net/minecraft/core/particles/ParticleTypes POOF:Lnet/minecraft/core/particles/SimpleParticleType;
 member net/minecraft/core/particles/SimpleParticleType <init>(Z)V
+member net/minecraft/core/registries/BuiltInRegistries ATTRIBUTE
+member net/minecraft/core/registries/BuiltInRegistries BLOCK
+member net/minecraft/core/registries/BuiltInRegistries BLOCK_ENTITY_TYPE
+member net/minecraft/core/registries/BuiltInRegistries CREATIVE_MODE_TAB
+member net/minecraft/core/registries/BuiltInRegistries CUSTOM_STAT
+member net/minecraft/core/registries/BuiltInRegistries DATA_COMPONENT_TYPE
+member net/minecraft/core/registries/BuiltInRegistries ENTITY_TYPE
+member net/minecraft/core/registries/BuiltInRegistries FLUID
+member net/minecraft/core/registries/BuiltInRegistries GAME_EVENT
+member net/minecraft/core/registries/BuiltInRegistries ITEM
+member net/minecraft/core/registries/BuiltInRegistries MENU
+member net/minecraft/core/registries/BuiltInRegistries MOB_EFFECT
+member net/minecraft/core/registries/BuiltInRegistries PARTICLE_TYPE
+member net/minecraft/core/registries/BuiltInRegistries POTION
+member net/minecraft/core/registries/BuiltInRegistries RECIPE_SERIALIZER
+member net/minecraft/core/registries/BuiltInRegistries RECIPE_TYPE
+member net/minecraft/core/registries/BuiltInRegistries SOUND_EVENT
 member net/minecraft/network/Connection sharesRegistryObjectsWithServer
 member net/minecraft/network/Connection$1 val$connection
+member net/minecraft/network/Connection$1 val$connection:Lnet/minecraft/network/Connection;
+member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData buffer:[B
 member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData heightmaps
 member net/minecraft/network/protocol/game/ServerboundUseItemPacket <init>(Lnet/minecraft/world/InteractionHand;IFF)V
 member net/minecraft/server/packs/resources/PreparableReloadListener$StateKey <init>()V
@@ -52,6 +86,7 @@ member net/minecraft/tags/TagLoader directory:Ljava/lang/String;
 member net/minecraft/util/SmoothDouble <init>()V
 member net/minecraft/util/profiling/ProfilerFiller push(Ljava/lang/String;)V
 member net/minecraft/util/profiling/ProfilerFiller push(Ljava/util/function/Supplier;)V
+member net/minecraft/world/entity/Entity random:Lnet/minecraft/util/RandomSource;
 member net/minecraft/world/entity/EntityType$Builder sized(FF)Lnet/minecraft/world/entity/EntityType$Builder;
 member net/minecraft/world/entity/ItemOwner getVisualRotationYInDegrees()F
 member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/resources/Identifier;)V
@@ -59,20 +94,27 @@ member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/resourc
 member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/stats/Stat;)V
 member net/minecraft/world/entity/player/Player awardStat(Lnet/minecraft/stats/Stat;I)V
 member net/minecraft/world/entity/player/Player getAttachedOrCreate(Lnet/fabricmc/fabric/api/attachment/v1/AttachmentType;)Ljava/lang/Object;
+member net/minecraft/world/inventory/InventoryMenu getItems()Lnet/minecraft/core/NonNullList;
 member net/minecraft/world/inventory/MenuType <init>(Lnet/minecraft/world/inventory/MenuType$MenuSupplier;Lnet/minecraft/world/flag/FeatureFlagSet;)V
+member net/minecraft/world/item/CreativeModeTab builder(Lnet/minecraft/world/item/CreativeModeTab$Row;I)Lnet/minecraft/world/item/CreativeModeTab$Builder;
+member net/minecraft/world/item/CreativeModeTab$Row TOP:Lnet/minecraft/world/item/CreativeModeTab$Row;
 member net/minecraft/world/item/Item$TooltipContext registries()Lnet/minecraft/core/HolderLookup$Provider;
 member net/minecraft/world/item/ItemStack components:Lnet/minecraft/core/component/PatchedDataComponentMap;
+member net/minecraft/world/item/component/TooltipProvider addToTooltip(Lnet/minecraft/world/item/Item$TooltipContext;Ljava/util/function/Consumer;Lnet/minecraft/world/item/TooltipFlag;Lnet/minecraft/core/component/DataComponentGetter;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;)V
+member net/minecraft/world/level/LevelAccessor gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;)V
 member net/minecraft/world/level/block/LiquidBlock fluid:Lnet/minecraft/world/level/material/FlowingFluid;
 member net/minecraft/world/level/block/state/StateDefinition$StateCollection fillNeighborsForState
 member net/minecraft/world/level/block/state/properties/Property getInternalIndex(Ljava/lang/Comparable;)I
+member net/minecraft/world/level/pathfinder/Node type:Lnet/minecraft/world/level/pathfinder/PathType;
 member net/minecraft/world/level/pathfinder/Node y:I
 member net/minecraft/world/level/saveddata/maps/MapItemSavedData dimension:Lnet/minecraft/resources/ResourceKey;
 member net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction enchantment:Lnet/minecraft/core/Holder;
 member net/minecraft/world/phys/shapes/BooleanOp apply(ZZ)Z
+member org/apache/commons/io/FileUtils write(Ljava/io/File;Ljava/lang/CharSequence;Ljava/nio/charset/Charset;)V
 member org/apache/commons/io/IOUtils closeQuietly(Ljava/io/OutputStream;)V
 member org/apache/commons/lang3/mutable/MutableLong <init>(J)V
 member org/lwjgl/openal/ALC10 alcGetCurrentContext()J
@@ -80,14 +122,19 @@ member org/slf4j/MarkerFactory getMarker(Ljava/lang/String;)Lorg/slf4j/Marker;
 noinline net.minecraft.client.Camera.extractRenderState
 noinline net.minecraft.client.KeyboardHandler.keyPress
 noinline net.minecraft.client.Minecraft.lambda$new$0
+noinline net.minecraft.client.Minecraft.lambda$new$1
 noinline net.minecraft.client.Minecraft.resizeGui
 noinline net.minecraft.client.Minecraft.run
 noinline net.minecraft.client.MouseHandler.handleAccumulatedMovement
 noinline net.minecraft.client.Options.load
 noinline net.minecraft.client.gui.Hud.extractCrosshair
 noinline net.minecraft.client.gui.components.ChatComponent.addMessageToDisplayQueue
+noinline net.minecraft.client.gui.components.ChatComponent.extractRenderState
+noinline net.minecraft.client.gui.components.ChatComponent.forEachLine
 noinline net.minecraft.client.gui.screens.ChatScreen.extractRenderState
 noinline net.minecraft.client.gui.screens.LoadingOverlay.extractRenderState
+noinline net.minecraft.client.gui.screens.TitleScreen.extractRenderState
+noinline net.minecraft.client.gui.screens.TitleScreen.init
 noinline net.minecraft.client.model.HumanoidModel.setupAnim
 noinline net.minecraft.client.model.animal.wolf.WolfModel.setupAnim
 noinline net.minecraft.client.multiplayer.ClientConfigurationPacketListene
@@ -97,6 +144,7 @@ noinline net.minecraft.client.renderer.ItemInHandRenderer.submitHandsWithItems
 noinline net.minecraft.client.renderer.ItemInHandRenderer.tick
 noinline net.minecraft.client.renderer.LevelRenderer.render
 noinline net.minecraft.client.renderer.ScreenEffectRenderer.submit
+noinline net.minecraft.client.renderer.chunk.SectionCompiler.compile
 noinline net.minecraft.client.renderer.entity.LivingEntityRenderer.extractRenderState
 noinline net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer.submit
 noinline net.minecraft.client.renderer.entity.player.AvatarRenderer.setupRotations
@@ -121,20 +169,4 @@ peer net/minecraft/core/particles/SimpleParticleType
 peer net/minecraft/server/packs/resources/SimplePreparableReloadListener
 peer net/minecraft/tags/TagBuilder
 peer net/minecraft/world/inventory/MenuType
-# name only (no descriptor in mod-refs): member net.minecraft.client.particle.WaterCurrentDownParticle.angle
-# name only (no descriptor in mod-refs): member net.minecraft.network.Connection$1.val$connection
-# name only (no descriptor in mod-refs): member net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData.heightmaps
-# name only (no descriptor in mod-refs): member net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen.hasClickedOutside
 # no descriptor in mod-refs for member super.mouseDragged#direct
-# name only (no descriptor in mod-refs): member net.minecraft.client.Camera.minecraft
-# name only (no descriptor in mod-refs): member net.minecraft.client.multiplayer.ClientPacketListener.minecraft
-# no descriptor in mod-refs for member super.positionRider#direct
-# name only (no descriptor in mod-refs): member net.minecraft.world.level.block.state.StateDefinition$StateCollection.fillNeighborsForState
-# name only (no descriptor in mod-refs): member com.mojang.blaze3d.audio.Channel.setPitch
-# name only (no descriptor in mod-refs): member com.mojang.blaze3d.audio.Library.context
-# name only (no descriptor in mod-refs): member net.minecraft.network.Connection.sharesRegistryObjectsWithServer
-# no descriptor in mod-refs for member super.getViewYRot#direct
-# no descriptor in mod-refs for member super.extractContents#direct
-# name only (no descriptor in mod-refs): member net.minecraft.client.renderer.item.SpecialModelWrapper.specialRenderer
-# slot owner not found: ClientboundAwardStatsPacket.handle
-# slot owner not found: PacketEncoder.encode
