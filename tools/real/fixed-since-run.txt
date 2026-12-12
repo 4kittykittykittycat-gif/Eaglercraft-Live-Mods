@@ -1,0 +1,31 @@
+# Fix keys (tools/real/fix-map.py, regexes) made on ui-dev since the last measured lab run. fix-map counts
+# them as done, so its plan lists what is still left. Clear this file after the next lab run is measured.
+# 2026-12-11 batch (docs/HANDOFF-2026-12-10.md):
+^stub-site
+^site-form
+^weave-kind VAR
+^server
+^no-world
+^define-class Lookup
+^security java\.lang\.invoke\.
+java\.lang\.invoke\.
+^jdk java\.lang\.Class\.(isAnonymousClass|isLocalClass|isMemberClass)
+^jdk java\.util\.Map\.ofEntries
+^jdk java\.util\.function\.(Bi)?Consumer\.andThen
+^jdk java\.nio\.file\.FileSystems\.getDefault
+Validate\.notEmpty
+BooleanUtils\.
+IntStreams\.
+Sets\.newIdentityHashSet
+Predicates\.
+CacheBuilder
+ImmutableList\.toImmutableList|ImmutableSet\.toImmutableSet
+Logger\.isEnabled
+StringRepresentable\.fromEnum
+Cannot convert .* to a BigInt
+^catalog: add mod balm-fabric
+FileSystems\.getDefault
+BiConsumer\.andThen
+# Build-side (true once the next full build has them): peers of client classes for every mod.
+^peer net\.minecraft\.client\.
+^catalog: add mod wunderlib

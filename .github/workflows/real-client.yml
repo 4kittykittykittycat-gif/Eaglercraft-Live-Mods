@@ -250,6 +250,8 @@ jobs:
           node --max-old-space-size=8192 node_modules/.bin/tsx tools/real/weave-hooks.ts work/web-built/classes.wasm work/web-built/classes.names.json work/hooked/hooktable.json work/hooks.all.decl.json work/official report/weave-hooks.json 2>&1 | tee -a weave-hooks.log
           # Served as the plain file: the compressed copies are of the unwoven module.
           if grep -q '"after"' report/weave-hooks.json; then rm -f work/web-built/classes.wasm.br* work/web-built/classes.wasm.gz*; fi
+          # The static census goes with the results: tools/real/fix-map.py predicts blockers from it.
+          cp work/realmods/mod-refs.json report/mod-refs.json 2>/dev/null || true
           # The integrated server's module (server mixins, TASKS-90 D2): redirect slots and bridge exports for
           # its methods, from its own copy of the hook table. Its flags stay off until the worker's runtime
           # switches them on, so the server runs as before.
@@ -403,6 +405,9 @@ jobs:
           # Every mod's blockers (docs/TASKS-90.md A1/A4): the work list for the next run.
           python3 -I tools/real/target80.py --all --md report/blockers.md report > report/score.txt 2>&1 || true
           python3 -I tools/real/target80.py report >> report/score.txt 2>&1 || true
+          # Every blocker as a fix, and the fixes that complete the most mods (tools/real/fix-map.py).
+          python3 -I tools/real/fix-map.py report --md report/fix-map.md --json report/fix-map.json > report/fix-map.txt 2>&1 || true
+          head -1 report/fix-map.txt || true
           [ -f client.log ] && tail -n 800 client.log > report/client.log
           cp -f work/hooked/report.txt work/hooked/hooktable.json work/hooked/bridge.json work/hooked/javac-all.log work/hooked/excluded-bridge.txt report/hooked/ 2>/dev/null || true
           cp -f work/realmods/features.txt report/features.txt 2>/dev/null || true
@@ -526,7 +531,9 @@ jobs:
           node ../src/tools/real/world-count.mjs ingame*.log | tee world-count.txt
           python3 -I ../src/tools/real/target80.py --all --md blockers.md . > score.txt 2>&1 || true
           python3 -I ../src/tools/real/target80.py . >> score.txt 2>&1 || true
+          python3 -I ../src/tools/real/fix-map.py . --md fix-map.md --json fix-map.json > fix-map.txt 2>&1 || true
           head -3 score.txt
+          head -1 fix-map.txt || true
           rm -rf ../src
       - name: Push the text report to real-results
         shell: bash
