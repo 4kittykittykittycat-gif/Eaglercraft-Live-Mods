@@ -563,3 +563,22 @@ test("live weaving: a compiled hook that doesn't pass locals is woven live for a
   // a=3: doubled 6 -> bump 600; total 6 + 600 + 2.
   assert.equal(rt.runRedirect(0, self, [3]), 608);
 });
+
+test("live weaving: a hooked body (calc$vanilla0) is woven under the method's own slot, the build's HEAD hook still runs around it", { skip: !java && "no java on PATH" }, async () => {
+  // As hookgen leaves a hooked method: the stub keeps the name, the body is name$vanilla0.
+  const game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { return calc$vanilla0(a); } public int calc$vanilla0(int a) { return a * 2 + bump(a) + base; } public int bump(int a) { return base; } public int other(int a) { return a; } }`;
+  const dir = build(`
+  @Inject(method = "calc", at = @At("HEAD"), cancellable = true)
+  private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { if (a == 0) cir.setReturnValue(999); }
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;bump(I)I"))
+  private int lm$bump(Calc self, int a) { return 50; }`, game);
+  // The build's compiled HEAD hook (id 7) on calc; the redirect slot (id 0) is the method's.
+  const { rt, self, redirected } = runtimeFor(dir, undefined, undefined, false, [{ id: 7, owner: GAME, method: "calc(I)I", at: "HEAD", cancellable: true } as HookTable["hooks"][number]]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], [], "no 'no redirect slot'");
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`]);
+  // a=3: 6 + 50 + 10 (woven body, the redirect in it); a=0: the HEAD hook cancels with 999.
+  assert.equal(rt.runRedirect(0, self, [3]), 66);
+  assert.equal(rt.runRedirect(0, self, [0]), 999);
+});

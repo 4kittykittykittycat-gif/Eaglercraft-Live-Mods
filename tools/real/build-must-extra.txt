@@ -40,3 +40,12 @@ member com/google/common/base/CaseFormat LOWER_HYPHEN
 member com/google/common/base/CaseFormat UPPER_CAMEL
 member com/google/common/base/CaseFormat to
 member net/minecraft/resources/Identifier withDefaultNamespace(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;
+# Library members the census lists under "jdk" but that live in the game's own libraries (bridge).
+member com/google/gson/GsonBuilder enableComplexMapKeySerialization
+member org/apache/commons/io/IOUtils closeQuietly
+member it/unimi/dsi/fastutil/objects/Object2ObjectLinkedOpenHashMap object2ObjectEntrySet
+member org/apache/commons/lang3/tuple/MutablePair <init>
+member org/apache/commons/lang3/tuple/MutablePair getLeft
+member org/apache/commons/lang3/tuple/MutablePair getRight
+member org/apache/commons/lang3/tuple/MutablePair setLeft
+member org/apache/commons/lang3/tuple/MutablePair setRight

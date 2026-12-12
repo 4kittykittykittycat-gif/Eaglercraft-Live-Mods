@@ -122,6 +122,8 @@ export class JFile {
 /** java.util.Scanner over a file's or string's text (whitespace tokens, lines, ints, doubles). */
 export class JScanner {
   pos = 0;
+  /** useDelimiter: null = whitespace; "whole" = \\A / \\z (the rest is one token). */
+  delim: RegExp | "whole" | null = null;
   constructor(readonly text: string) {}
 }
 export class JReader {
@@ -758,7 +760,7 @@ export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args
     }
     return NOT_VFS;
   }
-  if (self instanceof JScanner) return scannerMethod(self, name, vm);
+  if (self instanceof JScanner) return scannerMethod(self, name, vm, args);
   if (self instanceof JFileTime) {
     switch (name) {
       case "toMillis":
@@ -1129,9 +1131,37 @@ function outMethod(o: JOutStream, key: string, args: unknown[], vm: VM): unknown
 }
 
 
-function scannerMethod(sc: JScanner, name: string, vm: VM): unknown {
+function scannerMethod(sc: JScanner, name: string, vm: VM, args: unknown[] = []): unknown {
   const t = sc.text;
   const token = (peek: boolean): string | null => {
+    if (sc.delim === "whole") {
+      if (sc.pos >= t.length) return null;
+      const rest = t.slice(sc.pos);
+      if (!peek) sc.pos = t.length;
+      return rest;
+    }
+    if (sc.delim) {
+      const d = new RegExp(sc.delim.source, "gy");
+      d.lastIndex = sc.pos;
+      let i = sc.pos;
+      // skip one delimiter match where the scanner stands (as Scanner does: "a,,b" has an empty token)
+      {
+        d.lastIndex = i;
+        const m = d.exec(t);
+        if (m && m[0].length) i = d.lastIndex;
+      }
+      if (i >= t.length) return null;
+      const g = new RegExp(sc.delim.source, "g");
+      g.lastIndex = i;
+      let m = g.exec(t);
+      while (m && !m[0].length) {
+        g.lastIndex++;
+        m = g.lastIndex <= t.length ? g.exec(t) : null;
+      }
+      const j = m ? m.index : t.length;
+      if (!peek) sc.pos = j;
+      return t.slice(i, j);
+    }
     let i = sc.pos;
     while (i < t.length && /\s/.test(t[i])) i++;
     if (i >= t.length) return null;
@@ -1142,6 +1172,14 @@ function scannerMethod(sc: JScanner, name: string, vm: VM): unknown {
   };
   const need = (v: string | null) => (v === null ? vm.throwJava("java/util/NoSuchElementException", null) : v);
   switch (name) {
+    case "useDelimiter": {
+      const a0 = args[0];
+      const src = typeof a0 === "string" ? a0 : (a0 as { src?: string })?.src ?? vm.str(a0);
+      sc.delim = src === "\\A" || src === "\\z" || src === "\\Z" ? "whole" : new RegExp(src);
+      return sc;
+    }
+    case "delimiter":
+      return null;
     case "hasNextLine":
       return sc.pos < t.length ? 1 : 0;
     case "nextLine": {

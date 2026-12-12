@@ -14,6 +14,41 @@ const LIB_SRC = readdirSync(RUNTIME_DIR)
   .join("\n");
 /** Members the runtime answers through a pattern the source scan can't see (a regex over names). */
 const GENERIC: RegExp[] = [
+  // Answered through patterns the scan can't read (each JVM-compared in test/jdk-gaps2.test.ts):
+  /^java\/lang\/StringBuffer\./, // the StringBuilder methods (classlib.ts JStringBuilder.buffer)
+  /^java\/nio\/charset\/Charset(De|En)coder\.(onMalformedInput|onUnmappableCharacter|replaceWith|reset)\(/,
+  /^java\/util\/concurrent\/locks\/LockSupport\./, // threads.ts
+  /^java\/util\/concurrent\/ConcurrentHashMap\.(forEach(Value|Key|Entry)?|keys|elements|mappingCount)\(/,
+  /^java\/lang\/ref\/WeakReference\.refersTo\(/,
+  /^java\/time\/temporal\/ChronoUnit\./,
+  /^java\/util\/zip\/|^java\/util\/jar\/Jar(File|InputStream|OutputStream|Entry)\./, // jzip.ts
+  /^java\/text\/(StringCharacterIterator|CharacterIterator|BreakIterator)\./,
+  /^java\/util\/prefs\/Preferences\./,
+  /^java\/io\/Pushback(InputStream|Reader)\./,
+  /^java\/awt\/(image\/(BufferedImage|ColorModel|DirectColorModel|Raster|WritableRaster)|Color|Graphics2?D?|Rectangle|Point|Dimension|Insets|geom\/(Point2D|Rectangle2D)(\$Float|\$Double)?)\./, // jawt.ts
+  /^javax\/imageio\/ImageIO\.(read|write|get(Reader|Writer)FormatNames)\(/,
+  // Empty JDK bases a mod class extends, and their methods (classlib.ts initSuper, jmore.ts):
+  /^java\/util\/(Observable|Spliterators\$Abstract(Int)?Spliterator|concurrent\/locks\/AbstractQueuedSynchronizer|concurrent\/ForkJoinWorkerThread|TimerTask)\./,
+  /^java\/io\/Filter(Writer|Reader)\.<init>/,
+  /^java\/nio\/file\/SimpleFileVisitor\./,
+  // Reached only through something this runtime answers "not here" to (Desktop.getDesktop() throws as
+  // on a headless JVM; the watch service never reports events; file attribute views are absent = null):
+  /^java\/awt\/Desktop\./,
+  /^java\/nio\/file\/(WatchEvent|WatchKey)\./,
+  /^java\/nio\/file\/attribute\/(Acl|Dos|Posix)File(AttributeView|Attributes)\./,
+  /^java\/io\/InputStreamReader\.getEncoding\(/,
+  /^java\/nio\/file\/FileSystem\.getRootDirectories\(/,
+  /^java\/lang\/(Module\.getLayer|ModuleLayer\.)/,
+  /^java\/lang\/invoke\/MethodHandleProxies\.asInterfaceInstance\(/,
+  /^java\/lang\/management\/ThreadMXBean\.dumpAllThreads\(/,
+  /^java\/math\/BigDecimal\.toBigInteger(Exact)?\(/,
+  /^java\/lang\/Package\.getSpecificationVersion\(/,
+  /^java\/text\/DecimalFormatSymbols\.set/,
+  /^java\/lang\/invoke\/VarHandle\./, /^java\/lang\/invoke\/MethodHandles(\$Lookup)?\.(find(Static)?VarHandle|arrayElementVarHandle)\(/,
+  /^java\/beans\/(Introspector|BeanInfo|PropertyDescriptor)\./,
+  /^java\/text\/MessageFormat\./, /^java\/text\/DateFormat\.get(DateTime|Date|Time)Instance\(\)/,
+  /^java\/security\/DigestInputStream\./,
+  /^java\/lang\/management\/GarbageCollectorMXBean\./, // getGarbageCollectorMXBeans() is an empty list here
   // Signature-polymorphic: any descriptor (mhandles.ts).
   /^java\/lang\/invoke\/MethodHandle\.(invoke|invokeExact)\(/,
   /^java\/math\/BigDecimal\.valueOf\(/,

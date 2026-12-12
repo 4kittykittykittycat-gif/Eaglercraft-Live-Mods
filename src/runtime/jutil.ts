@@ -330,7 +330,7 @@ export class JPackage {
 /** java.time.LocalDateTime / LocalDate from the browser clock (local time): REI checks the date at init. */
 export class JDateTime {
   constructor(
-    readonly kind: "java/time/LocalDateTime" | "java/time/LocalDate",
+    readonly kind: "java/time/LocalDateTime" | "java/time/LocalDate" | "java/time/LocalTime" | "java/time/ZonedDateTime",
     readonly d: Date,
   ) {}
 }
@@ -363,6 +363,13 @@ function dateFormat(dt: JDateTime, pattern: string): string {
     }
     return t;
   });
+}
+/** Java's LocalTime.toString: HH:mm, then :ss and .SSS only when not zero. */
+function isoTime(d: Date): string {
+  let t = `${dpad(d.getHours())}:${dpad(d.getMinutes())}`;
+  if (d.getSeconds() || d.getMilliseconds()) t += `:${dpad(d.getSeconds())}`;
+  if (d.getMilliseconds()) t += `.${dpad(d.getMilliseconds(), 3)}`;
+  return t;
 }
 const ISO_PATTERNS: Record<string, string> = { ISO_LOCAL_DATE: "yyyy-MM-dd", ISO_DATE: "yyyy-MM-dd", ISO_LOCAL_TIME: "HH:mm:ss", ISO_LOCAL_DATE_TIME: "yyyy-MM-dd'T'HH:mm:ss", ISO_DATE_TIME: "yyyy-MM-dd'T'HH:mm:ss", BASIC_ISO_DATE: "yyyyMMdd" };
 function dateTimeMethod(dt: JDateTime, name: string, args: unknown[], vm: VM): unknown {
@@ -402,7 +409,9 @@ function dateTimeMethod(dt: JDateTime, name: string, args: unknown[], vm: VM): u
     case "compareTo":
       return args[0] instanceof JDateTime ? Math.sign(d.getTime() - args[0].d.getTime()) : vm.throwJava("java/lang/ClassCastException", null);
     case "toString":
-      return dt.kind === "java/time/LocalDate" ? dateFormat(dt, "yyyy-MM-dd") : dateFormat(dt, "yyyy-MM-dd'T'HH:mm:ss.SSS");
+      if (dt.kind === "java/time/LocalDate") return dateFormat(dt, "yyyy-MM-dd");
+      if (dt.kind === "java/time/LocalTime") return isoTime(d);
+      return `${dateFormat(dt, "yyyy-MM-dd")}T${isoTime(d)}${dt.kind === "java/time/ZonedDateTime" ? "Z[UTC]" : ""}`;
   }
   return NOT_UTIL;
 }
@@ -420,7 +429,7 @@ const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/Sequenced
 export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JCacheBuilder) return cls === "com/google/common/cache/CacheBuilder";
   if (v instanceof JCache) return cls === "com/google/common/cache/Cache" || (v.loader !== null && (cls === "com/google/common/cache/LoadingCache" || cls === "com/google/common/base/Function"));
-  if (v instanceof JDateTime) return cls === v.kind || cls === "java/lang/Comparable" || cls === "java/time/temporal/TemporalAccessor" || cls === "java/time/temporal/Temporal" || cls === "java/time/chrono/ChronoLocalDateTime" || cls === "java/time/chrono/ChronoLocalDate";
+  if (v instanceof JDateTime) return cls === v.kind || cls === "java/lang/Comparable" || cls === "java/time/chrono/ChronoZonedDateTime" && v.kind === "java/time/ZonedDateTime" || cls === "java/time/temporal/TemporalAccessor" || cls === "java/time/temporal/Temporal" || cls === "java/time/chrono/ChronoLocalDateTime" || cls === "java/time/chrono/ChronoLocalDate";
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface || (v.iface === "java/text/Collator" && cls === "java/util/Comparator");
@@ -928,6 +937,9 @@ def(S("java/lang/Integer", "reverse", "(I)I"), ([x]) => {
 def(S("java/lang/Integer", "numberOfLeadingZeros", "(I)I"), ([x]) => Math.clz32(x as number));
 def(S("java/lang/Integer", "numberOfTrailingZeros", "(I)I"), ([x]) => ((x as number) === 0 ? 32 : 31 - Math.clz32((x as number) & -(x as number))));
 def(S("java/lang/Integer", "highestOneBit", "(I)I"), ([x]) => ((x as number) === 0 ? 0 : (1 << (31 - Math.clz32(x as number))) | 0));
+def(S("java/lang/Integer", "rotateRight", "(II)I"), ([x, d]) => (((x as number) >>> ((d as number) & 31)) | ((x as number) << (32 - ((d as number) & 31)))) | 0);
+def(S("java/lang/Long", "rotateLeft", "(JI)J"), ([x, d]) => BigInt.asIntN(64, (BigInt.asUintN(64, x as bigint) << BigInt((d as number) & 63)) | (BigInt.asUintN(64, x as bigint) >> BigInt((64 - ((d as number) & 63)) & 63))));
+def(S("java/lang/Long", "rotateRight", "(JI)J"), ([x, d]) => BigInt.asIntN(64, (BigInt.asUintN(64, x as bigint) >> BigInt((d as number) & 63)) | (BigInt.asUintN(64, x as bigint) << BigInt((64 - ((d as number) & 63)) & 63))));
 def(S("java/lang/Integer", "rotateLeft", "(II)I"), ([x, d]) => (((x as number) << ((d as number) & 31)) | ((x as number) >>> (32 - ((d as number) & 31)))) | 0);
 def(S("java/lang/Integer", "divideUnsigned", "(II)I"), ([a, b]) => (((a as number) >>> 0) / ((b as number) >>> 0)) | 0);
 def(S("java/lang/Integer", "toUnsignedLong", "(I)J"), ([x]) => BigInt((x as number) >>> 0));
@@ -1540,6 +1552,9 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/concurrent/ConcurrentLinkedDeque()V":
     case "java/util/concurrent/LinkedBlockingQueue()V":
     case "java/util/concurrent/LinkedBlockingQueue(I)V":
+    case "java/util/concurrent/SynchronousQueue()V":
+    case "java/util/concurrent/SynchronousQueue(Z)V":
+    case "java/util/concurrent/LinkedTransferQueue()V":
     case "java/util/concurrent/LinkedBlockingDeque()V":
     case "java/util/concurrent/ArrayBlockingQueue(I)V":
       vm.alloc(32);
@@ -3111,7 +3126,7 @@ function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm:
   return NOT_UTIL;
 }
 
-function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
+export function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
   const a = c.args;
   switch (c.kind) {
     case "of": {
