@@ -124,7 +124,19 @@ interface Binding {
   noArgs?: boolean;
 }
 
+/** Built-in registries opened while entrypoints run (name in BuiltInRegistries, intrusive holders). */
+const LIVE_REGISTRIES: [string, boolean][] = [
+  ["ITEM", true], ["BLOCK", true], ["ENTITY_TYPE", true], ["FLUID", true], ["GAME_EVENT", true],
+  ["BLOCK_ENTITY_TYPE", false], ["MENU", false], ["SOUND_EVENT", false], ["PARTICLE_TYPE", false],
+  ["CREATIVE_MODE_TAB", false], ["DATA_COMPONENT_TYPE", false], ["RECIPE_SERIALIZER", false], ["RECIPE_TYPE", false],
+  ["MOB_EFFECT", false], ["POTION", false], ["ATTRIBUTE", false], ["CUSTOM_STAT", false], ["STAT_TYPE", false],
+  ["ARMOR_MATERIAL", false], ["LOOT_FUNCTION_TYPE", false], ["LOOT_CONDITION_TYPE", false], ["ENCHANTMENT_EFFECT_COMPONENT_TYPE", false],
+  ["COMMAND_ARGUMENT_TYPE", false], ["FEATURE", false], ["STRUCTURE_TYPE", false], ["TRIGGER_TYPES", false], ["SENSOR_TYPE", false], ["MEMORY_MODULE_TYPE", false],
+];
+
 export interface RuntimeOptions {
+  /** Open the built-in registries while entrypoints run (default on; see ModRuntime.openRegistries). */
+  liveRegistries?: boolean;
   /** The game's Minecraft instance as a handle (for Fabric's CLIENT_STARTED). */
   minecraft?: () => HostRef | null;
   /** GLFW key (or -1 - mouse button) held right now, for mods that read input through GLFW. */
@@ -618,6 +630,9 @@ export class ModRuntime {
                     hooks = got.hooks;
                     for (const k of got.keys) liveTouched.add(k);
                     this.log(mod, `${target}.${sel.raw}: woven live for its locals (the build's hook doesn't pass them)`);
+                  } else {
+                    // Why not: the next run's fix map needs it (a slot, a float return, a server method...).
+                    this.log(mod, `${target}.${sel.raw}: locals: live weaving can't take it: ${got ? got.reason : "no live weaver"}`);
                   }
                 }
                 if (!hooks.length) {
@@ -887,8 +902,63 @@ export class ModRuntime {
     throw new HostError("UNSUPPORTED", `entrypoint ${ep.value} is a method reference; only "main"/"client" entrypoints can be methods here`);
   }
 
+  /**
+   * Registries open while an entrypoint runs (Fabric: mods register content in onInitialize, before
+   * the game freezes its registries; here the game is already running). Each built-in registry's
+   * `frozen` flag is cleared, and the intrusive-holder map that Item/Block/EntityType constructors need
+   * is given back; both are put back afterwards. Run 48978382008: "Registry is already frozen" and
+   * "This registry can't create intrusive holders" stopped 7 mods (compasses, Easy Anvils...). Content
+   * added this way is client-only (the integrated server's worker has its own registries) and gets no
+   * tags. `liveRegistries: false` turns it off; a build whose bridge lacks the fields skips it.
+   */
+  private openRegistries(mod: ModState): (() => void) | null {
+    if (this.opts.liveRegistries === false || this.opts.side === "server") return null;
+    const vm = mod.vm;
+    const REG = "net/minecraft/core/MappedRegistry";
+    const opened: { reg: unknown; holders: boolean }[] = [];
+    for (const [name, intrusive] of LIVE_REGISTRIES) {
+      try {
+        const reg = vm.getGameField("net/minecraft/core/registries/BuiltInRegistries", name, "Lnet/minecraft/core/Registry;", null);
+        if (!reg || !vm.getGameField(REG, "frozen", "Z", reg)) continue;
+        let holders = false;
+        if (intrusive && vm.getGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg) === null) {
+          vm.setGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg, vm.newGameObject("java/util/IdentityHashMap", "()V", []));
+          holders = true;
+        }
+        vm.setGameField(REG, "frozen", "Z", reg, 0);
+        opened.push({ reg, holders });
+      } catch {
+        // this registry (or the build's bridge for it) isn't reachable: left as it is
+      }
+    }
+    if (!opened.length) return null;
+    return () => {
+      for (const { reg, holders } of opened) {
+        try {
+          vm.setGameField(REG, "frozen", "Z", reg, 1);
+          // Constructed but never registered objects keep their map (dropping it would fail them later).
+          if (holders) {
+            const m = vm.getGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg);
+            if (m !== null && !(vm.callVirtual(m, "size", "()I", []) as number)) vm.setGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg, null);
+          }
+        } catch {
+          // best effort
+        }
+      }
+    };
+  }
+
   /** Runs one "main"/"client" entrypoint: `method` on its object, or the named method ("Class::method"). */
   private runEntrypoint(mod: ModState, ep: EntrypointRef, method: string): void {
+    const close = this.openRegistries(mod);
+    try {
+      this.runEntrypointNow(mod, ep, method);
+    } finally {
+      close?.();
+    }
+  }
+
+  private runEntrypointNow(mod: ModState, ep: EntrypointRef, method: string): void {
     const [cls, member] = ep.value.split("::");
     const internal = cls.replace(/\./g, "/");
     if (!member) {

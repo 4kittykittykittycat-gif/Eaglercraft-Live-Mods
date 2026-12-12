@@ -40,9 +40,19 @@ const LINES: [string, string][] = [
   ["deque-remove", `java.util.ArrayDeque<String> d = new java.util.ArrayDeque<>(java.util.List.of("a", "b", "a", "c")); o.append(d.removeLastOccurrence("a")).append(d).append(d.removeFirstOccurrence("c")).append(d)`],
   ["navigable", `java.util.TreeMap<Integer, String> t = new java.util.TreeMap<>(java.util.Map.of(1, "a", 5, "b", 9, "c")); o.append(t.floorEntry(6).getValue()).append(t.ceilingEntry(6).getKey()).append(t.lowerEntry(1)).append(t.higherEntry(5).getValue()).append(t.floorKey(4)).append(t.headMap(5, true).size()).append(t.tailMap(5, false).size()).append(t.descendingMap().firstKey())`],
   ["watch-service", `try (java.nio.file.WatchService ws = java.nio.file.FileSystems.getDefault().newWatchService()) { o.append(ws.poll() == null); } catch (java.io.IOException e) { o.append("io"); }`],
+  ["lambda-default-overload", `Inv<String> v = (p, c) -> o.append(p).append(':').append(c); v.register("x"); v.register("P", "y")`],
+  ["bigdecimal-valueof", `o.append(java.math.BigDecimal.valueOf(2.5)).append(' ').append(java.math.BigDecimal.valueOf(42L)).append(' ').append(java.math.BigDecimal.valueOf(12345L, 2)).append(' ').append(java.math.BigDecimal.valueOf(0.1).add(java.math.BigDecimal.valueOf(0.2)))`],
+  ["codepoints", `o.append("ab\\uD83D\\uDE00cd".offsetByCodePoints(0, 3)).append(Character.offsetByCodePoints("ab\\uD83D\\uDE00cd", 1, 2))`],
+  ["entry-compare", `java.util.List<java.util.Map.Entry<String, Integer>> l = new java.util.ArrayList<>(java.util.Map.of("a", 3, "b", 1, "c", 2).entrySet()); l.sort(java.util.Map.Entry.comparingByValue()); o.append(l.get(0).getKey()); l.sort(java.util.Map.Entry.comparingByValue(java.util.Comparator.reverseOrder())); o.append(l.get(0).getKey()); l.sort(java.util.Map.Entry.comparingByKey()); o.append(l.get(0).getKey())`],
+  ["predicate-not", `o.append(java.util.stream.Stream.of("a", "", "b").filter(java.util.function.Predicate.not(String::isEmpty)).count())`],
+  ["spliterators", `java.util.Iterator<String> it = java.util.List.of("x", "y").iterator(); o.append(java.util.stream.StreamSupport.stream(java.util.Spliterators.spliteratorUnknownSize(it, java.util.Spliterator.ORDERED), false).count()).append(java.util.stream.StreamSupport.stream(java.util.Spliterators.spliterator(new Object[] {1, 2, 3}, 0), false).count())`],
+  ["package-spec", `Package p = J.class.getPackage(); o.append(p == null ? "nopkg" : String.valueOf(p.getSpecificationVersion()))`],
+  ["manifest", `java.util.jar.Manifest m = new java.util.jar.Manifest(new java.io.ByteArrayInputStream("Manifest-Version: 1.0\\r\\nImplementation-Version: 3.2\\r\\nMain-Class: a.B\\r\\n\\r\\n".getBytes())); o.append(m.getMainAttributes().getValue("Implementation-Version")).append(m.getMainAttributes().getValue(java.util.jar.Attributes.Name.MAIN_CLASS)).append(m.getMainAttributes().getValue("Nope"))`],
+  ["read-nbytes", `java.io.DataInputStream d = new java.io.DataInputStream(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3, 4})); o.append(d.readNBytes(2).length).append(d.read())`],
 ];
 const SRC = `package mod;
 public class J {
+  interface Inv<T> { default void register(T c) { register("DEFAULT", c); } void register(String phase, T c); }
 ${LINES.map(([, code], i) => `  public static String m${i}() { StringBuilder o = new StringBuilder(); try { ${code}; } catch (Throwable e) { o.append("EX ").append(e.getClass().getSimpleName()); } return o.toString(); }`).join("\n")}
 }`;
 

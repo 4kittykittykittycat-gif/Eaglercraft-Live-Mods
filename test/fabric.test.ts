@@ -219,6 +219,28 @@ test("FabricParticleTypes.simple() makes a real game particle type (Falling Leav
   assert.deepEqual(made[1], ["net/minecraft/core/particles/SimpleParticleType", "(Z)V", 1]);
 });
 
+test("No-effect Fabric calls: the stand-in passes a cast to the type they return; Event.DEFAULT_PHASE is a real Identifier (Balm)", async () => {
+  const { fabricInvokeStatic, fabricInstanceOf, fabricGetStatic } = await import("../src/runtime/fabric.ts");
+  const id = { game: "fabric:default" };
+  const vm = { invokeStaticGame: (o: string, n: string, _d: string, a: unknown[]) => (o === "net/minecraft/resources/Identifier" && n === "fromNamespaceAndPath" && a.join(":") === "fabric:default" ? id : null) } as unknown as Parameters<typeof fabricInvokeStatic>[4];
+  const look = fabricInvokeStatic("net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup", "get", "(Lnet/minecraft/resources/Identifier;Ljava/lang/Class;Ljava/lang/Class;)Lnet/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup;", [null, null, null], vm);
+  assert.equal(fabricInstanceOf(look, "net/fabricmc/fabric/api/lookup/v1/block/BlockApiLookup"), true);
+  assert.equal(fabricGetStatic("net/fabricmc/fabric/api/event/Event", "DEFAULT_PHASE", vm), id);
+});
+
+test("FabricParticleTypes.complex() / no exported constructor: a vanilla particle type stands in (Falling Leaves)", async () => {
+  const { fabricInvokeStatic } = await import("../src/runtime/fabric.ts");
+  const cherry = { game: "cherry" };
+  const vm = {
+    newGameObject: () => {
+      throw new Error("not exported");
+    },
+    getGameField: (owner: string, name: string) => (owner === "net/minecraft/core/particles/ParticleTypes" && name === "CHERRY_LEAVES" ? cherry : null),
+  } as unknown as Parameters<typeof fabricInvokeStatic>[4];
+  const t = fabricInvokeStatic("net/fabricmc/fabric/api/particle/v1/FabricParticleTypes", "complex", "(Lcom/mojang/serialization/MapCodec;Lnet/minecraft/network/codec/StreamCodec;)Lnet/minecraft/core/particles/ParticleType;", [null, null], vm);
+  assert.equal(t, cherry);
+});
+
 test("Fabric Loader live: a mod waiting for a library is retried only once that library is in", async () => {
   const fx = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/jars/${n}.jar`, import.meta.url)));
   const rejected: string[] = [];
@@ -277,4 +299,49 @@ test("runtime: a changed constant keeps the game's numeric kind (a long stays a 
   assert.equal(sameKind(3n, null), 3n);
   assert.equal(sameKind("a", "b"), "b");
   assert.equal(sameKind(1.5, 2.5), 2.5);
+});
+
+test("Entrypoints run with the built-in registries open (frozen cleared, intrusive holders given back), closed after", async () => {
+  const refs = new HandleRefs();
+  const base = handleBridge({ methods: {} }, refs);
+  const REG = "net/minecraft/core/MappedRegistry";
+  const items = refs.ref(REG, 7);
+  const state: { frozen: number; holders: unknown } = { frozen: 1, holders: null };
+  const log: string[] = [];
+  const bridge = Object.assign(Object.create(base), {
+    getField(owner: string, name: string, desc: string, self: unknown) {
+      if (owner === "net/minecraft/core/registries/BuiltInRegistries") {
+        if (name === "ITEM") return items;
+        throw new Error(`no ${name} in this test`);
+      }
+      if (owner === REG && name === "frozen") return state.frozen;
+      if (owner === REG && name === "unregisteredIntrusiveHolders") return state.holders;
+      return base.getField(owner, name, desc, self as never);
+    },
+    setField(owner: string, name: string, _desc: string, _self: unknown, value: unknown) {
+      if (owner !== REG) throw new Error(`set ${owner}.${name}`);
+      log.push(`${name}=${value === null ? "null" : typeof value === "number" ? value : "map"}`);
+      if (name === "frozen") state.frozen = value as number;
+      else state.holders = value;
+    },
+    construct(owner: string) {
+      if (owner === "java/util/IdentityHashMap") return refs.ref(owner, 9);
+      throw new Error(`new ${owner}`);
+    },
+    invoke(owner: string, name: string, desc: string, self: unknown, args: unknown[]) {
+      if (name === "size") return 0;
+      return base.invoke(owner, name, desc, self as never, args);
+    },
+  });
+  const rt = new ModRuntime({ table, bridge, minecraftVersion: "26.2", providedMods: provided, minecraft: () => refs.ref(MC, 1) });
+  const info = await rt.addJar(jar, "fabric.jar");
+  assert.equal(info.status, "active", info.reason);
+  // Each entrypoint: holders map + unfreeze, then refreeze + map dropped (empty).
+  assert.deepEqual(log.slice(0, 4), ["unregisteredIntrusiveHolders=map", "frozen=0", "frozen=1", "unregisteredIntrusiveHolders=null"]);
+  assert.equal(state.frozen, 1);
+  assert.equal(state.holders, null);
+  const off = new ModRuntime({ table, bridge, minecraftVersion: "26.2", providedMods: provided, minecraft: () => refs.ref(MC, 1), liveRegistries: false });
+  log.length = 0;
+  await off.addJar(jar, "fabric2.jar");
+  assert.deepEqual(log, [], "liveRegistries: false leaves them alone");
 });

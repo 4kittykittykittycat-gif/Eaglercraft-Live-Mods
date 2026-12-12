@@ -9,7 +9,7 @@
  */
 import { JArray, JClassRef } from "./values.ts";
 import type { VM } from "./classlib.ts";
-import { JNativeFn, JStream, utilConstruct } from "./jutil.ts";
+import { JNativeFn, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
 
 export const NOT_MORE = Symbol("not jmore");
 
@@ -54,7 +54,102 @@ export class JDataIn {
   constructor(readonly inp: unknown) {}
 }
 
+/** java.util.jar.Manifest: main attributes and per-entry sections, parsed from the text form. */
+export class JManifest {
+  main = new JAttributes();
+  entries = new Map<string, JAttributes>();
+}
+/** java.util.jar.Attributes: names compare case-insensitively (Attributes.Name). */
+export class JAttributes {
+  m = new Map<string, [string, string]>();
+  get(k: string): string | null {
+    return this.m.get(k.toLowerCase())?.[1] ?? null;
+  }
+  put(k: string, v: string): string | null {
+    const old = this.get(k);
+    this.m.set(k.toLowerCase(), [k, v]);
+    return old;
+  }
+}
+
+function parseManifest(text: string, mf: JManifest): void {
+  // Continuation lines start with one space; sections are separated by blank lines.
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const joined: string[] = [];
+  for (const l of lines) {
+    if (l.startsWith(" ") && joined.length) joined[joined.length - 1] += l.slice(1);
+    else joined.push(l);
+  }
+  let cur = mf.main;
+  let fresh = false;
+  for (const l of joined) {
+    if (!l) {
+      fresh = true;
+      continue;
+    }
+    const i = l.indexOf(":");
+    if (i < 0) continue;
+    const k = l.slice(0, i), v = l.slice(i + 1).replace(/^ /, "");
+    if (fresh && k === "Name") {
+      cur = new JAttributes();
+      mf.entries.set(v, cur);
+      fresh = false;
+      continue;
+    }
+    fresh = false;
+    cur.put(k, v);
+  }
+}
+
+/** Attributes.Name constants: their header names (getValue takes a Name or a String). */
+const ATTR_NAMES: Record<string, string> = {
+  MANIFEST_VERSION: "Manifest-Version", MAIN_CLASS: "Main-Class", CLASS_PATH: "Class-Path", SIGNATURE_VERSION: "Signature-Version",
+  CONTENT_TYPE: "Content-Type", SEALED: "Sealed", IMPLEMENTATION_TITLE: "Implementation-Title", IMPLEMENTATION_VERSION: "Implementation-Version",
+  IMPLEMENTATION_VENDOR: "Implementation-Vendor", SPECIFICATION_TITLE: "Specification-Title", SPECIFICATION_VERSION: "Specification-Version",
+  SPECIFICATION_VENDOR: "Specification-Vendor", MULTI_RELEASE: "Multi-Release", LAUNCHER_AGENT_CLASS: "Launcher-Agent-Class", AUTOMATIC_MODULE_NAME: "Automatic-Module-Name",
+};
+export class JAttrName {
+  constructor(readonly name: string) {}
+}
+const ATTR_NAME_OBJS = new Map<string, JAttrName>();
+export function moreGetStatic(owner: string, name: string): unknown {
+  if (owner === "java/util/jar/Attributes$Name" && ATTR_NAMES[name]) {
+    const n = ATTR_NAMES[name];
+    return ATTR_NAME_OBJS.get(n) ?? ATTR_NAME_OBJS.set(n, new JAttrName(n)).get(n);
+  }
+  return NOT_MORE;
+}
+const attrKey = (k: unknown, vm: VM): string => (k instanceof JAttrName ? k.name : vm.str(k));
+
+/** String/StringBuffer/StringBuilder/Character offsetByCodePoints: index plus n code points (negative: back). */
+function offsetByCodePoints(s: string, index: number, n: number, vm: VM): number {
+  if (index < 0 || index > s.length) vm.throwJava("java/lang/IndexOutOfBoundsException", null);
+  let i = index;
+  const hi = (c: number) => c >= 0xd800 && c <= 0xdbff, lo = (c: number) => c >= 0xdc00 && c <= 0xdfff;
+  if (n >= 0) {
+    for (let k = 0; k < n; k++) {
+      if (i >= s.length) vm.throwJava("java/lang/IndexOutOfBoundsException", null);
+      i += hi(s.charCodeAt(i)) && i + 1 < s.length && lo(s.charCodeAt(i + 1)) ? 2 : 1;
+    }
+  } else {
+    for (let k = 0; k < -n; k++) {
+      if (i <= 0) vm.throwJava("java/lang/IndexOutOfBoundsException", null);
+      i -= lo(s.charCodeAt(i - 1)) && i - 2 >= 0 && hi(s.charCodeAt(i - 2)) ? 2 : 1;
+    }
+  }
+  return i;
+}
+export function moreStringVirtual(self: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (name === "offsetByCodePoints" && desc === "(II)I") return offsetByCodePoints(self, a[0] as number, a[1] as number, vm);
+  return NOT_MORE;
+}
+
+const entryPart = (e: unknown, part: "getKey" | "getValue", vm: VM) => vm.callVirtual(e, part, "()Ljava/lang/Object;", []);
+
 const CLASS = new Map<Function, string[]>([
+  [JManifest, ["java/util/jar/Manifest", "java/lang/Cloneable"]],
+  [JAttributes, ["java/util/jar/Attributes", "java/util/Map", "java/lang/Cloneable"]],
+  [JAttrName, ["java/util/jar/Attributes$Name"]],
   [JSpliterator, ["java/util/Spliterator"]],
   [JStringJoiner, ["java/util/StringJoiner"]],
   [JStampedLock, ["java/util/concurrent/locks/StampedLock", "java/io/Serializable"]],
@@ -142,6 +237,39 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
       else vm.callVirtual(sp, "forEachRemaining", "(Ljava/util/function/Consumer;)V", [new JNativeFn("java/util/function/Consumer", ([x]) => void rest.push(x))]);
       return new JStream(rest, null);
     }
+    case "java/lang/Character.offsetByCodePoints(Ljava/lang/CharSequence;II)I":
+      return offsetByCodePoints(vm.str(a[0]), a[1] as number, a[2] as number, vm);
+    case "java/util/Map$Entry.comparingByKey()Ljava/util/Comparator;":
+    case "java/util/Map$Entry.comparingByValue()Ljava/util/Comparator;": {
+      const part = name === "comparingByKey" ? "getKey" : "getValue";
+      return new JNativeFn("java/util/Comparator", ([x, y]) => naturalCompare(entryPart(x, part, vm), entryPart(y, part, vm), vm));
+    }
+    case "java/util/Map$Entry.comparingByKey(Ljava/util/Comparator;)Ljava/util/Comparator;":
+    case "java/util/Map$Entry.comparingByValue(Ljava/util/Comparator;)Ljava/util/Comparator;": {
+      const part = name === "comparingByKey" ? "getKey" : "getValue";
+      const c = a[0];
+      return new JNativeFn("java/util/Comparator", ([x, y]) => lambda(vm, c, "compare", "(Ljava/lang/Object;Ljava/lang/Object;)I", [entryPart(x, part, vm), entryPart(y, part, vm)]));
+    }
+    case "java/util/function/Predicate.not(Ljava/util/function/Predicate;)Ljava/util/function/Predicate;": {
+      const t = a[0];
+      if (t === null || t === undefined) vm.throwJava("java/lang/NullPointerException", null);
+      return new JNativeFn("java/util/function/Predicate", ([x]) => ((lambda(vm, t, "test", "(Ljava/lang/Object;)Z", [x]) as number) ? 0 : 1));
+    }
+    case "java/util/Spliterators.spliteratorUnknownSize(Ljava/util/Iterator;I)Ljava/util/Spliterator;":
+    case "java/util/Spliterators.spliterator(Ljava/util/Iterator;JI)Ljava/util/Spliterator;": {
+      const it = a[0];
+      const items: unknown[] = [];
+      while (vm.callVirtual(it, "hasNext", "()Z", [])) items.push(vm.callVirtual(it, "next", "()Ljava/lang/Object;", []));
+      return new JSpliterator(items, a[a.length - 1] as number);
+    }
+    case "java/util/Spliterators.spliterator(Ljava/util/Collection;I)Ljava/util/Spliterator;":
+      return new JSpliterator(itemsOf(a[0], vm), (a[1] as number) | SIZED | SUBSIZED);
+    case "java/util/Spliterators.spliterator([Ljava/lang/Object;I)Ljava/util/Spliterator;":
+      return new JSpliterator([...((a[0] as JArray).data as unknown[])], (a[1] as number) | SIZED | SUBSIZED);
+    case "java/util/Spliterators.spliterator([Ljava/lang/Object;III)Ljava/util/Spliterator;":
+      return new JSpliterator(((a[0] as JArray).data as unknown[]).slice(a[1] as number, a[2] as number), (a[3] as number) | SIZED | SUBSIZED);
+    case "java/util/Spliterators.emptySpliterator()Ljava/util/Spliterator;":
+      return new JSpliterator([], SIZED | SUBSIZED);
     case "java/lang/System.getProperties()Ljava/util/Properties;": {
       const p = utilConstruct("java/util/Properties", "()V", [], vm);
       for (const [k, v] of PROPS) vm.callVirtual(p, "setProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;", [k, v]);
@@ -226,6 +354,18 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
       return new JDataOut(a[0]);
     case "java/io/DataInputStream(Ljava/io/InputStream;)V":
       return new JDataIn(a[0]);
+    case "java/util/jar/Manifest()V":
+      return new JManifest();
+    case "java/util/jar/Manifest(Ljava/io/InputStream;)V": {
+      const mf = new JManifest();
+      const b = vm.callVirtual(a[0], "readAllBytes", "()[B", []) as JArray;
+      parseManifest(new TextDecoder().decode(Uint8Array.from(b.data as ArrayLike<number>, (x) => x & 0xff)), mf);
+      return mf;
+    }
+    case "java/util/jar/Attributes()V":
+      return new JAttributes();
+    case "java/util/jar/Attributes$Name(Ljava/lang/String;)V":
+      return new JAttrName(vm.str(a[0]));
   }
   return NOT_MORE;
 }
@@ -296,6 +436,52 @@ export function moreInvokeVirtual(self: unknown, name: string, desc: string, a: 
       case "toString":
         return self.text();
     }
+  }
+  if (self instanceof JManifest) {
+    switch (name) {
+      case "getMainAttributes":
+        return self.main;
+      case "getAttributes":
+        return self.entries.get(vm.str(a[0])) ?? null;
+      case "getEntries": {
+        const m = utilConstruct("java/util/HashMap", "()V", [], vm);
+        for (const [k, v] of self.entries) vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, v]);
+        return m;
+      }
+      case "read": {
+        const b = vm.callVirtual(a[0], "readAllBytes", "()[B", []) as JArray;
+        parseManifest(new TextDecoder().decode(Uint8Array.from(b.data as ArrayLike<number>, (x) => x & 0xff)), self);
+        return undefined;
+      }
+      case "clear":
+        self.main = new JAttributes();
+        self.entries.clear();
+        return undefined;
+    }
+  }
+  if (self instanceof JAttributes) {
+    switch (name) {
+      case "getValue":
+        return self.get(attrKey(a[0], vm));
+      case "get":
+        return self.get(attrKey(a[0], vm));
+      case "putValue":
+      case "put":
+        return self.put(attrKey(a[0], vm), vm.str(a[1]));
+      case "containsKey":
+        return self.m.has(attrKey(a[0], vm).toLowerCase()) ? 1 : 0;
+      case "size":
+        return self.m.size;
+      case "isEmpty":
+        return self.m.size ? 0 : 1;
+      case "keySet":
+        return utilConstruct("java/util/LinkedHashSet", "(Ljava/util/Collection;)V", [vm.newList([...self.m.values()].map(([k]) => ATTR_NAME_OBJS.get(k) ?? new JAttrName(k)))], vm);
+    }
+  }
+  if (self instanceof JAttrName) {
+    if (name === "toString") return self.name;
+    if (name === "hashCode") return [...self.name.toLowerCase()].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 0);
+    if (name === "equals") return a[0] instanceof JAttrName && a[0].name.toLowerCase() === self.name.toLowerCase() ? 1 : 0;
   }
   if (self instanceof JStampedLock) {
     const next = () => (self.stamp += 128n);
@@ -446,6 +632,16 @@ export function moreInvokeVirtual(self: unknown, name: string, desc: string, a: 
         const d = new DataView(new ArrayBuffer(8));
         d.setBigInt64(0, BigInt.asIntN(64, be(8)));
         return d.getFloat64(0);
+      }
+      case "readNBytes(I)[B": {
+        const n = a[0] as number;
+        const out: number[] = [];
+        while (out.length < n) {
+          const b = vm.callVirtual(self.inp, "read", "()I", []) as number;
+          if (b < 0) break;
+          out.push(b);
+        }
+        return new JArray("[B", Int8Array.from(out, (x) => (x << 24) >> 24));
       }
       case "readFully([B)V":
       case "readFully([BII)V": {

@@ -2,3 +2,32 @@
 # Falling Leaves / Particle Rain: FabricParticleTypes.simple() builds a real SimpleParticleType (fabric.ts)
 # only when the bridge has this constructor; without it the stand-in fails the cast to ParticleType.
 member net/minecraft/core/particles/SimpleParticleType <init>(Z)V
+# Fallback particle types for FabricParticleTypes.simple/complex when the constructor isn't exported (fabric.ts).
+member net/minecraft/core/particles/ParticleTypes CHERRY_LEAVES:Lnet/minecraft/core/particles/SimpleParticleType;
+member net/minecraft/core/particles/ParticleTypes POOF:Lnet/minecraft/core/particles/SimpleParticleType;
+# Constructor references to fastutil maps (Open Parties and Claims, Resource Pack Overrides): interp.ts ctor refs through the bridge.
+member it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap <init>()V
+# Registries open while entrypoints run (runtime.ts openRegistries): the flags, the holder map, the registries.
+member net/minecraft/core/MappedRegistry frozen:Z
+member net/minecraft/core/MappedRegistry unregisteredIntrusiveHolders:Ljava/util/Map;
+member java/util/IdentityHashMap <init>()V
+member net/minecraft/core/registries/BuiltInRegistries ITEM
+member net/minecraft/core/registries/BuiltInRegistries BLOCK
+member net/minecraft/core/registries/BuiltInRegistries ENTITY_TYPE
+member net/minecraft/core/registries/BuiltInRegistries FLUID
+member net/minecraft/core/registries/BuiltInRegistries GAME_EVENT
+member net/minecraft/core/registries/BuiltInRegistries BLOCK_ENTITY_TYPE
+member net/minecraft/core/registries/BuiltInRegistries MENU
+member net/minecraft/core/registries/BuiltInRegistries SOUND_EVENT
+member net/minecraft/core/registries/BuiltInRegistries PARTICLE_TYPE
+member net/minecraft/core/registries/BuiltInRegistries CREATIVE_MODE_TAB
+member net/minecraft/core/registries/BuiltInRegistries DATA_COMPONENT_TYPE
+member net/minecraft/core/registries/BuiltInRegistries RECIPE_SERIALIZER
+member net/minecraft/core/registries/BuiltInRegistries RECIPE_TYPE
+member net/minecraft/core/registries/BuiltInRegistries MOB_EFFECT
+member net/minecraft/core/registries/BuiltInRegistries POTION
+member net/minecraft/core/registries/BuiltInRegistries ATTRIBUTE
+member net/minecraft/core/registries/BuiltInRegistries CUSTOM_STAT
+# FabricCreativeModeTab.builder() (fabric.ts): the game's builder and its row.
+member net/minecraft/world/item/CreativeModeTab builder(Lnet/minecraft/world/item/CreativeModeTab$Row;I)Lnet/minecraft/world/item/CreativeModeTab$Builder;
+member net/minecraft/world/item/CreativeModeTab$Row TOP:Lnet/minecraft/world/item/CreativeModeTab$Row;

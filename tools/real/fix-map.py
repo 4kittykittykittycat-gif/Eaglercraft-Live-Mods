@@ -17,6 +17,7 @@ slots). A mod is fully working when its set is empty. The plan completes the che
 shared with mods already done costs nothing more) until the goal, and lists the fixes in that order:
 fix those and that many more mods have nothing left (as far as this run could see).
 """
+import tempfile, subprocess
 import collections, json, os, re, subprocess, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -42,8 +43,16 @@ done_res = [re.compile(l.strip()) for l in open(done_file) if l.strip() and not 
 # done too: "member a.b.C.name" / "ctor a.b.C(...)" / "peer a.b.C" keys whose owner and name it lists.
 must_keys = set()
 must_file = os.path.join(here, "build-must.txt")
+# What the run's own build already had (build-must-prev.txt, copied when build-must.txt is regenerated):
+# still failing with it in, so not done by being listed again.
+prev_file = os.path.join(here, "build-must-prev.txt")
+prev_lines = set(l.strip() for l in open(prev_file)) if os.path.exists(prev_file) else set()
+must_lines = []
 if done_file and done_file != "/dev/null" and os.path.exists(must_file):
     for l in open(must_file):
+        if l.strip() in prev_lines:
+            continue
+        must_lines.append(l.strip())
         p_ = l.split()
         if len(p_) >= 3 and p_[0] == "member":
             nm = re.split(r"[(:]", p_[2])[0]
@@ -51,9 +60,15 @@ if done_file and done_file != "/dev/null" and os.path.exists(must_file):
         elif len(p_) >= 2 and p_[0] == "peer":
             must_keys.add(("peer", p_[1].replace("/", "."), ""))
 def in_must(k):
-    m = re.match(r"(member|ctor|peer) (\S+)", k)
+    s_ = re.match(r"(slot|lambda) (\S+)", k)
+    if s_:
+        # "slot Owner.method" (short owner) / "lambda dotted.Owner.lambda$x": a noinline line for it.
+        ref = s_.group(2).split("(")[0]
+        return any(l.startswith("noinline ") and l.split()[1].endswith(ref) for l in must_lines)
+    m = re.match(r"(member|ctor|peer|field) (\S+)", k)
     if not m: return False
     kind, ref = m.groups()
+    if kind == "field": kind = "member"
     if kind == "peer": return ("peer", ref, "") in must_keys
     if kind == "ctor": return ("ctor", re.split(r"[(]", ref)[0], "<init>") in must_keys
     ref = re.split(r"[(:]", ref)[0]
@@ -236,13 +251,27 @@ for _, text in files("console.log"):
             blockers[mm.group(1)].add(mm.group(2)[:600])
 # Static census: what the scan saw each mod reference that the runtime or the build lacks.
 predicted = collections.defaultdict(set)
+# Library gaps closed since the run: re-check the census against today's runtime (tools/jdk-covered.ts).
+still_missing = None
+if done_file and done_file != "/dev/null":
+    for _, text in files("mod-refs.json"):
+        try:
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+                tf.write(text)
+            outp = subprocess.run(["node", "--experimental-transform-types", "--no-warnings", os.path.join(here, "jdk-recheck.ts"), tf.name], capture_output=True, text=True, timeout=300)
+            if outp.returncode == 0:
+                still_missing = set(outp.stdout.split())
+        except Exception:
+            pass
+        break
 for _, text in files("mod-refs.json"):
     for r in load(text) or []:
         i = r.get("modId")
         if not i or i not in best or best[i][0] == 0:
             continue
         for k in r.get("jdkMissing") or []:
-            predicted[i].add(f"jdk {DOT(k)}")
+            if still_missing is None or k in still_missing:
+                predicted[i].add(f"jdk {DOT(k)}")
         for k in r.get("missing") or []:
             if k.startswith(("net/", "com/mojang/")):
                 predicted[i].add(f"member {DOT(k)}")
