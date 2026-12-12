@@ -472,7 +472,7 @@ test("live weaving: a hooked method (stub + name$vanilla) is woven from its real
   // mod's compiled call hook (Hooks.c7 around other(I)I) and a constant hook (Hooks.k9) sit.
   const game = `package net.minecraft.client; public class Calc { public int base = 10;
     public int calc(int a) { return modlab.gen.Hooks.m1(this, a); }
-    public int calc$vanilla(int a) { return modlab.gen.Hooks.c7(this, a) + bump(a) + modlab.gen.Hooks.k9(3); }
+    public int calc$vanilla4(int a) { return modlab.gen.Hooks.c7(this, a) + bump(a) + modlab.gen.Hooks.k9(3); }
     public int bump(int a) { return base; } public int other(int a) { return a; } }`;
   const hooks = `package modlab.gen; public class Hooks {
     public static int m1(net.minecraft.client.Calc c, int a) { return 0; }
@@ -491,11 +491,11 @@ test("live weaving: a hooked method (stub + name$vanilla) is woven from its real
     baseBuildId: "live-weave-test",
     minecraftVersion: "26.2",
     hooks: [
-      { id: 0, owner: GAME, method: "calc$vanilla(I)I", at: "REDIRECT" },
+      { id: 0, owner: GAME, method: "calc$vanilla4(I)I", at: "REDIRECT" },
       { id: 7, owner: GAME, method: "calc(I)I", at: "INVOKE", target: "Lnet/minecraft/client/Calc;other(I)I" },
       { id: 9, owner: GAME, method: "calc(I)I", at: "CONSTANT", constant: { kind: "int", value: 3 } } as HookTable["hooks"][number],
     ],
-    classes: { [GAME]: ["calc(I)I", "calc$vanilla(I)I", "bump(I)I", "other(I)I", "base:I"] },
+    classes: { [GAME]: ["calc(I)I", "calc$vanilla4(I)I", "bump(I)I", "other(I)I", "base:I"] },
   };
   const calls: string[] = [];
   const redirected: string[] = [];
@@ -519,13 +519,13 @@ test("live weaving: a hooked method (stub + name$vanilla) is woven from its real
         const p = join(dir, "out", `${owner}.class`);
         return existsSync(p) ? new Uint8Array(readFileSync(p)) : null;
       },
-      redirect: (owner, method, on) => (method === "calc$vanilla(I)I" ? (redirected.push(`${on ? "on" : "off"} ${owner}.${method}`), true) : false),
+      redirect: (owner, method, on) => (method === "calc$vanilla4(I)I" ? (redirected.push(`${on ? "on" : "off"} ${owner}.${method}`), true) : false),
     },
   });
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
   assert.equal(info.status, "active", `${info.reason}`);
   assert.deepEqual(info.partsOff ?? [], [], "the site is in calc$vanilla, where the woven copy finds it");
-  assert.deepEqual(redirected, [`on ${GAME}.calc$vanilla(I)I`], "the body's own slot is switched on (the stub's compiled hooks still run around it)");
+  assert.deepEqual(redirected, [`on ${GAME}.calc$vanilla4(I)I`], "the body's own slot is switched on (the stub's compiled hooks still run around it)");
   // other(3) through the compiled hook c7 (no handlers: the game's call) + bump redirected to 5 + k9(3).
   assert.equal(rt.runRedirect(0, new HostRef(GAME, 1, 1), [3]), 3 + 5 + 3);
   assert.ok(calls.includes("other(I)I"), "the compiled call site ran the game's call");

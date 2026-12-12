@@ -812,8 +812,10 @@ function main(): void {
   const redirWork: { site: Site; key: string; suspends: boolean }[] = [];
   /** Hooked game methods with no function in the client ("owner.name(desc)"): see the redirect loop. */
   const notInClient: string[] = [];
-  // A hooked method's body is name$vanilla (hookgen): live weaving redirects that one, so it is wanted too.
-  const wantedEarly = new Set(allReqs.flatMap((r) => [`${r.owner}.${selector(r.method).name}`, `${r.owner}.${selector(r.method).name}$vanilla`]));
+  const wantedEarly = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
+  // A hooked method's body is name$vanilla<index> (hookgen): live weaving redirects that one, so it counts
+  // as the method the mods want.
+  const bodyName = (n: string) => n.replace(/\$vanilla\d*$/, "");
   let redirOn = true;
   if (process.env.LM_REDIRECT === "1" && onF !== undefined) {
     const owners = gameClassNames(gamePrefixes);
@@ -849,9 +851,10 @@ function main(): void {
     // W.ON (javagen) holds the flags of ids WOVEN_FIRST_ID .. +65,535: a slot past it could never be
     // switched on. The methods the mods' hook lists name get theirs first; the rest in class order.
     const wanted = wantedEarly;
-    redirWork.sort((a, b) => Number(wanted.has(`${b.site.owner}.${b.site.name}`)) - Number(wanted.has(`${a.site.owner}.${a.site.name}`)));
+    const isWanted = (w: { site: { owner: string; name: string } }) => wanted.has(`${w.site.owner}.${bodyName(w.site.name)}`);
+    redirWork.sort((a, b) => Number(isWanted(b)) - Number(isWanted(a)));
     report.redirectCandidates = redirWork.length;
-    report.redirectWanted = redirWork.filter((w) => wanted.has(`${w.site.owner}.${w.site.name}`)).length;
+    report.redirectWanted = redirWork.filter(isWanted).length;
   }
   // The build's W.ON size (javagen): 1 << 18 since the B6 build; older cached builds have 1 << 16.
   const ON_LIMIT = WOVEN_FIRST_ID + Number(process.env.LM_WOVEN_FLAGS || 65536);

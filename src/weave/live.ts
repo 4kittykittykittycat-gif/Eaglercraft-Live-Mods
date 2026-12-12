@@ -139,11 +139,13 @@ export class LiveWeaver {
 
   /**
    * The body to weave for a game method. A method the build hooked is a stub calling Hooks.m<k>, its
-   * body renamed name$vanilla (src/hookgen/hookgen.ts): the sites are in that body, and its own redirect
+   * body renamed name$vanilla<index> (src/hookgen/hookgen.ts): the sites are in that body, and its own redirect
    * slot routes the stub's call of it to the woven copy (the compiled HEAD/TAIL hooks still run around it).
    */
   private bodyOf(cf: ClassFile, m: Member): Member {
-    const v = cf.methods.find((x) => x.name === `${m.name}$vanilla` && x.desc === m.desc && x.code);
+    // hookgen names it name$vanilla<index> (one per hooked override: Player.tick$vanilla3, LivingEntity.tick$vanilla7).
+    const pre = `${m.name}$vanilla`;
+    const v = cf.methods.find((x) => x.name.startsWith(pre) && /^\d*$/.test(x.name.slice(pre.length)) && x.desc === m.desc && x.code);
     return v ?? m;
   }
 
