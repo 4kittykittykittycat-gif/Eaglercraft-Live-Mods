@@ -14,6 +14,17 @@ const LIB_SRC = readdirSync(RUNTIME_DIR)
   .join("\n");
 /** Members the runtime answers through a pattern the source scan can't see (a regex over names). */
 const GENERIC: RegExp[] = [
+  // Answered through patterns the scan can't read (each JVM-compared in test/jdk-gaps2.test.ts):
+  /^java\/lang\/StringBuffer\./, // the StringBuilder methods (classlib.ts JStringBuilder.buffer)
+  /^java\/nio\/charset\/Charset(De|En)coder\.(onMalformedInput|onUnmappableCharacter|replaceWith|reset)\(/,
+  /^java\/util\/concurrent\/locks\/LockSupport\./, // threads.ts
+  /^java\/util\/concurrent\/ConcurrentHashMap\.(forEach(Value|Key|Entry)?|keys|elements|mappingCount)\(/,
+  /^java\/lang\/ref\/WeakReference\.refersTo\(/,
+  /^java\/time\/temporal\/ChronoUnit\./,
+  /^java\/util\/zip\/|^java\/util\/jar\/Jar(File|InputStream|OutputStream|Entry)\./, // jzip.ts
+  /^java\/text\/(StringCharacterIterator|CharacterIterator|BreakIterator)\./,
+  /^java\/util\/prefs\/Preferences\./,
+  /^java\/io\/Pushback(InputStream|Reader)\./,
   // Signature-polymorphic: any descriptor (mhandles.ts).
   /^java\/lang\/invoke\/MethodHandle\.(invoke|invokeExact)\(/,
   /^java\/math\/BigDecimal\.valueOf\(/,

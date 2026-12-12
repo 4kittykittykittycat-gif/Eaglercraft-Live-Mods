@@ -9,11 +9,11 @@
  */
 import { JArray, JClassRef, JavaThrow } from "./values.ts";
 import { box, type VM } from "./classlib.ts";
-import { utilInvokeStatic, JDateTime, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
-import { JBitSet, JByteBuffer } from "./jextra.ts";
+import { collect, JNamedConst, JBigInt, JCharsetCoder, JCollector, utilInvokeStatic, JDateTime, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
+import { JBitSet, JByteBuffer, JDate } from "./jextra.ts";
 import { JFileTime, JPath } from "./vfs.ts";
 import { NOT_ZIP, zipClasses, zipConstruct, zipVirtual } from "./jzip.ts";
-import { JInstant, JUrl } from "./jtext.ts";
+import { JDuration, JInstant, JUrl } from "./jtext.ts";
 import { JIterator, JMap, JStringBuilder, mapEntries } from "./classlib.ts";
 
 export const NOT_MORE = Symbol("not jmore");
@@ -118,6 +118,11 @@ export class JAttrName {
 }
 const ATTR_NAME_OBJS = new Map<string, JAttrName>();
 export function moreGetStatic(owner: string, name: string): unknown {
+  if (owner === "java/time/temporal/ChronoUnit" && CHRONO_UNITS.includes(name)) return CHRONO.get(name);
+  if (owner === "java/math/BigInteger" && ["ZERO", "ONE", "TWO", "TEN"].includes(name)) return new JBigInt(BigInt(["ZERO", "ONE", "TWO", "TEN"].indexOf(name) === 3 ? 10 : ["ZERO", "ONE", "TWO"].indexOf(name)));
+  if (owner === "java/nio/charset/CoderResult" && (name === "UNDERFLOW" || name === "OVERFLOW")) return name === "UNDERFLOW" ? CODER_UNDERFLOW : CODER_OVERFLOW;
+  if (owner === "java/text/CharacterIterator" && name === "DONE") return 0xffff;
+  if (owner === "java/text/BreakIterator" && name === "DONE") return -1;
   if ((owner === "java/time/ZoneOffset" || owner === "java/time/ZoneId") && name === "UTC") return ZONE_UTC;
   if (owner === "java/time/Period" && name === "ZERO") return new JPeriod(0, 0, 0);
   // FileVisitResult constants are their names (vfs.ts walkFileTree reads a name or an enum's name()).
@@ -445,6 +450,8 @@ export class JZone {
   constructor(
     readonly region: string | null,
     readonly seconds: number,
+    /** The page's own zone: local fields are the Date's local fields. */
+    readonly local = false,
   ) {}
   get id(): string {
     if (this.region) return this.region;
@@ -455,6 +462,18 @@ export class JZone {
   }
 }
 const ZONE_UTC = new JZone(null, 0);
+/** CoderResult.UNDERFLOW / OVERFLOW. */
+export class JCoderResult {
+  constructor(readonly kind: string) {}
+}
+const CODER_UNDERFLOW = new JCoderResult("UNDERFLOW"), CODER_OVERFLOW = new JCoderResult("OVERFLOW");
+/** A JDateTime (local fields) for this instant seen in this zone. */
+function inZone(ms: number, zone: unknown): Date {
+  if (zone instanceof JZone && zone.local) return new Date(ms);
+  const off = zone instanceof JZone && !zone.region ? zone.seconds : 0;
+  const u = new Date(ms + off * 1000);
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds(), u.getUTCMilliseconds());
+}
 /** java.time.Period: years, months, days. */
 export class JPeriod {
   constructor(
@@ -467,6 +486,102 @@ export class JPeriod {
     return `P${this.y ? `${this.y}Y` : ""}${this.m ? `${this.m}M` : ""}${this.d ? `${this.d}D` : ""}`;
   }
 }
+
+/** CharBuffer over text (wrap, decode): a typed buffer of chars. */
+function charBuf(text: string): JTypedBuffer {
+  const bytes = new JByteBuffer(new JArray("[B", new Int8Array(text.length * 2)));
+  const b = new JTypedBuffer("Char", bytes, 0, text.length);
+  for (let i = 0; i < text.length; i++) bytes.view.setUint16(i * 2, text.charCodeAt(i), false);
+  return b;
+}
+const charBufText = (b: JTypedBuffer, from = b.pos, to = b.limit): string => {
+  let t = "";
+  for (let i = from; i < to; i++) t += String.fromCharCode(b.bytes.view.getUint16(b.off + i * 2, b.bytes.little));
+  return t;
+};
+
+/** java.util.prefs: an in-memory tree (nothing outlives the page). */
+export class JPrefs {
+  kids = new Map<string, JPrefs>();
+  vals = new Map<string, string>();
+  constructor(
+    readonly name: string,
+    readonly parent: JPrefs | null,
+    readonly user: boolean,
+  ) {}
+  child(path: string): JPrefs {
+    let n: JPrefs = this;
+    for (const part of path.split("/").filter(Boolean)) {
+      let k = n.kids.get(part);
+      if (!k) n.kids.set(part, (k = new JPrefs(part, n, n.user)));
+      n = k;
+    }
+    return n;
+  }
+  get absolutePath(): string {
+    return this.parent ? `${this.parent.parent ? this.parent.absolutePath : ""}/${this.name}` : "/";
+  }
+}
+const PREFS_USER = new JPrefs("", null, true);
+const PREFS_SYSTEM = new JPrefs("", null, false);
+
+/** java.text.StringCharacterIterator. */
+export class JCharIter {
+  constructor(
+    public text: string,
+    public begin: number,
+    public end: number,
+    public pos: number,
+  ) {}
+}
+/** java.text.BreakIterator (Intl.Segmenter when the page has it; words by a regular expression otherwise). */
+export class JBreakIter {
+  text = "";
+  bounds: number[] = [0];
+  i = 0;
+  constructor(readonly kind: "word" | "sentence" | "grapheme" | "line") {}
+  setText(t: string): void {
+    this.text = t;
+    const b = new Set<number>([0, t.length]);
+    const Seg = (Intl as unknown as { Segmenter?: new (l: string, o: { granularity: string }) => { segment(t: string): Iterable<{ index: number }> } }).Segmenter;
+    if (Seg && this.kind !== "line") {
+      for (const s of new Seg("en", { granularity: this.kind }).segment(t)) b.add(s.index);
+    } else {
+      const re = this.kind === "line" ? /\S+\s*/g : this.kind === "grapheme" ? /[\s\S]/gu : /\w+|\s+|[^\w\s]/g;
+      for (const m of t.matchAll(re)) b.add(m.index!);
+    }
+    this.bounds = [...b].sort((x, y) => x - y);
+    this.i = 0;
+  }
+}
+/** PushbackInputStream / PushbackReader: pushed-back units first, then the wrapped stream. */
+export class JPushback {
+  back: number[] = [];
+  constructor(
+    readonly inner: unknown,
+    readonly reader: boolean,
+  ) {}
+}
+
+const dateFromMs = (ms: number, _vm: VM): unknown => new JDate(ms);
+/** FutureTask: run() computes once on the calling thread; get() answers (or throws what it threw). */
+export class JFutureTask {
+  done = false;
+  value: unknown = null;
+  error: unknown = null;
+  cancelled = false;
+  constructor(
+    readonly task: unknown,
+    readonly result: unknown,
+    readonly runnable: boolean,
+  ) {}
+}
+
+/** java.time.temporal.ChronoUnit constants (in order), with their durations in seconds (null: estimated / forever). */
+const CHRONO_UNITS = ["NANOS", "MICROS", "MILLIS", "SECONDS", "MINUTES", "HOURS", "HALF_DAYS", "DAYS", "WEEKS", "MONTHS", "YEARS", "DECADES", "CENTURIES", "MILLENNIA", "ERAS", "FOREVER"];
+let chronoMap: Map<string, JNamedConst> | null = null;
+const CHRONO = { get: (n: string) => (chronoMap ??= new Map(CHRONO_UNITS.map((u) => [u, new JNamedConst("java/time/temporal/ChronoUnit", u)]))).get(n) };
+const CHRONO_NANOS: Record<string, bigint> = { NANOS: 1n, MICROS: 1000n, MILLIS: 1_000_000n, SECONDS: 1_000_000_000n, MINUTES: 60_000_000_000n, HOURS: 3_600_000_000_000n, HALF_DAYS: 43_200_000_000_000n, DAYS: 86_400_000_000_000n, WEEKS: 604_800_000_000_000n, MONTHS: 2_629_746_000_000_000n, YEARS: 31_556_952_000_000_000n, DECADES: 315_569_520_000_000_000n, CENTURIES: 3_155_695_200_000_000_000n, MILLENNIA: 31_556_952_000_000_000_000n };
 
 /** Files.newDirectoryStream: an Iterable of Paths that can be closed. */
 export class JDirStream {
@@ -523,6 +638,11 @@ const entryPart = (e: unknown, part: "getKey" | "getValue", vm: VM) => vm.callVi
 const CLASS = new Map<Function, string[]>([
   [JStats, ["java/util/IntSummaryStatistics", "java/util/function/IntConsumer"]],
   [JModule, ["java/lang/Module"]],
+  [JFutureTask, ["java/util/concurrent/FutureTask", "java/util/concurrent/RunnableFuture", "java/util/concurrent/Future", "java/lang/Runnable"]],
+  [JCoderResult, ["java/nio/charset/CoderResult"]],
+  [JPrefs, ["java/util/prefs/Preferences", "java/util/prefs/AbstractPreferences"]],
+  [JCharIter, ["java/text/StringCharacterIterator", "java/text/CharacterIterator", "java/lang/Cloneable"]],
+  [JBreakIter, ["java/text/BreakIterator", "java/lang/Cloneable"]],
   [JZone, ["java/time/ZoneOffset", "java/time/ZoneId", "java/time/temporal/TemporalAccessor", "java/lang/Comparable"]],
   [JPeriod, ["java/time/Period", "java/time/temporal/TemporalAmount", "java/time/chrono/ChronoPeriod"]],
   [JDirStream, ["java/nio/file/DirectoryStream", "java/lang/Iterable", "java/io/Closeable", "java/lang/AutoCloseable"]],
@@ -549,14 +669,15 @@ const CLASS = new Map<Function, string[]>([
   [JDataIn, ["java/io/DataInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/DataInput", "java/io/Closeable", "java/lang/AutoCloseable"]],
 ]);
 
-export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || !!zipClasses(v as object));
+export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || v instanceof JPushback || v instanceof JTypedBuffer || v instanceof JStats || !!zipClasses(v as object));
 /** Classes whose Java name depends on the instance (summary statistics, typed buffers). */
 function classesOf(v: object): string[] | undefined {
   if (v instanceof JStats) {
     const n = v.kind === "I" ? "Int" : v.kind === "J" ? "Long" : "Double";
     return [`java/util/${n}SummaryStatistics`, `java/util/function/${n}Consumer`];
   }
-  if (v instanceof JTypedBuffer) return [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
+  if (v instanceof JTypedBuffer) return v.kind === "Char" ? ["java/nio/CharBuffer", "java/nio/Buffer", "java/lang/CharSequence", "java/lang/Appendable", "java/lang/Readable", "java/lang/Comparable"] : [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
+  if (v instanceof JPushback) return v.reader ? ["java/io/PushbackReader", "java/io/FilterReader", "java/io/Reader", "java/io/Closeable", "java/lang/Readable", "java/lang/AutoCloseable"] : ["java/io/PushbackInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/Closeable", "java/lang/AutoCloseable"];
   return zipClasses(v) ?? CLASS.get(v.constructor);
 }
 
@@ -857,11 +978,18 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
     }
     case "java/time/LocalDateTime.ofInstant(Ljava/time/Instant;Ljava/time/ZoneId;)Ljava/time/LocalDateTime;":
     case "java/time/ZonedDateTime.ofInstant(Ljava/time/Instant;Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;":
-      return new JDateTime(name === "ofInstant" && owner.includes("Zoned") ? "java/time/ZonedDateTime" : "java/time/LocalDateTime", new Date(Number((a[0] as JInstant).nanos / 1_000_000n)));
+      return new JDateTime(owner.includes("Zoned") ? "java/time/ZonedDateTime" : "java/time/LocalDateTime", inZone(Number((a[0] as JInstant).nanos / 1_000_000n), a[1]));
     case "java/time/ZonedDateTime.now()Ljava/time/ZonedDateTime;":
       return new JDateTime("java/time/ZonedDateTime", new Date());
-    case "java/time/ZoneId.systemDefault()Ljava/time/ZoneId;":
-      return ZONE_UTC;
+    case "java/time/ZoneId.systemDefault()Ljava/time/ZoneId;": {
+      let region: string | null = null;
+      try {
+        region = Intl.DateTimeFormat().resolvedOptions().timeZone ?? null;
+      } catch {
+        // no Intl: the offset alone
+      }
+      return new JZone(region, -new Date().getTimezoneOffset() * 60, true);
+    }
     case "java/time/ZoneId.of(Ljava/lang/String;)Ljava/time/ZoneId;":
       return new JZone(vm.str(a[0]), 0);
     case "java/time/ZoneOffset.ofTotalSeconds(I)Ljava/time/ZoneOffset;":
@@ -878,6 +1006,40 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
       return new JPeriod(a[0] as number, 0, 0);
     case "java/time/Period.of(III)Ljava/time/Period;":
       return new JPeriod(a[0] as number, a[1] as number, a[2] as number);
+    case "java/nio/CharBuffer.wrap(Ljava/lang/CharSequence;)Ljava/nio/CharBuffer;":
+    case "java/nio/CharBuffer.wrap([C)Ljava/nio/CharBuffer;": {
+      const text = typeof a[0] === "string" || !(a[0] instanceof JArray) ? vm.str(a[0]) : String.fromCharCode(...((a[0] as JArray).data as Uint16Array));
+      return charBuf(text);
+    }
+    case "java/util/prefs/Preferences.userRoot()Ljava/util/prefs/Preferences;":
+      return PREFS_USER;
+    case "java/util/prefs/Preferences.systemRoot()Ljava/util/prefs/Preferences;":
+      return PREFS_SYSTEM;
+    case "java/util/prefs/Preferences.userNodeForPackage(Ljava/lang/Class;)Ljava/util/prefs/Preferences;":
+      return PREFS_USER.child(((a[0] as JClassRef).name ?? "").replace(/\/[^/]*$/, ""));
+    case "java/util/HexFormat.fromHexDigitsToLong(Ljava/lang/CharSequence;)J": {
+      const t = vm.str(a[0]);
+      if (!/^[0-9a-fA-F]{0,16}$/.test(t)) vm.throwJava("java/lang/IllegalArgumentException", `string length greater than 16: ${t.length}`);
+      return BigInt.asIntN(64, BigInt(`0x${t || "0"}`));
+    }
+    case "java/util/HexFormat.fromHexDigits(Ljava/lang/CharSequence;)I": {
+      const t = vm.str(a[0]);
+      return Number(BigInt.asIntN(32, BigInt(`0x${t || "0"}`)));
+    }
+    case "java/text/BreakIterator.getWordInstance()Ljava/text/BreakIterator;":
+    case "java/text/BreakIterator.getWordInstance(Ljava/util/Locale;)Ljava/text/BreakIterator;":
+      return new JBreakIter("word");
+    case "java/text/BreakIterator.getSentenceInstance()Ljava/text/BreakIterator;":
+    case "java/text/BreakIterator.getSentenceInstance(Ljava/util/Locale;)Ljava/text/BreakIterator;":
+      return new JBreakIter("sentence");
+    case "java/text/BreakIterator.getCharacterInstance()Ljava/text/BreakIterator;":
+    case "java/text/BreakIterator.getCharacterInstance(Ljava/util/Locale;)Ljava/text/BreakIterator;":
+      return new JBreakIter("grapheme");
+    case "java/text/BreakIterator.getLineInstance()Ljava/text/BreakIterator;":
+    case "java/text/BreakIterator.getLineInstance(Ljava/util/Locale;)Ljava/text/BreakIterator;":
+      return new JBreakIter("line");
+    case "java/util/Date.from(Ljava/time/Instant;)Ljava/util/Date;":
+      return dateFromMs(Number((a[0] as JInstant).nanos / 1_000_000n), vm);
     case "java/lang/ref/Cleaner.create()Ljava/lang/ref/Cleaner;":
       return new JCleaner();
     case "java/lang/System.getLogger(Ljava/lang/String;)Ljava/lang/System$Logger;":
@@ -1016,6 +1178,22 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
       return new JDataOut(a[0]);
     case "java/io/DataInputStream(Ljava/io/InputStream;)V":
       return new JDataIn(a[0]);
+    case "java/text/StringCharacterIterator(Ljava/lang/String;)V":
+      return new JCharIter(vm.str(a[0]), 0, vm.str(a[0]).length, 0);
+    case "java/text/StringCharacterIterator(Ljava/lang/String;I)V":
+      return new JCharIter(vm.str(a[0]), 0, vm.str(a[0]).length, a[1] as number);
+    case "java/text/StringCharacterIterator(Ljava/lang/String;III)V":
+      return new JCharIter(vm.str(a[0]), a[1] as number, a[2] as number, a[3] as number);
+    case "java/io/PushbackInputStream(Ljava/io/InputStream;)V":
+    case "java/io/PushbackInputStream(Ljava/io/InputStream;I)V":
+      return new JPushback(a[0], false);
+    case "java/io/PushbackReader(Ljava/io/Reader;)V":
+    case "java/io/PushbackReader(Ljava/io/Reader;I)V":
+      return new JPushback(a[0], true);
+    case "java/util/concurrent/FutureTask(Ljava/util/concurrent/Callable;)V":
+      return new JFutureTask(a[0], null, false);
+    case "java/util/concurrent/FutureTask(Ljava/lang/Runnable;Ljava/lang/Object;)V":
+      return new JFutureTask(a[0], a[1], true);
     case "java/util/Timer()V":
     case "java/util/Timer(Z)V":
     case "java/util/Timer(Ljava/lang/String;)V":
@@ -1071,6 +1249,380 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
     if (z !== NOT_ZIP) return z;
   }
   if (self instanceof JStats) return statsMethod(self, key, a, vm);
+  if (self instanceof JNamedConst && self.owner === "java/time/temporal/ChronoUnit") {
+    const i = CHRONO_UNITS.indexOf(self.name);
+    switch (key) {
+      case "isTimeBased()Z":
+        return i < 7 ? 1 : 0;
+      case "isDateBased()Z":
+        return i >= 7 && i < 15 ? 1 : 0;
+      case "isDurationEstimated()Z":
+        return i >= 7 ? 1 : 0;
+      case "ordinal()I":
+        return i;
+      case "name()Ljava/lang/String;":
+        return self.name;
+      case "toString()Ljava/lang/String;":
+        return self.name === "HALF_DAYS" ? "HalfDays" : self.name[0] + self.name.slice(1).toLowerCase();
+      case "getDuration()Ljava/time/Duration;":
+        return new JDuration(CHRONO_NANOS[self.name] ?? 0n);
+      case "between(Ljava/time/temporal/Temporal;Ljava/time/temporal/Temporal;)J": {
+        const ms = (t: unknown) => (t instanceof JInstant ? Number(t.nanos / 1_000_000n) : t instanceof JDateTime ? t.d.getTime() : 0);
+        const diff = BigInt(ms(a[1]) - ms(a[0])) * 1_000_000n;
+        return diff / (CHRONO_NANOS[self.name] ?? 1n);
+      }
+      case "compareTo(Ljava/lang/Enum;)I":
+      case "compareTo(Ljava/lang/Object;)I":
+        return i - CHRONO_UNITS.indexOf((a[0] as JNamedConst).name);
+    }
+  }
+  if (self instanceof JFutureTask) {
+    const run = () => {
+      if (self.done || self.cancelled) return;
+      try {
+        self.value = self.runnable ? (lambda(vm, self.task, "run", "()V", []), self.result) : lambda(vm, self.task, "call", "()Ljava/lang/Object;", []);
+      } catch (e) {
+        if (!(e instanceof JavaThrow)) throw e;
+        self.error = e.obj;
+      }
+      self.done = true;
+    };
+    switch (key) {
+      case "run()V":
+        run();
+        return undefined;
+      case "get()Ljava/lang/Object;":
+      case "get(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;":
+        run();
+        if (self.cancelled) vm.throwJava("java/util/concurrent/CancellationException", null);
+        if (self.error) vm.throwJava("java/util/concurrent/ExecutionException", vm.str(self.error));
+        return self.value;
+      case "isDone()Z":
+        return self.done || self.cancelled ? 1 : 0;
+      case "cancel(Z)Z":
+        if (self.done) return 0;
+        self.cancelled = true;
+        return 1;
+      case "isCancelled()Z":
+        return self.cancelled ? 1 : 0;
+    }
+  }
+  if (self instanceof JTypedBuffer && self.kind === "Char") {
+    switch (key) {
+      case "toString()Ljava/lang/String;":
+        return charBufText(self);
+      case "length()I":
+        return self.limit - self.pos;
+      case "charAt(I)C":
+        return self.bytes.view.getUint16(self.off + (self.pos + (a[0] as number)) * 2, self.bytes.little);
+      case "subSequence(II)Ljava/nio/CharBuffer;":
+      case "subSequence(II)Ljava/lang/CharSequence;":
+        return charBuf(charBufText(self, self.pos + (a[0] as number), self.pos + (a[1] as number)));
+      case "put(Ljava/lang/String;)Ljava/nio/CharBuffer;":
+      case "append(Ljava/lang/CharSequence;)Ljava/nio/CharBuffer;": {
+        const t = vm.str(a[0]);
+        for (let i = 0; i < t.length; i++) typedBufferMethod(self, "put", "(C)Ljava/nio/CharBuffer;", [t.charCodeAt(i)], vm);
+        return self;
+      }
+    }
+  }
+  if (self instanceof JCharsetCoder) {
+    const cs = self.charset;
+    const enc = (t: string): Uint8Array => {
+      const u = cs.toUpperCase().replace(/_/g, "-");
+      if (u === "UTF-8" || u === "UTF8") return new TextEncoder().encode(t);
+      return Uint8Array.from(t, (c) => (c.charCodeAt(0) > (u.includes("ASCII") ? 0x7f : 0xff) ? 63 : c.charCodeAt(0)));
+    };
+    const dec = (b: Uint8Array): string => {
+      try {
+        return new TextDecoder(cs.toLowerCase() === "us-ascii" ? "ascii" : cs.toLowerCase()).decode(b);
+      } catch {
+        return String.fromCharCode(...b);
+      }
+    };
+    const bbBytes = (bb: JByteBuffer): Uint8Array => {
+      const d = bb.arr.data as Int8Array;
+      return Uint8Array.from(d.subarray(bb.pos, bb.limit), (x) => x & 0xff);
+    };
+    switch (key) {
+      case "decode(Ljava/nio/ByteBuffer;)Ljava/nio/CharBuffer;": {
+        const bb = a[0] as JByteBuffer;
+        const t = dec(bbBytes(bb));
+        bb.pos = bb.limit;
+        return charBuf(t);
+      }
+      case "encode(Ljava/nio/CharBuffer;)Ljava/nio/ByteBuffer;": {
+        const cb = a[0] as JTypedBuffer;
+        const b = enc(charBufText(cb));
+        cb.pos = cb.limit;
+        return new JByteBuffer(new JArray("[B", Int8Array.from(b, (x) => (x << 24) >> 24)));
+      }
+      case "decode(Ljava/nio/ByteBuffer;Ljava/nio/CharBuffer;Z)Ljava/nio/charset/CoderResult;": {
+        const bb = a[0] as JByteBuffer, cb = a[1] as JTypedBuffer;
+        const t = dec(bbBytes(bb));
+        const room = cb.limit - cb.pos;
+        const take = Math.min(room, t.length);
+        for (let i = 0; i < take; i++) typedBufferMethod(cb, "put", "(C)Ljava/nio/CharBuffer;", [t.charCodeAt(i)], vm);
+        if (take === t.length) bb.pos = bb.limit;
+        else bb.pos += enc(t.slice(0, take)).length;
+        return take < t.length ? CODER_OVERFLOW : CODER_UNDERFLOW;
+      }
+      case "encode(Ljava/nio/CharBuffer;Ljava/nio/ByteBuffer;Z)Ljava/nio/charset/CoderResult;": {
+        const cb = a[0] as JTypedBuffer, bb = a[1] as JByteBuffer;
+        const t = charBufText(cb);
+        let used = 0;
+        for (let i = 0; i < t.length; i++) {
+          const b = enc(t[i]);
+          if (bb.pos + b.length > bb.limit) {
+            cb.pos += used;
+            return CODER_OVERFLOW;
+          }
+          for (const x of b) (bb.arr.data as Int8Array)[bb.pos++] = (x << 24) >> 24;
+          used++;
+        }
+        cb.pos += used;
+        return CODER_UNDERFLOW;
+      }
+      case "flush(Ljava/nio/CharBuffer;)Ljava/nio/charset/CoderResult;":
+      case "flush(Ljava/nio/ByteBuffer;)Ljava/nio/charset/CoderResult;":
+        return CODER_UNDERFLOW;
+      case "isLegalReplacement([B)Z":
+        return 1;
+    }
+  }
+  if (self === CODER_UNDERFLOW || self === CODER_OVERFLOW) {
+    switch (name) {
+      case "isUnderflow":
+        return self === CODER_UNDERFLOW ? 1 : 0;
+      case "isOverflow":
+        return self === CODER_OVERFLOW ? 1 : 0;
+      case "isError":
+      case "isMalformed":
+      case "isUnmappable":
+        return 0;
+      case "toString":
+        return self === CODER_UNDERFLOW ? "UNDERFLOW" : "OVERFLOW";
+      case "throwException":
+        vm.throwJava(self === CODER_UNDERFLOW ? "java/nio/BufferUnderflowException" : "java/nio/BufferOverflowException", null);
+    }
+  }
+  if (self instanceof JPrefs) {
+    switch (key) {
+      case "node(Ljava/lang/String;)Ljava/util/prefs/Preferences;": {
+        const p = vm.str(a[0]);
+        return p.startsWith("/") ? (self.user ? PREFS_USER : PREFS_SYSTEM).child(p) : self.child(p);
+      }
+      case "nodeExists(Ljava/lang/String;)Z":
+        return 1;
+      case "get(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;":
+        return self.vals.get(vm.str(a[0])) ?? a[1];
+      case "put(Ljava/lang/String;Ljava/lang/String;)V":
+        self.vals.set(vm.str(a[0]), vm.str(a[1]));
+        return undefined;
+      case "getInt(Ljava/lang/String;I)I": {
+        const v = self.vals.get(vm.str(a[0]));
+        return v !== undefined && /^-?\d+$/.test(v) ? Number(v) | 0 : a[1];
+      }
+      case "putInt(Ljava/lang/String;I)V":
+      case "putLong(Ljava/lang/String;J)V":
+      case "putBoolean(Ljava/lang/String;Z)V":
+      case "putDouble(Ljava/lang/String;D)V":
+      case "putFloat(Ljava/lang/String;F)V":
+        self.vals.set(vm.str(a[0]), name === "putBoolean" ? String(!!a[1]) : String(a[1]));
+        return undefined;
+      case "getLong(Ljava/lang/String;J)J": {
+        const v = self.vals.get(vm.str(a[0]));
+        return v !== undefined && /^-?\d+$/.test(v) ? BigInt(v) : a[1];
+      }
+      case "getBoolean(Ljava/lang/String;Z)Z": {
+        const v = self.vals.get(vm.str(a[0]));
+        return v === "true" ? 1 : v === "false" ? 0 : a[1];
+      }
+      case "getDouble(Ljava/lang/String;D)D":
+      case "getFloat(Ljava/lang/String;F)F": {
+        const v = Number(self.vals.get(vm.str(a[0])));
+        return Number.isNaN(v) || self.vals.get(vm.str(a[0])) === undefined ? a[1] : v;
+      }
+      case "remove(Ljava/lang/String;)V":
+        self.vals.delete(vm.str(a[0]));
+        return undefined;
+      case "keys()[Ljava/lang/String;":
+        return new JArray("[Ljava/lang/String;", [...self.vals.keys()]);
+      case "childrenNames()[Ljava/lang/String;":
+        return new JArray("[Ljava/lang/String;", [...self.kids.keys()]);
+      case "clear()V":
+        self.vals.clear();
+        return undefined;
+      case "flush()V":
+      case "sync()V":
+      case "removeNode()V":
+        return undefined;
+      case "name()Ljava/lang/String;":
+        return self.name;
+      case "absolutePath()Ljava/lang/String;":
+      case "toString()Ljava/lang/String;":
+        return self.absolutePath;
+      case "isUserNode()Z":
+        return self.user ? 1 : 0;
+      case "parent()Ljava/util/prefs/Preferences;":
+        return self.parent;
+    }
+  }
+  if (self instanceof JCharIter) {
+    const DONE = 0xffff;
+    const cur = () => (self.pos >= self.begin && self.pos < self.end ? self.text.charCodeAt(self.pos) : DONE);
+    switch (name) {
+      case "current":
+        return cur();
+      case "first":
+        self.pos = self.begin;
+        return cur();
+      case "last":
+        self.pos = self.end > self.begin ? self.end - 1 : self.end;
+        return cur();
+      case "next":
+        if (self.pos < self.end) self.pos++;
+        return cur();
+      case "previous":
+        if (self.pos <= self.begin) return DONE;
+        self.pos--;
+        return cur();
+      case "setIndex":
+        self.pos = a[0] as number;
+        return cur();
+      case "getIndex":
+        return self.pos;
+      case "getBeginIndex":
+        return self.begin;
+      case "getEndIndex":
+        return self.end;
+      case "setText":
+        self.text = vm.str(a[0]);
+        self.begin = 0;
+        self.end = self.text.length;
+        self.pos = 0;
+        return undefined;
+      case "clone":
+        return new JCharIter(self.text, self.begin, self.end, self.pos);
+    }
+  }
+  if (self instanceof JBreakIter) {
+    const DONE = -1;
+    switch (key) {
+      case "setText(Ljava/lang/String;)V":
+        self.setText(vm.str(a[0]));
+        return undefined;
+      case "first()I":
+        self.i = 0;
+        return self.bounds[0];
+      case "last()I":
+        self.i = self.bounds.length - 1;
+        return self.bounds[self.i];
+      case "next()I":
+        if (self.i >= self.bounds.length - 1) return DONE;
+        return self.bounds[++self.i];
+      case "previous()I":
+        if (self.i <= 0) return DONE;
+        return self.bounds[--self.i];
+      case "current()I":
+        return self.bounds[self.i];
+      case "following(I)I": {
+        const k = self.bounds.findIndex((b) => b > (a[0] as number));
+        if (k < 0) return DONE;
+        self.i = k;
+        return self.bounds[k];
+      }
+      case "preceding(I)I": {
+        let k = -1;
+        for (let j = 0; j < self.bounds.length; j++) if (self.bounds[j] < (a[0] as number)) k = j;
+        if (k < 0) return DONE;
+        self.i = k;
+        return self.bounds[k];
+      }
+      case "isBoundary(I)Z":
+        return self.bounds.includes(a[0] as number) ? 1 : 0;
+    }
+  }
+  if (self instanceof JPushback) {
+    if (key === (self.reader ? "unread(I)V" : "unread(I)V")) {
+      self.back.unshift(a[0] as number);
+      return undefined;
+    }
+    if (key === "unread([B)V" || key === "unread([C)V" || key === "unread([BII)V" || key === "unread([CII)V") {
+      const d = (a[0] as JArray).data as ArrayLike<number>;
+      const off = a.length > 1 ? (a[1] as number) : 0, n = a.length > 1 ? (a[2] as number) : d.length;
+      const units: number[] = [];
+      for (let i = off; i < off + n; i++) units.push(self.reader ? d[i] : d[i] & 0xff);
+      self.back.unshift(...units);
+      return undefined;
+    }
+    if (key === "read()I") return self.back.length ? self.back.shift()! : vm.callVirtual(self.inner, "read", "()I", []);
+    if (key === "read([BII)I" || key === "read([CII)I" || key === "read([B)I" || key === "read([C)I") {
+      const arr = a[0] as JArray;
+      const d = arr.data as unknown as { [i: number]: number; length: number };
+      const off = a.length > 1 ? (a[1] as number) : 0, n = a.length > 1 ? (a[2] as number) : d.length;
+      let k = 0;
+      while (k < n && self.back.length) {
+        const u = self.back.shift()!;
+        d[off + k++] = self.reader ? u : (u << 24) >> 24;
+      }
+      if (k === n) return k;
+      const r = vm.callVirtual(self.inner, "read", self.reader ? "([CII)I" : "([BII)I", [arr, off + k, n - k]) as number;
+      return r < 0 ? (k ? k : -1) : k + r;
+    }
+    if (key === "readAllBytes()[B") {
+      const rest = vm.callVirtual(self.inner, "readAllBytes", "()[B", []) as JArray;
+      return new JArray("[B", Int8Array.from([...self.back.splice(0).map((x) => (x << 24) >> 24), ...((rest.data as Int8Array) ?? [])]));
+    }
+    if (key === "available()I") return self.back.length + ((vm.callVirtual(self.inner, "available", "()I", []) as number) ?? 0);
+    if (key === "ready()Z") return self.back.length ? 1 : vm.callVirtual(self.inner, "ready", "()Z", []);
+    if (key === "markSupported()Z") return 0;
+    if (key === "close()V") return vm.callVirtual(self.inner, "close", "()V", []);
+  }
+  if (self instanceof JBigInt) {
+    const o = a[0] instanceof JBigInt ? a[0].v : 0n;
+    switch (key) {
+      case "or(Ljava/math/BigInteger;)Ljava/math/BigInteger;":
+        return new JBigInt(self.v | o);
+      case "and(Ljava/math/BigInteger;)Ljava/math/BigInteger;":
+        return new JBigInt(self.v & o);
+      case "xor(Ljava/math/BigInteger;)Ljava/math/BigInteger;":
+        return new JBigInt(self.v ^ o);
+      case "andNot(Ljava/math/BigInteger;)Ljava/math/BigInteger;":
+        return new JBigInt(self.v & ~o);
+      case "not()Ljava/math/BigInteger;":
+        return new JBigInt(~self.v);
+      case "setBit(I)Ljava/math/BigInteger;":
+        return new JBigInt(self.v | (1n << BigInt(a[0] as number)));
+      case "clearBit(I)Ljava/math/BigInteger;":
+        return new JBigInt(self.v & ~(1n << BigInt(a[0] as number)));
+      case "flipBit(I)Ljava/math/BigInteger;":
+        return new JBigInt(self.v ^ (1n << BigInt(a[0] as number)));
+      case "testBit(I)Z":
+        return (self.v >> BigInt(a[0] as number)) & 1n ? 1 : 0;
+      case "getLowestSetBit()I": {
+        if (!self.v) return -1;
+        let i = 0;
+        while (!((self.v >> BigInt(i)) & 1n)) i++;
+        return i;
+      }
+    }
+  }
+  if (self instanceof JCollector) {
+    // A collector's parts (mods composing collectors by hand): a list box, collected at the end.
+    switch (key) {
+      case "supplier()Ljava/util/function/Supplier;":
+        return new JNativeFn("java/util/function/Supplier", () => vm.newList([]));
+      case "accumulator()Ljava/util/function/BiConsumer;":
+        return new JNativeFn("java/util/function/BiConsumer", ([box, x]) => (vm.callVirtual(box, "add", "(Ljava/lang/Object;)Z", [x]), undefined));
+      case "combiner()Ljava/util/function/BinaryOperator;":
+        return new JNativeFn("java/util/function/BinaryOperator", ([x, y]) => (vm.callVirtual(x, "addAll", "(Ljava/util/Collection;)Z", [y]), x));
+      case "finisher()Ljava/util/function/Function;":
+        return new JNativeFn("java/util/function/Function", ([box]) => collect(self, itemsOf(box, vm), vm));
+      case "characteristics()Ljava/util/Set;":
+        return utilConstruct("java/util/HashSet", "()V", [], vm);
+    }
+  }
   if (self instanceof JZone) {
     switch (name) {
       case "getId":
@@ -1176,7 +1728,7 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
   if (self instanceof JInstant) {
     if (key === "minusSeconds(J)Ljava/time/Instant;") return new JInstant(self.nanos - BigInt(a[0] as bigint) * 1_000_000_000n);
     if (key === "minusMillis(J)Ljava/time/Instant;") return new JInstant(self.nanos - BigInt(a[0] as bigint) * 1_000_000n);
-    if (key === "atZone(Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;") return new JDateTime("java/time/ZonedDateTime", new Date(Number(self.nanos / 1_000_000n)));
+    if (key === "atZone(Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;") return new JDateTime("java/time/ZonedDateTime", inZone(Number(self.nanos / 1_000_000n), a[0]));
     if (key === "isSupported(Ljava/time/temporal/TemporalField;)Z" || key === "isSupported(Ljava/time/temporal/TemporalUnit;)Z") return 1;
   }
   if (self instanceof JFileTime && key === "toInstant()Ljava/time/Instant;") return new JInstant(BigInt(self.ms) * 1_000_000n);

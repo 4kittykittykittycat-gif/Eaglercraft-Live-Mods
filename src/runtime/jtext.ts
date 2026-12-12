@@ -177,7 +177,10 @@ function durationString(d: JDuration): string {
 export const isTextObject = (v: unknown): boolean => v instanceof JDecimalFormat || v instanceof JDuration || v instanceof JInstant || v instanceof JUri || v instanceof JUrl || v instanceof JDecimalSymbols;
 
 /** java.text.DecimalFormatSymbols: the US symbols DecimalFormat uses here (setters change nothing). */
-export class JDecimalSymbols {}
+export class JDecimalSymbols {
+  /** setDecimalSeparator('.') & co.: the mod's own symbols over the defaults. */
+  own: Record<string, string | number> = {};
+}
 const SYMBOL_CHARS: Record<string, string> = { getDecimalSeparator: ".", getGroupingSeparator: ",", getMinusSign: "-", getPercent: "%", getZeroDigit: "0", getDigit: "#", getPatternSeparator: ";", getPerMill: "\u2030", getMonetaryDecimalSeparator: "." };
 const SYMBOL_STRINGS: Record<string, string> = { getInfinity: "\u221e", getNaN: "NaN", getExponentSeparator: "E", getCurrencySymbol: "$", getInternationalCurrencySymbol: "USD" };
 
@@ -276,10 +279,15 @@ export function textGetStatic(owner: string, name: string): unknown {
 
 export function textInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   if (self instanceof JDecimalSymbols) {
+    const own = name.startsWith("get") ? self.own[name.slice(3)] : undefined;
+    if (own !== undefined) return own;
     if (Object.hasOwn(SYMBOL_CHARS, name)) return SYMBOL_CHARS[name].charCodeAt(0);
     if (Object.hasOwn(SYMBOL_STRINGS, name)) return SYMBOL_STRINGS[name];
-    if (name.startsWith("set")) return undefined;
-    if (name === "clone") return new JDecimalSymbols();
+    if (name.startsWith("set")) {
+      self.own[name.slice(3)] = args[0] as string | number;
+      return undefined;
+    }
+    if (name === "clone") return Object.assign(new JDecimalSymbols(), { own: { ...self.own } });
     if (name === "equals") return args[0] instanceof JDecimalSymbols ? 1 : 0;
     if (name === "hashCode") return 0;
     return NOT_TEXT;

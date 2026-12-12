@@ -937,6 +937,9 @@ def(S("java/lang/Integer", "reverse", "(I)I"), ([x]) => {
 def(S("java/lang/Integer", "numberOfLeadingZeros", "(I)I"), ([x]) => Math.clz32(x as number));
 def(S("java/lang/Integer", "numberOfTrailingZeros", "(I)I"), ([x]) => ((x as number) === 0 ? 32 : 31 - Math.clz32((x as number) & -(x as number))));
 def(S("java/lang/Integer", "highestOneBit", "(I)I"), ([x]) => ((x as number) === 0 ? 0 : (1 << (31 - Math.clz32(x as number))) | 0));
+def(S("java/lang/Integer", "rotateRight", "(II)I"), ([x, d]) => (((x as number) >>> ((d as number) & 31)) | ((x as number) << (32 - ((d as number) & 31)))) | 0);
+def(S("java/lang/Long", "rotateLeft", "(JI)J"), ([x, d]) => BigInt.asIntN(64, (BigInt.asUintN(64, x as bigint) << BigInt((d as number) & 63)) | (BigInt.asUintN(64, x as bigint) >> BigInt((64 - ((d as number) & 63)) & 63))));
+def(S("java/lang/Long", "rotateRight", "(JI)J"), ([x, d]) => BigInt.asIntN(64, (BigInt.asUintN(64, x as bigint) >> BigInt((d as number) & 63)) | (BigInt.asUintN(64, x as bigint) << BigInt((64 - ((d as number) & 63)) & 63))));
 def(S("java/lang/Integer", "rotateLeft", "(II)I"), ([x, d]) => (((x as number) << ((d as number) & 31)) | ((x as number) >>> (32 - ((d as number) & 31)))) | 0);
 def(S("java/lang/Integer", "divideUnsigned", "(II)I"), ([a, b]) => (((a as number) >>> 0) / ((b as number) >>> 0)) | 0);
 def(S("java/lang/Integer", "toUnsignedLong", "(I)J"), ([x]) => BigInt((x as number) >>> 0));
@@ -1549,6 +1552,9 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
     case "java/util/concurrent/ConcurrentLinkedDeque()V":
     case "java/util/concurrent/LinkedBlockingQueue()V":
     case "java/util/concurrent/LinkedBlockingQueue(I)V":
+    case "java/util/concurrent/SynchronousQueue()V":
+    case "java/util/concurrent/SynchronousQueue(Z)V":
+    case "java/util/concurrent/LinkedTransferQueue()V":
     case "java/util/concurrent/LinkedBlockingDeque()V":
     case "java/util/concurrent/ArrayBlockingQueue(I)V":
       vm.alloc(32);
@@ -3120,7 +3126,7 @@ function streamMethod(st: JStream, name: string, desc: string, a: unknown[], vm:
   return NOT_UTIL;
 }
 
-function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
+export function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
   const a = c.args;
   switch (c.kind) {
     case "of": {
