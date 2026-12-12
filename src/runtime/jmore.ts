@@ -8,7 +8,7 @@
  * locks are always free, notify does nothing (park and wait: runtime/threads.ts).
  */
 import { JArray, JClassRef, JavaThrow } from "./values.ts";
-import { box, type VM } from "./classlib.ts";
+import { box, unbox, type VM } from "./classlib.ts";
 import { collect, JNamedConst, JBigInt, JCharsetCoder, JCollector, utilInvokeStatic, JDateTime, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
 import { JBigDecimal, JBitSet, JByteBuffer, JDate } from "./jextra.ts";
 import { JFileTime, JPath } from "./vfs.ts";
@@ -621,6 +621,158 @@ export class JCodeSource {
   constructor(readonly location: string | null) {}
 }
 
+/** VarHandle over a field (through reflection's Field) or over array elements. One thread: every access
+ * mode (plain, opaque, acquire/release, volatile) is the same read or write. */
+export class JVarHandle {
+  constructor(
+    readonly field: unknown,
+    readonly isStatic: boolean,
+    readonly arrayType: string | null,
+    readonly type: string,
+  ) {}
+}
+function vhRead(vh: JVarHandle, a: unknown[], vm: VM): [unknown, unknown[]] {
+  if (vh.arrayType) {
+    const arr = a[0] as JArray, i = a[1] as number;
+    if (i < 0 || i >= (arr.data as ArrayLike<unknown>).length) vm.throwJava("java/lang/ArrayIndexOutOfBoundsException", `Index ${i} out of bounds`);
+    return [(arr.data as ArrayLike<unknown>)[i], a.slice(2)];
+  }
+  const obj = vh.isStatic ? null : a[0];
+  const v = vm.callVirtual(vh.field, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", [obj]);
+  return [vh.type.length === 1 ? unbox(vh.type, v, vm) : v, vh.isStatic ? a : a.slice(1)];
+}
+function vhWrite(vh: JVarHandle, a: unknown[], value: unknown, vm: VM): void {
+  if (vh.arrayType) {
+    (((a[0] as JArray).data as unknown) as { [i: number]: unknown })[a[1] as number] = value;
+    return;
+  }
+  vm.callVirtual(vh.field, "set", "(Ljava/lang/Object;Ljava/lang/Object;)V", [vh.isStatic ? null : a[0], vh.type.length === 1 ? box(vh.type, value) : value]);
+}
+function varHandleMethod(vh: JVarHandle, name: string, a: unknown[], vm: VM): unknown {
+  const [cur, rest] = vhRead(vh, a, vm);
+  const eq = (x: unknown, y: unknown) => x === y || (typeof x === "number" && typeof y === "number" && x === y);
+  if (/^get(Volatile|Acquire|Opaque|Plain)?$/.test(name)) return cur;
+  if (/^set(Volatile|Release|Opaque|Plain)?$/.test(name)) return vhWrite(vh, a, rest[0], vm);
+  if (/^(weakC|c)ompareAndSet(Plain|Acquire|Release|Volatile)?$/.test(name)) {
+    if (!eq(cur, rest[0])) return 0;
+    vhWrite(vh, a, rest[1], vm);
+    return 1;
+  }
+  if (/^compareAndExchange(Acquire|Release)?$/.test(name)) {
+    if (eq(cur, rest[0])) vhWrite(vh, a, rest[1], vm);
+    return cur;
+  }
+  if (/^getAndSet(Acquire|Release)?$/.test(name)) {
+    vhWrite(vh, a, rest[0], vm);
+    return cur;
+  }
+  const arith = /^getAndAdd(Acquire|Release)?$/.test(name) ? "add" : /^getAndBitwise(Or|And|Xor)(Acquire|Release)?$/.exec(name)?.[1];
+  if (arith) {
+    const x = cur as number | bigint, y = rest[0] as number | bigint;
+    let r: number | bigint;
+    if (typeof x === "bigint") r = arith === "add" ? BigInt.asIntN(64, x + (y as bigint)) : arith === "Or" ? x | (y as bigint) : arith === "And" ? x & (y as bigint) : x ^ (y as bigint);
+    else r = arith === "add" ? (vh.type === "F" ? Math.fround(x + (y as number)) : vh.type === "D" ? x + (y as number) : ((x + (y as number)) | 0)) : arith === "Or" ? x | (y as number) : arith === "And" ? x & (y as number) : x ^ (y as number);
+    vhWrite(vh, a, r, vm);
+    return cur;
+  }
+  return NOT_MORE;
+}
+
+/** java.beans: a class's properties from its public getX/isX/setX methods (Introspector.getBeanInfo). */
+export class JBeanInfo {
+  constructor(readonly props: JPropDesc[]) {}
+}
+export class JPropDesc {
+  constructor(
+    readonly name: string,
+    readonly type: unknown,
+    readonly read: unknown,
+    readonly write: unknown,
+  ) {}
+}
+function beanInfo(cls: unknown, vm: VM): JBeanInfo {
+  const ms = (vm.callVirtual(cls, "getMethods", "()[Ljava/lang/reflect/Method;", []) as JArray).data as unknown[];
+  const props = new Map<string, { type: unknown; read: unknown; write: unknown }>();
+  const decap = (n: string) => (n.length > 1 && n[1] === n[1].toUpperCase() && n[0] === n[0].toUpperCase() ? n : n[0].toLowerCase() + n.slice(1));
+  for (const m of ms) {
+    const n = vm.str(vm.callVirtual(m, "getName", "()Ljava/lang/String;", []));
+    const pc = vm.callVirtual(m, "getParameterCount", "()I", []) as number;
+    const ret = vm.callVirtual(m, "getReturnType", "()Ljava/lang/Class;", []);
+    const isStatic = ((vm.callVirtual(m, "getModifiers", "()I", []) as number) & 8) !== 0;
+    if (isStatic) continue;
+    let k: string | null = null, role: "read" | "write" | null = null, type: unknown = null;
+    const retName = (ret as JClassRef)?.name;
+    if (pc === 0 && /^get[A-Z]/.test(n) && retName !== "void") [k, role, type] = [decap(n.slice(3)), "read", ret];
+    else if (pc === 0 && /^is[A-Z]/.test(n) && retName === "boolean") [k, role, type] = [decap(n.slice(2)), "read", ret];
+    else if (pc === 1 && /^set[A-Z]/.test(n) && retName === "void") [k, role, type] = [decap(n.slice(3)), "write", ((vm.callVirtual(m, "getParameterTypes", "()[Ljava/lang/Class;", []) as JArray).data as unknown[])[0]];
+    if (!k || !role) continue;
+    const p = props.get(k) ?? { type, read: null, write: null };
+    p[role] = m;
+    p.type ??= type;
+    props.set(k, p);
+  }
+  // Every bean has "class" (Object.getClass), as java.beans reports it.
+  if (!props.has("class")) {
+    let read: unknown = null;
+    try {
+      read = vm.callVirtual(new JClassRef("java/lang/Object"), "getMethod", "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;", ["getClass", new JArray("[Ljava/lang/Class;", [])]);
+    } catch {
+      read = null;
+    }
+    props.set("class", { type: new JClassRef("java/lang/Class"), read: read ?? new JClassRef("java/lang/Object"), write: null });
+  }
+  return new JBeanInfo([...props.entries()].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([k, p]) => new JPropDesc(k, p.type, p.read, p.write)));
+}
+/** java.text.MessageFormat: {n}, {n,number}, {n,number,integer}, quotes ('' and 'text'). */
+export class JMessageFormat {
+  constructor(public pattern: string) {}
+}
+function messageFormat(pattern: string, args: unknown[], vm: VM): string {
+  let out = "", i = 0, quoted = false;
+  while (i < pattern.length) {
+    const c = pattern[i];
+    if (c === "'") {
+      if (pattern[i + 1] === "'") {
+        out += "'";
+        i += 2;
+        continue;
+      }
+      quoted = !quoted;
+      i++;
+      continue;
+    }
+    if (c === "{" && !quoted) {
+      const end = pattern.indexOf("}", i);
+      const [idx, type, style] = pattern.slice(i + 1, end).split(",").map((x) => x.trim());
+      const n = Number(idx);
+      if (n >= args.length) out += `{${idx}}`;
+      else {
+        const v = args[n];
+        if (v === null) out += "null";
+        else if (type === "number" && style === "integer") out += Math.round(Number(vm.str(v))).toLocaleString("en-US");
+        else if (type === "number" && style === "percent") out += `${Math.round(Number(vm.str(v)) * 100)}%`;
+        else if (type === "number" || (!type && typeof v !== "string" && /^-?\d+(\.\d+)?$/.test(vm.str(v)) && vm.isInstance?.(v, "java/lang/Number"))) {
+          const x = Number(vm.str(v));
+          out += x.toLocaleString("en-US", { maximumFractionDigits: 3 });
+        } else out += vm.str(v);
+      }
+      i = end + 1;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
+/** DigestInputStream: what it reads goes through the MessageDigest too. */
+export class JDigestIn {
+  on = true;
+  constructor(
+    readonly inner: unknown,
+    public digest: unknown,
+  ) {}
+}
+
 /** ModuleLayer.boot(): it names no modules a mod could look up. */
 export class JModuleLayer {}
 const BOOT_LAYER = new JModuleLayer();
@@ -649,6 +801,11 @@ const CLASS = new Map<Function, string[]>([
   [JStats, ["java/util/IntSummaryStatistics", "java/util/function/IntConsumer"]],
   [JModule, ["java/lang/Module"]],
   [JModuleLayer, ["java/lang/ModuleLayer"]],
+  [JBeanInfo, ["java/beans/BeanInfo"]],
+  [JPropDesc, ["java/beans/PropertyDescriptor", "java/beans/FeatureDescriptor"]],
+  [JMessageFormat, ["java/text/MessageFormat", "java/text/Format"]],
+  [JDigestIn, ["java/security/DigestInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/Closeable", "java/lang/AutoCloseable"]],
+  [JVarHandle, ["java/lang/invoke/VarHandle"]],
   [JFutureTask, ["java/util/concurrent/FutureTask", "java/util/concurrent/RunnableFuture", "java/util/concurrent/Future", "java/lang/Runnable"]],
   [JCoderResult, ["java/nio/charset/CoderResult"]],
   [JPrefs, ["java/util/prefs/Preferences", "java/util/prefs/AbstractPreferences"]],
@@ -1059,6 +1216,24 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
       const mh = a[1];
       return new JNativeFn((a[0] as JClassRef).name, (args) => vm.callVirtual(mh, "invokeWithArguments", "([Ljava/lang/Object;)Ljava/lang/Object;", [new JArray("[Ljava/lang/Object;", args)]));
     }
+    case "java/lang/invoke/MethodHandles.arrayElementVarHandle(Ljava/lang/Class;)Ljava/lang/invoke/VarHandle;": {
+      const t = (a[0] as JClassRef).name;
+      return new JVarHandle(null, false, t, t.length === 2 ? t[1] : "L");
+    }
+    case "java/beans/Introspector.getBeanInfo(Ljava/lang/Class;)Ljava/beans/BeanInfo;":
+      return beanInfo(a[0], vm);
+    case "java/beans/Introspector.decapitalize(Ljava/lang/String;)Ljava/lang/String;": {
+      const n = a[0] === null ? null : vm.str(a[0]);
+      return !n ? n : n.length > 1 && n[1] === n[1].toUpperCase() && n[0] === n[0].toUpperCase() ? n : n[0].toLowerCase() + n.slice(1);
+    }
+    case "java/text/MessageFormat.format(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;":
+      return messageFormat(vm.str(a[0]), [...(((a[1] as JArray | null)?.data as unknown[]) ?? [])], vm);
+    case "java/text/DateFormat.getDateTimeInstance()Ljava/text/DateFormat;":
+      return utilConstruct("java/text/SimpleDateFormat", "(Ljava/lang/String;)V", ["MMM d, yyyy, h:mm:ss a"], vm);
+    case "java/text/DateFormat.getDateInstance()Ljava/text/DateFormat;":
+      return utilConstruct("java/text/SimpleDateFormat", "(Ljava/lang/String;)V", ["MMM d, yyyy"], vm);
+    case "java/text/DateFormat.getTimeInstance()Ljava/text/DateFormat;":
+      return utilConstruct("java/text/SimpleDateFormat", "(Ljava/lang/String;)V", ["h:mm:ss a"], vm);
     case "java/lang/ModuleLayer.boot()Ljava/lang/ModuleLayer;":
       return BOOT_LAYER;
     case "java/lang/ref/Cleaner.create()Ljava/lang/ref/Cleaner;":
@@ -1219,6 +1394,11 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
       return new JFutureTask(a[0], null, false);
     case "java/util/concurrent/FutureTask(Ljava/lang/Runnable;Ljava/lang/Object;)V":
       return new JFutureTask(a[0], a[1], true);
+    case "java/text/MessageFormat(Ljava/lang/String;)V":
+    case "java/text/MessageFormat(Ljava/lang/String;Ljava/util/Locale;)V":
+      return new JMessageFormat(vm.str(a[0]));
+    case "java/security/DigestInputStream(Ljava/io/InputStream;Ljava/security/MessageDigest;)V":
+      return new JDigestIn(a[0], a[1]);
     case "java/util/Timer()V":
     case "java/util/Timer(Z)V":
     case "java/util/Timer(Ljava/lang/String;)V":
@@ -1282,6 +1462,86 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
   if (self instanceof JBigDecimal && key === "toBigIntegerExact()Ljava/math/BigInteger;") {
     if (self.s > 0 && self.u % 10n ** BigInt(self.s) !== 0n) vm.throwJava("java/lang/ArithmeticException", "Rounding necessary");
     return new JBigInt(self.s >= 0 ? self.u / 10n ** BigInt(self.s) : self.u * 10n ** BigInt(-self.s));
+  }
+  if (self instanceof JVarHandle) {
+    const r = varHandleMethod(self, name, a, vm);
+    if (r !== NOT_MORE) return r;
+    if (name === "varType") return { name: self.type } as never;
+  }
+  if ((key === "findVarHandle(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/invoke/VarHandle;" || key === "findStaticVarHandle(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/invoke/VarHandle;") && vm.isInstance?.(self, "java/lang/invoke/MethodHandles$Lookup")) {
+    const f = vm.callVirtual(a[0], "getDeclaredField", "(Ljava/lang/String;)Ljava/lang/reflect/Field;", [a[1]]);
+    vm.callVirtual(f, "setAccessible", "(Z)V", [1]);
+    const t = (a[2] as JClassRef).name;
+    const prim: Record<string, string> = { int: "I", long: "J", boolean: "Z", byte: "B", short: "S", char: "C", float: "F", double: "D" };
+    return new JVarHandle(f, name === "findStaticVarHandle", null, prim[t] ?? `L${t};`);
+  }
+  if (self instanceof JBeanInfo && key === "getPropertyDescriptors()[Ljava/beans/PropertyDescriptor;") return new JArray("[Ljava/beans/PropertyDescriptor;", [...self.props]);
+  if (self instanceof JPropDesc) {
+    switch (key) {
+      case "getName()Ljava/lang/String;":
+        return self.name;
+      case "getPropertyType()Ljava/lang/Class;":
+        return self.type;
+      case "getReadMethod()Ljava/lang/reflect/Method;":
+        return self.read;
+      case "getWriteMethod()Ljava/lang/reflect/Method;":
+        return self.write;
+      case "getDisplayName()Ljava/lang/String;":
+        return self.name;
+    }
+  }
+  if (self instanceof JMessageFormat) {
+    switch (key) {
+      case "format(Ljava/lang/Object;)Ljava/lang/String;":
+      case "format([Ljava/lang/Object;)Ljava/lang/String;":
+        return messageFormat(self.pattern, a[0] instanceof JArray ? [...(a[0].data as unknown[])] : [a[0]], vm);
+      case "toPattern()Ljava/lang/String;":
+        return self.pattern;
+      case "applyPattern(Ljava/lang/String;)V":
+        self.pattern = vm.str(a[0]);
+        return undefined;
+      case "setLocale(Ljava/util/Locale;)V":
+        return undefined;
+    }
+  }
+  if (self instanceof JDigestIn) {
+    const feed = (bytes: JArray, off: number, n: number) => {
+      if (self.on && n > 0) vm.callVirtual(self.digest, "update", "([BII)V", [bytes, off, n]);
+    };
+    switch (key) {
+      case "read()I": {
+        const b = vm.callVirtual(self.inner, "read", "()I", []) as number;
+        if (b >= 0 && self.on) vm.callVirtual(self.digest, "update", "(B)V", [(b << 24) >> 24]);
+        return b;
+      }
+      case "read([BII)I": {
+        const n = vm.callVirtual(self.inner, "read", "([BII)I", a) as number;
+        feed(a[0] as JArray, a[1] as number, n);
+        return n;
+      }
+      case "read([B)I": {
+        const n = vm.callVirtual(self.inner, "read", "([B)I", a) as number;
+        feed(a[0] as JArray, 0, n);
+        return n;
+      }
+      case "readAllBytes()[B": {
+        const b = vm.callVirtual(self.inner, "readAllBytes", "()[B", []) as JArray;
+        feed(b, 0, (b.data as ArrayLike<number>).length);
+        return b;
+      }
+      case "getMessageDigest()Ljava/security/MessageDigest;":
+        return self.digest;
+      case "setMessageDigest(Ljava/security/MessageDigest;)V":
+        self.digest = a[0];
+        return undefined;
+      case "on(Z)V":
+        self.on = !!a[0];
+        return undefined;
+      case "close()V":
+        return vm.callVirtual(self.inner, "close", "()V", []);
+      case "available()I":
+        return vm.callVirtual(self.inner, "available", "()I", []);
+    }
   }
   if (self instanceof JModuleLayer) {
     if (key === "findModule(Ljava/lang/String;)Ljava/util/Optional;") return utilInvokeStatic("java/util/Optional", "empty", "()Ljava/util/Optional;", [], vm);

@@ -44,6 +44,11 @@ const GENERIC: RegExp[] = [
   /^java\/math\/BigDecimal\.toBigInteger(Exact)?\(/,
   /^java\/lang\/Package\.getSpecificationVersion\(/,
   /^java\/text\/DecimalFormatSymbols\.set/,
+  /^java\/lang\/invoke\/VarHandle\./, /^java\/lang\/invoke\/MethodHandles(\$Lookup)?\.(find(Static)?VarHandle|arrayElementVarHandle)\(/,
+  /^java\/beans\/(Introspector|BeanInfo|PropertyDescriptor)\./,
+  /^java\/text\/MessageFormat\./, /^java\/text\/DateFormat\.get(DateTime|Date|Time)Instance\(\)/,
+  /^java\/security\/DigestInputStream\./,
+  /^java\/lang\/management\/GarbageCollectorMXBean\./, // getGarbageCollectorMXBeans() is an empty list here
   // Signature-polymorphic: any descriptor (mhandles.ts).
   /^java\/lang\/invoke\/MethodHandle\.(invoke|invokeExact)\(/,
   /^java\/math\/BigDecimal\.valueOf\(/,

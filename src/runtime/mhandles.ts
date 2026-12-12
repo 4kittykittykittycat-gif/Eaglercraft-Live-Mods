@@ -13,6 +13,7 @@
 import { ACC, parseClass } from "../classfile.ts";
 import { HostError, JArray, JClassRef, JObject, defaultValue, parseMethodDesc, type RClass } from "./values.ts";
 import { box, construct, getStatic, unbox, type VM } from "./classlib.ts";
+import * as more from "./jmore.ts";
 
 export const NOT_MH = Symbol("not method handles");
 
@@ -226,6 +227,10 @@ function find(l: JLookup, name: string, desc: string, a: unknown[], vm: MhVM): u
     }
     case "revealDirect":
       throw new HostError("UNSUPPORTED", "MethodHandleInfo is not available", `${LOOKUP}.revealDirect`);
+    // VarHandles: over reflection's Field (its own access checks), runtime/jmore.ts JVarHandle.
+    case "findVarHandle":
+    case "findStaticVarHandle":
+      return more.moreAnyVirtual(l, name, desc, vm as VM, a);
     case "toString":
       return l.cls.replace(/\//g, ".");
     case "hashCode":
