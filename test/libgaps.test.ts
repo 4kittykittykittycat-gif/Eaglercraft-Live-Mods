@@ -106,12 +106,14 @@ public enum Color implements StringRepresentable {
   );
   execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
   execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), join(dir, "src/mod/Color.java")], { stdio: "ignore" });
-  let made: { enc: { f(a: unknown[]): unknown }; dec: { f(a: unknown[]): unknown } } | null = null;
+  type Fn = { f(a: unknown[]): unknown };
+  const made: { enc?: Fn; dec?: Fn } = {};
   const codec = { codec: true };
   const vm = new Interp({
     invoke(owner: string, name: string, _desc: string, _self: unknown, args: unknown[]) {
       if (owner === "com/mojang/serialization/Codec" && name === "stringResolver") {
-        made = { enc: args[0] as never, dec: args[1] as never };
+        made.enc = args[0] as Fn;
+        made.dec = args[1] as Fn;
         return codec;
       }
       throw new HostError("UNSUPPORTED", `no ${owner}.${name}`);
@@ -121,8 +123,8 @@ public enum Color implements StringRepresentable {
   });
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Color", "codec", "()Ljava/lang/Object;", undefined, []), codec, "the game's Codec, made by stringResolver");
-  assert.ok(made, "built from the mod's values");
-  const blue = made!.dec.f(["blue"]);
-  assert.equal(made!.enc.f([blue]), "blue");
-  assert.equal(made!.dec.f(["green"]), null);
+  assert.ok(made.enc && made.dec, "built from the mod's values");
+  const blue = made.dec!.f(["blue"]);
+  assert.equal(made.enc!.f([blue]), "blue");
+  assert.equal(made.dec!.f(["green"]), null);
 });
