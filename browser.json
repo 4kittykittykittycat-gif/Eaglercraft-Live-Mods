@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "toy wasm loads in Chromium",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "game self-installed and called gameReady",
+      "ok": true,
+      "detail": "[modlab] page runtime installed (9 hooks, 7 bridge methods) | [modlab] peers: 24 game types mods can extend or implement | [modlab] game ready: 67 functions, 9 hooks"
+    },
+    {
+      "name": "drop panel is on the page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "goodmod WORKS and active in the browser",
+      "ok": true,
+      "detail": "{\"id\":\"goodmod\",\"verdict\":\"WORKS\",\"status\":\"active\",\"hooks\":[0,1,2],\"log\":[\"hello 216300000\"]}"
+    },
+    {
+      "name": "goodmod draws its frame counter in the browser",
+      "ok": true,
+      "detail": "frames 100@2,2#ffffff"
+    },
+    {
+      "name": "goodmod's @ModifyReturnValue caps getFps at 999",
+      "ok": true,
+      "detail": "999"
+    },
+    {
+      "name": "call-site mod (redirect) is active",
+      "ok": true,
+      "detail": "{\"id\":\"redirmod\",\"verdict\":\"WORKS\",\"status\":\"active\",\"hooks\":[6],\"log\":[]}"
+    },
+    {
+      "name": "@Redirect replaces a call inside the Wasm game",
+      "ok": true,
+      "detail": "Minecraft R4@4,2#aaaaaa"
+    },
+    {
+      "name": "a throwing mod is disabled, game keeps rendering",
+      "ok": true,
+      "detail": "disabled"
+    },
+    {
+      "name": "game still renders after the strike-out",
+      "ok": true,
+      "detail": "10"
+    }
+  ],
+  "console": [
+    "[modlab] page runtime installed (9 hooks, 7 bridge methods)",
+    "[modlab] peers: 24 game types mods can extend or implement",
+    "[modlab] game ready: 67 functions, 9 hooks",
+    "[modlab] goodmod: loaded bound to 3 hook(s)",
+    "[mod goodmod] hello 216300000",
+    "[modlab] active hooks: 0,1,2",
+    "[modlab] good.jar: goodmod WORKS active (bound to 3 hook(s)) hooks=[0,1,2]",
+    "[modlab] redirmod: loaded bound to 1 hook(s)",
+    "[modlab] active hooks: 0,1,2,6",
+    "[modlab] redirect.jar: redirmod WORKS active (bound to 1 hook(s)) hooks=[6]",
+    "[modlab] throwmod: loaded bound to 1 hook(s)",
+    "[modlab] throwing.jar: throwmod WORKS active (bound to 1 hook(s)) hooks=[1]",
+    "[modlab] throwmod: strike UNCAUGHT in com/example/throwmod/mixin/ThrowMixin.throwmod$boom: UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+    "[modlab] throwmod: strike UNCAUGHT in com/example/throwmod/mixin/ThrowMixin.throwmod$boom: UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+    "[modlab] throwmod: strike UNCAUGHT in com/example/throwmod/mixin/ThrowMixin.throwmod$boom: UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+    "[modlab] throwmod: disabled disabled after 3 strikes (last: UNCAUGHT)"
+  ]
+}

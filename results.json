@@ -1,0 +1,2458 @@
+{
+  "startedAt": "2026-12-12T13:13:24.316Z",
+  "node": "v22.23.5",
+  "notes": [
+    "runtime loaded as ES module",
+    "loaded wasm from bytes"
+  ],
+  "hookgenReport": [
+    "hooked net/minecraft/client/gui/Gui.render(Lnet/minecraft/client/gui/GuiGraphics;F)V: 0:HEAD 1:TAIL",
+    "hooked net/minecraft/client/Minecraft.getFps()I: 2:RETURN",
+    "hooked net/minecraft/client/Minecraft.tick()V: 3:HEAD",
+    "hooked net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V: 4:INVOKE 5:CONSTANT 6:INVOKE 7:ARG",
+    "hooked net/minecraft/client/Minecraft.getLaunchedVersion()Ljava/lang/String;: 8:METHOD",
+    "peer java/lang/Object: P0, 0 methods (0 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/lang/Runnable: P1, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/concurrent/Callable: P2, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/Consumer: P3, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/BiConsumer: P4, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/Supplier: P5, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/Function: P6, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/BiFunction: P7, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/UnaryOperator: P8, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/BinaryOperator: P9, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/Predicate: P10, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/BiPredicate: P11, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/BooleanSupplier: P12, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/IntSupplier: P13, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/DoubleSupplier: P14, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/IntConsumer: P15, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/IntFunction: P16, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/IntPredicate: P17, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/IntUnaryOperator: P18, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/ToIntFunction: P19, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/ToDoubleFunction: P20, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/DoubleConsumer: P21, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/function/ObjIntConsumer: P22, 1 methods (1 abstract), 0 fields, 1 constructors",
+    "peer java/lang/Object&java/util/Comparator: P23, 1 methods (1 abstract), 0 fields, 1 constructors"
+  ],
+  "js": {
+    "game": "js-toy",
+    "ok": true,
+    "checks": [
+      {
+        "name": "baseline renders without mods",
+        "ok": true,
+        "detail": "rendered=3 draws=3"
+      },
+      {
+        "name": "baseline fps is unmodified",
+        "ok": true,
+        "detail": "fps=1234"
+      },
+      {
+        "name": "no hooks active without mods",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "goodmod verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 3 hook(s)"
+      },
+      {
+        "name": "goodmod bound to hooks 0,1,2",
+        "ok": true,
+        "detail": "0,1,2"
+      },
+      {
+        "name": "goodmod entrypoint ran (lambda + string concat + println)",
+        "ok": true,
+        "detail": "[\"hello 486002180\"]"
+      },
+      {
+        "name": "goodmod draws a frame counter from its added field",
+        "ok": true,
+        "detail": "last=frames 100@2,2#ffffff"
+      },
+      {
+        "name": "goodmod caps fps through @ModifyReturnValue",
+        "ok": true,
+        "detail": "fps=999"
+      },
+      {
+        "name": "hudmod verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "hudmod reads a game field via @Accessor and re-enters the game",
+        "ok": true,
+        "detail": "last=slow:1234 shown=999 #10@4,20#ff0000"
+      },
+      {
+        "name": "hudmod calls a private game method via @Invoker",
+        "ok": true,
+        "detail": "ticks 0 -> 1"
+      },
+      {
+        "name": "duckmod (added interface) verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 2 hook(s)"
+      },
+      {
+        "name": "duckmod calls its interface on the game's Gui",
+        "ok": true,
+        "detail": "last=duck 3@0,40#ffff00"
+      },
+      {
+        "name": "cancelmod active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "cancelmod cancels Gui.render on half of the frames",
+        "ok": true,
+        "detail": "rendered +5"
+      },
+      {
+        "name": "disabling cancelmod restores every frame (live, no rebuild)",
+        "ok": true,
+        "detail": "rendered +4"
+      },
+      {
+        "name": "game keeps rendering while hostile mods fail",
+        "ok": true,
+        "detail": "rendered +6"
+      },
+      {
+        "name": "loopmod disabled after 3 strikes with BUDGET",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=BUDGET,BUDGET,BUDGET"
+      },
+      {
+        "name": "throwmod disabled after 3 strikes with UNCAUGHT",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=UNCAUGHT,UNCAUGHT,UNCAUGHT"
+      },
+      {
+        "name": "floodmod disabled after 3 strikes with ALLOC",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=ALLOC,ALLOC,ALLOC"
+      },
+      {
+        "name": "escapemod disabled after 3 strikes with SECURITY",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=SECURITY,SECURITY,SECURITY"
+      },
+      {
+        "name": "well-behaved mods survive",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "goodmod still drawing after hostile mods",
+        "ok": true,
+        "detail": "24 draws"
+      },
+      {
+        "name": "advanced mod (redirect/overwrite/access widener) rejected as NEEDS_CATALOG_BUILD",
+        "ok": true,
+        "detail": "requires mod \"sodium\" which this client does not provide (it loads by itself once that mod is added)"
+      },
+      {
+        "name": "native/exec mod: its native load fails as UnsatisfiedLinkError, nothing after it runs",
+        "ok": true,
+        "detail": "active WORKS_WITH_LIMITS: UNCAUGHT: uncaught java.lang.UnsatisfiedLinkError: native libraries can't load in the browser (at com.example.evil.Evil.onInitializeClient)"
+      },
+      {
+        "name": "title baseline (no mods on it)",
+        "ok": true,
+        "detail": "Minecraft 26.2@5,2#aaaaaa / 26.2"
+      },
+      {
+        "name": "constmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "exprmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "argmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 2 hook(s)"
+      },
+      {
+        "name": "redirmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "wrapmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "argsmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "condmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "invokemod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "methodmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "overmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "badwrapmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "a second @Redirect on the same call is rejected as a conflict",
+        "ok": true,
+        "detail": "failed to load: MIXIN: @Redirect conflicts with redirmod on net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V"
+      },
+      {
+        "name": "@ModifyConstant changes a constant",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#ffaa00\" want \"Minecraft 26.2@5,2#ffaa00\""
+      },
+      {
+        "name": "@ModifyExpressionValue changes a call's result",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2-live@5,2#aaaaaa\" want \"Minecraft 26.2-live@5,2#aaaaaa\""
+      },
+      {
+        "name": "@ModifyVariable (HEAD arg) and @ModifyArg change arguments",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@15,2#55ff55\" want \"Minecraft 26.2@15,2#55ff55\""
+      },
+      {
+        "name": "@Redirect replaces a call (and captures enclosing args)",
+        "ok": true,
+        "detail": "got \"Minecraft R5@5,2#aaaaaa\" want \"Minecraft R5@5,2#aaaaaa\""
+      },
+      {
+        "name": "@WrapOperation calls the original twice with new args",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa\" want \"Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa\""
+      },
+      {
+        "name": "@ModifyArgs edits several arguments",
+        "ok": true,
+        "detail": "got \"args:Minecraft 26.2/4@5,7#aaaaaa\" want \"args:Minecraft 26.2/4@5,7#aaaaaa\""
+      },
+      {
+        "name": "@WrapWithCondition lets the call through",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa\" want \"Minecraft 26.2@5,2#aaaaaa\""
+      },
+      {
+        "name": "@WrapWithCondition skips the call",
+        "ok": true,
+        "detail": "got \"\" want \"\""
+      },
+      {
+        "name": "@Inject before/after a call",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff\" want \"Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff\""
+      },
+      {
+        "name": "cancellable @Inject at a call returns from the method",
+        "ok": true,
+        "detail": "got \"\" want \"\""
+      },
+      {
+        "name": "@WrapMethod wraps a whole method",
+        "ok": true,
+        "detail": "got \"[26.2]\" want \"[26.2]\""
+      },
+      {
+        "name": "@WrapMethod applies to calls from game code",
+        "ok": true,
+        "detail": "got \"Minecraft [26.2]@5,2#aaaaaa\" want \"Minecraft [26.2]@5,2#aaaaaa\""
+      },
+      {
+        "name": "@Overwrite replaces a method",
+        "ok": true,
+        "detail": "got \"26.2-ow\" want \"26.2-ow\""
+      },
+      {
+        "name": "@WrapMethod wraps an @Overwrite",
+        "ok": true,
+        "detail": "got \"[26.2-ow]\" want \"[26.2-ow]\""
+      },
+      {
+        "name": "a crashing @WrapOperation fails open to the vanilla call, then is disabled",
+        "ok": true,
+        "detail": "Minecraft 26.2@5,2#aaaaaa / Minecraft 26.2@5,2#aaaaaa / Minecraft 26.2@5,2#aaaaaa | disabled strikes=3"
+      },
+      {
+        "name": "five mods compose on one method (arg -> redirect -> expression -> constant -> modifyArg -> wrap)",
+        "ok": true,
+        "detail": "got \"Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55\" want \"Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55\""
+      },
+      {
+        "name": "all off: vanilla again",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa / 26.2\" want \"Minecraft 26.2@5,2#aaaaaa / 26.2\""
+      }
+    ],
+    "mods": [
+      {
+        "id": "goodmod",
+        "name": "Good Mod",
+        "fileName": "good.jar",
+        "sha256": "720b9246ca643a887924fcb79f873134adba3b2fa576e5d496d28c5a41d0dd15",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 3 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 291,
+        "totalMs": 8.286100999999519,
+        "hooks": [
+          0,
+          1,
+          2
+        ],
+        "log": [
+          "hello 486002180"
+        ]
+      },
+      {
+        "id": "hudmod",
+        "name": "hudmod",
+        "fileName": "hud.jar",
+        "sha256": "8dbe87220e5025ab2da61e1f366931d3222ec0c3f869654c9318caab8cb53d07",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 1 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 28,
+        "totalMs": 8.613103999999908,
+        "hooks": [
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "duckmod",
+        "name": "duckmod",
+        "fileName": "duck.jar",
+        "sha256": "04bac3e744b498c98b827532da78c09d5eccbbd042fb9f932c452790a17e387e",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 2 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 41,
+        "totalMs": 1.8451359999999113,
+        "hooks": [
+          0,
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "cancelmod",
+        "name": "cancelmod",
+        "fileName": "cancel.jar",
+        "sha256": "da4b8496016e0755540d368f46e459b9abdc35dbf663cf8dd262289e746ed488",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 10,
+        "totalMs": 0.3091319999998632,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "loopmod",
+        "name": "loopmod",
+        "fileName": "loop.jar",
+        "sha256": "e928f452ec0402b8d2aef4a0b5bc0efc994745469d445e2c119604ba600e0c3e",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: BUDGET)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          },
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          },
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 253.17004100000008,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "throwmod",
+        "name": "throwmod",
+        "fileName": "throwing.jar",
+        "sha256": "ea739fb99672d95f49eea01585b651cd9437e42542852a55ac605988c97949b0",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.25 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.5 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 1.1213160000000926,
+        "hooks": [
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "floodmod",
+        "name": "floodmod",
+        "fileName": "flood.jar",
+        "sha256": "8eb1fc800a7e25a29b90bb6927124bd0528495855c7c72f2661e56461e276a5d",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: ALLOC)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          },
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          },
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 2.952122000000145,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "escapemod",
+        "name": "escapemod",
+        "fileName": "escape.jar",
+        "sha256": "e06d1ec8f460f6f1b9c6dc47203979ed5715ee8f4a3885a6a66ffd9b8f755711",
+        "verdict": "WORKS_WITH_LIMITS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: SECURITY)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          },
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          },
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.6480559999998832,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "advmod",
+        "name": "advmod",
+        "fileName": "advanced.jar",
+        "sha256": "57b3b865b906c2bf79b59dcda4040ff589e4b5f673926f95703915296d9f792d",
+        "verdict": "NEEDS_CATALOG_BUILD",
+        "status": "rejected",
+        "reason": "requires mod \"sodium\" which this client does not provide (it loads by itself once that mod is added)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": []
+      },
+      {
+        "id": "evilmod",
+        "name": "evilmod",
+        "fileName": "evil.jar",
+        "sha256": "672a3b8aecc07457d0885470a5585a8bb468661f5db56ab90cab1bc9d9a28e2e",
+        "verdict": "WORKS_WITH_LIMITS",
+        "status": "active",
+        "reason": "no hooks used",
+        "strikes": 1,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.UnsatisfiedLinkError: native libraries can't load in the browser (at com.example.evil.Evil.onInitializeClient)",
+            "where": "entrypoint com.example.evil.Evil"
+          }
+        ],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": [],
+        "setupFailed": true
+      },
+      {
+        "id": "constmod",
+        "name": "constmod",
+        "fileName": "constant.jar",
+        "sha256": "1ac55b60783aa9899eed522270fd439b5f2f275cb0c3499e1d9c8410cf103e62",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.05733600000007755,
+        "hooks": [
+          5
+        ],
+        "log": []
+      },
+      {
+        "id": "exprmod",
+        "name": "exprmod",
+        "fileName": "expr.jar",
+        "sha256": "4a198b3182248d23ee0102e31ab9361e31bf1d426abb249b2eec95c917e15319",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.16722199999992426,
+        "hooks": [
+          6
+        ],
+        "log": []
+      },
+      {
+        "id": "argmod",
+        "name": "argmod",
+        "fileName": "arg.jar",
+        "sha256": "0a441e5fd5a127fb3cfce76c8c625dc4eb5e887fd4e096028ebe7b643bdce52e",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 4,
+        "totalMs": 0.08133599999985108,
+        "hooks": [
+          4,
+          7
+        ],
+        "log": []
+      },
+      {
+        "id": "redirmod",
+        "name": "redirmod",
+        "fileName": "redirect.jar",
+        "sha256": "44778a11618177a2f99f76db9f6e4aedee2fb873a9cdaafea60ff5db25d99636",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.08335699999997814,
+        "hooks": [
+          6
+        ],
+        "log": []
+      },
+      {
+        "id": "wrapmod",
+        "name": "wrapmod",
+        "fileName": "wrap.jar",
+        "sha256": "c51b864fea58493271c442ebc47d930fec9d0a904ea8457f64c28910aa4a067c",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.8079119999999875,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "argsmod",
+        "name": "argsmod",
+        "fileName": "args.jar",
+        "sha256": "7f54dba846b86272f614081fc1d951da06558a65a3386eb6719d9238a29775ef",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 1,
+        "totalMs": 0.3633989999999585,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "condmod",
+        "name": "condmod",
+        "fileName": "condition.jar",
+        "sha256": "ac2dd69e6431ab27cdcf53f25949af751c96174ff2f14f40330fd911b53475bc",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.07318500000008044,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "invokemod",
+        "name": "invokemod",
+        "fileName": "invoke.jar",
+        "sha256": "0eaa9eb4b63e3470e2fcfe320db21e4deb829c9c7ed80b2734b170f504d2eb72",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 3,
+        "totalMs": 0.1353839999999309,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "methodmod",
+        "name": "methodmod",
+        "fileName": "method.jar",
+        "sha256": "4ba552a88a8eb5e516ecc37dcb8498e46b8f34a3557b8d7597923ef1cd91bb66",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 3,
+        "totalMs": 0.1469160000001466,
+        "hooks": [
+          8
+        ],
+        "log": []
+      },
+      {
+        "id": "overmod",
+        "name": "overmod",
+        "fileName": "overwrite.jar",
+        "sha256": "d79d5407f31dcf3e3439f12d77bb6c7eb035ae42f110e1dd8f983c1d8f73c5af",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.025370999999950072,
+        "hooks": [
+          8
+        ],
+        "log": []
+      },
+      {
+        "id": "badwrapmod",
+        "name": "badwrapmod",
+        "fileName": "badwrap.jar",
+        "sha256": "636fade360e0a51ae0c34b0677b44f20908d47fda9a502444dd43c768cefd961",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.8984380000000556,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "redir2mod",
+        "name": "redir2mod",
+        "fileName": "redirect2.jar",
+        "sha256": "87d5d732f40bd028986a7a477ef327378a0201385ad16d8b4336b9108befc624",
+        "verdict": "WORKS",
+        "status": "rejected",
+        "reason": "failed to load: MIXIN: @Redirect conflicts with redirmod on net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+        "strikes": 0,
+        "errors": [],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": []
+      }
+    ],
+    "timings": {
+      "load good.jar ms": 50.8,
+      "100 frames with goodmod ms": 7.2,
+      "load hud.jar ms": 9.6,
+      "load duck.jar ms": 7.6,
+      "load cancel.jar ms": 6.2,
+      "load loop.jar ms": 5.8,
+      "load throwing.jar ms": 4.2,
+      "load flood.jar ms": 3.2,
+      "load escape.jar ms": 3.6,
+      "6 frames while 4 hostile mods get disabled ms": 260,
+      "load advanced.jar ms": 10.6,
+      "load evil.jar ms": 4.4,
+      "load constant.jar ms": 3.6,
+      "load expr.jar ms": 3.1,
+      "load arg.jar ms": 3.4,
+      "load redirect.jar ms": 3.2,
+      "load wrap.jar ms": 3.7,
+      "load args.jar ms": 2.9,
+      "load condition.jar ms": 3.3,
+      "load invoke.jar ms": 2.9,
+      "load method.jar ms": 3.3,
+      "load overwrite.jar ms": 3.9,
+      "load badwrap.jar ms": 2.8,
+      "load redirect2.jar ms": 2.6
+    },
+    "bench": {
+      "calls": 2000000,
+      "noHookNsPerCall": 1.14,
+      "hookOffNsPerCall": 4.66,
+      "hookOnNsPerCall": 677.05,
+      "overheadOffPct": 309.48
+    }
+  },
+  "buildFiles": [
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Exports.class (21998 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/H.class (1436 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/HookCancel.class (481 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Hooks.class (5589 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D0.class (332 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D1.class (328 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D10.class (314 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D11.class (314 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D12.class (315 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D13.class (331 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D14.class (332 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D15.class (314 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D16.class (330 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D17.class (313 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D18.class (330 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D19.class (329 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D2.class (313 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D3.class (313 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D4.class (311 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D5.class (311 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D6.class (312 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D7.class (329 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D8.class (328 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install$D9.class (310 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Install.class (16670 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/JavaHookError.class (1535 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/JavaSlots.class (320 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/N.class (2278 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P0.class (762 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P1.class (921 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P10.class (1065 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P11.class (1105 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P12.class (963 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P13.class (938 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P14.class (950 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P15.class (957 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P16.class (1013 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P17.class (963 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P18.class (969 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P19.class (1040 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P2.class (1013 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P20.class (1070 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P21.class (971 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P22.class (1083 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P23.class (1087 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P3.class (1055 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P4.class (1095 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P5.class (1004 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P6.class (1111 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P7.class (1151 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P8.class (1116 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/P9.class (1155 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/PN.class (1599 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/Peer.class (122 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D0.class (346 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D1.class (330 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D10.class (332 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D11.class (348 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D12.class (331 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D13.class (348 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D14.class (347 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D2.class (329 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D3.class (331 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D4.class (330 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D5.class (330 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D6.class (331 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D7.class (347 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D8.class (348 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall$D9.class (346 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/ServerInstall.class (12504 bytes)",
+    "spikes/wasm-hooks/java/build/classes/java/main/modlab/gen/W.class (6357 bytes)",
+    "spikes/wasm-hooks/java/build/generated/sources/headers/java/main/modlab_gen_Install.h (4347 bytes)",
+    "spikes/wasm-hooks/java/build/generated/sources/headers/java/main/modlab_gen_N.h (3438 bytes)",
+    "spikes/wasm-hooks/java/build/generated/sources/headers/java/main/modlab_gen_PN.h (3957 bytes)",
+    "spikes/wasm-hooks/java/build/generated/sources/headers/java/main/modlab_gen_ServerInstall.h (3890 bytes)",
+    "spikes/wasm-hooks/java/build/generated/sources/headers/java/main/modlab_gen_W.h (1017 bytes)",
+    "spikes/wasm-hooks/java/build/generated/teavm/wasm-gc/spike.wasm (220881 bytes)",
+    "spikes/wasm-hooks/java/build/generated/teavm/wasm-gc/spike.wasm-runtime.js (40879 bytes)",
+    "spikes/wasm-hooks/java/build/reports/problems/problems-report.html (130033 bytes)",
+    "spikes/wasm-hooks/java/build/tmp/compileJava/previous-compilation-data.bin (3733 bytes)"
+  ],
+  "runtimeHead": "\"use strict\";\n(() => {\n  var __create = Object.create;\n  var __defProp = Object.defineProperty;\n  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;\n  var __getOwnPropNames = Object.getOwnPropertyNames;\n  var __getProtoOf = Object.getPrototypeOf;\n  var __hasOwnProp = Object.prototype.hasOwnProperty;\n  var __require = /* @__PURE__ */ ((x) => typeof require !== \"undefined\" ? require : typeof Pr",
+  "wasmLoadMs": 29,
+  "exports": [],
+  "wasm": {
+    "game": "teavm-wasm-gc (hook-generated)",
+    "ok": true,
+    "checks": [
+      {
+        "name": "baseline renders without mods",
+        "ok": true,
+        "detail": "rendered=3 draws=3"
+      },
+      {
+        "name": "baseline fps is unmodified",
+        "ok": true,
+        "detail": "fps=1234"
+      },
+      {
+        "name": "no hooks active without mods",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "goodmod verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 3 hook(s)"
+      },
+      {
+        "name": "goodmod bound to hooks 0,1,2",
+        "ok": true,
+        "detail": "0,1,2"
+      },
+      {
+        "name": "goodmod entrypoint ran (lambda + string concat + println)",
+        "ok": true,
+        "detail": "[\"hello 1027658485\"]"
+      },
+      {
+        "name": "goodmod draws a frame counter from its added field",
+        "ok": true,
+        "detail": "last=frames 100@2,2#ffffff"
+      },
+      {
+        "name": "goodmod caps fps through @ModifyReturnValue",
+        "ok": true,
+        "detail": "fps=999"
+      },
+      {
+        "name": "hudmod verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "hudmod reads a game field via @Accessor and re-enters the game",
+        "ok": true,
+        "detail": "last=slow:1234 shown=999 #10@4,20#ff0000"
+      },
+      {
+        "name": "hudmod calls a private game method via @Invoker",
+        "ok": true,
+        "detail": "ticks 0 -> 1"
+      },
+      {
+        "name": "duckmod (added interface) verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 2 hook(s)"
+      },
+      {
+        "name": "duckmod calls its interface on the game's Gui",
+        "ok": true,
+        "detail": "last=duck 3@0,40#ffff00"
+      },
+      {
+        "name": "cancelmod active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "cancelmod cancels Gui.render on half of the frames",
+        "ok": true,
+        "detail": "rendered +5"
+      },
+      {
+        "name": "disabling cancelmod restores every frame (live, no rebuild)",
+        "ok": true,
+        "detail": "rendered +4"
+      },
+      {
+        "name": "game keeps rendering while hostile mods fail",
+        "ok": true,
+        "detail": "rendered +6"
+      },
+      {
+        "name": "loopmod disabled after 3 strikes with BUDGET",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=BUDGET,BUDGET,BUDGET"
+      },
+      {
+        "name": "throwmod disabled after 3 strikes with UNCAUGHT",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=UNCAUGHT,UNCAUGHT,UNCAUGHT"
+      },
+      {
+        "name": "floodmod disabled after 3 strikes with ALLOC",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=ALLOC,ALLOC,ALLOC"
+      },
+      {
+        "name": "escapemod disabled after 3 strikes with SECURITY",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=SECURITY,SECURITY,SECURITY"
+      },
+      {
+        "name": "well-behaved mods survive",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "goodmod still drawing after hostile mods",
+        "ok": true,
+        "detail": "24 draws"
+      },
+      {
+        "name": "advanced mod (redirect/overwrite/access widener) rejected as NEEDS_CATALOG_BUILD",
+        "ok": true,
+        "detail": "requires mod \"sodium\" which this client does not provide (it loads by itself once that mod is added)"
+      },
+      {
+        "name": "native/exec mod: its native load fails as UnsatisfiedLinkError, nothing after it runs",
+        "ok": true,
+        "detail": "active WORKS_WITH_LIMITS: UNCAUGHT: uncaught java.lang.UnsatisfiedLinkError: native libraries can't load in the browser (at com.example.evil.Evil.onInitializeClient)"
+      },
+      {
+        "name": "title baseline (no mods on it)",
+        "ok": true,
+        "detail": "Minecraft 26.2@5,2#aaaaaa / 26.2"
+      },
+      {
+        "name": "constmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "exprmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "argmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 2 hook(s)"
+      },
+      {
+        "name": "redirmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "wrapmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "argsmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "condmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "invokemod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "methodmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "overmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "badwrapmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "a second @Redirect on the same call is rejected as a conflict",
+        "ok": true,
+        "detail": "failed to load: MIXIN: @Redirect conflicts with redirmod on net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V"
+      },
+      {
+        "name": "@ModifyConstant changes a constant",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#ffaa00\" want \"Minecraft 26.2@5,2#ffaa00\""
+      },
+      {
+        "name": "@ModifyExpressionValue changes a call's result",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2-live@5,2#aaaaaa\" want \"Minecraft 26.2-live@5,2#aaaaaa\""
+      },
+      {
+        "name": "@ModifyVariable (HEAD arg) and @ModifyArg change arguments",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@15,2#55ff55\" want \"Minecraft 26.2@15,2#55ff55\""
+      },
+      {
+        "name": "@Redirect replaces a call (and captures enclosing args)",
+        "ok": true,
+        "detail": "got \"Minecraft R5@5,2#aaaaaa\" want \"Minecraft R5@5,2#aaaaaa\""
+      },
+      {
+        "name": "@WrapOperation calls the original twice with new args",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa\" want \"Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa\""
+      },
+      {
+        "name": "@ModifyArgs edits several arguments",
+        "ok": true,
+        "detail": "got \"args:Minecraft 26.2/4@5,7#aaaaaa\" want \"args:Minecraft 26.2/4@5,7#aaaaaa\""
+      },
+      {
+        "name": "@WrapWithCondition lets the call through",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa\" want \"Minecraft 26.2@5,2#aaaaaa\""
+      },
+      {
+        "name": "@WrapWithCondition skips the call",
+        "ok": true,
+        "detail": "got \"\" want \"\""
+      },
+      {
+        "name": "@Inject before/after a call",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff\" want \"Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff\""
+      },
+      {
+        "name": "cancellable @Inject at a call returns from the method",
+        "ok": true,
+        "detail": "got \"\" want \"\""
+      },
+      {
+        "name": "@WrapMethod wraps a whole method",
+        "ok": true,
+        "detail": "got \"[26.2]\" want \"[26.2]\""
+      },
+      {
+        "name": "@WrapMethod applies to calls from game code",
+        "ok": true,
+        "detail": "got \"Minecraft [26.2]@5,2#aaaaaa\" want \"Minecraft [26.2]@5,2#aaaaaa\""
+      },
+      {
+        "name": "@Overwrite replaces a method",
+        "ok": true,
+        "detail": "got \"26.2-ow\" want \"26.2-ow\""
+      },
+      {
+        "name": "@WrapMethod wraps an @Overwrite",
+        "ok": true,
+        "detail": "got \"[26.2-ow]\" want \"[26.2-ow]\""
+      },
+      {
+        "name": "a crashing @WrapOperation fails open to the vanilla call, then is disabled",
+        "ok": true,
+        "detail": "Minecraft 26.2@5,2#aaaaaa / Minecraft 26.2@5,2#aaaaaa / Minecraft 26.2@5,2#aaaaaa | disabled strikes=3"
+      },
+      {
+        "name": "five mods compose on one method (arg -> redirect -> expression -> constant -> modifyArg -> wrap)",
+        "ok": true,
+        "detail": "got \"Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55\" want \"Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55\""
+      },
+      {
+        "name": "all off: vanilla again",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa / 26.2\" want \"Minecraft 26.2@5,2#aaaaaa / 26.2\""
+      }
+    ],
+    "mods": [
+      {
+        "id": "goodmod",
+        "name": "Good Mod",
+        "fileName": "good.jar",
+        "sha256": "720b9246ca643a887924fcb79f873134adba3b2fa576e5d496d28c5a41d0dd15",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 3 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 291,
+        "totalMs": 5.744199000001117,
+        "hooks": [
+          0,
+          1,
+          2
+        ],
+        "log": [
+          "hello 1027658485"
+        ]
+      },
+      {
+        "id": "hudmod",
+        "name": "hudmod",
+        "fileName": "hud.jar",
+        "sha256": "8dbe87220e5025ab2da61e1f366931d3222ec0c3f869654c9318caab8cb53d07",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 1 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 28,
+        "totalMs": 6.581342000000177,
+        "hooks": [
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "duckmod",
+        "name": "duckmod",
+        "fileName": "duck.jar",
+        "sha256": "04bac3e744b498c98b827532da78c09d5eccbbd042fb9f932c452790a17e387e",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 2 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 41,
+        "totalMs": 1.3139610000007451,
+        "hooks": [
+          0,
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "cancelmod",
+        "name": "cancelmod",
+        "fileName": "cancel.jar",
+        "sha256": "da4b8496016e0755540d368f46e459b9abdc35dbf663cf8dd262289e746ed488",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 10,
+        "totalMs": 0.21291299999961666,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "loopmod",
+        "name": "loopmod",
+        "fileName": "loop.jar",
+        "sha256": "e928f452ec0402b8d2aef4a0b5bc0efc994745469d445e2c119604ba600e0c3e",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: BUDGET)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          },
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          },
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 213.95819699999993,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "throwmod",
+        "name": "throwmod",
+        "fileName": "throwing.jar",
+        "sha256": "ea739fb99672d95f49eea01585b651cd9437e42542852a55ac605988c97949b0",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.25 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.5 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.5244230000000698,
+        "hooks": [
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "floodmod",
+        "name": "floodmod",
+        "fileName": "flood.jar",
+        "sha256": "8eb1fc800a7e25a29b90bb6927124bd0528495855c7c72f2661e56461e276a5d",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: ALLOC)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          },
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          },
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 2.890026999999918,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "escapemod",
+        "name": "escapemod",
+        "fileName": "escape.jar",
+        "sha256": "e06d1ec8f460f6f1b9c6dc47203979ed5715ee8f4a3885a6a66ffd9b8f755711",
+        "verdict": "WORKS_WITH_LIMITS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: SECURITY)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          },
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          },
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.30029499999977816,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "advmod",
+        "name": "advmod",
+        "fileName": "advanced.jar",
+        "sha256": "57b3b865b906c2bf79b59dcda4040ff589e4b5f673926f95703915296d9f792d",
+        "verdict": "NEEDS_CATALOG_BUILD",
+        "status": "rejected",
+        "reason": "requires mod \"sodium\" which this client does not provide (it loads by itself once that mod is added)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": []
+      },
+      {
+        "id": "evilmod",
+        "name": "evilmod",
+        "fileName": "evil.jar",
+        "sha256": "672a3b8aecc07457d0885470a5585a8bb468661f5db56ab90cab1bc9d9a28e2e",
+        "verdict": "WORKS_WITH_LIMITS",
+        "status": "active",
+        "reason": "no hooks used",
+        "strikes": 1,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.UnsatisfiedLinkError: native libraries can't load in the browser (at com.example.evil.Evil.onInitializeClient)",
+            "where": "entrypoint com.example.evil.Evil"
+          }
+        ],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": [],
+        "setupFailed": true
+      },
+      {
+        "id": "constmod",
+        "name": "constmod",
+        "fileName": "constant.jar",
+        "sha256": "1ac55b60783aa9899eed522270fd439b5f2f275cb0c3499e1d9c8410cf103e62",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.046260999999958585,
+        "hooks": [
+          5
+        ],
+        "log": []
+      },
+      {
+        "id": "exprmod",
+        "name": "exprmod",
+        "fileName": "expr.jar",
+        "sha256": "4a198b3182248d23ee0102e31ab9361e31bf1d426abb249b2eec95c917e15319",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.06411900000011883,
+        "hooks": [
+          6
+        ],
+        "log": []
+      },
+      {
+        "id": "argmod",
+        "name": "argmod",
+        "fileName": "arg.jar",
+        "sha256": "0a441e5fd5a127fb3cfce76c8c625dc4eb5e887fd4e096028ebe7b643bdce52e",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 4,
+        "totalMs": 0.08680499999991298,
+        "hooks": [
+          4,
+          7
+        ],
+        "log": []
+      },
+      {
+        "id": "redirmod",
+        "name": "redirmod",
+        "fileName": "redirect.jar",
+        "sha256": "44778a11618177a2f99f76db9f6e4aedee2fb873a9cdaafea60ff5db25d99636",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.048829999999952634,
+        "hooks": [
+          6
+        ],
+        "log": []
+      },
+      {
+        "id": "wrapmod",
+        "name": "wrapmod",
+        "fileName": "wrap.jar",
+        "sha256": "c51b864fea58493271c442ebc47d930fec9d0a904ea8457f64c28910aa4a067c",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.3789999999999054,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "argsmod",
+        "name": "argsmod",
+        "fileName": "args.jar",
+        "sha256": "7f54dba846b86272f614081fc1d951da06558a65a3386eb6719d9238a29775ef",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 1,
+        "totalMs": 0.18093100000010054,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "condmod",
+        "name": "condmod",
+        "fileName": "condition.jar",
+        "sha256": "ac2dd69e6431ab27cdcf53f25949af751c96174ff2f14f40330fd911b53475bc",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.03520800000001145,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "invokemod",
+        "name": "invokemod",
+        "fileName": "invoke.jar",
+        "sha256": "0eaa9eb4b63e3470e2fcfe320db21e4deb829c9c7ed80b2734b170f504d2eb72",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 3,
+        "totalMs": 0.0822889999999461,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "methodmod",
+        "name": "methodmod",
+        "fileName": "method.jar",
+        "sha256": "4ba552a88a8eb5e516ecc37dcb8498e46b8f34a3557b8d7597923ef1cd91bb66",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 3,
+        "totalMs": 0.1890179999998054,
+        "hooks": [
+          8
+        ],
+        "log": []
+      },
+      {
+        "id": "overmod",
+        "name": "overmod",
+        "fileName": "overwrite.jar",
+        "sha256": "d79d5407f31dcf3e3439f12d77bb6c7eb035ae42f110e1dd8f983c1d8f73c5af",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.025419000000056258,
+        "hooks": [
+          8
+        ],
+        "log": []
+      },
+      {
+        "id": "badwrapmod",
+        "name": "badwrapmod",
+        "fileName": "badwrap.jar",
+        "sha256": "636fade360e0a51ae0c34b0677b44f20908d47fda9a502444dd43c768cefd961",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.5437910000000556,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "redir2mod",
+        "name": "redir2mod",
+        "fileName": "redirect2.jar",
+        "sha256": "87d5d732f40bd028986a7a477ef327378a0201385ad16d8b4336b9108befc624",
+        "verdict": "WORKS",
+        "status": "rejected",
+        "reason": "failed to load: MIXIN: @Redirect conflicts with redirmod on net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+        "strikes": 0,
+        "errors": [],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": []
+      }
+    ],
+    "timings": {
+      "load good.jar ms": 6.8,
+      "100 frames with goodmod ms": 5.3,
+      "load hud.jar ms": 4.1,
+      "load duck.jar ms": 5.8,
+      "load cancel.jar ms": 2.9,
+      "load loop.jar ms": 5.5,
+      "load throwing.jar ms": 2.6,
+      "load flood.jar ms": 2.8,
+      "load escape.jar ms": 2.6,
+      "6 frames while 4 hostile mods get disabled ms": 220,
+      "load advanced.jar ms": 12.6,
+      "load evil.jar ms": 2.6,
+      "load constant.jar ms": 3.2,
+      "load expr.jar ms": 2.8,
+      "load arg.jar ms": 3,
+      "load redirect.jar ms": 2.7,
+      "load wrap.jar ms": 2.8,
+      "load args.jar ms": 2.7,
+      "load condition.jar ms": 2.5,
+      "load invoke.jar ms": 2.7,
+      "load method.jar ms": 3.8,
+      "load overwrite.jar ms": 2.5,
+      "load badwrap.jar ms": 2.6,
+      "load redirect2.jar ms": 2.6
+    },
+    "bench": {
+      "calls": 2000000,
+      "noHookNsPerCall": 0.89,
+      "hookOffNsPerCall": 1.77,
+      "hookOnNsPerCall": 807.14,
+      "overheadOffPct": 99.92
+    }
+  },
+  "installed": {
+    "functions": [],
+    "readyCalls": 0
+  },
+  "wasmInstalled": {
+    "game": "teavm-wasm-gc (hook-generated, self-installed functions)",
+    "ok": true,
+    "checks": [
+      {
+        "name": "self-install registered functions and called gameReady once",
+        "ok": true,
+        "detail": "ready=1 fns=67"
+      },
+      {
+        "name": "baseline renders without mods",
+        "ok": true,
+        "detail": "rendered=3 draws=3"
+      },
+      {
+        "name": "baseline fps is unmodified",
+        "ok": true,
+        "detail": "fps=1234"
+      },
+      {
+        "name": "no hooks active without mods",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "goodmod verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 3 hook(s)"
+      },
+      {
+        "name": "goodmod bound to hooks 0,1,2",
+        "ok": true,
+        "detail": "0,1,2"
+      },
+      {
+        "name": "goodmod entrypoint ran (lambda + string concat + println)",
+        "ok": true,
+        "detail": "[\"hello 1423055646\"]"
+      },
+      {
+        "name": "goodmod draws a frame counter from its added field",
+        "ok": true,
+        "detail": "last=frames 100@2,2#ffffff"
+      },
+      {
+        "name": "goodmod caps fps through @ModifyReturnValue",
+        "ok": true,
+        "detail": "fps=999"
+      },
+      {
+        "name": "hudmod verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "hudmod reads a game field via @Accessor and re-enters the game",
+        "ok": true,
+        "detail": "last=slow:1234 shown=999 #10@4,20#ff0000"
+      },
+      {
+        "name": "hudmod calls a private game method via @Invoker",
+        "ok": true,
+        "detail": "ticks 0 -> 1"
+      },
+      {
+        "name": "duckmod (added interface) verdict WORKS and active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 2 hook(s)"
+      },
+      {
+        "name": "duckmod calls its interface on the game's Gui",
+        "ok": true,
+        "detail": "last=duck 3@0,40#ffff00"
+      },
+      {
+        "name": "cancelmod active",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "cancelmod cancels Gui.render on half of the frames",
+        "ok": true,
+        "detail": "rendered +5"
+      },
+      {
+        "name": "disabling cancelmod restores every frame (live, no rebuild)",
+        "ok": true,
+        "detail": "rendered +4"
+      },
+      {
+        "name": "game keeps rendering while hostile mods fail",
+        "ok": true,
+        "detail": "rendered +6"
+      },
+      {
+        "name": "loopmod disabled after 3 strikes with BUDGET",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=BUDGET,BUDGET,BUDGET"
+      },
+      {
+        "name": "throwmod disabled after 3 strikes with UNCAUGHT",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=UNCAUGHT,UNCAUGHT,UNCAUGHT"
+      },
+      {
+        "name": "floodmod disabled after 3 strikes with ALLOC",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=ALLOC,ALLOC,ALLOC"
+      },
+      {
+        "name": "escapemod disabled after 3 strikes with SECURITY",
+        "ok": true,
+        "detail": "disabled strikes=3 codes=SECURITY,SECURITY,SECURITY"
+      },
+      {
+        "name": "well-behaved mods survive",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "name": "goodmod still drawing after hostile mods",
+        "ok": true,
+        "detail": "24 draws"
+      },
+      {
+        "name": "advanced mod (redirect/overwrite/access widener) rejected as NEEDS_CATALOG_BUILD",
+        "ok": true,
+        "detail": "requires mod \"sodium\" which this client does not provide (it loads by itself once that mod is added)"
+      },
+      {
+        "name": "native/exec mod: its native load fails as UnsatisfiedLinkError, nothing after it runs",
+        "ok": true,
+        "detail": "active WORKS_WITH_LIMITS: UNCAUGHT: uncaught java.lang.UnsatisfiedLinkError: native libraries can't load in the browser (at com.example.evil.Evil.onInitializeClient)"
+      },
+      {
+        "name": "title baseline (no mods on it)",
+        "ok": true,
+        "detail": "Minecraft 26.2@5,2#aaaaaa / 26.2"
+      },
+      {
+        "name": "constmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "exprmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "argmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 2 hook(s)"
+      },
+      {
+        "name": "redirmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "wrapmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "argsmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "condmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "invokemod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "methodmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "overmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "badwrapmod verdict and binding",
+        "ok": true,
+        "detail": "WORKS/active: bound to 1 hook(s)"
+      },
+      {
+        "name": "a second @Redirect on the same call is rejected as a conflict",
+        "ok": true,
+        "detail": "failed to load: MIXIN: @Redirect conflicts with redirmod on net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V"
+      },
+      {
+        "name": "@ModifyConstant changes a constant",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#ffaa00\" want \"Minecraft 26.2@5,2#ffaa00\""
+      },
+      {
+        "name": "@ModifyExpressionValue changes a call's result",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2-live@5,2#aaaaaa\" want \"Minecraft 26.2-live@5,2#aaaaaa\""
+      },
+      {
+        "name": "@ModifyVariable (HEAD arg) and @ModifyArg change arguments",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@15,2#55ff55\" want \"Minecraft 26.2@15,2#55ff55\""
+      },
+      {
+        "name": "@Redirect replaces a call (and captures enclosing args)",
+        "ok": true,
+        "detail": "got \"Minecraft R5@5,2#aaaaaa\" want \"Minecraft R5@5,2#aaaaaa\""
+      },
+      {
+        "name": "@WrapOperation calls the original twice with new args",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa\" want \"Minecraft 26.2@6,3#000000 | Minecraft 26.2!@5,2#aaaaaa\""
+      },
+      {
+        "name": "@ModifyArgs edits several arguments",
+        "ok": true,
+        "detail": "got \"args:Minecraft 26.2/4@5,7#aaaaaa\" want \"args:Minecraft 26.2/4@5,7#aaaaaa\""
+      },
+      {
+        "name": "@WrapWithCondition lets the call through",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa\" want \"Minecraft 26.2@5,2#aaaaaa\""
+      },
+      {
+        "name": "@WrapWithCondition skips the call",
+        "ok": true,
+        "detail": "got \"\" want \"\""
+      },
+      {
+        "name": "@Inject before/after a call",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff\" want \"Minecraft 26.2@5,2#aaaaaa | after@5,12#ffffff\""
+      },
+      {
+        "name": "cancellable @Inject at a call returns from the method",
+        "ok": true,
+        "detail": "got \"\" want \"\""
+      },
+      {
+        "name": "@WrapMethod wraps a whole method",
+        "ok": true,
+        "detail": "got \"[26.2]\" want \"[26.2]\""
+      },
+      {
+        "name": "@WrapMethod applies to calls from game code",
+        "ok": true,
+        "detail": "got \"Minecraft [26.2]@5,2#aaaaaa\" want \"Minecraft [26.2]@5,2#aaaaaa\""
+      },
+      {
+        "name": "@Overwrite replaces a method",
+        "ok": true,
+        "detail": "got \"26.2-ow\" want \"26.2-ow\""
+      },
+      {
+        "name": "@WrapMethod wraps an @Overwrite",
+        "ok": true,
+        "detail": "got \"[26.2-ow]\" want \"[26.2-ow]\""
+      },
+      {
+        "name": "a crashing @WrapOperation fails open to the vanilla call, then is disabled",
+        "ok": true,
+        "detail": "Minecraft 26.2@5,2#aaaaaa / Minecraft 26.2@5,2#aaaaaa / Minecraft 26.2@5,2#aaaaaa | disabled strikes=3"
+      },
+      {
+        "name": "five mods compose on one method (arg -> redirect -> expression -> constant -> modifyArg -> wrap)",
+        "ok": true,
+        "detail": "got \"Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55\" want \"Minecraft R15-live@16,3#000000 | Minecraft R15-live!@15,2#55ff55\""
+      },
+      {
+        "name": "all off: vanilla again",
+        "ok": true,
+        "detail": "got \"Minecraft 26.2@5,2#aaaaaa / 26.2\" want \"Minecraft 26.2@5,2#aaaaaa / 26.2\""
+      }
+    ],
+    "mods": [
+      {
+        "id": "goodmod",
+        "name": "Good Mod",
+        "fileName": "good.jar",
+        "sha256": "720b9246ca643a887924fcb79f873134adba3b2fa576e5d496d28c5a41d0dd15",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 3 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 291,
+        "totalMs": 5.753047000001061,
+        "hooks": [
+          0,
+          1,
+          2
+        ],
+        "log": [
+          "hello 1423055646"
+        ]
+      },
+      {
+        "id": "hudmod",
+        "name": "hudmod",
+        "fileName": "hud.jar",
+        "sha256": "8dbe87220e5025ab2da61e1f366931d3222ec0c3f869654c9318caab8cb53d07",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 1 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 28,
+        "totalMs": 6.0292250000004515,
+        "hooks": [
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "duckmod",
+        "name": "duckmod",
+        "fileName": "duck.jar",
+        "sha256": "04bac3e744b498c98b827532da78c09d5eccbbd042fb9f932c452790a17e387e",
+        "verdict": "WORKS",
+        "status": "active",
+        "reason": "bound to 2 hook(s)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 41,
+        "totalMs": 1.3067069999999603,
+        "hooks": [
+          0,
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "cancelmod",
+        "name": "cancelmod",
+        "fileName": "cancel.jar",
+        "sha256": "da4b8496016e0755540d368f46e459b9abdc35dbf663cf8dd262289e746ed488",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 10,
+        "totalMs": 0.1614140000003772,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "loopmod",
+        "name": "loopmod",
+        "fileName": "loop.jar",
+        "sha256": "e928f452ec0402b8d2aef4a0b5bc0efc994745469d445e2c119604ba600e0c3e",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: BUDGET)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          },
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          },
+          {
+            "code": "BUDGET",
+            "message": "BUDGET: instruction budget (2000000) exceeded in com.example.loopmod.mixin.LoopMixin.loopmod$hang (at com.example.loopmod.mixin.LoopMixin.loopmod$hang)",
+            "where": "com/example/loopmod/mixin/LoopMixin.loopmod$hang"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 249.90584699999977,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "throwmod",
+        "name": "throwmod",
+        "fileName": "throwing.jar",
+        "sha256": "ea739fb99672d95f49eea01585b651cd9437e42542852a55ac605988c97949b0",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.25 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.5 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+            "where": "com/example/throwmod/mixin/ThrowMixin.throwmod$boom"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.3335739999999987,
+        "hooks": [
+          1
+        ],
+        "log": []
+      },
+      {
+        "id": "floodmod",
+        "name": "floodmod",
+        "fileName": "flood.jar",
+        "sha256": "8eb1fc800a7e25a29b90bb6927124bd0528495855c7c72f2661e56461e276a5d",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: ALLOC)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          },
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          },
+          {
+            "code": "ALLOC",
+            "message": "ALLOC: allocation budget exceeded (33554432 bytes per call) (at com.example.floodmod.mixin.FloodMixin.floodmod$eat)",
+            "where": "com/example/floodmod/mixin/FloodMixin.floodmod$eat"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 2.5268270000001394,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "escapemod",
+        "name": "escapemod",
+        "fileName": "escape.jar",
+        "sha256": "e06d1ec8f460f6f1b9c6dc47203979ed5715ee8f4a3885a6a66ffd9b8f755711",
+        "verdict": "WORKS_WITH_LIMITS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: SECURITY)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          },
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          },
+          {
+            "code": "SECURITY",
+            "message": "SECURITY: blocked: net.minecraft.client.User.getDeclaredFields (the player's account) (at com.example.escapemod.mixin.EscapeMixin.escapemod$peek)",
+            "where": "com/example/escapemod/mixin/EscapeMixin.escapemod$peek"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.4165450000000419,
+        "hooks": [
+          0
+        ],
+        "log": []
+      },
+      {
+        "id": "advmod",
+        "name": "advmod",
+        "fileName": "advanced.jar",
+        "sha256": "57b3b865b906c2bf79b59dcda4040ff589e4b5f673926f95703915296d9f792d",
+        "verdict": "NEEDS_CATALOG_BUILD",
+        "status": "rejected",
+        "reason": "requires mod \"sodium\" which this client does not provide (it loads by itself once that mod is added)",
+        "strikes": 0,
+        "errors": [],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": []
+      },
+      {
+        "id": "evilmod",
+        "name": "evilmod",
+        "fileName": "evil.jar",
+        "sha256": "672a3b8aecc07457d0885470a5585a8bb468661f5db56ab90cab1bc9d9a28e2e",
+        "verdict": "WORKS_WITH_LIMITS",
+        "status": "active",
+        "reason": "no hooks used",
+        "strikes": 1,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.UnsatisfiedLinkError: native libraries can't load in the browser (at com.example.evil.Evil.onInitializeClient)",
+            "where": "entrypoint com.example.evil.Evil"
+          }
+        ],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": [],
+        "setupFailed": true
+      },
+      {
+        "id": "constmod",
+        "name": "constmod",
+        "fileName": "constant.jar",
+        "sha256": "1ac55b60783aa9899eed522270fd439b5f2f275cb0c3499e1d9c8410cf103e62",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.0404089999997268,
+        "hooks": [
+          5
+        ],
+        "log": []
+      },
+      {
+        "id": "exprmod",
+        "name": "exprmod",
+        "fileName": "expr.jar",
+        "sha256": "4a198b3182248d23ee0102e31ab9361e31bf1d426abb249b2eec95c917e15319",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.06282299999998031,
+        "hooks": [
+          6
+        ],
+        "log": []
+      },
+      {
+        "id": "argmod",
+        "name": "argmod",
+        "fileName": "arg.jar",
+        "sha256": "0a441e5fd5a127fb3cfce76c8c625dc4eb5e887fd4e096028ebe7b643bdce52e",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 4,
+        "totalMs": 0.04900100000054408,
+        "hooks": [
+          4,
+          7
+        ],
+        "log": []
+      },
+      {
+        "id": "redirmod",
+        "name": "redirmod",
+        "fileName": "redirect.jar",
+        "sha256": "44778a11618177a2f99f76db9f6e4aedee2fb873a9cdaafea60ff5db25d99636",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.04486700000006749,
+        "hooks": [
+          6
+        ],
+        "log": []
+      },
+      {
+        "id": "wrapmod",
+        "name": "wrapmod",
+        "fileName": "wrap.jar",
+        "sha256": "c51b864fea58493271c442ebc47d930fec9d0a904ea8457f64c28910aa4a067c",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.2928420000000642,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "argsmod",
+        "name": "argsmod",
+        "fileName": "args.jar",
+        "sha256": "7f54dba846b86272f614081fc1d951da06558a65a3386eb6719d9238a29775ef",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 1,
+        "totalMs": 0.1127729999998337,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "condmod",
+        "name": "condmod",
+        "fileName": "condition.jar",
+        "sha256": "ac2dd69e6431ab27cdcf53f25949af751c96174ff2f14f40330fd911b53475bc",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.09670500000015636,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "invokemod",
+        "name": "invokemod",
+        "fileName": "invoke.jar",
+        "sha256": "0eaa9eb4b63e3470e2fcfe320db21e4deb829c9c7ed80b2734b170f504d2eb72",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 3,
+        "totalMs": 0.0745440000000599,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "methodmod",
+        "name": "methodmod",
+        "fileName": "method.jar",
+        "sha256": "4ba552a88a8eb5e516ecc37dcb8498e46b8f34a3557b8d7597923ef1cd91bb66",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 3,
+        "totalMs": 0.09320499999967069,
+        "hooks": [
+          8
+        ],
+        "log": []
+      },
+      {
+        "id": "overmod",
+        "name": "overmod",
+        "fileName": "overwrite.jar",
+        "sha256": "d79d5407f31dcf3e3439f12d77bb6c7eb035ae42f110e1dd8f983c1d8f73c5af",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled by player",
+        "strikes": 0,
+        "errors": [],
+        "calls": 2,
+        "totalMs": 0.018036000000165586,
+        "hooks": [
+          8
+        ],
+        "log": []
+      },
+      {
+        "id": "badwrapmod",
+        "name": "badwrapmod",
+        "fileName": "badwrap.jar",
+        "sha256": "636fade360e0a51ae0c34b0677b44f20908d47fda9a502444dd43c768cefd961",
+        "verdict": "WORKS",
+        "status": "disabled",
+        "reason": "disabled after 3 strikes (last: UNCAUGHT)",
+        "strikes": 3,
+        "errors": [
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          },
+          {
+            "code": "UNCAUGHT",
+            "message": "UNCAUGHT: uncaught java.lang.IllegalStateException: wrapper crashed (at com.example.badwrapmod.mixin.BadWrapMixin.badwrapmod$explode)",
+            "where": "com/example/badwrapmod/mixin/BadWrapMixin.badwrapmod$explode"
+          }
+        ],
+        "calls": 3,
+        "totalMs": 0.21199899999987792,
+        "hooks": [
+          4
+        ],
+        "log": []
+      },
+      {
+        "id": "redir2mod",
+        "name": "redir2mod",
+        "fileName": "redirect2.jar",
+        "sha256": "87d5d732f40bd028986a7a477ef327378a0201385ad16d8b4336b9108befc624",
+        "verdict": "WORKS",
+        "status": "rejected",
+        "reason": "failed to load: MIXIN: @Redirect conflicts with redirmod on net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+        "strikes": 0,
+        "errors": [],
+        "calls": 0,
+        "totalMs": 0,
+        "hooks": [],
+        "log": []
+      }
+    ],
+    "timings": {
+      "load good.jar ms": 9.9,
+      "100 frames with goodmod ms": 4.6,
+      "load hud.jar ms": 4.6,
+      "load duck.jar ms": 3.1,
+      "load cancel.jar ms": 2.4,
+      "load loop.jar ms": 2.8,
+      "load throwing.jar ms": 2.4,
+      "load flood.jar ms": 5,
+      "load escape.jar ms": 2.3,
+      "6 frames while 4 hostile mods get disabled ms": 255,
+      "load advanced.jar ms": 3,
+      "load evil.jar ms": 2.1,
+      "load constant.jar ms": 2.2,
+      "load expr.jar ms": 2,
+      "load arg.jar ms": 2.2,
+      "load redirect.jar ms": 2.2,
+      "load wrap.jar ms": 2.3,
+      "load args.jar ms": 2.5,
+      "load condition.jar ms": 5.3,
+      "load invoke.jar ms": 2.7,
+      "load method.jar ms": 3.8,
+      "load overwrite.jar ms": 2.3,
+      "load badwrap.jar ms": 2.6,
+      "load redirect2.jar ms": 2.3
+    }
+  },
+  "ok": true
+}
