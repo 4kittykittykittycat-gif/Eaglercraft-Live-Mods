@@ -7,9 +7,13 @@
  * Clean-room: from the Java SE API documentation (names, descriptors, documented behaviour). One thread:
  * locks are always free, notify does nothing (park and wait: runtime/threads.ts).
  */
-import { JArray, JClassRef } from "./values.ts";
-import type { VM } from "./classlib.ts";
-import { JNativeFn, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
+import { JArray, JClassRef, JavaThrow } from "./values.ts";
+import { box, type VM } from "./classlib.ts";
+import { utilInvokeStatic, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
+import { JBitSet, JByteBuffer } from "./jextra.ts";
+import { JFileTime, JPath } from "./vfs.ts";
+import { JInstant, JUrl } from "./jtext.ts";
+import { JIterator, JMap, JStringBuilder, mapEntries } from "./classlib.ts";
 
 export const NOT_MORE = Symbol("not jmore");
 
@@ -113,6 +117,8 @@ export class JAttrName {
 }
 const ATTR_NAME_OBJS = new Map<string, JAttrName>();
 export function moreGetStatic(owner: string, name: string): unknown {
+  // FileVisitResult constants are their names (vfs.ts walkFileTree reads a name or an enum's name()).
+  if (owner === "java/nio/file/FileVisitResult" && ["CONTINUE", "TERMINATE", "SKIP_SUBTREE", "SKIP_SIBLINGS"].includes(name)) return name;
   if (owner === "java/util/jar/Attributes$Name" && ATTR_NAMES[name]) {
     const n = ATTR_NAMES[name];
     return ATTR_NAME_OBJS.get(n) ?? ATTR_NAME_OBJS.set(n, new JAttrName(n)).get(n);
@@ -141,12 +147,363 @@ function offsetByCodePoints(s: string, index: number, n: number, vm: VM): number
 }
 export function moreStringVirtual(self: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
   if (name === "offsetByCodePoints" && desc === "(II)I") return offsetByCodePoints(self, a[0] as number, a[1] as number, vm);
+  if (name === "startsWith" && desc === "(Ljava/lang/String;I)Z") {
+    const off = a[1] as number;
+    return off >= 0 && off <= self.length && self.startsWith(vm.str(a[0]), off) ? 1 : 0;
+  }
+  if (name === "stripLeading" && desc === "()Ljava/lang/String;") return self.replace(/^[\s\u2000-\u200a\u2028\u2029\u205f\u3000\u1680\u180e]+/, "");
+  if (name === "stripTrailing" && desc === "()Ljava/lang/String;") return self.replace(/[\s\u2000-\u200a\u2028\u2029\u205f\u3000\u1680\u180e]+$/, "");
+  if (name === "codePointBefore" && desc === "(I)I") {
+    const i = a[0] as number;
+    if (i < 1 || i > self.length) vm.throwJava("java/lang/StringIndexOutOfBoundsException", `index ${i}`);
+    const lo = self.charCodeAt(i - 1);
+    if (lo >= 0xdc00 && lo <= 0xdfff && i >= 2) {
+      const hi = self.charCodeAt(i - 2);
+      if (hi >= 0xd800 && hi <= 0xdbff) return ((hi - 0xd800) << 10) + (lo - 0xdc00) + 0x10000;
+    }
+    return lo;
+  }
   return NOT_MORE;
+}
+
+/** Character.getType for the BMP's common classes (letters, digits, spaces, punctuation...). */
+function charType(c: number): number {
+  const ch = String.fromCodePoint(c);
+  if (/\p{Lu}/u.test(ch)) return 1;
+  if (/\p{Ll}/u.test(ch)) return 2;
+  if (/\p{Lt}/u.test(ch)) return 3;
+  if (/\p{Lm}/u.test(ch)) return 4;
+  if (/\p{Lo}/u.test(ch)) return 5;
+  if (/\p{Mn}/u.test(ch)) return 6;
+  if (/\p{Me}/u.test(ch)) return 7;
+  if (/\p{Mc}/u.test(ch)) return 8;
+  if (/\p{Nd}/u.test(ch)) return 9;
+  if (/\p{Nl}/u.test(ch)) return 10;
+  if (/\p{No}/u.test(ch)) return 11;
+  if (/\p{Zs}/u.test(ch)) return 12;
+  if (/\p{Zl}/u.test(ch)) return 13;
+  if (/\p{Zp}/u.test(ch)) return 14;
+  if (/\p{Cc}/u.test(ch)) return 15;
+  if (/\p{Cf}/u.test(ch)) return 16;
+  if (/\p{Co}/u.test(ch)) return 18;
+  if (/\p{Cs}/u.test(ch) || (c >= 0xd800 && c <= 0xdfff)) return 19;
+  if (/\p{Pd}/u.test(ch)) return 20;
+  if (/\p{Ps}/u.test(ch)) return 21;
+  if (/\p{Pe}/u.test(ch)) return 22;
+  if (/\p{Pc}/u.test(ch)) return 23;
+  if (/\p{Po}/u.test(ch)) return 24;
+  if (/\p{Sm}/u.test(ch)) return 25;
+  if (/\p{Sc}/u.test(ch)) return 26;
+  if (/\p{Sk}/u.test(ch)) return 27;
+  if (/\p{So}/u.test(ch)) return 28;
+  if (/\p{Pi}/u.test(ch)) return 29;
+  if (/\p{Pf}/u.test(ch)) return 30;
+  return 0;
+}
+
+function deepEq(x: unknown, y: unknown, vm: VM): boolean {
+  if (x === y) return true;
+  if (x === null || y === null || x === undefined || y === undefined) return false;
+  if (x instanceof JArray && y instanceof JArray) {
+    const p = x.data as ArrayLike<unknown>, q = y.data as ArrayLike<unknown>;
+    if (x.type !== y.type || p.length !== q.length) return false;
+    for (let i = 0; i < p.length; i++) if (!deepEq(p[i], q[i], vm)) return false;
+    return true;
+  }
+  return !!vm.callVirtual(x, "equals", "(Ljava/lang/Object;)Z", [y]);
+}
+function deepStr(x: unknown, vm: VM, seen: Set<unknown>): string {
+  if (x === null || x === undefined) return "null";
+  if (!(x instanceof JArray)) return vm.str(vm.callVirtual(x, "toString", "()Ljava/lang/String;", []));
+  if (seen.has(x)) return "[...]";
+  seen.add(x);
+  const d = x.data as ArrayLike<unknown>;
+  const parts: string[] = [];
+  for (let i = 0; i < d.length; i++) {
+    const v = d[i];
+    if (x.type.length === 2) parts.push(x.type === "[Z" ? String(!!v) : x.type === "[C" ? String.fromCharCode(v as number) : String(v));
+    else parts.push(deepStr(v, vm, seen));
+  }
+  seen.delete(x);
+  return `[${parts.join(", ")}]`;
+}
+
+/** Int/Long/DoubleSummaryStatistics. */
+export class JStats {
+  count = 0n;
+  sum: number | bigint;
+  min: number | bigint;
+  max: number | bigint;
+  constructor(readonly kind: "I" | "J" | "D") {
+    this.sum = kind === "J" ? 0n : 0;
+    this.min = kind === "I" ? 2147483647 : kind === "J" ? 9223372036854775807n : Infinity;
+    this.max = kind === "I" ? -2147483648 : kind === "J" ? -9223372036854775808n : -Infinity;
+  }
+}
+function statsMethod(st: JStats, key: string, a: unknown[], vm: VM): unknown {
+  switch (key) {
+    case "accept(I)V":
+    case "accept(J)V":
+    case "accept(D)V": {
+      const v = st.kind === "J" ? BigInt(a[0] as bigint) : Number(a[0]);
+      st.count++;
+      st.sum = st.kind === "J" ? (st.sum as bigint) + (v as bigint) : (st.sum as number) + (v as number);
+      if (v < st.min) st.min = v;
+      if (v > st.max) st.max = v;
+      return undefined;
+    }
+    case "combine(Ljava/util/IntSummaryStatistics;)V":
+    case "combine(Ljava/util/LongSummaryStatistics;)V":
+    case "combine(Ljava/util/DoubleSummaryStatistics;)V": {
+      const o = a[0] as JStats;
+      st.count += o.count;
+      st.sum = st.kind === "J" ? (st.sum as bigint) + (o.sum as bigint) : (st.sum as number) + (o.sum as number);
+      if (o.min < st.min) st.min = o.min;
+      if (o.max > st.max) st.max = o.max;
+      return undefined;
+    }
+    case "getCount()J":
+      return st.count;
+    case "getSum()J":
+      return st.kind === "J" ? st.sum : BigInt(st.sum as number);
+    case "getSum()D":
+      return st.sum;
+    case "getMin()I":
+    case "getMax()I":
+    case "getMin()J":
+    case "getMax()J":
+    case "getMin()D":
+    case "getMax()D":
+      return key.startsWith("getMin") ? st.min : st.max;
+    case "getAverage()D":
+      return st.count ? Number(st.sum) / Number(st.count) : 0;
+    case "toString()Ljava/lang/String;":
+      return `${st.kind === "I" ? "Int" : st.kind === "J" ? "Long" : "Double"}SummaryStatistics{count=${st.count}, sum=${st.sum}, min=${st.min}, average=${(st.count ? Number(st.sum) / Number(st.count) : 0).toFixed(6)}, max=${st.max}}`;
+  }
+  void vm;
+  return NOT_MORE;
+}
+
+/** IntBuffer / ShortBuffer / ... over a ByteBuffer's bytes (big-endian unless the bytes say little). */
+type TypedKind = "Int" | "Short" | "Long" | "Float" | "Double" | "Char";
+const KIND_SIZE: Record<TypedKind, number> = { Int: 4, Short: 2, Long: 8, Float: 4, Double: 8, Char: 2 };
+export class JTypedBuffer {
+  pos = 0;
+  limit: number;
+  constructor(
+    readonly kind: TypedKind,
+    readonly bytes: JByteBuffer,
+    readonly off: number,
+    readonly cap: number,
+  ) {
+    this.limit = cap;
+  }
+}
+function typedBufferMethod(b: JTypedBuffer, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const size = KIND_SIZE[b.kind];
+  const view = b.bytes.view;
+  const le = b.bytes.little;
+  const read = (i: number): unknown => {
+    if (i < 0 || i >= b.limit) vm.throwJava("java/lang/IndexOutOfBoundsException", `${i}`);
+    const at = b.off + i * size;
+    switch (b.kind) {
+      case "Int": return view.getInt32(at, le);
+      case "Short": return view.getInt16(at, le);
+      case "Char": return view.getUint16(at, le);
+      case "Long": return view.getBigInt64(at, le);
+      case "Float": return view.getFloat32(at, le);
+      case "Double": return view.getFloat64(at, le);
+    }
+  };
+  const write = (i: number, v: unknown): void => {
+    if (i < 0 || i >= b.limit) vm.throwJava("java/lang/IndexOutOfBoundsException", `${i}`);
+    const at = b.off + i * size;
+    switch (b.kind) {
+      case "Int": view.setInt32(at, v as number, le); break;
+      case "Short": view.setInt16(at, v as number, le); break;
+      case "Char": view.setUint16(at, v as number, le); break;
+      case "Long": view.setBigInt64(at, v as bigint, le); break;
+      case "Float": view.setFloat32(at, v as number, le); break;
+      case "Double": view.setFloat64(at, v as number, le); break;
+    }
+  };
+  switch (name) {
+    case "get":
+      if (desc.startsWith("()")) return read(b.pos++);
+      if (desc.startsWith("(I)")) return read(a[0] as number);
+      if (desc.startsWith("([")) {
+        const d = (a[0] as JArray).data as unknown as { [i: number]: unknown; length: number };
+        const off = a.length > 1 ? (a[1] as number) : 0, n = a.length > 1 ? (a[2] as number) : d.length;
+        for (let i = 0; i < n; i++) d[off + i] = read(b.pos++);
+        return b;
+      }
+      break;
+    case "put":
+      if (desc.startsWith("(I") && a.length === 2) return (write(a[0] as number, a[1]), b);
+      if (desc.startsWith("([")) {
+        const d = (a[0] as JArray).data as unknown as ArrayLike<unknown>;
+        const off = a.length > 1 ? (a[1] as number) : 0, n = a.length > 1 ? (a[2] as number) : d.length;
+        for (let i = 0; i < n; i++) write(b.pos++, d[off + i]);
+        return b;
+      }
+      return (write(b.pos++, a[0]), b);
+    case "capacity":
+      return b.cap;
+    case "limit":
+      if (desc === "()I") return b.limit;
+      b.limit = a[0] as number;
+      if (b.pos > b.limit) b.pos = b.limit;
+      return b;
+    case "position":
+      if (desc === "()I") return b.pos;
+      b.pos = a[0] as number;
+      return b;
+    case "remaining":
+      return b.limit - b.pos;
+    case "hasRemaining":
+      return b.pos < b.limit ? 1 : 0;
+    case "flip":
+      b.limit = b.pos;
+      b.pos = 0;
+      return b;
+    case "clear":
+      b.pos = 0;
+      b.limit = b.cap;
+      return b;
+    case "rewind":
+      b.pos = 0;
+      return b;
+    case "duplicate":
+    case "slice":
+    case "asReadOnlyBuffer": {
+      const d = name === "slice" ? new JTypedBuffer(b.kind, b.bytes, b.off + b.pos * size, b.limit - b.pos) : new JTypedBuffer(b.kind, b.bytes, b.off, b.cap);
+      if (name !== "slice") {
+        d.pos = b.pos;
+        d.limit = b.limit;
+      }
+      return d;
+    }
+    case "isDirect":
+    case "isReadOnly":
+      return 0;
+    case "hasArray":
+      return 0;
+  }
+  return NOT_MORE;
+}
+
+/** A map's entries from any Map (the class library's, or a game/mod one through entrySet()). */
+function entriesOf(m: unknown, vm: VM): [unknown, unknown][] {
+  if (m instanceof JMap) return mapEntries(m, vm);
+  const out: [unknown, unknown][] = [];
+  for (const e of itemsOf(vm.callVirtual(m, "entrySet", "()Ljava/util/Set;", []), vm)) out.push([vm.callVirtual(e, "getKey", "()Ljava/lang/Object;", []), vm.callVirtual(e, "getValue", "()Ljava/lang/Object;", [])]);
+  return out;
+}
+
+/** MD5 (RFC 1321), for UUID.nameUUIDFromBytes. */
+function md5(msg: Uint8Array): Uint8Array {
+  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
+  const R = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  const len = msg.length;
+  const padded = new Uint8Array(((len + 8) >> 6) * 64 + 64);
+  padded.set(msg);
+  padded[len] = 0x80;
+  const dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 8, (len * 8) >>> 0, true);
+  dv.setUint32(padded.length - 4, Math.floor((len * 8) / 2 ** 32), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let off = 0; off < padded.length; off += 64) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F: number, g: number;
+      if (i < 16) [F, g] = [(B & C) | (~B & D), i];
+      else if (i < 32) [F, g] = [(D & B) | (~D & C), (5 * i + 1) % 16];
+      else if (i < 48) [F, g] = [B ^ C ^ D, (3 * i + 5) % 16];
+      else [F, g] = [C ^ (B | ~D), (7 * i) % 16];
+      F = (F + A + K[i] + dv.getUint32(off + g * 4, true)) >>> 0;
+      A = D;
+      D = C;
+      C = B;
+      B = (B + ((F << R[i]) | (F >>> (32 - R[i])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0;
+    b0 = (b0 + B) >>> 0;
+    c0 = (c0 + C) >>> 0;
+    d0 = (d0 + D) >>> 0;
+  }
+  const out = new Uint8Array(16);
+  const ov = new DataView(out.buffer);
+  [a0, b0, c0, d0].forEach((v, i) => ov.setUint32(i * 4, v, true));
+  return out;
+}
+
+/** Files.newDirectoryStream: an Iterable of Paths that can be closed. */
+export class JDirStream {
+  closed = false;
+  constructor(readonly items: unknown[]) {}
+}
+/** Files.readAttributes(path, BasicFileAttributes.class) / the attributes walkFileTree and find hand out. */
+export class JFileAttrs {
+  constructor(
+    readonly dir: boolean,
+    readonly size: bigint,
+    readonly mtime: number,
+  ) {}
+}
+/** java.util.Timer: tasks run on the page's clock (setTimeout), on the game thread. */
+export class JTimer {
+  cancelled = false;
+  handles = new Set<ReturnType<typeof setTimeout>>();
+}
+/** ManagementFactory beans: what a browser tab can say (heap from performance.memory when it exists). */
+export class JMxBean {
+  constructor(readonly kind: "memory" | "os" | "runtime" | "thread" | "usage") {}
+}
+/** java.awt.Desktop: no desktop here (isDesktopSupported() is false; mods check it first). */
+export class JDesktop {}
+/** Class.getProtectionDomain(): its CodeSource names the mod's jar (mods find their own file this way). */
+export class JProtectionDomain {
+  constructor(readonly location: string | null) {}
+}
+export class JCodeSource {
+  constructor(readonly location: string | null) {}
+}
+
+/** Class.getModule(): every mod class is in the unnamed module here. */
+export class JModule {}
+const UNNAMED_MODULE = new JModule();
+
+/** Runtime.version(): Java 25 (what the census and Fabric see). */
+export class JRuntimeVersion {}
+const RUNTIME_VERSION = new JRuntimeVersion();
+/** java.lang.ref.Cleaner: nothing is collected here, so cleaning runs only when asked. */
+export class JCleaner {}
+export class JCleanable {
+  done = false;
+  constructor(readonly action: unknown) {}
+}
+/** System.getLogger: messages to the page console. */
+export class JSysLogger {
+  constructor(readonly name: string) {}
 }
 
 const entryPart = (e: unknown, part: "getKey" | "getValue", vm: VM) => vm.callVirtual(e, part, "()Ljava/lang/Object;", []);
 
 const CLASS = new Map<Function, string[]>([
+  [JStats, ["java/util/IntSummaryStatistics", "java/util/function/IntConsumer"]],
+  [JModule, ["java/lang/Module"]],
+  [JDirStream, ["java/nio/file/DirectoryStream", "java/lang/Iterable", "java/io/Closeable", "java/lang/AutoCloseable"]],
+  [JFileAttrs, ["java/nio/file/attribute/BasicFileAttributes", "java/nio/file/attribute/DosFileAttributes", "java/nio/file/attribute/PosixFileAttributes"]],
+  [JTimer, ["java/util/Timer"]],
+  [JMxBean, ["java/lang/management/MemoryMXBean", "java/lang/management/OperatingSystemMXBean", "java/lang/management/RuntimeMXBean", "java/lang/management/ThreadMXBean", "java/lang/management/MemoryUsage", "java/lang/management/PlatformManagedObject"]],
+  [JDesktop, ["java/awt/Desktop"]],
+  [JProtectionDomain, ["java/security/ProtectionDomain"]],
+  [JCodeSource, ["java/security/CodeSource"]],
+  [JTypedBuffer, ["java/nio/Buffer"]],
+  [JRuntimeVersion, ["java/lang/Runtime$Version", "java/lang/Comparable"]],
+  [JCleaner, ["java/lang/ref/Cleaner"]],
+  [JCleanable, ["java/lang/ref/Cleaner$Cleanable"]],
+  [JSysLogger, ["java/lang/System$Logger"]],
   [JManifest, ["java/util/jar/Manifest", "java/lang/Cloneable"]],
   [JAttributes, ["java/util/jar/Attributes", "java/util/Map", "java/lang/Cloneable"]],
   [JAttrName, ["java/util/jar/Attributes$Name"]],
@@ -160,12 +517,22 @@ const CLASS = new Map<Function, string[]>([
 ]);
 
 export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && CLASS.has((v as object).constructor);
+/** Classes whose Java name depends on the instance (summary statistics, typed buffers). */
+function classesOf(v: object): string[] | undefined {
+  if (v instanceof JStats) {
+    const n = v.kind === "I" ? "Int" : v.kind === "J" ? "Long" : "Double";
+    return [`java/util/${n}SummaryStatistics`, `java/util/function/${n}Consumer`];
+  }
+  if (v instanceof JTypedBuffer) return [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
+  return CLASS.get(v.constructor);
+}
+
 export function moreInstanceOf(v: unknown, cls: string): boolean | undefined {
-  const list = v !== null && typeof v === "object" ? CLASS.get((v as object).constructor) : undefined;
+  const list = v !== null && typeof v === "object" ? classesOf(v as object) : undefined;
   return list ? list.includes(cls) || cls === "java/lang/Object" : undefined;
 }
 export function moreClassName(v: unknown): string | null {
-  const list = v !== null && typeof v === "object" ? CLASS.get((v as object).constructor) : undefined;
+  const list = v !== null && typeof v === "object" ? classesOf(v as object) : undefined;
   return list ? list[0] : null;
 }
 
@@ -230,6 +597,219 @@ const PROPS: [string, string][] = [
 export function moreInvokeStatic(owner: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
   const key = `${owner}.${name}${desc}`;
   switch (key) {
+    // --- java.lang numbers (JVM-compared in test/jdk-gaps2.test.ts) ---
+    case "java/lang/Math.rint(D)D":
+    case "java/lang/StrictMath.rint(D)D": {
+      const x = a[0] as number;
+      if (!Number.isFinite(x)) return x;
+      const f = Math.floor(x), d = x - f;
+      const r = d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1;
+      return r === 0 ? (x < 0 ? -0 : 0) : r;
+    }
+    case "java/lang/Math.tanh(D)D":
+      return Math.tanh(a[0] as number);
+    case "java/lang/Math.cosh(D)D":
+      return Math.cosh(a[0] as number);
+    case "java/lang/Math.sinh(D)D":
+      return Math.sinh(a[0] as number);
+    case "java/lang/Math.fma(FFF)F":
+      return Math.fround((a[0] as number) * (a[1] as number) + (a[2] as number));
+    case "java/lang/Math.fma(DDD)D":
+      return (a[0] as number) * (a[1] as number) + (a[2] as number);
+    case "java/lang/Math.nextUp(D)D":
+    case "java/lang/Math.nextDown(D)D":
+    case "java/lang/Math.ulp(D)D":
+    case "java/lang/Math.getExponent(D)I": {
+      const x = a[0] as number;
+      const buf = new DataView(new ArrayBuffer(8));
+      buf.setFloat64(0, x);
+      const bits = buf.getBigInt64(0);
+      if (name === "getExponent") return Number((bits >> 52n) & 0x7ffn) - 1023;
+      if (name === "ulp") {
+        if (!Number.isFinite(x)) return Number.isNaN(x) ? x : Infinity;
+        const e = Number((bits >> 52n) & 0x7ffn);
+        return e === 0 ? 2 ** -1074 : 2 ** (e - 1023 - 52);
+      }
+      if (Number.isNaN(x)) return x;
+      const up = name === "nextUp";
+      if (x === (up ? Infinity : -Infinity)) return x;
+      if (x === 0) return up ? 2 ** -1074 : -(2 ** -1074);
+      buf.setBigInt64(0, bits + ((x > 0) === up ? 1n : -1n));
+      return buf.getFloat64(0);
+    }
+    case "java/lang/Byte.toUnsignedInt(B)I":
+      return (a[0] as number) & 0xff;
+    case "java/lang/Short.toUnsignedInt(S)I":
+      return (a[0] as number) & 0xffff;
+    case "java/lang/Integer.reverseBytes(I)I": {
+      const x = a[0] as number;
+      return ((x & 0xff) << 24) | ((x & 0xff00) << 8) | ((x >>> 8) & 0xff00) | (x >>> 24);
+    }
+    case "java/lang/Integer.toUnsignedString(I)Ljava/lang/String;":
+      return ((a[0] as number) >>> 0).toString();
+    case "java/lang/Integer.toUnsignedString(II)Ljava/lang/String;":
+      return ((a[0] as number) >>> 0).toString(a[1] as number);
+    case "java/lang/Long.toUnsignedString(J)Ljava/lang/String;":
+      return BigInt.asUintN(64, a[0] as bigint).toString();
+    case "java/lang/Long.toUnsignedString(JI)Ljava/lang/String;":
+      return BigInt.asUintN(64, a[0] as bigint).toString(a[1] as number);
+    case "java/lang/Long.decode(Ljava/lang/String;)Ljava/lang/Long;":
+    case "java/lang/Integer.decode(Ljava/lang/String;)Ljava/lang/Integer;": {
+      const t = vm.str(a[0]);
+      const m = /^([+-]?)(0[xX]|#|0(?=[0-7]))?([0-9a-fA-F]+)$/.exec(t);
+      if (!m) vm.throwJava("java/lang/NumberFormatException", `For input string: "${t}"`);
+      const radix = m![2] === undefined ? 10 : m![2] === "0" ? 8 : 16;
+      let v = 0n;
+      for (const c of m![3]) {
+        const d = parseInt(c, radix);
+        if (Number.isNaN(d)) vm.throwJava("java/lang/NumberFormatException", `For input string: "${t}"`);
+        v = v * BigInt(radix) + BigInt(d);
+      }
+      if (m![1] === "-") v = -v;
+      if (name === "decode" && owner === "java/lang/Long") return box("J", BigInt.asIntN(64, v));
+      return box("I", Number(BigInt.asIntN(32, v)));
+    }
+    case "java/lang/Character.highSurrogate(I)C":
+      return (((a[0] as number) >>> 10) + 0xd7c0) & 0xffff;
+    case "java/lang/Character.lowSurrogate(I)C":
+      return (((a[0] as number) & 0x3ff) + 0xdc00) & 0xffff;
+    case "java/lang/Character.getType(I)I":
+    case "java/lang/Character.getType(C)I":
+      return charType(a[0] as number);
+    case "java/lang/String.copyValueOf([CII)Ljava/lang/String;":
+    case "java/lang/String.copyValueOf([C)Ljava/lang/String;": {
+      const d = (a[0] as JArray).data as ArrayLike<number>;
+      const off = a.length > 1 ? (a[1] as number) : 0, n = a.length > 1 ? (a[2] as number) : d.length;
+      let out = "";
+      for (let i = off; i < off + n; i++) out += String.fromCharCode(d[i]);
+      return out;
+    }
+    case "java/lang/System.mapLibraryName(Ljava/lang/String;)Ljava/lang/String;":
+      return `lib${vm.str(a[0])}.so`;
+    case "java/lang/Runtime.version()Ljava/lang/Runtime$Version;":
+      return RUNTIME_VERSION;
+    // --- java.util ---
+    case "java/util/Objects.deepEquals(Ljava/lang/Object;Ljava/lang/Object;)Z":
+      return deepEq(a[0], a[1], vm) ? 1 : 0;
+    case "java/util/Arrays.deepToString([Ljava/lang/Object;)Ljava/lang/String;":
+      return deepStr(a[0], vm, new Set());
+    case "java/util/Arrays.binarySearch([JJ)I":
+    case "java/util/Arrays.binarySearch([II)I":
+    case "java/util/Arrays.binarySearch([DD)I":
+    case "java/util/Arrays.binarySearch([FF)I":
+    case "java/util/Arrays.binarySearch([CC)I": {
+      const d = (a[0] as JArray).data as ArrayLike<number | bigint>;
+      const k = a[1] as number | bigint;
+      let lo = 0, hi = d.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        if (d[mid] < k) lo = mid + 1;
+        else if (d[mid] > k) hi = mid - 1;
+        else return mid;
+      }
+      return -(lo + 1);
+    }
+    case "java/util/Arrays.copyOf([Ljava/lang/Object;ILjava/lang/Class;)[Ljava/lang/Object;": {
+      const src = a[0] as JArray, n = a[1] as number;
+      const cls = a[2] as JClassRef;
+      const data = Array.from({ length: n }, (_, i) => (i < (src.data as unknown[]).length ? (src.data as unknown[])[i] : null));
+      return new JArray(cls?.name ? (cls.name.startsWith("[") ? cls.name : `[L${cls.name};`) : src.type, data);
+    }
+    case "java/util/Arrays.compare([Ljava/lang/Object;[Ljava/lang/Object;Ljava/util/Comparator;)I": {
+      const x = (a[0] as JArray).data as unknown[], y = (a[1] as JArray).data as unknown[];
+      for (let i = 0; i < Math.min(x.length, y.length); i++) {
+        const c = lambda(vm, a[2], "compare", "(Ljava/lang/Object;Ljava/lang/Object;)I", [x[i], y[i]]) as number;
+        if (c) return c;
+      }
+      return x.length - y.length;
+    }
+    case "java/util/Collections.shuffle(Ljava/util/List;Ljava/util/Random;)V": {
+      const l = a[0];
+      const n = vm.callVirtual(l, "size", "()I", []) as number;
+      // Java's own order for a given Random: swap i with nextInt(i + 1), from the end.
+      for (let i = n; i > 1; i--) {
+        const j = vm.callVirtual(a[1], "nextInt", "(I)I", [i]) as number;
+        const t = vm.callVirtual(l, "get", "(I)Ljava/lang/Object;", [i - 1]);
+        vm.callVirtual(l, "set", "(ILjava/lang/Object;)Ljava/lang/Object;", [i - 1, vm.callVirtual(l, "get", "(I)Ljava/lang/Object;", [j])]);
+        vm.callVirtual(l, "set", "(ILjava/lang/Object;)Ljava/lang/Object;", [j, t]);
+      }
+      return undefined;
+    }
+    case "java/util/Collections.binarySearch(Ljava/util/List;Ljava/lang/Object;)I":
+    case "java/util/Collections.binarySearch(Ljava/util/List;Ljava/lang/Object;Ljava/util/Comparator;)I": {
+      const l = a[0];
+      let lo = 0, hi = (vm.callVirtual(l, "size", "()I", []) as number) - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >>> 1;
+        const v = vm.callVirtual(l, "get", "(I)Ljava/lang/Object;", [mid]);
+        const c = a[2] ? (lambda(vm, a[2], "compare", "(Ljava/lang/Object;Ljava/lang/Object;)I", [v, a[1]]) as number) : naturalCompare(v, a[1], vm);
+        if (c < 0) lo = mid + 1;
+        else if (c > 0) hi = mid - 1;
+        else return mid;
+      }
+      return -(lo + 1);
+    }
+    case "java/util/concurrent/CompletableFuture.failedFuture(Ljava/lang/Throwable;)Ljava/util/concurrent/CompletableFuture;":
+      return new JFuture(null, a[0]);
+    case "java/util/Locale.forLanguageTag(Ljava/lang/String;)Ljava/util/Locale;": {
+      const [lang, country] = vm.str(a[0]).split("-");
+      return new JLocale(country ? `${lang.toLowerCase()}_${country.toUpperCase()}` : lang.toLowerCase());
+    }
+    case "java/nio/IntBuffer.allocate(I)Ljava/nio/IntBuffer;":
+    case "java/nio/CharBuffer.allocate(I)Ljava/nio/CharBuffer;":
+    case "java/nio/ShortBuffer.allocate(I)Ljava/nio/ShortBuffer;":
+    case "java/nio/LongBuffer.allocate(I)Ljava/nio/LongBuffer;":
+    case "java/nio/FloatBuffer.allocate(I)Ljava/nio/FloatBuffer;":
+    case "java/nio/DoubleBuffer.allocate(I)Ljava/nio/DoubleBuffer;": {
+      const k = owner.slice(9, owner.indexOf("Buffer")) as TypedKind;
+      const n = a[0] as number;
+      return new JTypedBuffer(k, new JByteBuffer(new JArray("[B", new Int8Array(n * KIND_SIZE[k]))), 0, n);
+    }
+    case "java/lang/management/ManagementFactory.getMemoryMXBean()Ljava/lang/management/MemoryMXBean;":
+      return new JMxBean("memory");
+    case "java/lang/management/ManagementFactory.getOperatingSystemMXBean()Ljava/lang/management/OperatingSystemMXBean;":
+      return new JMxBean("os");
+    case "java/lang/management/ManagementFactory.getRuntimeMXBean()Ljava/lang/management/RuntimeMXBean;":
+      return new JMxBean("runtime");
+    case "java/lang/management/ManagementFactory.getThreadMXBean()Ljava/lang/management/ThreadMXBean;":
+      return new JMxBean("thread");
+    case "java/awt/Desktop.isDesktopSupported()Z":
+      return 0;
+    case "java/awt/Desktop.getDesktop()Ljava/awt/Desktop;":
+      vm.throwJava("java/lang/UnsupportedOperationException", "Desktop API is not supported on the current platform");
+      return null;
+    case "java/time/Instant.from(Ljava/time/temporal/TemporalAccessor;)Ljava/time/Instant;":
+      if (a[0] instanceof JInstant) return a[0];
+      return vm.callVirtual(a[0], "toInstant", "()Ljava/time/Instant;", []);
+    case "java/util/concurrent/CompletableFuture.delayedExecutor(JLjava/util/concurrent/TimeUnit;)Ljava/util/concurrent/Executor;":
+    case "java/util/concurrent/CompletableFuture.delayedExecutor(JLjava/util/concurrent/TimeUnit;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/Executor;": {
+      const ms = Number(vm.callVirtual(a[1], "toMillis", "(J)J", [a[0]]) as bigint);
+      return new JNativeFn("java/util/concurrent/Executor", ([task]) => {
+        setTimeout(() => lambda(vm, task, "run", "()V", []), ms);
+        return undefined;
+      });
+    }
+    case "java/lang/invoke/VarHandle.acquireFence()V":
+    case "java/lang/invoke/VarHandle.releaseFence()V":
+    case "java/lang/invoke/VarHandle.fullFence()V":
+    case "java/lang/invoke/VarHandle.loadLoadFence()V":
+    case "java/lang/invoke/VarHandle.storeStoreFence()V":
+      return undefined; // one thread: memory fences change nothing
+    case "java/lang/StrictMath.exp(D)D":
+      return Math.exp(a[0] as number);
+    case "java/util/concurrent/ForkJoinPool.getCommonPoolParallelism()I":
+      return 1;
+    case "java/util/UUID.nameUUIDFromBytes([B)Ljava/util/UUID;": {
+      const d = md5(Uint8Array.from((a[0] as JArray).data as ArrayLike<number>, (x) => x & 0xff));
+      d[6] = (d[6] & 0x0f) | 0x30;
+      d[8] = (d[8] & 0x3f) | 0x80;
+      const hex = [...d].map((x) => x.toString(16).padStart(2, "0")).join("");
+      return utilInvokeStatic("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", [`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`], vm);
+    }
+    case "java/lang/ref/Cleaner.create()Ljava/lang/ref/Cleaner;":
+      return new JCleaner();
+    case "java/lang/System.getLogger(Ljava/lang/String;)Ljava/lang/System$Logger;":
+      return new JSysLogger(vm.str(a[0]));
     case "java/util/stream/StreamSupport.stream(Ljava/util/Spliterator;Z)Ljava/util/stream/Stream;": {
       const sp = a[0];
       const rest: unknown[] = [];
@@ -360,6 +940,33 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
       return new JDataOut(a[0]);
     case "java/io/DataInputStream(Ljava/io/InputStream;)V":
       return new JDataIn(a[0]);
+    case "java/util/Timer()V":
+    case "java/util/Timer(Z)V":
+    case "java/util/Timer(Ljava/lang/String;)V":
+    case "java/util/Timer(Ljava/lang/String;Z)V":
+      return new JTimer();
+    case "java/util/LongSummaryStatistics(JJJJ)V":
+    case "java/util/IntSummaryStatistics(JIIJ)V": {
+      const st = new JStats(owner.includes("Long") ? "J" : "I");
+      st.count = a[0] as bigint;
+      st.min = owner.includes("Long") ? (a[1] as bigint) : (a[1] as number);
+      st.max = owner.includes("Long") ? (a[2] as bigint) : (a[2] as number);
+      st.sum = owner.includes("Long") ? (a[3] as bigint) : Number(a[3]);
+      return st;
+    }
+    case "java/util/IntSummaryStatistics()V":
+      return new JStats("I");
+    case "java/util/LongSummaryStatistics()V":
+      return new JStats("J");
+    case "java/util/DoubleSummaryStatistics()V":
+      return new JStats("D");
+    case "java/util/concurrent/ConcurrentHashMap(Ljava/util/Map;)V":
+    case "java/util/IdentityHashMap(Ljava/util/Map;)V":
+    case "java/util/WeakHashMap(Ljava/util/Map;)V": {
+      const m = new JMap();
+      for (const [k, v] of entriesOf(a[0], vm)) vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [k, v]);
+      return m;
+    }
     case "java/util/jar/Manifest()V":
       return new JManifest();
     case "java/util/jar/Manifest(Ljava/io/InputStream;)V": {
@@ -381,6 +988,311 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
 
 /** Any object: spliterator() (Collection / Iterable default), and Object's monitor methods. */
 export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM, _args: unknown[] = []): unknown {
+  const a = _args;
+  const key = name + desc;
+  if (self instanceof JStats) return statsMethod(self, key, a, vm);
+  // Object.wait: one thread, nobody else can notify; Java allows a waiter to wake without a notify
+  // ("spurious wakeup"), and callers wait in a loop on their condition. (Background threads: threads.ts.)
+  if ((key === "wait()V" || key === "wait(J)V" || key === "wait(JI)V") && self !== null && self !== undefined) return undefined;
+  if (key === "deleteOnExit()V") return undefined;
+  if (key === "transferTo(Ljava/io/OutputStream;)J" && vm.isInstance?.(self, "java/io/InputStream")) {
+    const b = vm.callVirtual(self, "readAllBytes", "()[B", []) as JArray;
+    vm.callVirtual(a[0], "write", "([B)V", [b]);
+    return BigInt((b.data as ArrayLike<number>).length);
+  }
+  if (key === "markSupported()Z" && vm.isInstance?.(self, "java/io/Reader")) return 0;
+  if (vm.isInstance?.(self, "java/nio/file/SimpleFileVisitor")) {
+    if (name === "visitFileFailed" && a[1] !== null && a[1] !== undefined) throw new JavaThrow(a[1] as never);
+    if (["preVisitDirectory", "visitFile", "visitFileFailed", "postVisitDirectory"].includes(name)) {
+      if (name === "postVisitDirectory" && a[1] !== null && a[1] !== undefined) throw new JavaThrow(a[1] as never);
+      return "CONTINUE";
+    }
+  }
+  if (vm.isInstance?.(self, "java/util/TimerTask")) {
+    if (key === "cancel()Z") {
+      const t = self as { cancelled?: boolean };
+      const was = !t.cancelled;
+      t.cancelled = true;
+      return was ? 1 : 0;
+    }
+    if (key === "scheduledExecutionTime()J") return BigInt(Date.now());
+  }
+  if (self instanceof JDirStream) {
+    switch (name) {
+      case "iterator":
+        if (self.closed) vm.throwJava("java/lang/IllegalStateException", "Directory stream is closed");
+        return new JIterator([...self.items]);
+      case "close":
+        self.closed = true;
+        return undefined;
+      case "forEach":
+        for (const x of self.items) lambda(vm, a[0], "accept", "(Ljava/lang/Object;)V", [x]);
+        return undefined;
+    }
+  }
+  if (self instanceof JFileAttrs) {
+    switch (name) {
+      case "isDirectory":
+        return self.dir ? 1 : 0;
+      case "isRegularFile":
+        return self.dir ? 0 : 1;
+      case "isSymbolicLink":
+      case "isOther":
+      case "isHidden":
+      case "isReadOnly":
+      case "isSystem":
+      case "isArchive":
+        return 0;
+      case "size":
+        return self.size;
+      case "lastModifiedTime":
+      case "lastAccessTime":
+      case "creationTime":
+        return new JFileTime(self.mtime);
+      case "fileKey":
+        return null;
+    }
+  }
+  if (self instanceof JTimer) {
+    const sched = (task: unknown, delay: number, period: number | null) => {
+      if (self.cancelled) vm.throwJava("java/lang/IllegalStateException", "Timer already cancelled.");
+      const runOnce = () => {
+        if (self.cancelled || (task as { cancelled?: boolean }).cancelled) return false;
+        lambda(vm, task, "run", "()V", []);
+        return true;
+      };
+      const h = setTimeout(function tick() {
+        self.handles.delete(h);
+        if (runOnce() && period !== null) {
+          const n = setTimeout(tick, period);
+          self.handles.add(n);
+        }
+      }, delay);
+      self.handles.add(h);
+    };
+    switch (key) {
+      case "schedule(Ljava/util/TimerTask;J)V":
+        sched(a[0], Number(a[1]), null);
+        return undefined;
+      case "schedule(Ljava/util/TimerTask;JJ)V":
+      case "scheduleAtFixedRate(Ljava/util/TimerTask;JJ)V":
+        sched(a[0], Number(a[1]), Number(a[2]));
+        return undefined;
+      case "schedule(Ljava/util/TimerTask;Ljava/util/Date;)V":
+        sched(a[0], 0, null);
+        return undefined;
+      case "cancel()V":
+        self.cancelled = true;
+        for (const h of self.handles) clearTimeout(h);
+        self.handles.clear();
+        return undefined;
+      case "purge()I":
+        return 0;
+    }
+  }
+  if (self instanceof JMxBean) {
+    const mem = (globalThis as { performance?: { memory?: { usedJSHeapSize: number; totalJSHeapSize: number; jsHeapSizeLimit: number } } }).performance?.memory;
+    switch (key) {
+      case "getHeapMemoryUsage()Ljava/lang/management/MemoryUsage;":
+      case "getNonHeapMemoryUsage()Ljava/lang/management/MemoryUsage;":
+        return new JMxBean("usage");
+      case "getUsed()J":
+        return BigInt(mem?.usedJSHeapSize ?? 0);
+      case "getCommitted()J":
+        return BigInt(mem?.totalJSHeapSize ?? 0);
+      case "getMax()J":
+        return BigInt(mem?.jsHeapSizeLimit ?? -1);
+      case "getInit()J":
+        return 0n;
+      case "getAvailableProcessors()I":
+        return (globalThis as { navigator?: { hardwareConcurrency?: number } }).navigator?.hardwareConcurrency ?? 1;
+      case "getSystemLoadAverage()D":
+        return -1;
+      case "getName()Ljava/lang/String;":
+        return self.kind === "os" ? "Browser" : "livemods";
+      case "getArch()Ljava/lang/String;":
+        return "wasm";
+      case "getVersion()Ljava/lang/String;":
+        return "25";
+      case "getUptime()J":
+        return BigInt(Math.floor((globalThis as { performance?: { now(): number } }).performance?.now() ?? 0));
+      case "getStartTime()J":
+        return BigInt(Date.now() - Math.floor((globalThis as { performance?: { now(): number } }).performance?.now() ?? 0));
+      case "getInputArguments()Ljava/util/List;":
+        return vm.newList([]);
+      case "getVmName()Ljava/lang/String;":
+        return "livemods interpreter";
+      case "getVmVendor()Ljava/lang/String;":
+        return "livemods";
+      case "getVmVersion()Ljava/lang/String;":
+        return "25";
+      case "getThreadCount()I":
+      case "getPeakThreadCount()I":
+      case "getDaemonThreadCount()I":
+        return 1;
+      case "isThreadCpuTimeSupported()Z":
+      case "isCurrentThreadCpuTimeSupported()Z":
+        return 0;
+      case "getCurrentThreadCpuTime()J":
+      case "getCurrentThreadUserTime()J":
+        return -1n;
+      case "gc()V":
+        return undefined;
+    }
+  }
+  if (self instanceof JClassRef && key === "getProtectionDomain()Ljava/security/ProtectionDomain;") return new JProtectionDomain(null);
+  if (self instanceof JProtectionDomain && key === "getCodeSource()Ljava/security/CodeSource;") return new JCodeSource(self.location);
+  if (self instanceof JCodeSource && key === "getLocation()Ljava/net/URL;") return self.location === null ? null : new JUrl(self.location);
+  if (self instanceof JClassRef) {
+    if (key === "getDeclaredClasses()[Ljava/lang/Class;" || key === "getClasses()[Ljava/lang/Class;") return new JArray("[Ljava/lang/Class;", []);
+    if (key === "getModule()Ljava/lang/Module;") return UNNAMED_MODULE;
+  }
+  if (self === UNNAMED_MODULE) {
+    switch (key) {
+      case "getName()Ljava/lang/String;":
+        return null;
+      case "isNamed()Z":
+        return 0;
+      case "isOpen(Ljava/lang/String;)Z":
+      case "isExported(Ljava/lang/String;)Z":
+      case "canRead(Ljava/lang/Module;)Z":
+        return 1;
+      case "addOpens(Ljava/lang/String;Ljava/lang/Module;)Ljava/lang/Module;":
+      case "addExports(Ljava/lang/String;Ljava/lang/Module;)Ljava/lang/Module;":
+      case "addReads(Ljava/lang/Module;)Ljava/lang/Module;":
+        return UNNAMED_MODULE;
+      case "getClassLoader()Ljava/lang/ClassLoader;":
+        return null;
+      case "toString()Ljava/lang/String;":
+        return "unnamed module";
+    }
+  }
+  if (self instanceof JTypedBuffer) return typedBufferMethod(self, name, desc, a, vm);
+  if (self instanceof JPattern) {
+    if (key === "splitAsStream(Ljava/lang/CharSequence;)Ljava/util/stream/Stream;") {
+      const parts = vm.callVirtual(self, "split", "(Ljava/lang/CharSequence;)[Ljava/lang/String;", [a[0]]) as JArray;
+      return new JStream([...(parts.data as unknown[])]);
+    }
+    if (key === "asMatchPredicate()Ljava/util/function/Predicate;") {
+      const whole = new RegExp(`^(?:${self.re.source})$`, self.re.flags.replace("g", ""));
+      return new JNativeFn("java/util/function/Predicate", ([x]) => (whole.test(vm.str(x)) ? 1 : 0));
+    }
+  }
+  if (self instanceof JMatcher && (name === "appendReplacement" || name === "appendTail") && a[0] instanceof JStringBuilder) {
+    const m = self as JMatcher & { appendPos?: number };
+    const sb = a[0];
+    const at = m.appendPos ?? 0;
+    if (name === "appendTail") {
+      sb.s += m.s.slice(at);
+      return sb;
+    }
+    if (!m.m) vm.throwJava("java/lang/IllegalStateException", "No match available");
+    const r = vm.str(a[1]);
+    let out = "";
+    for (let i = 0; i < r.length; i++) {
+      const c = r[i];
+      if (c === "\\" && i + 1 < r.length) out += r[++i];
+      else if (c === "$" && /[0-9]/.test(r[i + 1] ?? "")) out += m.m![Number(r[++i])] ?? "";
+      else if (c === "$" && r[i + 1] === "{") {
+        const end = r.indexOf("}", i);
+        out += m.m!.groups?.[r.slice(i + 2, end)] ?? "";
+        i = end;
+      } else out += c;
+    }
+    sb.s += m.s.slice(at, m.m!.index) + out;
+    m.appendPos = m.m!.index + m.m![0].length;
+    return self;
+  }
+  if (self instanceof JMap && (name === "keys" || name === "elements") && desc === "()Ljava/util/Enumeration;") {
+    return new JIterator(mapEntries(self, vm).map((e) => (name === "keys" ? e[0] : e[1])));
+  }
+  if (self instanceof JLocale && key === "getDisplayLanguage(Ljava/util/Locale;)Ljava/lang/String;" || self instanceof JLocale && key === "getDisplayLanguage()Ljava/lang/String;") {
+    const lang = (self as JLocale).tag.split(/[_-]/)[0];
+    try {
+      return new Intl.DisplayNames(["en"], { type: "language" }).of(lang) ?? lang;
+    } catch {
+      return lang;
+    }
+  }
+  if (self instanceof JBitSet && (key === "previousClearBit(I)I" || key === "previousSetBit(I)I")) {
+    const set = name === "previousSetBit";
+    for (let i = a[0] as number; i >= 0; i--) if ((((self.w[i >>> 5] ?? 0) >>> (i & 31)) & 1) === (set ? 1 : 0)) return i;
+    return -1;
+  }
+  if (self instanceof JMap) {
+    if (/^forEach(Value|Key)\(JLjava\/util\/function\/Consumer;\)V$/.test(key)) {
+      for (const [k, v] of mapEntries(self, vm)) lambda(vm, a[1], "accept", "(Ljava/lang/Object;)V", [name === "forEachKey" ? k : v]);
+      return undefined;
+    }
+    if (key === "forEach(JLjava/util/function/BiConsumer;)V") {
+      for (const [k, v] of mapEntries(self, vm)) lambda(vm, a[1], "accept", "(Ljava/lang/Object;Ljava/lang/Object;)V", [k, v]);
+      return undefined;
+    }
+    if (key === "mappingCount()J") return BigInt(self.m.size);
+  }
+  if (self instanceof JStream && name === "flatMapToInt" || self instanceof JStream && name === "flatMapToLong" || self instanceof JStream && name === "flatMapToDouble") {
+    const out: unknown[] = [];
+    for (const x of (self as JStream).items) for (const y of itemsOf(lambda(vm, a[0], "apply", "(Ljava/lang/Object;)Ljava/lang/Object;", [x]), vm)) out.push(y);
+    return new JStream(out, name === "flatMapToInt" ? "I" : name === "flatMapToLong" ? "J" : "D");
+  }
+  if (self instanceof JFuture) {
+    switch (key) {
+      case "obtrudeValue(Ljava/lang/Object;)V":
+        self.value = a[0];
+        self.error = null;
+        return undefined;
+      case "obtrudeException(Ljava/lang/Throwable;)V":
+        self.error = a[0];
+        return undefined;
+      case "getNumberOfDependents()I":
+        return 0;
+      case "orTimeout(JLjava/util/concurrent/TimeUnit;)Ljava/util/concurrent/CompletableFuture;":
+      case "completeOnTimeout(Ljava/lang/Object;JLjava/util/concurrent/TimeUnit;)Ljava/util/concurrent/CompletableFuture;":
+        return self;
+      case "exceptionallyAsync(Ljava/util/function/Function;)Ljava/util/concurrent/CompletableFuture;":
+      case "exceptionallyAsync(Ljava/util/function/Function;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/CompletableFuture;":
+        return vm.callVirtual(self, "exceptionally", "(Ljava/util/function/Function;)Ljava/util/concurrent/CompletableFuture;", [a[0]]);
+    }
+  }
+  if (self instanceof JPath) {
+    const segs = self.p.split("/").filter(Boolean);
+    if (key === "subpath(II)Ljava/nio/file/Path;") {
+      const [b, e] = a as number[];
+      if (b < 0 || e > segs.length || b >= e) vm.throwJava("java/lang/IllegalArgumentException", null);
+      return new JPath(`/${segs.slice(b, e).join("/")}`, true);
+    }
+    if (key === "resolveSibling(Ljava/lang/String;)Ljava/nio/file/Path;" || key === "resolveSibling(Ljava/nio/file/Path;)Ljava/nio/file/Path;") {
+      const parent = vm.callVirtual(self, "getParent", "()Ljava/nio/file/Path;", []);
+      return parent === null ? (typeof a[0] === "string" ? vm.callVirtual(self, "resolve", "(Ljava/lang/String;)Ljava/nio/file/Path;", [a[0]]) : a[0]) : vm.callVirtual(parent, "resolve", desc.includes("String") ? "(Ljava/lang/String;)Ljava/nio/file/Path;" : "(Ljava/nio/file/Path;)Ljava/nio/file/Path;", [a[0]]);
+    }
+    if (key === "toRealPath([Ljava/nio/file/LinkOption;)Ljava/nio/file/Path;") return vm.callVirtual(self, "toAbsolutePath", "()Ljava/nio/file/Path;", []);
+  }
+  if (self instanceof JByteBuffer) {
+    switch (key) {
+      case "duplicate()Ljava/nio/ByteBuffer;":
+      case "asReadOnlyBuffer()Ljava/nio/ByteBuffer;": {
+        const d = Object.assign(new JByteBuffer(self.arr), { pos: self.pos, limit: self.limit, mark: self.mark, little: self.little });
+        if (name === "asReadOnlyBuffer") (d as JByteBuffer & { readOnly?: boolean }).readOnly = true;
+        return d;
+      }
+      case "isReadOnly()Z":
+        return (self as JByteBuffer & { readOnly?: boolean }).readOnly ? 1 : 0;
+      case "asIntBuffer()Ljava/nio/IntBuffer;":
+      case "asShortBuffer()Ljava/nio/ShortBuffer;":
+      case "asLongBuffer()Ljava/nio/LongBuffer;":
+      case "asFloatBuffer()Ljava/nio/FloatBuffer;":
+      case "asDoubleBuffer()Ljava/nio/DoubleBuffer;":
+      case "asCharBuffer()Ljava/nio/CharBuffer;": {
+        const k = name.slice(2, name.indexOf("Buffer")) as TypedKind;
+        const n = Math.floor((self.limit - self.pos) / KIND_SIZE[k]);
+        return new JTypedBuffer(k, self, self.pos, n);
+      }
+    }
+  }
+  if (typeof self === "string") {
+    const r = moreStringVirtual(self, name, desc, a, vm);
+    if (r !== NOT_MORE) return r;
+  }
   if (name === "spliterator" && desc === "()Ljava/util/Spliterator;") {
     const items = itemsOf(self, vm);
     const set = vm.isInstance?.(self, "java/util/Set") ?? false;
@@ -441,6 +1353,39 @@ export function moreInvokeVirtual(self: unknown, name: string, desc: string, a: 
         return self.text().length;
       case "toString":
         return self.text();
+    }
+  }
+  if (self instanceof JRuntimeVersion) {
+    switch (name) {
+      case "feature":
+      case "major":
+        return 25;
+      case "interim":
+      case "minor":
+      case "update":
+      case "security":
+      case "patch":
+        return 0;
+      case "toString":
+        return "25";
+      case "version":
+        return vm.newList([box("I", 25)]);
+    }
+  }
+  if (self instanceof JCleaner && name === "register") return new JCleanable(a[1]);
+  if (self instanceof JCleanable && name === "clean") {
+    if (!self.done) {
+      self.done = true;
+      lambda(vm, self.action, "run", "()V", []);
+    }
+    return undefined;
+  }
+  if (self instanceof JSysLogger) {
+    if (name === "getName") return self.name;
+    if (name === "isLoggable") return 1;
+    if (name === "log") {
+      console.log(`[${self.name}] ${a.slice(1).map((x) => (typeof x === "string" ? x : "")).join(" ")}`);
+      return undefined;
     }
   }
   if (self instanceof JManifest) {

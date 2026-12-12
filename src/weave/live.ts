@@ -427,7 +427,7 @@ export class LiveWeaver {
       // super.m(): the superclass's own body (export-all's "#direct"), never a virtual call back here.
       if (r.op === "invoke" && r.opcode === 0xb7 && r.name !== "<init>" && r.owner !== rec.owner) {
         if (this.host.isGame(r.owner) && this.host.knows(r.owner, `${r.name}${r.desc}#direct`)) continue;
-        return `it calls super.${r.name}, whose own body the build's bridge doesn't have`;
+        return `it calls super.${r.name}, whose own body (${r.owner.replace(/\//g, ".")}.${r.name}${r.desc}#direct) the build's bridge doesn't have`;
       }
       if (!this.host.isGame(r.owner)) continue;
       // A field write needs a setter (a final field may have none: the copy would fail halfway).

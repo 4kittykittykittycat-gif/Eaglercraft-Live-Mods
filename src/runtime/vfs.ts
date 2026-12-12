@@ -16,6 +16,8 @@
 import { JArray } from "./values.ts";
 import { JStream, JWatch, javaFormat, items as listItems } from "./jutil.ts";
 import { box, type VM } from "./classlib.ts";
+import { JDirStream, JFileAttrs } from "./jmore.ts";
+import { JUri } from "./jtext.ts";
 
 export const VFS_LIMITS = { fileBytes: 1 << 20, totalBytes: 8 << 20, files: 512 };
 
@@ -411,6 +413,78 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
       if (max > 0) visit(p, 0);
       return new JStream(out);
     }
+    // DirectoryStream: a folder's entries (one level), optionally filtered (runtime/jmore.ts JDirStream).
+    case "newDirectoryStream": {
+      if (!v().isDir(p)) vm.throwJava(v().files.has(p) ? "java/nio/file/NotDirectoryException" : "java/nio/file/NoSuchFileException", p);
+      const rel = args[0] instanceof JPath ? args[0].rel : false;
+      let out = v().list(p).map((c) => new JPath(c, rel));
+      if (desc.includes("Ljava/lang/String;")) {
+        const glob = vm.str(args[1]);
+        const re = new RegExp(`^${glob.replace(/[.+^$()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\{([^}]*)\}/g, (_, x: string) => `(${x.split(",").join("|")})`)}$`);
+        out = out.filter((q) => re.test(q.p.slice(q.p.lastIndexOf("/") + 1)));
+      } else if (desc.includes("DirectoryStream$Filter")) {
+        out = out.filter((q) => !!vm.callVirtual(args[1], "accept", "(Ljava/lang/Object;)Z", [q]));
+      }
+      return new JDirStream(out);
+    }
+    case "readAttributes":
+      if (desc.includes("Ljava/lang/Class;")) {
+        if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+        return new JFileAttrs(v().isDir(p), BigInt(v().files.get(p)?.length ?? 0), v().mtimes.get(p) ?? 0);
+      }
+      return NOT_VFS;
+    case "getFileAttributeView":
+      return null;
+    case "isSameFile":
+      return p === pathOf(args[1], vm) ? 1 : 0;
+    case "readSymbolicLink":
+      vm.throwJava("java/nio/file/NotLinkException", p);
+      return undefined;
+    case "mismatch": {
+      const x = readFile(p, vm), y = readFile(pathOf(args[1], vm), vm);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return BigInt(i);
+      return x.length === y.length ? -1n : BigInt(Math.min(x.length, y.length));
+    }
+    case "find": {
+      const rel = args[0] instanceof JPath ? args[0].rel : false;
+      const max = args[1] as number;
+      const out: JPath[] = [];
+      const visit = (q: string, depth: number) => {
+        const jp = new JPath(q, rel);
+        const attrs = new JFileAttrs(v().isDir(q), BigInt(v().files.get(q)?.length ?? 0), v().mtimes.get(q) ?? 0);
+        if (vm.callVirtual(args[2], "test", "(Ljava/lang/Object;Ljava/lang/Object;)Z", [jp, attrs])) out.push(jp);
+        if (depth < max && v().isDir(q)) for (const c of v().list(q)) visit(c, depth + 1);
+      };
+      if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      visit(p, 0);
+      return new JStream(out);
+    }
+    // walkFileTree: the visitor's pre/post/visitFile in Java's order; its answers steer the walk.
+    case "walkFileTree": {
+      const visitor = args[args.length - 1];
+      const max = desc.includes("Ljava/util/Set;I") ? (args[2] as number) : 2147483647;
+      const rel = args[0] instanceof JPath ? args[0].rel : false;
+      const res = (r: unknown) => (r === null || r === undefined ? "CONTINUE" : typeof r === "string" ? r : vm.str(vm.callVirtual(r, "name", "()Ljava/lang/String;", [])));
+      const attrsOf = (q: string) => new JFileAttrs(v().isDir(q), BigInt(v().files.get(q)?.length ?? 0), v().mtimes.get(q) ?? 0);
+      let terminated = false;
+      const walk = (q: string, depth: number): void => {
+        if (terminated) return;
+        const jp = new JPath(q, rel);
+        if (v().isDir(q) && depth < max) {
+          const pre = res(vm.callVirtual(visitor, "preVisitDirectory", "(Ljava/lang/Object;Ljava/nio/file/attribute/BasicFileAttributes;)Ljava/nio/file/FileVisitResult;", [jp, attrsOf(q)]));
+          if (pre === "TERMINATE") return void (terminated = true);
+          if (pre === "SKIP_SUBTREE" || pre === "SKIP_SIBLINGS") return;
+          for (const c of v().list(q)) {
+            if (terminated) return;
+            walk(c, depth + 1);
+          }
+          if (res(vm.callVirtual(visitor, "postVisitDirectory", "(Ljava/lang/Object;Ljava/io/IOException;)Ljava/nio/file/FileVisitResult;", [jp, null])) === "TERMINATE") terminated = true;
+        } else if (res(vm.callVirtual(visitor, "visitFile", "(Ljava/lang/Object;Ljava/nio/file/attribute/BasicFileAttributes;)Ljava/nio/file/FileVisitResult;", [jp, attrsOf(q)])) === "TERMINATE") terminated = true;
+      };
+      if (!v().files.has(p) && !v().isDir(p)) vm.callVirtual(visitor, "visitFileFailed", "(Ljava/lang/Object;Ljava/io/IOException;)Ljava/nio/file/FileVisitResult;", [new JPath(p, rel), null]);
+      else walk(p, 0);
+      return args[0];
+    }
     case "exists":
       return v().files.has(p) || v().isDir(p) ? 1 : 0;
     case "notExists":
@@ -716,6 +790,14 @@ export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args
   return NOT_VFS;
 }
 
+const vfsIsDir = (p: string, vm: VM): boolean => {
+  try {
+    return vfs(vm).isDir(p);
+  } catch {
+    return false;
+  }
+};
+
 function pathMethod(self: JPath, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const other = (v: unknown) => (v instanceof JPath ? v.p : normPath(vm.str(v)));
   switch (name + desc) {
@@ -725,6 +807,8 @@ function pathMethod(self: JPath, name: string, desc: string, args: unknown[], vm
       const o = args[0] as JPath;
       return o.rel ? new JPath(join(self, o.p.slice(1)), self.rel) : o;
     }
+    case "toUri()Ljava/net/URI;":
+      return new JUri(`file://${self.p}${vfsIsDir(self.p, vm) ? "/" : ""}`);
     case "resolveSibling(Ljava/lang/String;)Ljava/nio/file/Path;":
       return new JPath(normPath(`${parent(self.p) ?? "/"}/${vm.str(args[0])}`), self.rel);
     case "getParent()Ljava/nio/file/Path;": {

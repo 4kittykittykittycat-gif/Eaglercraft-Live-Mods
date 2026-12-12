@@ -133,6 +133,13 @@ def fix_of(b):
     mm = re.search(r"it uses (\S+?), which the build's bridge doesn't have", b)
     if mm:
         return f"member {mm.group(1)}", "build"
+    # The "in world" summary cuts messages short: "it uses owner.member(desc)ret;" up to the cut or "; ".
+    mm = re.search(r"live weaving: it uses ((?:net|com|it|org)\.[\w$.]+(?:\.<init>)?(?:\([^)]*\)[^;, ]*;?|:\[*L[\w/$]+;|:\[*[ZBCSIJFD]))", b)
+    if mm and "." in mm.group(1):
+        return f"member {mm.group(1)}", "build"
+    mm = re.search(r"it calls super\.[\w$<>]+, whose own body \(([^)]+\)[^ #)]*)#direct\) the build's bridge doesn't have", b)
+    if mm:
+        return f"member {mm.group(1)}#direct", "build"
     mm = re.search(r"it calls ([\w$./<>]+), whose own body the build's bridge doesn't have", b)
     if mm:
         return f"member {mm.group(1)}#direct", "build"
@@ -325,6 +332,29 @@ for i, ks in need.items():
         users[k].add(i)
 
 # Plan: the mod with the fewest fixes still open next; its fixes join the plan (shared ones are free).
+# Library gaps the run hit that today's runtime answers (tools/jdk-covered.ts), done like the census ones.
+if done_file and done_file != "/dev/null":
+    log_jdk = sorted({k[4:].replace(".", "/", k[4:].count(".")) for ks in fixable.values() for k in ks if k.startswith("jdk ") and "(" in k})
+    try:
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as tf:
+            tf.write("\n".join(log_jdk))
+        outp = subprocess.run(["node", "--experimental-transform-types", "--no-warnings", os.path.join(here, "jdk-recheck.ts"), "--covered", tf.name], capture_output=True, text=True, timeout=300)
+        covered_now = set(outp.stdout.split()) if outp.returncode == 0 else set()
+    except Exception:
+        covered_now = set()
+    _is_done0 = is_done
+    def is_done(k, _d=_is_done0):
+        if _d(k):
+            return True
+        if k.startswith("jdk ") and "(" in k:
+            dotted = k[4:].split(" ")[0]
+            head, _, tail = dotted.partition("(")
+            slashed = head.replace(".", "/") + "(" + tail.replace(".", "/")
+            # owner/Class.member: the last "/" before the member name is a "."
+            i = slashed.rfind("/", 0, slashed.index("("))
+            key = slashed[:i] + "." + slashed[i + 1:]
+            return key in covered_now
+        return False
 done_fixes, plan, completed = {k for ks in fixable.values() for k in ks if is_done(k)}, [], []
 left = dict(fixable)
 for x in [x for x in left if set(left[x]) <= done_fixes]:

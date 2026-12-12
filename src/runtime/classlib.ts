@@ -36,6 +36,8 @@ import * as more from "./jmore.ts";
 
 export class JStringBuilder {
   s = "";
+  /** A StringBuffer (same methods, synchronized in Java; one thread here). */
+  buffer = false;
 }
 export class JList {
   /** A map's values() / entrySet() / keySet(): removals reach the map (a snapshot of its elements otherwise). */
@@ -361,7 +363,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (cls === "java/lang/Object") return true;
   if (typeof v === "string") return KIND_TYPES.string.includes(cls);
   if (v instanceof JBox) return v.cls === cls || BOX_SUPERS[v.cls]?.includes(cls) === true;
-  if (v instanceof JStringBuilder) return KIND_TYPES.sb.includes(cls);
+  if (v instanceof JStringBuilder) return KIND_TYPES.sb.includes(cls) && (cls !== "java/lang/StringBuilder" || !v.buffer) || (v.buffer && cls === "java/lang/StringBuffer");
   // An immutable list made here (List.of, ImmutableList.toImmutableList()) passes as Guava's ImmutableList.
   if (v instanceof JList && v.immutable && (cls === "com/google/common/collect/ImmutableList" || cls === "com/google/common/collect/ImmutableCollection")) return true;
   if (v instanceof JList) return KIND_TYPES.list.includes(cls) || (!!v.view && v.view.kind !== "values" && ["java/util/Set", "java/util/AbstractSet", "java/util/SequencedSet"].includes(cls)) || (!!v.pq && ["java/util/PriorityQueue", "java/util/AbstractQueue", "java/util/concurrent/PriorityBlockingQueue"].includes(cls));
@@ -1699,7 +1701,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     }
   }
   else if (self instanceof JBox) r = boxMethod(self, key, args, vm);
-  else if (self instanceof JStringBuilder) r = sbMethod(self, key, args, vm);
+  else if (self instanceof JStringBuilder) r = sbMethod(self, self.buffer ? key.replaceAll("Ljava/lang/StringBuffer;", "Ljava/lang/StringBuilder;") : key, args, vm);
   else if (self instanceof JList) {
     r = listMethod(self, key, args, vm);
     if (r === NO) {
@@ -1966,6 +1968,16 @@ export function construct(owner: string, desc: string, args: unknown[], vm: VM):
       sb.s = vm.str(args[0]);
       return sb;
     }
+    case "java/lang/StringBuffer()V":
+    case "java/lang/StringBuffer(I)V":
+    case "java/lang/StringBuffer(Ljava/lang/String;)V":
+    case "java/lang/StringBuffer(Ljava/lang/CharSequence;)V": {
+      const sb = new JStringBuilder();
+      sb.buffer = true;
+      if (desc.startsWith("(L")) sb.s = vm.str(args[0]);
+      else vm.alloc(32);
+      return sb;
+    }
     case "java/util/Vector()V":
     case "java/util/Vector(I)V":
       vm.alloc(32);
@@ -2025,6 +2037,9 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
     return true;
   }
   if (owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal") return desc === "()V";
+  // TimerTask (java.util.Timer in runtime/jmore.ts) and SimpleFileVisitor (Files.walkFileTree in vfs.ts):
+  // empty bases; their default methods are answered in jmore.ts moreAnyVirtual.
+  if (owner === "java/util/TimerTask" || owner === "java/nio/file/SimpleFileVisitor") return desc === "()V";
   // ClassValue: get(Class) computes once per class with the mod's computeValue (Entity Culling).
   if (owner === "java/lang/ClassValue") return desc === "()V";
   // Guava's AbstractInvocationHandler (Puzzles Lib, Architectury event factories): an empty base here;

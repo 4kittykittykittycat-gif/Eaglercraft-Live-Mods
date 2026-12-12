@@ -39,3 +39,4 @@ member com/google/common/base/CaseFormat UPPER_UNDERSCORE
 member com/google/common/base/CaseFormat LOWER_HYPHEN
 member com/google/common/base/CaseFormat UPPER_CAMEL
 member com/google/common/base/CaseFormat to
+member net/minecraft/resources/Identifier withDefaultNamespace(Ljava/lang/String;)Lnet/minecraft/resources/Identifier;

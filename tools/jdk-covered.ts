@@ -3,12 +3,19 @@
  * runtime's library files, shared by tools/mod-refs.ts (the build's census) and tools/real/jdk-recheck.ts
  * (re-checks an old run's census against today's runtime).
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { checkBlocked, hasStatic } from "../src/runtime/classlib.ts";
 
-const LIB_SRC = ["classlib", "vfs", "jutil", "jmore", "jtext", "jextra", "threads", "reflect", "jabstract", "gsonshim", "interp", "fabric"].map((n) => `../src/runtime/${n}.ts`).map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+// Every runtime source file (a library class answered in a file missing here counted as a gap: mhandles.ts).
+const RUNTIME_DIR = new URL("../src/runtime/", import.meta.url);
+const LIB_SRC = readdirSync(RUNTIME_DIR)
+  .filter((f) => f.endsWith(".ts"))
+  .map((f) => readFileSync(new URL(f, RUNTIME_DIR), "utf8"))
+  .join("\n");
 /** Members the runtime answers through a pattern the source scan can't see (a regex over names). */
 const GENERIC: RegExp[] = [
+  // Signature-polymorphic: any descriptor (mhandles.ts).
+  /^java\/lang\/invoke\/MethodHandle\.(invoke|invokeExact)\(/,
   /^java\/math\/BigDecimal\.valueOf\(/,
   /^java\/util\/(NavigableMap|TreeMap|SortedMap|ConcurrentSkipListMap)\.(floor|ceiling|lower|higher)(Entry|Key)\(/,
 ];

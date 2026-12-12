@@ -18,3 +18,9 @@ BiConsumer\.andThen|Consumer\.andThen
 FabricCreativeModeTab\.builder
 # Library gaps found at run time (jmore.ts; JVM-compared in test/jdk-gaps2.test.ts)
 Predicate\.not|Spliterators\.|Map\$Entry\.comparingBy|offsetByCodePoints|jar\.Manifest|jar\.Attributes|readNBytes|BigDecimal\.valueOf
+# Run 48999130076 follow-up (runtime): VanillaHudElements ids, server lifecycle reload/save events,
+# registry window types (DefaultedRegistry) + Guava holder map, CaseFormat constants (build)
+GuiLayersContextFabricImpl\.registerGuiLayer
+ServerLifecycleEvents\.(END|START)_DATA_PACK_RELOAD|ServerLifecycleEvents\.(SYNC_DATA_PACK_CONTENTS|BEFORE_SAVE|AFTER_SAVE)
+^registry
+CaseFormat\.(LOWER_UNDERSCORE|UPPER_UNDERSCORE|LOWER_HYPHEN|UPPER_CAMEL)
