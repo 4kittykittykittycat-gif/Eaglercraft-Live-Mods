@@ -911,6 +911,7 @@ export class ModRuntime {
    * added this way is client-only (the integrated server's worker has its own registries) and gets no
    * tags. `liveRegistries: false` turns it off; a build whose bridge lacks the fields skips it.
    */
+  private readonly registryWarned = new Set<string>();
   private openRegistries(mod: ModState): (() => void) | null {
     if (this.opts.liveRegistries === false || this.opts.side === "server") return null;
     const vm = mod.vm;
@@ -918,17 +919,26 @@ export class ModRuntime {
     const opened: { reg: unknown; holders: boolean }[] = [];
     for (const [name, intrusive] of LIVE_REGISTRIES) {
       try {
-        const reg = vm.getGameField("net/minecraft/core/registries/BuiltInRegistries", name, "Lnet/minecraft/core/Registry;", null);
+        // ITEM/BLOCK/ENTITY_TYPE/FLUID/GAME_EVENT are DefaultedRegistry fields (run 48999130076 read them
+        // as Registry, found nothing, and the window never opened).
+        const reg = vm.getGameField("net/minecraft/core/registries/BuiltInRegistries", name, intrusive ? "Lnet/minecraft/core/DefaultedRegistry;" : "Lnet/minecraft/core/Registry;", null);
         if (!reg || !vm.getGameField(REG, "frozen", "Z", reg)) continue;
         let holders = false;
         if (intrusive && vm.getGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg) === null) {
-          vm.setGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg, vm.newGameObject("java/util/IdentityHashMap", "()V", []));
+          // A game-side map (java.util classes aren't in the bridge; Guava's factory is). Items, blocks and
+          // entity types keep Object's identity equals, so a HashMap acts as the IdentityHashMap the game uses.
+          vm.setGameField(REG, "unregisteredIntrusiveHolders", "Ljava/util/Map;", reg, vm.invokeStaticGame("com/google/common/collect/Maps", "newHashMap", "()Ljava/util/HashMap;", []));
           holders = true;
         }
         vm.setGameField(REG, "frozen", "Z", reg, 0);
         opened.push({ reg, holders });
-      } catch {
+      } catch (err) {
         // this registry (or the build's bridge for it) isn't reachable: left as it is
+        if (!this.registryWarned.has(name)) {
+          this.registryWarned.add(name);
+          // The page console (ingame*/console.log), not the mod's log: a build without these is normal in tests.
+          console.warn(`[livemods] registry window: ${name} stays frozen (${err instanceof Error ? err.message : String(err)})`);
+        }
       }
     }
     if (!opened.length) return null;

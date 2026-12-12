@@ -31,3 +31,11 @@ member net/minecraft/core/registries/BuiltInRegistries CUSTOM_STAT
 # FabricCreativeModeTab.builder() (fabric.ts): the game's builder and its row.
 member net/minecraft/world/item/CreativeModeTab builder(Lnet/minecraft/world/item/CreativeModeTab$Row;I)Lnet/minecraft/world/item/CreativeModeTab$Builder;
 member net/minecraft/world/item/CreativeModeTab$Row TOP:Lnet/minecraft/world/item/CreativeModeTab$Row;
+# Registry window: the holder map comes from Guava (java.util isn't bridged).
+member com/google/common/collect/Maps newHashMap()Ljava/util/HashMap;
+# Puzzles Lib config names (Easy Magic, Visual Workbench, run 48999130076): every CaseFormat constant and to().
+member com/google/common/base/CaseFormat LOWER_UNDERSCORE
+member com/google/common/base/CaseFormat UPPER_UNDERSCORE
+member com/google/common/base/CaseFormat LOWER_HYPHEN
+member com/google/common/base/CaseFormat UPPER_CAMEL
+member com/google/common/base/CaseFormat to
