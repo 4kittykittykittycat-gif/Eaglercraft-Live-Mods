@@ -475,12 +475,23 @@ export function inferAccessorName(method: string, accessor: boolean): string {
  *   "render" | "render*" | "render(F)V" | "Lnet/minecraft/Foo;render(F)V" | "Lnet/minecraft/Foo;field:I" | "<init>"
  */
 export function parseSelector(raw: string): Selector {
-  let s = raw.trim();
+  // Mixin's MemberInfo drops all whitespace ("backupStatus ()L...;" is backupStatus()L...;).
+  let s = raw.replace(/\s+/g, "");
   let owner: string | undefined;
   if (s.startsWith("L") && s.includes(";")) {
     const semi = s.indexOf(";");
-    owner = s.slice(1, semi);
+    owner = s.slice(1, semi).replace(/\./g, "/");
     s = s.slice(semi + 1);
+  } else {
+    // Mixin also takes "owner.name(desc)" / "owner.name:desc", the owner in dots or slashes
+    // (Cherished Worlds, Clumps, Glitchcore write their INVOKE targets so).
+    const cut = s.search(/[(:]/);
+    const head = cut >= 0 ? s.slice(0, cut) : s;
+    const dot = head.lastIndexOf(".");
+    if (dot > 0 && !head.includes("*") && /[/.]/.test(head.slice(0, dot)) ) {
+      owner = head.slice(0, dot).replace(/\./g, "/");
+      s = s.slice(dot + 1);
+    }
   }
   let name = s;
   let desc: string | undefined;

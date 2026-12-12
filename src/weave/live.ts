@@ -22,7 +22,7 @@ import { hookPositionFor, matchHooks, reallyPauses, type HookDecl, type HookTabl
 import type { AtSpec, Injector, Selector } from "../mixin.ts";
 import { parseMethodDesc, type RClass } from "../runtime/values.ts";
 import { decode, type WeaveAction, type WovenCode } from "./code.ts";
-import { constantsOf, fieldAccesses, localAccesses, newSites, weaveArgs, weaveCalls, weaveConstants, weaveFields, weaveHeadReturn, weaveLocals, weaveNews, type CallApi, type CallSite, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
+import { HOOKS_CLASS, compiledHookOf, varAnchors, weaveVars, type VarAt, constantsOf, fieldAccesses, localAccesses, newSites, weaveArgs, weaveCalls, weaveCompiled, weaveConstants, weaveFields, weaveHeadReturn, weaveLocals, weaveNews, type CallApi, type CallSite, type CompiledCalls, type CompiledHook, type FieldSite, type FireApi, type HeadReturnSite } from "./sites.ts";
 
 export interface LiveGame {
   /** A game class's bytes as shipped with the client (game-classes.bin), or null. */
@@ -84,7 +84,7 @@ interface LiveMethod {
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
-const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD", "NEW"]);
+const LIVE_AT = new Set(["HEAD", "RETURN", "TAIL", "INVOKE", "METHOD", "FIELD", "ARG", "CONSTANT", "STORE", "LOAD", "NEW", "VAR"]);
 const FAILURES_TO_STOP = 3;
 /**
  * Woven copies running inside woven copies (a recursive game method, or one calling another woven one):
@@ -137,6 +137,37 @@ export class LiveWeaver {
 
   constructor(private readonly host: LiveHost) {}
 
+  /**
+   * The body to weave for a game method. A method the build hooked is a stub calling Hooks.m<k>, its
+   * body renamed name$vanilla (src/hookgen/hookgen.ts): the sites are in that body, and its own redirect
+   * slot routes the stub's call of it to the woven copy (the compiled HEAD/TAIL hooks still run around it).
+   */
+  private bodyOf(cf: ClassFile, m: Member): Member {
+    const v = cf.methods.find((x) => x.name === `${m.name}$vanilla` && x.desc === m.desc && x.code);
+    return v ?? m;
+  }
+
+  private compiledById: Map<number, HookDecl> | null = null;
+  /** compiledHook by name only (the helper's descriptor from the class's own references to it). */
+  private readonly compiledByName = new Map<string, CompiledHook | null>();
+  private compiledHookByName(cf: ClassFile, name: string): CompiledHook | null {
+    const k = `${cf.name}.${name}`;
+    if (this.compiledByName.has(k)) return this.compiledByName.get(k)!;
+    let found: CompiledHook | null = null;
+    for (const m of cf.methods) for (const r of m.code?.refs ?? []) if (!found && r.op === "invoke" && r.owner === HOOKS_CLASS && r.name === name) found = this.compiledHook(r.owner, r.name, r.desc);
+    this.compiledByName.set(k, found);
+    return found;
+  }
+  /** A call to Hooks.c<id> / Hooks.k<id> in a hooked body, as the hook table declares it. */
+  private compiledHook(owner: string, name: string, desc: string): CompiledHook | null {
+    if (owner !== HOOKS_CLASS) return null;
+    const mm = /^([ck])(\d+)$/.exec(name);
+    if (!mm) return null;
+    this.compiledById ??= new Map(this.host.table.hooks.map((h) => [h.id, h]));
+    const d = this.compiledById.get(Number(mm[2]));
+    return d ? compiledHookOf(mm[1] as "c" | "k", d as Parameters<typeof compiledHookOf>[1], desc) : null;
+  }
+
   private classFile(owner: string): Promise<ClassFile | null> {
     let p = this.classes.get(owner);
     if (!p) {
@@ -172,7 +203,7 @@ export class LiveWeaver {
     const made: HookDecl[] = [];
     const mine: HookDecl[] = [];
     const want = (d: Omit<HookDecl, "id">) => {
-      const k = `${d.owner}.${d.method}@${d.at}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}|${d.local ? `${d.local.slot}:${d.local.desc}:${d.local.name}` : ""}|${d.localOrdinal ?? ""}`;
+      const k = `${d.owner}.${d.method}@${d.at}${d.varAt ? `:${d.varAt}` : ""}|${d.target ?? ""}|${d.fieldOp ?? ""}|${d.ordinal ?? ""}|${d.param ?? ""}|${d.constant ? JSON.stringify(d.constant) : ""}|${d.local ? `${d.local.slot}:${d.local.desc}:${d.local.name}` : ""}|${d.localOrdinal ?? ""}`;
       let h = this.decls.get(k);
       if (!h) {
         h = { id: this.nextId++, ...d, live: true };
@@ -187,17 +218,28 @@ export class LiveWeaver {
       const vars = (m.code!.locals ?? []).filter((v) => v.start <= pc && pc < v.start + v.length).sort((a, b) => a.slot - b.slot);
       return vars.length ? { locals: vars.map((v) => ({ slot: v.slot, desc: v.desc, name: v.name })) } : {};
     };
-    for (const m of cands) {
+    for (const official of cands) {
+      // Sites come from the method's real body (name$vanilla when the build hooked it); the declaration
+      // keeps the official name, which mods' selectors match.
+      const m = this.bodyOf(cf, official);
       const isStatic = (m.access & ACC.STATIC) !== 0;
       const ret = parseMethodDesc(m.desc).ret;
-      const base = { owner: target, method: m.name + m.desc, ...(isStatic ? { static: true } : {}) };
+      const base = { owner: target, method: official.name + official.desc, ...(isStatic ? { static: true } : {}) };
       if (pos === "INVOKE") {
         const seen = new Map<string, number>();
         const code = m.code!.bytes;
         for (const x of decode(code)) {
           if (!(x.op in INVOKES)) continue;
           const ref = cf.cp.memberRef((code[x.pc + 1] << 8) | code[x.pc + 2]);
-          const t = `L${ref.owner};${ref.name}${ref.desc}`;
+          const ch = this.compiledHook(ref.owner, ref.name, ref.desc);
+          if (ref.owner === HOOKS_CLASS && !ch?.callTarget) continue;
+          const t = ch?.callTarget ?? `L${ref.owner};${ref.name}${ref.desc}`;
+          if (ch) {
+            const ordinal = seen.get(t) ?? 0;
+            seen.set(t, ordinal + 1);
+            want({ ...base, at: "INVOKE", target: t, ordinal, ...(ch.targetStatic ? { targetStatic: true } : {}), ...localsAt(m, x.pc) });
+            continue;
+          }
           const ordinal = seen.get(t) ?? 0;
           seen.set(t, ordinal + 1);
           if (ref.name === "<init>") continue;
@@ -209,7 +251,20 @@ export class LiveWeaver {
       else if (pos === "ARG") parseMethodDesc(m.desc).params.forEach((_, i) => want({ ...base, at: "ARG", param: i }));
       else if (pos === "CONSTANT") for (const c of constantsOf(cf.cp, m.code!.bytes)) want({ ...base, at: "CONSTANT", constant: c.constant, ordinal: c.ordinal });
       else if (pos === "NEW") for (const n of newSites(cf, m.code!.bytes)) want({ ...base, at: "NEW", target: n.target, ordinal: n.ordinal, ...localsAt(m, n.pc) });
-      else if (pos === "STORE" || pos === "LOAD") {
+      else if (pos === "VAR") {
+        // @ModifyVariable at a call / the store after it / a field access / a return: each local in scope
+        // there, by slot, name and ordinal among its type (the implicit pick needs the only one of its type).
+        const v = at!.value as VarAt;
+        for (const a of varAnchors(cf, m.code!.bytes, v, (o, n) => (o === HOOKS_CLASS ? (this.compiledHookByName(cf, n)?.callTarget ?? null) : null))) {
+          const inScope = (m.code!.locals ?? []).filter((l) => l.start <= a.scopeAt && a.scopeAt < l.start + l.length && (isStatic || l.slot !== 0)).sort((x, y) => x.slot - y.slot);
+          for (const l of inScope) {
+            const same = inScope.filter((o) => o.desc === l.desc);
+            const site = { ...base, at: "VAR" as const, varAt: v, ...(a.target ? { target: a.target } : {}), ...(a.fieldOp ? { fieldOp: a.fieldOp } : {}), ...(a.targetStatic ? { targetStatic: true } : {}), ordinal: a.ordinal, local: { slot: l.slot, desc: l.desc, name: l.name } };
+            want({ ...site, localOrdinal: same.indexOf(l) });
+            if (same.length === 1) want(site);
+          }
+        }
+      } else if (pos === "STORE" || pos === "LOAD") {
         // The variable as Mixin picks it: by slot, name, or ordinal among the locals of its type (the
         // implicit pick, no index/name/ordinal, needs the only one of its type: localOrdinal unset).
         for (const a of localAccesses(m.code!)) {
@@ -238,7 +293,7 @@ export class LiveWeaver {
       const k = key(h.owner, h.method);
       let rec = this.methods.get(k);
       if (!rec) {
-        const member = cf.methods.find((m) => m.name + m.desc === h.method)!;
+        const member = this.bodyOf(cf, cf.methods.find((m) => m.name + m.desc === h.method)!);
         rec = { owner: target, member, cf, isStatic: (member.access & ACC.STATIC) !== 0, decls: [], pending: [], failures: 0 };
         this.methods.set(k, rec);
       }
@@ -348,6 +403,17 @@ export class LiveWeaver {
     }
     for (const r of rec.member.code!.refs) {
       if (r.op !== "invoke" && r.op !== "field") continue;
+      // A hook the build compiled into this body: run through the runtime (weaveCompiled); its own
+      // call/field/new must be reachable as the original.
+      if (r.op === "invoke" && r.owner === HOOKS_CLASS) {
+        const h = this.compiledHook(r.owner, r.name, r.desc);
+        if (!h) return `it has a compiled hook (${r.name}) that can't run from the page`;
+        if (h.kind === "c" && h.owner && this.host.isGame(h.owner)) {
+          const mem = h.at === "FIELD" ? `${h.name}:${h.desc}${h.fieldOp === "put" ? "=" : ""}` : h.at === "NEW" ? `<init>${h.desc}` : `${h.name}${h.desc}`;
+          if (!this.reachable(h.owner, mem)) return `it uses ${h.owner.replace(/\//g, ".")}.${h.name}, which the build's bridge doesn't have`;
+        }
+        continue;
+      }
       // super(...) / this(...) in a constructor: the other constructor's own body ("#direct"). Any other
       // new object made in a constructor goes through the bridge's constructors as usual.
       if (r.op === "invoke" && r.opcode === 0xb7 && r.name === "<init>" && rec.member.name === "<init>" && (r.owner === rec.owner || r.owner === rec.cf.superName)) {
@@ -379,13 +445,42 @@ export class LiveWeaver {
       return this.host.fireCall(id, self, receiver, args, enclosing, original, slots ? slots.map((k) => frame[k]) : []);
     };
     let cur: Member = member;
+    const vmc = this.host.vm();
+    const invoke: CallApi["invoke"] = (owner, name, desc, kind, receiver, args) => (kind === "static" ? vmc.invokeStatic(owner, name, desc, args) : vmc.invokeVirtual(owner, name, desc, receiver, args));
+    // The build's own hooks in a hooked body ($vanilla): run through the runtime, as their glue would.
+    const compiled: CompiledCalls = {
+      of: (owner, name) => (owner === HOOKS_CLASS ? this.compiledHookByName(cf, name) : null),
+      fireCall: (id, self, receiver, args, enclosing, original, locals) => this.host.fireCall(id, self, receiver, args, enclosing, original, locals),
+      fireConst: (id, self, value, enclosing, locals) => this.host.fireConst(id, self, value, enclosing, locals),
+      invoke,
+      field: (owner, name, desc, op, isStaticField, receiver, value) => {
+        if (op === "get") return vmc.getGameField(owner, name, desc, isStaticField ? null : receiver);
+        vmc.setGameField(owner, name, desc, isStaticField ? null : receiver, value);
+        return undefined;
+      },
+      construct: (owner, desc, args) => vmc.newObjectLive(owner, desc, args),
+    };
+    // VAR first, on the body as scanned (its anchors are pcs there); later passes find their sites again.
+    const vars = all.filter((h) => h.at === "VAR" && h.local);
+    if (vars.length) {
+      const byKind = new Map<string, ReturnType<typeof varAnchors>>();
+      const sitesV = vars.map((h) => {
+        const v = h.varAt as VarAt;
+        if (!byKind.has(v)) byKind.set(v, varAnchors(cf, cur.code!.bytes, v, (o, n) => (o === HOOKS_CLASS ? (this.compiledHookByName(cf, n)?.callTarget ?? null) : null)));
+        const a = byKind.get(v)!.find((x) => (x.target ?? "") === (h.target ?? "") && x.ordinal === (h.ordinal ?? 0) && (x.fieldOp ?? "") === (h.fieldOp ?? ""));
+        if (!a) throw new Error(`no ${v} site for hook ${h.id}`);
+        return { id: h.id, pc: a.pc, slot: h.local!.slot };
+      });
+      const out = weaveVars(cur, isStatic, sitesV, { fireConst: (id, self, value, enclosing, locals) => this.host.fireConst(id, self, value, enclosing, locals) }, actions);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
     const calls: CallSite[] = all.filter((h) => h.at === "INVOKE").map((h) => ({ id: h.id, target: h.target!, ordinal: h.ordinal ?? 0 }));
     if (calls.length) {
-      const vm = this.host.vm();
-      const out = weaveCalls(cf, cur, isStatic, calls, {
-        fireCall,
-        invoke: (owner, name, desc, kind, receiver, args) => (kind === "static" ? vm.invokeStatic(owner, name, desc, args) : vm.invokeVirtual(owner, name, desc, receiver, args)),
-      }, actions);
+      const out = weaveCalls(cf, cur, isStatic, calls, { fireCall, invoke }, actions, compiled);
+      cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
+    }
+    if (cur.code!.refs.some((r) => r.op === "invoke" && r.owner === HOOKS_CLASS)) {
+      const out = weaveCompiled(cf, cur, isStatic, compiled, actions);
       cur = { ...cur, code: { ...cur.code!, bytes: out.bytes, handlers: out.handlers, length: out.bytes.length } };
     }
     const fields: FieldSite[] = all.filter((h) => h.at === "FIELD").map((h) => ({ id: h.id, target: h.target!, op: h.fieldOp!, static: h.targetStatic === true, ordinal: h.ordinal ?? 0 }));

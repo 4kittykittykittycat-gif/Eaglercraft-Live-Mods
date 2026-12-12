@@ -812,7 +812,8 @@ function main(): void {
   const redirWork: { site: Site; key: string; suspends: boolean }[] = [];
   /** Hooked game methods with no function in the client ("owner.name(desc)"): see the redirect loop. */
   const notInClient: string[] = [];
-  const wantedEarly = new Set(allReqs.map((r) => `${r.owner}.${selector(r.method).name}`));
+  // A hooked method's body is name$vanilla (hookgen): live weaving redirects that one, so it is wanted too.
+  const wantedEarly = new Set(allReqs.flatMap((r) => [`${r.owner}.${selector(r.method).name}`, `${r.owner}.${selector(r.method).name}$vanilla`]));
   let redirOn = true;
   if (process.env.LM_REDIRECT === "1" && onF !== undefined) {
     const owners = gameClassNames(gamePrefixes);
