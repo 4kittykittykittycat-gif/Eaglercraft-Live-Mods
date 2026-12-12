@@ -166,7 +166,12 @@ const WRITER = ["java/io/Writer", "java/io/BufferedWriter", "java/io/OutputStrea
 const INS = ["java/io/InputStream", "java/io/FileInputStream", "java/io/BufferedInputStream", "java/io/ByteArrayInputStream", "java/io/Closeable", "java/lang/AutoCloseable"];
 const OUTS = ["java/io/OutputStream", "java/io/FileOutputStream", "java/io/BufferedOutputStream", "java/io/ByteArrayOutputStream", "java/io/Closeable", "java/io/Flushable", "java/lang/AutoCloseable"];
 
+/** FileSystems.getDefault(): the virtual mod storage as a FileSystem (getPath, separator). */
+export class JFileSystem {}
+export const DEFAULT_FS = new JFileSystem();
+
 export function vfsInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JFileSystem) return cls === "java/nio/file/FileSystem" || cls === "java/io/Closeable" || cls === "java/lang/AutoCloseable";
   if (v instanceof JPath) return ["java/nio/file/Path", "java/lang/Comparable", "java/lang/Iterable", "java/nio/file/Watchable"].includes(cls);
   if (v instanceof JFile) return ["java/io/File", "java/lang/Comparable", "java/io/Serializable"].includes(cls);
   if (v instanceof JReader) return READER.includes(cls);
@@ -180,7 +185,7 @@ export function vfsInstanceOf(v: unknown, cls: string): boolean | undefined {
 }
 
 export const isVfsObject = (v: unknown): boolean =>
-  v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption || v instanceof JFileTime || v instanceof JScanner;
+  v instanceof JFileSystem || v instanceof JPath || v instanceof JFile || v instanceof JReader || v instanceof JWriter || v instanceof JInStream || v instanceof JOutStream || v instanceof JOpenOption || v instanceof JFileTime || v instanceof JScanner;
 
 /** Owners this file answers for (the rest of java/io/File* and java/nio/file stays blocked). */
 export function isVfsOwner(owner: string): boolean {
@@ -635,6 +640,29 @@ export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: V
 
 export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JFileSystem) {
+    switch (name) {
+      case "getPath": {
+        const more = args[1] instanceof JArray ? (args[1].data as unknown[]).map((x) => vm.str(x)) : [];
+        return mkPath([vm.str(args[0]), ...more].join("/"));
+      }
+      case "getSeparator":
+        return "/";
+      case "isOpen":
+        return 1;
+      case "isReadOnly":
+        return 0;
+      case "close":
+        return undefined;
+      case "toString":
+        return "VirtualModStorage";
+      case "hashCode":
+        return 1;
+      case "equals":
+        return args[0] === self ? 1 : 0;
+    }
+    return NOT_VFS;
+  }
   if (self instanceof JScanner) return scannerMethod(self, name, vm);
   if (self instanceof JFileTime) {
     switch (name) {

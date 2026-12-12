@@ -1072,6 +1072,9 @@ function reflectArray(name: string, desc: string, a: unknown[], vm: VM): unknown
 }
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  // The default file system is the virtual mod storage (JEI, Mezz Config, Particle Core); the rest of
+  // FileSystems (new/zip file systems) stays blocked.
+  if (owner === "java/nio/file/FileSystems" && name === "getDefault") return vfs.DEFAULT_FS;
   if (owner === "net/minecraft/util/StringRepresentable" && (name === "fromEnum" || name === "fromValues")) {
     const r = modEnumCodec(args[0], vm);
     if (r !== NO) return r;

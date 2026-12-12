@@ -66,6 +66,8 @@ public class G {
     o.append(lc.getUnchecked("abcd")).append(lc.asMap().containsKey("abcd"));
     cache.invalidateAll();
     o.append(cache.size()).append('|');
+    java.nio.file.FileSystem fs = java.nio.file.FileSystems.getDefault();
+    o.append(fs.getPath("config", "jei", "x.json")).append(fs.getSeparator()).append('|');
     o.append(r.getClass().isAnonymousClass()).append(Anon.class.isAnonymousClass()).append(Anon.class.isMemberClass()).append(String.class.isAnonymousClass());
     return o.toString();
   }
