@@ -399,6 +399,18 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   // until the stack ran out: run 48030396557, a mod's third strike in a woven GuiRenderer.render hook).
   // The hook answers what changes nothing (the value it was given, or 0/null) and the error is logged.
   const reported = new Set<string>();
+  // A failed hook's stand-in value has the site's own type: a long is 0n (Wasm takes no number for it).
+  let retById: Map<number, string> | null = null;
+  const zeroFor = (id: unknown): unknown => {
+    if (!retById) {
+      retById = new Map();
+      for (const h of config.table.hooks) {
+        const t = h.at === "FIELD" && h.target ? h.target.slice(h.target.indexOf(":") + 1) : h.target && h.target.includes("(") ? h.target.slice(h.target.indexOf(")") + 1) : h.method.includes("(") ? h.method.slice(h.method.indexOf(")") + 1) : "";
+        retById.set(h.id, h.at === "NEW" ? "L" : t);
+      }
+    }
+    return retById.get(Number(id)) === "J" ? 0n : 0;
+  };
   const safe = <R>(what: string, id: unknown, fallback: () => R, run: () => R): R => {
     try {
       return run();
@@ -776,14 +788,20 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       const ctors: NonNullable<BridgeSpec["ctors"]> = {};
       for (const [key, name] of Object.entries(config.bridge.ctors ?? {})) if (present(name)) ctors[key] = (args) => fn(name)(0, ...args);
       const originals: Originals = {};
+      // Call/field/new/method hooks whose game original isn't in this module (the server's worker has the
+      // shared table but not every o<id>): kept off, so the game makes its own call there. Run 48928168032:
+      // hook 363 fired in the worker with no o363, failed, and its fallback 0 broke a long (no world).
+      const noOriginal = new Set<number>();
       for (const h of config.table.hooks) {
         if (!(h.at === "INVOKE" || h.at === "FIELD" || h.at === "NEW" || h.at === "METHOD")) continue;
         if ((h as { woven?: boolean }).woven) {
           // The original's descriptor: the call's target, or the method itself.
           const desc = h.at === "INVOKE" && h.target ? h.target.slice(h.target.indexOf("(")) : h.method.slice(h.method.indexOf("("));
           if (`lmw_o${h.id}` in wovenExports) originals[h.id] = (handle, args) => wovenFn(`lmw_o${h.id}`, desc)(handle, ...args);
-        } else originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
+        } else if (present(`o${h.id}`)) originals[h.id] = (handle, args) => fn(`o${h.id}`)(handle, ...args);
+        else if (!h.live) noOriginal.add(h.id);
       }
+      if (noOriginal.size) log(`${noOriginal.size} call hook(s) have no original in this module: they stay off here`);
       const wovenCalls = config.table.hooks.filter((h) => (h as { woven?: boolean }).woven && h.at === "INVOKE").length;
       if (wovenCalls) log(`woven call sites: ${wovenCalls}, originals found for ${Object.keys(wovenExports).length}`);
       const refs = new HandleRefs();
@@ -886,6 +904,7 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
           if (typeof game.setSplit === "function") for (const h of config.table.hooks) if (h.target && !(h as { woven?: boolean }).woven && !h.live) (game.setSplit as GameFn)(h.id, split.has(h.id) ? 1 : 0);
           // Debug switch: hook ids listed in globalThis.__lmHookOff stay off (bisecting a mod's hooks).
           const off = new Set(Array.isArray(g.__lmHookOff) ? (g.__lmHookOff as unknown[]).map(Number) : []);
+          for (const id of noOriginal) if (active.has(id)) off.add(id);
           // Woven hooks (ids from 100000, tools/real/weave-hooks.ts) have their own flags (W.ON): never
           // Hooks.ON, which is only as long as the compiled list.
           const setWoven = typeof game.setWoven === "function" ? (game.setWoven as GameFn) : null;
@@ -1010,12 +1029,12 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
     }),
     fireValue: (id, self, v, ...a) => safe("fireValue", id, () => v, () => traced("fireValue", id, () => sameKind(v, need().fireValue(id, self, v, ...a)))),
-    fireCall: (id, self, recv, a, e, l) => safe("fireCall", id, () => 0, () => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l))),
+    fireCall: (id, self, recv, a, e, l) => safe("fireCall", id, () => zeroFor(id), () => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l))),
     fireCallPre: (id, self, recv, a, e, l) => safe("fireCallPre", id, () => 0, () => traced("fireCallPre", id, () => need().fireCallPre(id, self, recv, a, e, l))),
     fireCallPost: (id, self, v, e, l) => safe("fireCallPost", id, () => v, () => traced("fireCallPost", id, () => sameKind(v, need().fireCallPost(id, self, v, e, l)))),
     fireConst: (id, self, v, e, l) => safe("fireConst", id, () => v, () => traced("fireConst", id, () => sameKind(v, need().fireConst(id, self, v, e, l)))),
     fireArg: (id, self, v, e) => safe("fireArg", id, () => v, () => traced("fireArg", id, () => sameKind(v, need().fireArg(id, self, v, e)))),
-    fireMethod: (id, self, a) => safe("fireMethod", id, () => 0, () => traced("fireMethod", id, () => need().fireMethod(id, self, a))),
+    fireMethod: (id, self, a) => safe("fireMethod", id, () => zeroFor(id), () => traced("fireMethod", id, () => need().fireMethod(id, self, a))),
     // Throws when the woven copy can't answer: the caller (a redirect slot) lets the game's own method run.
     fireRedirect: (id, self, a) => traced("fireRedirect", id, () => need().fireRedirect(id, self, a)),
     takeCancel: () => safe("takeCancel", "", () => 0, () => (glue ? glue.takeCancel() : 0)),
