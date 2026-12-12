@@ -667,6 +667,14 @@ export function generateHooks(input: Map<string, Uint8Array>, decl: HookTable, o
       const name = isMethod ? key.slice(0, key.indexOf("(")) : key.slice(0, key.indexOf(":"));
       const desc = isMethod ? key.slice(key.indexOf("(")) : key.slice(key.indexOf(":") + 1);
       if (name === "<clinit>") continue;
+      // A malformed key (a descriptor cut off in a log line, run 49024177721: "updateSimulation(I")
+      // skips that one member; it used to throw out of generateHooks and fail the whole build.
+      if (isMethod) {
+        try { parseMethodDesc(desc); } catch (e) { skip(`bridge member ${owner}.${key}`, e); continue; }
+      } else if (!/^\[*([ZBCSIJFD]|L[^;]+;)$/.test(desc)) {
+        report.push(`bridge ${owner}.${key}: malformed field descriptor (skipped)`);
+        continue;
+      }
       if (isMethod && argCount(desc) > MAX_JS_ARGS) {
         report.push(`bridge ${owner}.${key}: too many arguments for a JS call (skipped)`);
         continue;

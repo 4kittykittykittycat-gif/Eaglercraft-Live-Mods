@@ -130,10 +130,23 @@ for l in lines:
 prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-must-prev.txt")
 if os.path.exists(prev):
     resolved += [l.strip() for l in open(prev) if l.strip() and not l.startswith("#")]
+# A member must be a name, name(desc)ret or name:desc; a cut descriptor ("updateSimulation(I", from a
+# truncated log line, run 49024177721) failed the whole build in hookgen: keep the name only.
+def _valid_member(line):
+    p_ = line.split()
+    if len(p_) < 3 or p_[0] != "member":
+        return line
+    m = p_[2]
+    if "(" in m and not re.fullmatch(r"[^(]+\((\[*([ZBCSIJFD]|L[^;]+;))*\)(V|\[*([ZBCSIJFD]|L[^;]+;))", m):
+        return f"member {p_[1]} {m.split('(')[0]}"
+    if ":" in m and not re.fullmatch(r"[^:]+:\[*([ZBCSIJFD]|L[^;]+;)", m):
+        return f"member {p_[1]} {m.split(':')[0]}"
+    return line
 extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-must-extra.txt")
 if os.path.exists(extra):
     resolved += [l.strip() for l in open(extra) if l.strip() and not l.startswith("#")]
 
+resolved = [_valid_member(l) for l in resolved]
 text = "# Build fixes from the fix map (tools/real/build-must.py " + src + " --goal " + goal + "). Read by\n"
 text += "# decl-from-refs.ts (member/peer lines) and no-inline-list.ts (noinline lines). Regenerate after a run.\n"
 text += "\n".join(sorted(set(resolved))) + "\n" + ("\n".join(notes) + "\n" if notes else "")

@@ -1,4 +1,4 @@
-# Build fixes from the fix map (tools/real/build-must.py origin/real-results-lab-eighty --goal 97). Read by
+# Build fixes from the fix map (tools/real/build-must.py results-48999130076 --goal 97). Read by
 # decl-from-refs.ts (member/peer lines) and no-inline-list.ts (noinline lines). Regenerate after a run.
 member com/google/common/base/CaseFormat LOWER_CAMEL:Lcom/google/common/base/CaseFormat;
 member com/google/common/base/CaseFormat LOWER_HYPHEN
@@ -109,7 +109,7 @@ member net/minecraft/client/renderer/feature/ModelFeatureRenderer$Submit <init>(
 member net/minecraft/client/renderer/item/CuboidItemModelWrapper tints:Ljava/util/List;
 member net/minecraft/client/renderer/item/CuboidItemModelWrapper$Unbaked model()Lnet/minecraft/resources/Identifier;
 member net/minecraft/client/renderer/item/SpecialModelWrapper specialRenderer
-member net/minecraft/client/renderer/special/SpecialModelRenderer extractArgument(Lnet/minecraft/world/item/ItemStack;)Ljava/lang/Obje
+member net/minecraft/client/renderer/special/SpecialModelRenderer extractArgument
 member net/minecraft/client/renderer/special/SpecialModelRenderer extractArgument(Lnet/minecraft/world/item/ItemStack;)Ljava/lang/Object;
 member net/minecraft/client/renderer/state/LightmapRenderState darknessEffectScale:F
 member net/minecraft/client/renderer/state/LightmapRenderState needsUpdate:Z
@@ -193,7 +193,7 @@ member net/minecraft/world/entity/Entity random:Lnet/minecraft/util/RandomSource
 member net/minecraft/world/entity/EntityType$Builder sized(FF)Lnet/minecraft/world/entity/EntityType$Builder;
 member net/minecraft/world/entity/ItemOwner getVisualRotationYInDegrees()F
 member net/minecraft/world/entity/LightningBolt cause:Lnet/minecraft/server/level/ServerPlayer;
-member net/minecraft/world/entity/LivingEntity updateSimulation(I
+member net/minecraft/world/entity/LivingEntity updateSimulation
 member net/minecraft/world/entity/LivingEntity updateSimulation(I)V
 member net/minecraft/world/entity/ai/attributes/RangedAttribute <init>(Ljava/lang/String;DDD)V
 member net/minecraft/world/entity/item/ItemEntity <init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V
