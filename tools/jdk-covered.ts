@@ -25,6 +25,8 @@ const GENERIC: RegExp[] = [
   /^java\/text\/(StringCharacterIterator|CharacterIterator|BreakIterator)\./,
   /^java\/util\/prefs\/Preferences\./,
   /^java\/io\/Pushback(InputStream|Reader)\./,
+  /^java\/awt\/(image\/(BufferedImage|ColorModel|DirectColorModel|Raster|WritableRaster)|Color|Graphics2?D?|Rectangle|Point|Dimension|Insets|geom\/(Point2D|Rectangle2D)(\$Float|\$Double)?)\./, // jawt.ts
+  /^javax\/imageio\/ImageIO\.(read|write|get(Reader|Writer)FormatNames)\(/,
   // Signature-polymorphic: any descriptor (mhandles.ts).
   /^java\/lang\/invoke\/MethodHandle\.(invoke|invokeExact)\(/,
   /^java\/math\/BigDecimal\.valueOf\(/,

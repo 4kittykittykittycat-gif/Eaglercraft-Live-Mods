@@ -2084,6 +2084,14 @@ export class Interp implements lib.VM {
           }
         }
         lib.checkBlocked(ref.owner, ref.name, this);
+        // Public fields of java.awt value classes (Rectangle.x, Dimension.width): runtime/jawt.ts.
+        if (!isStatic && isJdk(ref.owner)) {
+          const f = more.awtField(self, ref.name, isGet, value);
+          if (f) {
+            out = f.v;
+            break;
+          }
+        }
         if (isJdk(ref.owner)) throw new HostError("UNSUPPORTED", `Java library field ${dotted(ref.owner)}.${ref.name} is not available`, `${ref.owner}.${ref.name}`);
         const fOwner = this.gameOwner(ref.owner) ?? ref.owner;
         if (self instanceof JObject && this.bridge.peer) {

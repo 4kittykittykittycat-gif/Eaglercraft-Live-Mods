@@ -13,6 +13,8 @@ import { collect, JNamedConst, JBigInt, JCharsetCoder, JCollector, utilInvokeSta
 import { JBitSet, JByteBuffer, JDate } from "./jextra.ts";
 import { JFileTime, JPath } from "./vfs.ts";
 import { NOT_ZIP, zipClasses, zipConstruct, zipVirtual } from "./jzip.ts";
+import { NOT_AWT, awtClasses, awtConstruct, awtField, awtGetStatic, awtStatic, awtVirtual } from "./jawt.ts";
+export { awtField };
 import { JDuration, JInstant, JUrl } from "./jtext.ts";
 import { JIterator, JMap, JStringBuilder, mapEntries } from "./classlib.ts";
 
@@ -118,6 +120,10 @@ export class JAttrName {
 }
 const ATTR_NAME_OBJS = new Map<string, JAttrName>();
 export function moreGetStatic(owner: string, name: string): unknown {
+  if (owner.startsWith("java/awt/")) {
+    const w = awtGetStatic(owner, name);
+    if (w !== NOT_AWT) return w;
+  }
   if (owner === "java/time/temporal/ChronoUnit" && CHRONO_UNITS.includes(name)) return CHRONO.get(name);
   if (owner === "java/math/BigInteger" && ["ZERO", "ONE", "TWO", "TEN"].includes(name)) return new JBigInt(BigInt(["ZERO", "ONE", "TWO", "TEN"].indexOf(name) === 3 ? 10 : ["ZERO", "ONE", "TWO"].indexOf(name)));
   if (owner === "java/nio/charset/CoderResult" && (name === "UNDERFLOW" || name === "OVERFLOW")) return name === "UNDERFLOW" ? CODER_UNDERFLOW : CODER_OVERFLOW;
@@ -669,7 +675,7 @@ const CLASS = new Map<Function, string[]>([
   [JDataIn, ["java/io/DataInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/DataInput", "java/io/Closeable", "java/lang/AutoCloseable"]],
 ]);
 
-export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || v instanceof JPushback || v instanceof JTypedBuffer || v instanceof JStats || !!zipClasses(v as object));
+export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || v instanceof JPushback || v instanceof JTypedBuffer || v instanceof JStats || !!zipClasses(v as object) || !!awtClasses(v as object));
 /** Classes whose Java name depends on the instance (summary statistics, typed buffers). */
 function classesOf(v: object): string[] | undefined {
   if (v instanceof JStats) {
@@ -678,7 +684,7 @@ function classesOf(v: object): string[] | undefined {
   }
   if (v instanceof JTypedBuffer) return v.kind === "Char" ? ["java/nio/CharBuffer", "java/nio/Buffer", "java/lang/CharSequence", "java/lang/Appendable", "java/lang/Readable", "java/lang/Comparable"] : [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
   if (v instanceof JPushback) return v.reader ? ["java/io/PushbackReader", "java/io/FilterReader", "java/io/Reader", "java/io/Closeable", "java/lang/Readable", "java/lang/AutoCloseable"] : ["java/io/PushbackInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/Closeable", "java/lang/AutoCloseable"];
-  return zipClasses(v) ?? CLASS.get(v.constructor);
+  return zipClasses(v) ?? awtClasses(v) ?? CLASS.get(v.constructor);
 }
 
 export function moreInstanceOf(v: unknown, cls: string): boolean | undefined {
@@ -750,6 +756,10 @@ const PROPS: [string, string][] = [
 
 export function moreInvokeStatic(owner: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
   const key = `${owner}.${name}${desc}`;
+  if (owner.startsWith("java/awt/") || owner.startsWith("javax/imageio/")) {
+    const w = awtStatic(owner, name, desc, a, vm);
+    if (w !== NOT_AWT) return w;
+  }
   switch (key) {
     // --- java.lang numbers (JVM-compared in test/jdk-gaps2.test.ts) ---
     case "java/lang/Math.rint(D)D":
@@ -1159,6 +1169,10 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
 }
 
 export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (owner.startsWith("java/awt/")) {
+    const w = awtConstruct(owner, desc, a, vm);
+    if (w !== NOT_AWT) return w;
+  }
   if (owner.startsWith("java/util/zip/") || owner.startsWith("java/util/jar/Jar")) {
     const z = zipConstruct(owner, desc, a, vm);
     if (z !== NOT_ZIP) return z;
@@ -1244,6 +1258,10 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
 export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM, _args: unknown[] = []): unknown {
   const a = _args;
   const key = name + desc;
+  if (self !== null && typeof self === "object" && awtClasses(self)) {
+    const w = awtVirtual(self, name, desc, a, vm);
+    if (w !== NOT_AWT) return w;
+  }
   if (self !== null && typeof self === "object" && zipClasses(self)) {
     const z = zipVirtual(self, name, desc, a, vm);
     if (z !== NOT_ZIP) return z;
