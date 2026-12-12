@@ -38,3 +38,4 @@ Matcher\.region
 ^member com\.google\.common\.collect\.(Multimap\.asMap|Maps\.unmodifiableBiMap)
 ^peer net\.minecraft\.client\.
 ^slot
+FileSystem\.newWatchService

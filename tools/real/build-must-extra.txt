@@ -1,0 +1,4 @@
+# Hand-added build fixes (build-must.py appends these to build-must.txt every time it regenerates it).
+# Falling Leaves / Particle Rain: FabricParticleTypes.simple() builds a real SimpleParticleType (fabric.ts)
+# only when the bridge has this constructor; without it the stand-in fails the cast to ParticleType.
+member net/minecraft/core/particles/SimpleParticleType <init>(Z)V
