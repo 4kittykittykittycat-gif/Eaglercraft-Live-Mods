@@ -2073,6 +2073,7 @@ export function getStatic(owner: string, name: string, vm?: VM): unknown {
     if (r !== jtext.NOT_TEXT) return r;
   }
   if (owner === "java/math/RoundingMode") return name; // setRoundingMode reads the name
+  if (owner === "java/util/concurrent/Future$State") return name; // CompletableFuture.state() answers the name
   if (owner.startsWith("java/nio/file/") || owner === "java/io/File") {
     const r = vfs.vfsGetStatic(owner, name);
     if (r !== vfs.NOT_VFS) return r;

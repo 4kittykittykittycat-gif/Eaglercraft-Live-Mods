@@ -33,6 +33,12 @@ const LINES: [string, string][] = [
   ["monitor", `Object m = new Object(); synchronized (m) { m.notify(); m.notifyAll(); } o.append("mon")`],
   ["securerandom", `java.security.SecureRandom sr = new java.security.SecureRandom(); int v = sr.nextInt(10); o.append(v >= 0 && v < 10)`],
   ["datastreams", `java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); try (java.io.DataOutputStream d = new java.io.DataOutputStream(bo)) { d.writeInt(258); d.writeUTF("hi"); } catch (java.io.IOException e) {} try (java.io.DataInputStream di = new java.io.DataInputStream(new java.io.ByteArrayInputStream(bo.toByteArray()))) { o.append(di.readInt()).append(di.readUTF()); } catch (java.io.IOException e) { o.append("io"); }`],
+  ["bi-andthen", `class P implements java.util.function.BiConsumer<String, Integer> { public void accept(String k, Integer v) { o.append(k).append(v); } } new P().andThen((k, v) -> o.append('+').append(k)).accept("q", 7)`],
+  ["combine", `o.append(java.util.concurrent.CompletableFuture.completedFuture(2).thenCombine(java.util.concurrent.CompletableFuture.completedFuture(3), (x, y) -> x * y).join())`],
+  ["future-state", `o.append(java.util.concurrent.CompletableFuture.completedFuture(1).state())`],
+  ["matcher-region", `java.util.regex.Matcher m = java.util.regex.Pattern.compile("b+").matcher("abbbcbb"); m.region(2, 6); o.append(m.find()).append(m.start()).append(m.end()).append(m.regionStart()).append(m.regionEnd())`],
+  ["deque-remove", `java.util.ArrayDeque<String> d = new java.util.ArrayDeque<>(java.util.List.of("a", "b", "a", "c")); o.append(d.removeLastOccurrence("a")).append(d).append(d.removeFirstOccurrence("c")).append(d)`],
+  ["navigable", `java.util.TreeMap<Integer, String> t = new java.util.TreeMap<>(java.util.Map.of(1, "a", 5, "b", 9, "c")); o.append(t.floorEntry(6).getValue()).append(t.ceilingEntry(6).getKey()).append(t.lowerEntry(1)).append(t.higherEntry(5).getValue()).append(t.floorKey(4)).append(t.headMap(5, true).size()).append(t.tailMap(5, false).size()).append(t.descendingMap().firstKey())`],
 ];
 const SRC = `package mod;
 public class J {

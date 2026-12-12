@@ -234,7 +234,7 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
 // Virtual methods
 
 /** Any object: spliterator() (Collection / Iterable default), and Object's monitor methods. */
-export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM): unknown {
+export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM, _args: unknown[] = []): unknown {
   if (name === "spliterator" && desc === "()Ljava/util/Spliterator;") {
     const items = itemsOf(self, vm);
     const set = vm.isInstance?.(self, "java/util/Set") ?? false;
@@ -242,6 +242,17 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
     return new JSpliterator(items, (list ? ORDERED : 0) | (set ? DISTINCT : 0) | SIZED | SUBSIZED);
   }
   if ((name === "notify" || name === "notifyAll" || name === "finalize") && desc === "()V") return undefined;
+  // Consumer/BiConsumer.andThen on any implementation (a mod class or a game object): both, in order.
+  const cons = /^\(Ljava\/util\/function\/(Bi)?Consumer;\)Ljava\/util\/function\/(Bi)?Consumer;$/.exec(desc);
+  if (name === "andThen" && cons) {
+    const iface = `java/util/function/${cons[1] ?? ""}Consumer`;
+    const sam = cons[1] ? "(Ljava/lang/Object;Ljava/lang/Object;)V" : "(Ljava/lang/Object;)V";
+    return new JNativeFn(iface, (xs) => {
+      vm.callVirtual(self, "accept", sam, xs);
+      vm.callVirtual(_args[0], "accept", sam, xs);
+      return undefined;
+    });
+  }
   // wait() is left to the thread emulation (runtime/threads.ts stops a background thread's wait loop there).
   return NOT_MORE;
 }

@@ -251,6 +251,9 @@ export const BUILTIN_EVENTS: Record<string, BuiltinEvent> = {
   [`${SERVER_TICK}.END_SERVER_TICK`]: { sam: "onEndTick", desc: SERVER_ARG, hook: { owner: SERVER, method: "tickServer", at: "TAIL" } },
   [`${SERVER_TICK}.START_WORLD_TICK`]: { sam: "onStartTick", desc: `(L${SERVER_LEVEL};)V`, hook: { owner: SERVER_LEVEL, method: "tick", at: "HEAD" } },
   [`${SERVER_TICK}.END_WORLD_TICK`]: { sam: "onEndTick", desc: `(L${SERVER_LEVEL};)V`, hook: { owner: SERVER_LEVEL, method: "tick", at: "TAIL" } },
+  // Fabric API for 26.x names them after levels (AppleSkin).
+  [`${SERVER_TICK}.START_LEVEL_TICK`]: { sam: "onStartTick", desc: `(L${SERVER_LEVEL};)V`, hook: { owner: SERVER_LEVEL, method: "tick", at: "HEAD" } },
+  [`${SERVER_TICK}.END_LEVEL_TICK`]: { sam: "onEndTick", desc: `(L${SERVER_LEVEL};)V`, hook: { owner: SERVER_LEVEL, method: "tick", at: "TAIL" } },
   // Fabric fires STARTING just before initServer() and STARTED once it returned (MinecraftServer.runServer).
   [`${SERVER_LIFE}.SERVER_STARTING`]: { sam: "onServerStarting", desc: SERVER_ARG, hook: { owner: INTEGRATED, method: "initServer", at: "HEAD" } },
   [`${SERVER_LIFE}.SERVER_STARTED`]: { sam: "onServerStarted", desc: SERVER_ARG, hook: { owner: INTEGRATED, method: "initServer", at: "TAIL" } },
@@ -279,6 +282,7 @@ const SILENT_EVENT_OWNERS = [
   "net/fabricmc/fabric/api/event/client/player/ClientPreAttackCallback",
   // Server tick and lifecycle events fire in the server worker (BUILTIN_EVENTS); the other server events don't yet.
   "net/fabricmc/fabric/api/event/lifecycle/v1/ServerWorldEvents",
+  "net/fabricmc/fabric/api/event/lifecycle/v1/ServerLevelEvents",
   "net/fabricmc/fabric/api/event/lifecycle/v1/ServerChunkEvents",
   "net/fabricmc/fabric/api/event/lifecycle/v1/ServerBlockEntityEvents",
   "net/fabricmc/fabric/api/event/lifecycle/v1/ServerEntityEvents",
@@ -579,6 +583,8 @@ export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
   if (owner === OLD_LOADER && name === "INSTANCE") return LOADER;
   if (owner.startsWith(STATUS_TREE) && /^[A-Z_]+$/.test(name)) return new JFabricStub(`${owner}.${name}`);
   if (owner === LANG_ADAPTER && name === "INSTANCE") return ADAPTER;
+  // The vanilla HUD parts' ids: what HudElementRegistry's attach/replace take (vanilla parts stay as they are).
+  if (owner === "net/fabricmc/fabric/api/client/rendering/v1/hud/VanillaHudElements" && /^[A-Z_]+$/.test(name)) return new JFabricStub(`${owner}.${name}`);
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return new JFabricStub(`${owner}.${name}`);
   const key = `${owner}.${name}`;
   const builtin = BUILTIN_EVENTS[key];

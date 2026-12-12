@@ -607,6 +607,19 @@ export class ModRuntime {
             for (const sel of inj.methods) {
               for (const at of atsOf(inj)) {
                 let hooks = matchHooks(this.opts.table.hooks, target, sel, inj, at);
+                // A compiled hook that doesn't pass the locals the handler asks for (@Local, locals
+                // capture): live weaving reads them from the real frame, so the site is woven instead
+                // (run 48946330725: about 30 mods' parts were off with "this build doesn't pass local
+                // variables"). If live weaving can't, the compiled hook's own refusal stands.
+                if (hooks.length && hooks.every((h) => !h.live) && hooks.some((h) => lacksLocals(inj, h, at))) {
+                  const live = this.liveWeaver();
+                  const got = live ? await live.sites(target, sel, inj, at) : null;
+                  if (got && "hooks" in got) {
+                    hooks = got.hooks;
+                    for (const k of got.keys) liveTouched.add(k);
+                    this.log(mod, `${target}.${sel.raw}: woven live for its locals (the build's hook doesn't pass them)`);
+                  }
+                }
                 if (!hooks.length) {
                   // Mixins into other mods (optional integrations) and into the integrated server
                   // (it runs in a worker) have nothing to bind to here: those parts stay off, as the
@@ -1653,6 +1666,16 @@ const REPLACING_ROLES: ReadonlySet<Role> = new Set<Role>(["redirect", "wrapOpera
 
 // ---------------------------------------------------------------------------------------------
 // Binding helpers
+
+/** The handler needs locals this (compiled) hook doesn't pass: shaping it says so. */
+function lacksLocals(inj: Injector, hook: HookDecl, at: AtSpec | null): boolean {
+  try {
+    shapeOf(roleOf(inj, hook, at), hook, inj, "");
+    return false;
+  } catch (err) {
+    return err instanceof HostError && /doesn't pass local variables/.test(err.message);
+  }
+}
 
 function roleOf(inj: Injector, hook: HookDecl, at: AtSpec | null): Role {
   if (inj.kind === "inject") return isCallSite(hook.at) ? (at?.shift === "AFTER" || at?.value === "INVOKE_ASSIGN" ? "injectAfter" : "injectBefore") : "inject";

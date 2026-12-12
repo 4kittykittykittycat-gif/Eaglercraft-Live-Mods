@@ -16,7 +16,7 @@
  * doesn't have").
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseClass } from "../../src/classfile.ts";
 
 const [refsPath, outPath, jarPath] = process.argv.slice(2);
@@ -89,6 +89,11 @@ if (jarPath && process.env.LM_NO_INLINE_CALLEES !== "0") {
 }
 // The first line versions the patch (the list is the build cache key: a new line here forces the build
 // that applies it). v2: compiled into the kit's teavm-core jar (v1 only edited a source copy).
+// The fix map's redirect slots (tools/real/build-must.txt "noinline dotted.Owner.method"; LM_BUILD_MUST=0 skips).
+{
+  const must = process.env.LM_BUILD_MUST === "0" ? null : process.env.LM_BUILD_MUST || new URL("./build-must.txt", import.meta.url).pathname;
+  if (must && existsSync(must)) for (const l of readFileSync(must, "utf8").split("\n")) if (l.startsWith("noinline ")) out.add(l.slice(9).trim());
+}
 // "*$vanilla": every hooked method's body (hookgen's name$vanilla<index>) stays a function of its own, so
 // live weaving can redirect it (src/weave/live.ts bodyOf). The line is in the file, so in the cache key.
 writeFileSync(outPath, [`# no-inline v3${process.env.LM_NO_INLINE_CALLS === "0" ? " hooks-only" : ""}`, "*$vanilla", ...[...out].sort()].join("\n") + "\n");
