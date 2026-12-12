@@ -387,3 +387,9 @@ test("hookgen: a hook on a server class registers the generic functions in the s
   // Nothing that names a game class (the client's bridge member, isA over game types).
   assert.doesNotMatch(si, /net\.minecraft|lmIsA|tick/);
 });
+
+test("hookgen: a cut-off member descriptor is skipped, not a build failure (run 49024177721)", { skip: !java && "no java on PATH" }, () => {
+  const { classes } = compileToy();
+  const r = generateHooks(classes, { ...decl, hooks: [], classes: { "net/minecraft/client/gui/Gui": ["updateSimulation(I", "bogus:Q"] } }, { backend: "jvm", lenient: true } as Parameters<typeof generateHooks>[2]);
+  assert.ok(r.report.some((l) => /updateSimulation\(I/.test(l)), r.report.join("\n"));
+});
