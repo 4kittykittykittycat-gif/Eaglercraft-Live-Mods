@@ -308,7 +308,16 @@ if (budget > 0 && added.length > budget) {
   const addedSet = new Set(added);
   const needs = new Map<string, Set<string>>();
   for (const k of added) for (const mod of usedBy.get(k)!) (needs.get(mod) ?? needs.set(mod, new Set()).get(mod)!).add(k);
-  const keep = new Set<string>();
+  // Members many mods share go in first (Identifier.fromNamespaceAndPath, ChatFormatting...): leaving them
+  // out to complete small mods broke 23 mods in run 48928168032. LM_BRIDGE_SHARED (default 3): used by
+  // at least that many mods, at most half the budget.
+  const shared = Number(process.env.LM_BRIDGE_SHARED || 3);
+  const keep = new Set<string>(
+    added
+      .filter((k) => usedBy.get(k)!.size >= shared)
+      .sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b))
+      .slice(0, Math.floor(budget / 2)),
+  );
   const open = new Set(needs.keys());
   for (;;) {
     let best: string | null = null;
