@@ -754,6 +754,14 @@ export class Interp implements lib.VM {
   }
 
   /** Method lookup starting at rc, walking superclasses, then default methods in interfaces. */
+  /** Whether a mod interface has a method with a body (a default) under this name+desc. */
+  private hasDefault(iface: string, key: string): boolean {
+    const rc = this.classes.get(iface);
+    if (!rc?.cf) return false;
+    const t = this.findMethod(rc, key, true);
+    return !!t && !(t.m.access & 0x0400);
+  }
+
   private findMethod(start: RClass, key: string, virtual: boolean): { rc: RClass; m: Member } | null {
     for (let rc: RClass | null = start; rc && rc.cf; rc = this.superOf(rc)) {
       const m = rc.methods.get(key);
@@ -1144,7 +1152,10 @@ export class Interp implements lib.VM {
         if (name === "toString") return tt instanceof JClassRef ? tt.name.replace(/\//g, ".") : String(lib.invokeVirtual(tt, "java/lang/reflect/Type", "getTypeName", "()Ljava/lang/String;", [], this));
       }
     }
-    if (self instanceof JLambda && name === self.sam) return this.callLambda(self, args);
+    // The lambda's own method: same name and (erased) arity. A default overload of the same name
+    // (Puzzles Lib EventInvoker.register(T) next to register(EventPhase, T), run 48978382008) is the
+    // interface's own code below, not the lambda body with the arguments shifted.
+    if (self instanceof JLambda && name === self.sam && (!self.samDesc || parseMethodDesc(desc).params.length === parseMethodDesc(self.samDesc).params.length || !this.hasDefault(self.iface, name + desc))) return this.callLambda(self, args);
     if (self instanceof JLambda && !isJdk(self.iface)) {
       // A default method of the mod's own functional interface (JsonSource.or), run on the lambda,
       // in the mod that made it.
@@ -1153,6 +1164,12 @@ export class Interp implements lib.VM {
       const irc = this.classes.get(self.iface);
       const t = irc?.cf ? this.findMethod(irc, name + desc, true) : null;
       if (t) return this.execute(t.rc, t.m, this.makeLocals(t.m, self, args));
+    }
+    if (self instanceof HostRef && name === "andThen" && owner.startsWith("java/util/function/")) {
+      // A game-made Consumer/BiConsumer (Language Reload, run 48978382008): composed here, each part
+      // called through the bridge's own accept.
+      const any = more.moreAnyVirtual(self, name, desc, this, args);
+      if (any !== more.NOT_MORE) return any;
     }
     if (self instanceof HostRef) {
       // A mod class's method on a game reference (not a mixin, accessor or duck interface): it
@@ -1497,6 +1514,9 @@ export class Interp implements lib.VM {
           r = o;
         } else {
           r = lib.construct(impl.owner, impl.desc, adapted, this);
+          // A game or library class (fastutil's Int2ObjectOpenHashMap::new, run 48978382008): through the
+          // bridge, as `new` in mod code does.
+          if (r === NO && this.bridge.construct && !isJdk(impl.owner)) r = this.newGameObject(impl.owner, impl.desc, adapted);
           if (r === NO) throw new HostError("UNSUPPORTED", `constructor reference ${dotted(impl.owner)}::new`);
         }
         return r;

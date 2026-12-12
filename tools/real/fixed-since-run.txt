@@ -1,41 +1,20 @@
-# Fix keys (tools/real/fix-map.py, regexes) made on ui-dev since the last measured lab run (48946330725).
-# fix-map counts them as done, so its plan lists what is still left. Clear after the next lab run is measured.
-# 2026-12-12 batch: Java library (runtime/jmore.ts and friends)
-BigDecimal\.(valueOf|longValueExact|intValueExact)
-spliterator|Spliterator\.|StreamSupport
-StringJoiner
-System\.getProperties
-Math\.(floorMod|floorDiv|copySign)
-Long\.number(Of)?(Trailing|Leading)Zeros|Long\.bitCount
-Float\.floatToRawIntBits|Double\.doubleToRawLongBits
-Arrays\.fill
-Class\.(getEnclosingClass|getDeclaringClass|getTypeParameters)
-Locale\.getCountry
-accumulateAndGet|getAndAccumulate
-StampedLock
-ReferenceQueue
-AccessController\.doPrivileged
-ParsePosition
-Data(Input|Output)Stream
-SecureRandom
-Object\.(notify|notifyAll|finalize)
-Files\.(setAttribute|getAttribute)
-# Compiled hooks without locals: woven live for @Local / locals capture (runtime.ts lacksLocals)
-doesn't pass local variables|^locals
-# Fabric events / java.util.function (fabric.ts, jmore.ts, jutil.ts)
-ServerTickEvents\.(START|END)_LEVEL_TICK|ServerLevelEvents\.
-(Bi)?Consumer\.andThen
-CompletableFuture\.(thenCombine|thenAcceptBoth|runAfterBoth)
-CompletableFuture\.state|Future\$State
-Matcher\.region
-(Deque|ArrayDeque|LinkedList)\.remove(First|Last)Occurrence
-(NavigableMap|TreeMap|SortedMap)\.(floor|ceiling|lower|higher)(Entry|Key)|(NavigableMap|TreeMap|SortedMap)\.(headMap|tailMap|subMap|descendingMap|firstEntry|lastEntry|poll(First|Last)Entry)
-# Shard 7: Packet Fixer stays off when partly hooked (no world for its shard)
-^no-world
-# Build side (tools/real/build-must.txt: in the bridge / no-inline / peers whatever the budget)
-^member net\.minecraft\.(client\.Minecraft\.services|core\.Registry\.getOptional|world\.level\.block\.LiquidBlock\.fluid|world\.level\.pathfinder\.Node\.y|world\.item\.Item\$TooltipContext\.registries)
-^ctor net\.minecraft\.(world\.inventory\.MenuType|core\.MappedRegistry)
-^member com\.google\.common\.collect\.(Multimap\.asMap|Maps\.unmodifiableBiMap)
-^peer net\.minecraft\.client\.
-^slot
-FileSystem\.newWatchService
+# Fixes made since the last real-client run (run 48978382008, results e051897), one regex per line,
+# matched against fix-map keys. Cleared after every run. Library gaps need no line here: fix-map
+# re-checks the census against today's runtime (tools/jdk-covered.ts).
+# Puzzles Lib: a lambda called through its interface's default overload (interp.ts hasDefault)
+FabricEventInvokerRegistryImpl\$FabricEventInvoker\.register
+# Balm: typed Fabric stand-ins (BlockApiLookup) and a real Event.DEFAULT_PHASE (fabric.ts)
+JFabricStub\) cannot be cast to class net\.fabricmc|FabricBalmEventMappings\.mapPhase|FabricBalmCapabilities
+# Falling Leaves: FabricParticleTypes.complex / vanilla stand-in (fabric.ts)
+fallingleaves\.init\.Leaves\.registerLeafParticles
+# Constructor references to game/library classes (interp.ts)
+constructor reference
+# Peers now allowed (decl-from-refs SHARED_PEER_OK): they were in the list but dropped as server-side
+peer (net\.minecraft\.server\.packs\.resources\.SimplePreparableReloadListener|it\.unimi\.dsi\.fastutil\.objects\.Object2BooleanOpenHashMap|net\.minecraft\.network\.codec\.StreamCodec)
+# andThen on a game-made consumer (interp.ts HostRef path)
+BiConsumer\.andThen|Consumer\.andThen
+# Registries open while entrypoints run (runtime.ts openRegistries); creative tab builder (fabric.ts)
+^registry
+FabricCreativeModeTab\.builder
+# Library gaps found at run time (jmore.ts; JVM-compared in test/jdk-gaps2.test.ts)
+Predicate\.not|Spliterators\.|Map\$Entry\.comparingBy|offsetByCodePoints|jar\.Manifest|jar\.Attributes|readNBytes|BigDecimal\.valueOf

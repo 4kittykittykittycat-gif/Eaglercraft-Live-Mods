@@ -122,6 +122,10 @@ for l in lines:
         continue
     resolved.append(l)
 
+# Keep what the previous build had (build-must-prev.txt): dropping a line would undo a fix that works.
+prev = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-must-prev.txt")
+if os.path.exists(prev):
+    resolved += [l.strip() for l in open(prev) if l.strip() and not l.startswith("#")]
 extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-must-extra.txt")
 if os.path.exists(extra):
     resolved += [l.strip() for l in open(extra) if l.strip() and not l.startswith("#")]

@@ -1573,6 +1573,10 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = more.moreInvokeVirtual(self, name, desc, args, vm);
     if (r !== more.NOT_MORE) return r;
   }
+  if (typeof self === "string") {
+    const r = more.moreStringVirtual(self, name, desc, args, vm);
+    if (r !== more.NOT_MORE) return r;
+  }
   const del = delegateOf(self);
   if (del !== undefined && del !== self) return invokeVirtual(del, owner, name, desc, args, vm);
   if (self instanceof JList && self.view) {
@@ -2060,6 +2064,10 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
 }
 
 export function getStatic(owner: string, name: string, vm?: VM): unknown {
+  {
+    const r = more.moreGetStatic(owner, name);
+    if (r !== more.NOT_MORE) return r;
+  }
   {
     const r = jextra.extraGetStatic(owner, name);
     if (r !== jextra.NOT_EXTRA) return r;

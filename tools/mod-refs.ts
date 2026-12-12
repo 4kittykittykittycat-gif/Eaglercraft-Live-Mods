@@ -15,7 +15,7 @@ import { inferAccessorName } from "../src/mixin.ts";
 import { bundledFabricApi, CAPS_LIVE, extendableKey, scanBytes } from "../src/scan.ts";
 import { FABRIC_PROVIDED } from "../src/runtime/fabric.ts";
 import { ownerKind } from "../src/owners.ts";
-import { checkBlocked, hasStatic } from "../src/runtime/classlib.ts";
+import { jdkCovered } from "./jdk-covered.ts";
 import { baseIndexOf, type HookTable } from "../src/runtime/hooktable.ts";
 
 const args = process.argv.slice(2);
@@ -61,33 +61,6 @@ interface ModRefs {
  * runtime's class library sources (virtual methods are dispatched by receiver kind, so the owner
  * isn't part of the key), or its "owner.name(desc)" does (statics).
  */
-const LIB_SRC = ["classlib", "vfs", "jutil", "jtext", "jextra", "threads", "reflect", "jabstract", "gsonshim", "interp"].map((n) => `../src/runtime/${n}.ts`).map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
-function jdkCovered(key: string): boolean {
-  const dot = key.indexOf(".");
-  const owner = key.slice(0, dot);
-  const member = key.slice(dot + 1);
-  const name0 = member.slice(0, member.indexOf("("));
-  if (hasStatic(key)) return true;
-  // Blocked members are the scanner's business (SECURITY rules), not a coverage gap.
-  try {
-    checkBlocked(owner, name0);
-  } catch {
-    return true;
-  }
-  // Generic paths: functional interfaces (lambdas, or mod classes implementing them), exception and
-  // base-class constructors, PrintStream printing, StringBuilder by name.
-  if (/^java\/util\/function\/|^java\/lang\/Runnable$|^java\/util\/Comparator$|^java\/util\/concurrent\/Callable$/.test(owner) && !member.startsWith("<init>")) return true;
-  if (member.startsWith("<init>") && (/(Exception|Error|Throwable)$/.test(owner) || ["java/lang/Object", "java/lang/Enum", "java/lang/Record"].includes(owner))) return true;
-  if (owner === "java/io/PrintStream" && /^print(ln)?$/.test(name0)) return true;
-  if (owner === "java/lang/StringBuilder" && LIB_SRC.includes(`"${name0}`)) return true;
-  if (LIB_SRC.includes(`name === "${name0}"`) && LIB_SRC.includes(`"${owner}"`)) return true;
-  if (member.startsWith("<init>")) {
-    return LIB_SRC.includes(`"${key.slice(0, dot)}${member.slice(6)}"`) || LIB_SRC.includes(`${key.slice(0, dot)}${member.slice(6)}`);
-  }
-  const name = member.slice(0, member.indexOf("("));
-  return LIB_SRC.includes(`"${member}"`) || LIB_SRC.includes(`${key}`) || LIB_SRC.includes(`case "${name}":`) || (/^(equals|hashCode|toString|getClass)\(/.test(member));
-}
-
 type Acc = { methods: Set<string>; fields: Set<string>; classes: Set<string>; shadows: Set<string>; fabric: Set<string>; libs: Set<string>; jdk: Set<string>; types: Map<string, { sup: string | null; ifaces: string[]; mixin: boolean; members: Set<string> }>; ownRefs: { owner: string; key: string; field: boolean }[]; lambdas: Set<string> };
 const PEER_JDK = /^java\/util\/function\/|^java\/lang\/Runnable$|^java\/util\/Comparator$|^java\/util\/concurrent\/Callable$/;
 

@@ -194,7 +194,11 @@ export class JMappingResolver {}
 const MAPPINGS = new JMappingResolver();
 
 export class JFabricStub {
-  constructor(readonly what: string) {}
+  /** type: the Fabric API type the call that made it returns, so casts to it pass (Balm's BlockApiLookup). */
+  constructor(
+    readonly what: string,
+    readonly type: string | null = null,
+  ) {}
 }
 export class JEnvType {
   constructor(readonly name: string) {}
@@ -535,6 +539,7 @@ export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (extra.isExtraObject(v)) return extra.extraInstanceOf(v, cls);
   if (v instanceof JFabricLoader) return cls === `${L}FabricLoader` || cls === OLD_LOADER;
   if (v instanceof JFabricStub && v.what.startsWith(STATUS_TREE)) return cls === STATUS_TREE || cls.startsWith(`${STATUS_TREE}$`);
+  if (v instanceof JFabricStub && v.type) return cls === v.type || cls === "java/lang/Object";
   if (v instanceof JModContainer) return cls === `${L}ModContainer`;
   if (v instanceof JModMetadata) return cls === `${L}metadata/ModMetadata`;
   if (v instanceof JFabricVersion) return cls === `${L}Version` || cls === `${L}SemanticVersion` || cls === "java/lang/Comparable";
@@ -577,7 +582,16 @@ export function fabricGetStatic(owner: string, name: string, vm: VM): unknown {
     const r = extra.extraGetStatic(owner, name);
     if (r !== extra.NOT_EXTRA) return r;
   }
-  if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") return new JFabricStub("Event.DEFAULT_PHASE");
+  if (owner === "net/fabricmc/fabric/api/event/Event" && name === "DEFAULT_PHASE") {
+    // Fabric's own value, fabric:default: mods cast it to Identifier (Balm's mapPhase, run 48978382008).
+    try {
+      const id = vm.invokeStaticGame?.("net/minecraft/resources/Identifier", "fromNamespaceAndPath", "(Ljava/lang/String;Ljava/lang/String;)Lnet/minecraft/resources/Identifier;", ["fabric", "default"]);
+      if (id) return id;
+    } catch {
+      // the stand-in below
+    }
+    return new JFabricStub("Event.DEFAULT_PHASE");
+  }
   if (owner === "net/fabricmc/fabric/impl/gametest/FabricGameTestRunner" && name === "ENABLED") return 0;
   if (owner === "net/fabricmc/loader/impl/FabricLoaderImpl" && name === "INSTANCE") return LOADER;
   if (owner === OLD_LOADER && name === "INSTANCE") return LOADER;
@@ -699,14 +713,33 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
     if (name === "getOrCreateLocalTag") return newStringSet([]);
     if (desc.endsWith(")Z")) return 0;
   }
+  // FabricCreativeModeTab.builder(): the game's own tab builder (Fabric places its tabs on extra pages;
+  // here: the top row, column 0). Registering the tab needs the registry window of entrypoints.
+  if (owner === "net/fabricmc/fabric/api/creativetab/v1/FabricCreativeModeTab" && name === "builder" && desc === "()Lnet/minecraft/world/item/CreativeModeTab$Builder;" && vm.invokeStaticGame && vm.getGameField) {
+    const row = vm.getGameField("net/minecraft/world/item/CreativeModeTab$Row", "TOP", "Lnet/minecraft/world/item/CreativeModeTab$Row;", null);
+    return vm.invokeStaticGame("net/minecraft/world/item/CreativeModeTab", "builder", "(Lnet/minecraft/world/item/CreativeModeTab$Row;I)Lnet/minecraft/world/item/CreativeModeTab$Builder;", [row, 0]);
+  }
   // FabricParticleTypes.simple(): a real game particle type, so Registry.register and casts to
   // ParticleType work (Falling Leaves, Particle Rain: "object cannot be cast to ParticleType"). The
   // registry stays frozen (the type isn't registered); spawning one is then the mod's own part.
-  if (owner === "net/fabricmc/fabric/api/particle/v1/FabricParticleTypes" && name === "simple" && desc.endsWith(")Lnet/minecraft/core/particles/SimpleParticleType;") && vm.newGameObject) {
+  // complex(...) (a ParticleType with the mod's own options codec; Falling Leaves, run 48978382008): a
+  // SimpleParticleType stands in. It is a ParticleType, so the casts pass; the mod's own options carry
+  // the data, and the codecs only matter for sending particles over the network.
+  if (owner === "net/fabricmc/fabric/api/particle/v1/FabricParticleTypes" && (name === "simple" || name === "complex") && /\)Lnet\/minecraft\/core\/particles\/(Simple)?ParticleType;$/.test(desc) && vm.newGameObject) {
     try {
-      return vm.newGameObject("net/minecraft/core/particles/SimpleParticleType", "(Z)V", [args.length ? args[0] : 0]);
+      const always = name === "simple" && args.length && typeof args[0] === "number" ? args[0] : desc.startsWith("(Z") && typeof args[0] === "number" ? args[0] : 0;
+      return vm.newGameObject("net/minecraft/core/particles/SimpleParticleType", "(Z)V", [always]);
     } catch {
-      // a build without that constructor: the stand-in as before
+      // A build without that constructor (TeaVM inlines most constructors: run 48978382008 still gave the
+      // stand-in): a vanilla particle type of the same class instead, so casts and registration pass.
+      for (const f of ["CHERRY_LEAVES", "POOF"]) {
+        try {
+          const t = vm.getGameField?.("net/minecraft/core/particles/ParticleTypes", f, "Lnet/minecraft/core/particles/SimpleParticleType;", null);
+          if (t) return t;
+        } catch {
+          // next one
+        }
+      }
     }
   }
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return stubResult(name, desc, vm);
@@ -721,7 +754,7 @@ function stubResult(name: string, desc: string, vm: VM): unknown {
   if (ret === "Ljava/util/Optional;") return new JOptional(null);
   if (ret === "Ljava/util/List;" || ret === "Ljava/util/Collection;" || ret === "Ljava/lang/Iterable;" || ret === "Ljava/util/Set;") return vm.newList([]);
   if (ret === "Ljava/lang/String;") return "";
-  return new JFabricStub(name);
+  return new JFabricStub(name, ret.startsWith("Lnet/fabricmc/") ? ret.slice(1, -1) : null);
 }
 
 export function fabricInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
