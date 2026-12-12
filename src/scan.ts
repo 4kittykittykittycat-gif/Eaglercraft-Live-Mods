@@ -74,7 +74,7 @@ const SITES = new Set(["INVOKE", "INVOKE_ASSIGN", "FIELD", "NEW"]);
  */
 export const CAPS_LIVE: EngineCaps = {
   ...CAPS_STAGE1,
-  engineVersion: "0.4.0-beta",
+  engineVersion: "0.4.1-beta",
   injectors: new Set<InjectorKind>([
     "inject",
     "modifyReturnValue",
@@ -575,7 +575,10 @@ export const API_RULES: ApiRule[] = [
   // Process/ProcessBuilder/ProcessHandle use and Runtime.exec is blocked (a SECURITY strike), so no
   // process ever starts (test/jdk-extra.test.ts). Most use it to open a folder or a link.
   { rule: "PROCESS_EXEC", severity: "limit", cls: (c) => c === "java/lang/ProcessBuilder" || c === "java/lang/Process" || c === "java/lang/ProcessHandle", member: (o, n) => o === "java/lang/Runtime" && n === "exec", message: "can start operating-system processes; that is blocked here (the mod is stopped if it tries), no process ever starts" },
-  { rule: "CLASS_DEFINITION", severity: "unsupported", member: (o, n) => (n === "defineClass" || n === "defineHiddenClass") && (o.startsWith("java/lang/") || o.endsWith("ClassLoader")), message: "defines classes at runtime" },
+  // Lookup.defineClass / defineHiddenClass run here (runtime/mhandles.ts: the bytes become one more
+  // interpreted class of the mod); a ClassLoader of its own still can't.
+  { rule: "CLASS_DEFINITION", severity: "unsupported", member: (o, n) => (n === "defineClass" || n === "defineHiddenClass") && o !== "java/lang/invoke/MethodHandles$Lookup" && (o.startsWith("java/lang/") || o.endsWith("ClassLoader")), message: "defines classes at runtime" },
+  { rule: "CLASS_DEFINITION_LIVE", severity: "info", member: (o, n) => (n === "defineClass" || n === "defineHiddenClass") && o === "java/lang/invoke/MethodHandles$Lookup", message: "defines classes at run time (interpreted like its own classes)" },
   // Blocked at run time like every sandbox escape; bundled libraries (Kotlin coroutines' debug agent) carry such classes unused.
   { rule: "INSTRUMENTATION", severity: "limit", cls: startsWithAny("java/lang/instrument/", "com/sun/tools/attach/"), message: "contains JVM instrumentation/agent code; it never runs here (blocked if reached)" },
   { rule: "VULKAN", severity: "unsupported", cls: startsWithAny("org/lwjgl/vulkan/"), message: "calls Vulkan directly (no browser equivalent)", alternative: "WebGPU port or a catalog substitute." },

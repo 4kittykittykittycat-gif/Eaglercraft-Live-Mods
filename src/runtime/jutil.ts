@@ -403,17 +403,26 @@ function dateTimeMethod(dt: JDateTime, name: string, args: unknown[], vm: VM): u
   return NOT_UTIL;
 }
 
-const UTIL_CLASSES = [JDateTime, JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
+/** Guava CacheBuilder / Cache / LoadingCache (Kiwi, Skin Layers 3D): a map; sizes and expiry are accepted, not enforced. */
+export class JCacheBuilder {}
+export class JCache {
+  readonly m = new JMap();
+  constructor(readonly loader: unknown) {}
+}
+const UTIL_CLASSES = [JCacheBuilder, JCache, JDateTime, JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
 export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
+  if (v instanceof JCacheBuilder) return cls === "com/google/common/cache/CacheBuilder";
+  if (v instanceof JCache) return cls === "com/google/common/cache/Cache" || (v.loader !== null && (cls === "com/google/common/cache/LoadingCache" || cls === "com/google/common/base/Function"));
   if (v instanceof JDateTime) return cls === v.kind || cls === "java/lang/Comparable" || cls === "java/time/temporal/TemporalAccessor" || cls === "java/time/temporal/Temporal" || cls === "java/time/chrono/ChronoLocalDateTime" || cls === "java/time/chrono/ChronoLocalDate";
   if (v instanceof JServiceLoader) return cls === "java/util/ServiceLoader" || cls === "java/lang/Iterable";
   if (v instanceof JServiceProvider) return cls === "java/util/ServiceLoader$Provider" || cls === "java/util/function/Supplier";
   if (v instanceof JNativeFn) return cls === v.iface || (v.iface === "java/text/Collator" && cls === "java/util/Comparator");
   if (v instanceof JLocalRef) return /^com\/llamalad7\/mixinextras\/sugar\/ref\/Local\w*Ref$/.test(cls);
   if (v instanceof JFieldUpdater) return cls === `java/util/concurrent/atomic/Atomic${{ I: "Integer", J: "Long", L: "Reference" }[v.kind]}FieldUpdater`;
+  if (v instanceof JSet && v.immutable && (cls === "com/google/common/collect/ImmutableSet" || cls === "com/google/common/collect/ImmutableCollection")) return true;
   if (v instanceof JSet) return [...COLL, "java/util/Set", "java/util/AbstractSet", v.kind === "tree" ? "java/util/TreeSet" : v.kind === "linked" ? "java/util/LinkedHashSet" : "java/util/HashSet", ...(v.kind === "linked" ? ["java/util/concurrent/CopyOnWriteArraySet"] : v.kind === "tree" ? ["java/util/concurrent/ConcurrentSkipListSet"] : []), ...(v.kind === "hash" ? ["java/util/concurrent/ConcurrentHashMap$KeySetView"] : []), ...(v.kind === "tree" ? ["java/util/SortedSet", "java/util/NavigableSet"] : []), ...(v.kind === "linked" ? ["java/util/HashSet", "java/util/SequencedSet"] : [])].includes(cls);
   if (v instanceof JStream) return cls === (v.prim === "I" ? "java/util/stream/IntStream" : v.prim === "J" ? "java/util/stream/LongStream" : v.prim === "D" ? "java/util/stream/DoubleStream" : "java/util/stream/Stream") || cls === "java/util/stream/BaseStream" || cls === "java/lang/AutoCloseable";
   if (v instanceof JCollector) return cls === "java/util/stream/Collector";
@@ -1357,7 +1366,70 @@ function iterItems(v: unknown, vm: VM): unknown[] {
   }
   def(S(G + "Sets", "newHashSet", "([Ljava/lang/Object;)Ljava/util/HashSet;"), ([a], vm) => newSet("hash", items(a, vm), vm));
   def(S(G + "Sets", "newConcurrentHashSet", "()Ljava/util/Set;"), () => new JSet("hash"));
+  // Identity sets: mod objects compare by identity here unless they override equals (Puzzles Lib's event registry).
+  def(S(G + "Sets", "newIdentityHashSet", "()Ljava/util/Set;"), () => new JSet("hash"));
+  def(S(G + "ImmutableList", "toImmutableList", "()Ljava/util/stream/Collector;"), () => new JCollector("toUnmodifiableList", []));
+  def(S(G + "ImmutableSet", "toImmutableSet", "()Ljava/util/stream/Collector;"), () => new JCollector("toUnmodifiableSet", []));
 }
+// Guava Predicates: functions made here (Shoulder Surfing).
+{
+  const P = "com/google/common/base/Predicates";
+  const PR = "com/google/common/base/Predicate";
+  def(S(P, "alwaysTrue", `()L${PR};`), () => new JNativeFn(PR, () => 1));
+  def(S(P, "alwaysFalse", `()L${PR};`), () => new JNativeFn(PR, () => 0));
+  def(S(P, "isNull", `()L${PR};`), () => new JNativeFn(PR, ([x]) => (x === null || x === undefined ? 1 : 0)));
+  def(S(P, "notNull", `()L${PR};`), () => new JNativeFn(PR, ([x]) => (x === null || x === undefined ? 0 : 1)));
+  def(S(P, "not", `(L${PR};)L${PR};`), ([p], vm) => new JNativeFn(PR, ([x]) => (truthy(vm.callVirtual(p, "apply", "(Ljava/lang/Object;)Z", [x])) ? 0 : 1)));
+  def(S(P, "equalTo", `(Ljava/lang/Object;)L${PR};`), ([t], vm) => new JNativeFn(PR, ([x]) => ((t === null ? x === null : javaEquals(t, x, vm)) ? 1 : 0)));
+}
+// commons-lang3 BooleanUtils / IntStreams (Architectury, Lootr): a null Boolean is neither true nor false.
+{
+  const B = "org/apache/commons/lang3/BooleanUtils";
+  const bv = (x: unknown): 0 | 1 | null => (x === null || x === undefined ? null : Number(x instanceof JBox ? x.v : x) ? 1 : 0);
+  def(S(B, "isTrue", "(Ljava/lang/Boolean;)Z"), ([x]) => (bv(x) === 1 ? 1 : 0));
+  def(S(B, "isFalse", "(Ljava/lang/Boolean;)Z"), ([x]) => (bv(x) === 0 ? 1 : 0));
+  def(S(B, "isNotTrue", "(Ljava/lang/Boolean;)Z"), ([x]) => (bv(x) === 1 ? 0 : 1));
+  def(S(B, "isNotFalse", "(Ljava/lang/Boolean;)Z"), ([x]) => (bv(x) === 0 ? 0 : 1));
+  def(S(B, "toBoolean", "(Ljava/lang/Boolean;)Z"), ([x]) => (bv(x) === 1 ? 1 : 0));
+  def(S(B, "toBooleanDefaultIfNull", "(Ljava/lang/Boolean;Z)Z"), ([x, d]) => (bv(x) ?? (truthy(d) ? 1 : 0)));
+  def(S(B, "negate", "(Ljava/lang/Boolean;)Ljava/lang/Boolean;"), ([x]) => (bv(x) === null ? null : box("Z", bv(x) ? 0 : 1)));
+  const IS2 = "org/apache/commons/lang3/stream/IntStreams";
+  def(S(IS2, "range", "(I)Ljava/util/stream/IntStream;"), ([n]) => new JStream(rangeOf(0, n as number), "I"));
+  def(S(IS2, "rangeClosed", "(I)Ljava/util/stream/IntStream;"), ([n]) => new JStream(rangeOf(0, (n as number) + 1), "I"));
+}
+// Validate.notEmpty for collections, maps and arrays (Friends&Foes, Do a Barrel Roll, CWB).
+{
+  const V = "org/apache/commons/lang3/Validate";
+  const O = "Ljava/lang/Object;";
+  const fmt = (m: unknown, a: unknown, vm: VM) => {
+    let i = 0;
+    const xs = a instanceof JArray ? Array.from(a.data as ArrayLike<unknown>) : [];
+    return (m === null || m === undefined ? "" : vm.str(m)).replace(/%s/g, () => (i < xs.length ? vm.str(xs[i++]) : "%s"));
+  };
+  const size = (o: unknown, vm: VM) => (o instanceof JArray ? (o.data as ArrayLike<unknown>).length : Number(vm.callVirtual(o, "size", "()I", [])));
+  for (const [t, what] of [["Ljava/util/Collection;", "collection"], ["Ljava/util/Map;", "map"], [`[${O}`, "array"]] as const) {
+    const check = (o: unknown, msg: (() => string) | null, vm: VM) => {
+      if (o === null || o === undefined) vm.throwJava("java/lang/NullPointerException", msg ? msg() : `The validated ${what} is empty`);
+      if (size(o, vm) === 0) vm.throwJava("java/lang/IllegalArgumentException", msg ? msg() : `The validated ${what} is empty`);
+      return o;
+    };
+    def(S(V, "notEmpty", `(${t})${t}`), ([o], vm) => check(o, null, vm));
+    def(S(V, "notEmpty", `(${t}Ljava/lang/String;[${O})${t}`), ([o, m, a], vm) => check(o, () => fmt(m, a, vm), vm));
+  }
+  def(S(V, "notEmpty", "(Ljava/lang/CharSequence;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/CharSequence;"), ([o, m, a], vm) => {
+    if (o === null || o === undefined) vm.throwJava("java/lang/NullPointerException", fmt(m, a, vm));
+    if (vm.str(o) === "") vm.throwJava("java/lang/IllegalArgumentException", fmt(m, a, vm));
+    return o;
+  });
+}
+// Map.ofEntries (Carpet, Naturalist): an immutable map of the entries, in order.
+def(S("java/util/Map", "ofEntries", "([Ljava/util/Map$Entry;)Ljava/util/Map;"), ([arr], vm) =>
+  mapOf(
+    items(arr, vm).map((e) => [vm.callVirtual(e, "getKey", "()Ljava/lang/Object;", []), vm.callVirtual(e, "getValue", "()Ljava/lang/Object;", [])] as [unknown, unknown]),
+    vm,
+    true,
+  ),
+);
 
 /** Whether a static method key ("owner.name(desc)") is provided here (tools/mod-refs.ts coverage). */
 export const utilHasStatic = (key: string): boolean => Object.hasOwn(STATIC, key);
@@ -1571,6 +1643,8 @@ export function utilConstruct(owner: string, desc: string, args: unknown[], vm: 
 
 export function utilInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
   const key = name + desc;
+  if (self instanceof JCacheBuilder) return name === "build" ? new JCache(args.length ? args[0] : null) : name === "toString" ? "CacheBuilder{}" : self;
+  if (self instanceof JCache) return cacheMethod(self, name, desc, args, vm);
   if (self instanceof JDateTime) return dateTimeMethod(self, name, args, vm);
   if (self instanceof JServiceLoader) return serviceLoaderMethod(self, name, args, vm);
   if (self instanceof JServiceProvider) {
@@ -2021,6 +2095,8 @@ function watchMethod(w: JWatch, name: string, vm: VM): unknown {
 const LEVELS = ["trace", "debug", "info", "warn", "error", "fatal"];
 function loggerMethod(l: JLogger, name: string, desc: string, a: unknown[], vm: VM): unknown {
   if (/^is(Trace|Debug|Info|Warn|Error|Fatal)Enabled$/.test(name)) return name === "isTraceEnabled" || name === "isDebugEnabled" ? 0 : 1;
+  // isEnabled(Level[, Marker]): the same levels as above (info and up).
+  if (name === "isEnabled") return /^(TRACE|DEBUG|ALL)$/i.test(vm.str(a[0])) ? 0 : 1;
   if (name === "getName") return l.name;
   let level = name;
   let args = a;
@@ -2596,6 +2672,19 @@ function nativeFnMethod(f: JNativeFn, name: string, desc: string, a: unknown[], 
     if (name === "thenComparing" && desc === "(Ljava/util/function/Function;)Ljava/util/Comparator;") return comparator((x, y) => Number(f.f([x, y])) || naturalCompare(call(vm, a[0], "Function", [x]), call(vm, a[0], "Function", [y]), vm));
     if (name === "thenComparingInt") return comparator((x, y) => Number(f.f([x, y])) || Math.sign(Number(call(vm, a[0], "ToIntFunction", [x])) - Number(call(vm, a[0], "ToIntFunction", [y]))));
     if (name === "thenComparingDouble") return comparator((x, y) => Number(f.f([x, y])) || naturalCompare(call(vm, a[0], "ToDoubleFunction", [x]), call(vm, a[0], "ToDoubleFunction", [y]), vm));
+  }
+  // Consumer / BiConsumer / IntConsumer...: both get the same arguments, in order (Java's default).
+  if (name === "andThen" && /^java\/util\/function\/(Bi|Int|Long|Double|Obj(Int|Long|Double))?Consumer$/.test(f.iface)) {
+    const sam = f.iface.endsWith("BiConsumer") || f.iface.includes("Obj") ? "(Ljava/lang/Object;Ljava/lang/Object;)V" : "(Ljava/lang/Object;)V";
+    return new JNativeFn(f.iface, (args) => {
+      f.f(args);
+      const g = a[0];
+      if (g instanceof JNativeFn) g.f(args);
+      else if (g instanceof JLambda) vm.callLambda(g, args);
+      else if (g === null || g === undefined) vm.throwJava("java/lang/NullPointerException", null);
+      else vm.callVirtual(g, "accept", sam, args);
+      return undefined;
+    });
   }
   if (name === "andThen" && f.iface.startsWith("java/util/function/")) return new JNativeFn(f.iface, (args) => call(vm, a[0], "Function", [f.f(args)]));
   if (name === "compose") return new JNativeFn(f.iface, ([x]) => f.f([call(vm, a[0], "Function", [x])]));
@@ -3327,6 +3416,75 @@ function serviceLoaderMethod(sl: JServiceLoader, name: string, args: unknown[], 
       return `java.util.ServiceLoader[${sl.service.replace(/\//g, ".")}]`;
     case "hashCode":
       return vm.identityHash(sl);
+  }
+  return NOT_UTIL;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Guava caches
+
+def(S("com/google/common/cache/CacheBuilder", "newBuilder", "()Lcom/google/common/cache/CacheBuilder;"), () => new JCacheBuilder());
+def(S("com/google/common/cache/CacheBuilder", "from", "(Ljava/lang/String;)Lcom/google/common/cache/CacheBuilder;"), () => new JCacheBuilder());
+def(S("com/google/common/cache/CacheLoader", "from", "(Lcom/google/common/base/Function;)Lcom/google/common/cache/CacheLoader;"), ([f], vm) => new JNativeFn("com/google/common/cache/CacheLoader", ([k]) => vm.callVirtual(f, "apply", "(Ljava/lang/Object;)Ljava/lang/Object;", [k])));
+def(S("com/google/common/cache/CacheLoader", "from", "(Lcom/google/common/base/Supplier;)Lcom/google/common/cache/CacheLoader;"), ([f], vm) => new JNativeFn("com/google/common/cache/CacheLoader", () => vm.callVirtual(f, "get", "()Ljava/lang/Object;", [])));
+
+function cacheMethod(c: JCache, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const O = "Ljava/lang/Object;";
+  const get = (k: unknown) => vm.callVirtual(c.m, "get", `(${O})${O}`, [k]);
+  const put = (k: unknown, v: unknown) => vm.callVirtual(c.m, "put", `(${O}${O})${O}`, [k, v]);
+  /** A missing value: from the Callable given to get(k, callable), else the builder's CacheLoader. */
+  const load = (k: unknown, callable: unknown): unknown => {
+    const v = callable !== null ? call(vm, callable, "Callable", []) : vm.callVirtual(c.loader, "load", `(${O})${O}`, [k]);
+    if (v === null || v === undefined) vm.throwJava("com/google/common/cache/CacheLoader$InvalidCacheLoadException", `CacheLoader returned null for key ${vm.str(k)}.`);
+    put(k, v);
+    return v;
+  };
+  switch (name) {
+    case "getIfPresent":
+      return get(a[0]);
+    case "get":
+    case "getUnchecked":
+    case "apply": {
+      const hit = get(a[0]);
+      if (hit !== null && hit !== undefined) return hit;
+      if (desc.includes("Callable")) return load(a[0], a[1]);
+      if (c.loader === null) vm.throwJava("java/lang/UnsupportedOperationException", null);
+      return load(a[0], null);
+    }
+    case "put":
+      put(a[0], a[1]);
+      return undefined;
+    case "putAll":
+      vm.callVirtual(c.m, "putAll", "(Ljava/util/Map;)V", [a[0]]);
+      return undefined;
+    case "invalidate":
+      vm.callVirtual(c.m, "remove", `(${O})${O}`, [a[0]]);
+      return undefined;
+    case "invalidateAll":
+      if (!a.length) c.m.m.clear();
+      else for (const k of items(a[0], vm)) vm.callVirtual(c.m, "remove", `(${O})${O}`, [k]);
+      return undefined;
+    case "size":
+      return BigInt(c.m.m.size);
+    case "asMap":
+      return c.m;
+    case "cleanUp":
+    case "refresh":
+      return undefined;
+    case "getAllPresent": {
+      const out = new JMap();
+      for (const k of items(a[0], vm)) {
+        const v = get(k);
+        if (v !== null && v !== undefined) vm.callVirtual(out, "put", `(${O}${O})${O}`, [k, v]);
+      }
+      return out;
+    }
+    case "toString":
+      return "LocalCache";
+    case "hashCode":
+      return vm.identityHash(c);
+    case "equals":
+      return a[0] === c ? 1 : 0;
   }
   return NOT_UTIL;
 }
