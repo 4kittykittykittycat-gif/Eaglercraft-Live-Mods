@@ -24,3 +24,6 @@ GuiLayersContextFabricImpl\.registerGuiLayer
 ServerLifecycleEvents\.(END|START)_DATA_PACK_RELOAD|ServerLifecycleEvents\.(SYNC_DATA_PACK_CONTENTS|BEFORE_SAVE|AFTER_SAVE)
 ^registry
 CaseFormat\.(LOWER_UNDERSCORE|UPPER_UNDERSCORE|LOWER_HYPHEN|UPPER_CAMEL)
+# Map defaults on game maps (interp.ts collectionDefault); stateless JDK supers in live weaving
+java\.util\.Map\.(containsValue|forEach)
+super\(\.\.\.\) is a Java library constructor \(java\.(lang\.Record|util\.Abstract)

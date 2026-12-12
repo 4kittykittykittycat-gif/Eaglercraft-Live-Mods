@@ -941,6 +941,26 @@ export class Interp implements lib.VM {
     // The same method under a supertype the build does bridge (a NavigableSet's iterator()).
     if (name + desc === "iterator()Ljava/util/Iterator;" && owner !== "java/lang/Iterable") return it();
     if (VIA_COLLECTION.has(name + desc) && owner !== "java/util/Collection") return this.bridgeInvoke("java/util/Collection", name, desc, self, args);
+    // Map defaults over a game map (Skyboxify's containsValue, Fusion's forEach): through entrySet().
+    if (owner === "java/util/Map" || owner.endsWith("Map")) {
+      const entries = (): [unknown, unknown][] => {
+        const es = this.bridgeInvoke("java/util/Map", "entrySet", "()Ljava/util/Set;", self, []) as HostRef;
+        const i = this.bridgeInvoke("java/lang/Iterable", "iterator", "()Ljava/util/Iterator;", es, []) as HostRef;
+        const out: [unknown, unknown][] = [];
+        while (this.bridgeInvoke("java/util/Iterator", "hasNext", "()Z", i, []) !== 0) {
+          const e = this.bridgeInvoke("java/util/Iterator", "next", `()${O}`, i, []) as HostRef;
+          out.push([this.bridgeInvoke("java/util/Map$Entry", "getKey", `()${O}`, e, []), this.bridgeInvoke("java/util/Map$Entry", "getValue", `()${O}`, e, [])]);
+        }
+        return out;
+      };
+      switch (name + desc) {
+        case "forEach(Ljava/util/function/BiConsumer;)V":
+          for (const [k, v] of entries()) this.callLambda(args[0], [k, v]);
+          return undefined;
+        case `containsValue(${O})Z`:
+          return entries().some(([, v]) => lib.javaEquals(v, args[0], this)) ? 1 : 0;
+      }
+    }
     switch (name + desc) {
       case "stream()Ljava/util/stream/Stream;":
       case "parallelStream()Ljava/util/stream/Stream;":
@@ -2167,7 +2187,8 @@ export class Interp implements lib.VM {
     // Live weaving: super(...) / this(...) in a woven game constructor, on the game object being built:
     // the other constructor's own body (Bridge.invokeDirect, export-all's "#direct").
     if (self instanceof HostRef && this.directSuper && this.bridge.invokeDirect) {
-      if (owner === "java/lang/Object") return;
+      // Stateless JDK bases (live.ts lets these through): nothing to run.
+      if (desc === "()V" && ["java/lang/Object", "java/lang/Record", "java/util/AbstractCollection", "java/util/AbstractList", "java/util/AbstractSet", "java/util/AbstractMap", "java/util/AbstractQueue"].includes(owner)) return;
       this.bridge.invokeDirect(owner, "<init>", desc, self, args, this);
       return;
     }

@@ -419,7 +419,8 @@ export class LiveWeaver {
       // super(...) / this(...) in a constructor: the other constructor's own body ("#direct"). Any other
       // new object made in a constructor goes through the bridge's constructors as usual.
       if (r.op === "invoke" && r.opcode === 0xb7 && r.name === "<init>" && rec.member.name === "<init>" && (r.owner === rec.owner || r.owner === rec.cf.superName)) {
-        if (r.owner === "java/lang/Object") continue;
+        // Stateless JDK bases (records, the abstract collections): their constructors set nothing.
+        if (["java/lang/Object", "java/lang/Record", "java/util/AbstractCollection", "java/util/AbstractList", "java/util/AbstractSet", "java/util/AbstractMap", "java/util/AbstractQueue"].includes(r.owner) && r.desc === "()V") continue;
         if (!this.host.isGame(r.owner)) return `its super(...) is a Java library constructor (${r.owner.replace(/\//g, ".")}), not run live`;
         if (this.host.knows(r.owner, `<init>${r.desc}#direct`)) continue;
         return `its ${r.owner === rec.owner ? "this" : "super"}(...) call's own body isn't in the build's bridge`;
