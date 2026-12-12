@@ -9,9 +9,10 @@
  */
 import { JArray, JClassRef, JavaThrow } from "./values.ts";
 import { box, type VM } from "./classlib.ts";
-import { utilInvokeStatic, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
+import { utilInvokeStatic, JDateTime, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
 import { JBitSet, JByteBuffer } from "./jextra.ts";
 import { JFileTime, JPath } from "./vfs.ts";
+import { NOT_ZIP, zipClasses, zipConstruct, zipVirtual } from "./jzip.ts";
 import { JInstant, JUrl } from "./jtext.ts";
 import { JIterator, JMap, JStringBuilder, mapEntries } from "./classlib.ts";
 
@@ -117,6 +118,8 @@ export class JAttrName {
 }
 const ATTR_NAME_OBJS = new Map<string, JAttrName>();
 export function moreGetStatic(owner: string, name: string): unknown {
+  if ((owner === "java/time/ZoneOffset" || owner === "java/time/ZoneId") && name === "UTC") return ZONE_UTC;
+  if (owner === "java/time/Period" && name === "ZERO") return new JPeriod(0, 0, 0);
   // FileVisitResult constants are their names (vfs.ts walkFileTree reads a name or an enum's name()).
   if (owner === "java/nio/file/FileVisitResult" && ["CONTINUE", "TERMINATE", "SKIP_SUBTREE", "SKIP_SIBLINGS"].includes(name)) return name;
   if (owner === "java/util/jar/Attributes$Name" && ATTR_NAMES[name]) {
@@ -437,6 +440,34 @@ function md5(msg: Uint8Array): Uint8Array {
   return out;
 }
 
+/** ZoneId / ZoneOffset: a name (region) or a fixed offset in seconds. */
+export class JZone {
+  constructor(
+    readonly region: string | null,
+    readonly seconds: number,
+  ) {}
+  get id(): string {
+    if (this.region) return this.region;
+    if (!this.seconds) return "Z";
+    const s = Math.abs(this.seconds), sign = this.seconds < 0 ? "-" : "+";
+    const hh = String(Math.floor(s / 3600)).padStart(2, "0"), mm = String(Math.floor(s / 60) % 60).padStart(2, "0"), ss = s % 60;
+    return `${sign}${hh}:${mm}${ss ? `:${String(ss).padStart(2, "0")}` : ""}`;
+  }
+}
+const ZONE_UTC = new JZone(null, 0);
+/** java.time.Period: years, months, days. */
+export class JPeriod {
+  constructor(
+    readonly y: number,
+    readonly m: number,
+    readonly d: number,
+  ) {}
+  toString(): string {
+    if (!this.y && !this.m && !this.d) return "P0D";
+    return `P${this.y ? `${this.y}Y` : ""}${this.m ? `${this.m}M` : ""}${this.d ? `${this.d}D` : ""}`;
+  }
+}
+
 /** Files.newDirectoryStream: an Iterable of Paths that can be closed. */
 export class JDirStream {
   closed = false;
@@ -492,6 +523,8 @@ const entryPart = (e: unknown, part: "getKey" | "getValue", vm: VM) => vm.callVi
 const CLASS = new Map<Function, string[]>([
   [JStats, ["java/util/IntSummaryStatistics", "java/util/function/IntConsumer"]],
   [JModule, ["java/lang/Module"]],
+  [JZone, ["java/time/ZoneOffset", "java/time/ZoneId", "java/time/temporal/TemporalAccessor", "java/lang/Comparable"]],
+  [JPeriod, ["java/time/Period", "java/time/temporal/TemporalAmount", "java/time/chrono/ChronoPeriod"]],
   [JDirStream, ["java/nio/file/DirectoryStream", "java/lang/Iterable", "java/io/Closeable", "java/lang/AutoCloseable"]],
   [JFileAttrs, ["java/nio/file/attribute/BasicFileAttributes", "java/nio/file/attribute/DosFileAttributes", "java/nio/file/attribute/PosixFileAttributes"]],
   [JTimer, ["java/util/Timer"]],
@@ -516,7 +549,7 @@ const CLASS = new Map<Function, string[]>([
   [JDataIn, ["java/io/DataInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/DataInput", "java/io/Closeable", "java/lang/AutoCloseable"]],
 ]);
 
-export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && CLASS.has((v as object).constructor);
+export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || !!zipClasses(v as object));
 /** Classes whose Java name depends on the instance (summary statistics, typed buffers). */
 function classesOf(v: object): string[] | undefined {
   if (v instanceof JStats) {
@@ -524,7 +557,7 @@ function classesOf(v: object): string[] | undefined {
     return [`java/util/${n}SummaryStatistics`, `java/util/function/${n}Consumer`];
   }
   if (v instanceof JTypedBuffer) return [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
-  return CLASS.get(v.constructor);
+  return zipClasses(v) ?? CLASS.get(v.constructor);
 }
 
 export function moreInstanceOf(v: unknown, cls: string): boolean | undefined {
@@ -806,6 +839,45 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
       const hex = [...d].map((x) => x.toString(16).padStart(2, "0")).join("");
       return utilInvokeStatic("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", [`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`], vm);
     }
+    // --- java.time (local = the page's time zone; the JVM tests run in UTC) ---
+    case "java/time/LocalDate.ofEpochDay(J)Ljava/time/LocalDate;": {
+      const u = new Date(Number(a[0]) * 86400000);
+      return new JDateTime("java/time/LocalDate", new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()));
+    }
+    case "java/time/LocalTime.ofSecondOfDay(J)Ljava/time/LocalTime;": {
+      const t = Number(a[0]);
+      return new JDateTime("java/time/LocalTime", new Date(1970, 0, 1, Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60));
+    }
+    case "java/time/LocalTime.of(II)Ljava/time/LocalTime;":
+    case "java/time/LocalTime.of(III)Ljava/time/LocalTime;":
+      return new JDateTime("java/time/LocalTime", new Date(1970, 0, 1, a[0] as number, a[1] as number, (a[2] as number) ?? 0));
+    case "java/time/LocalTime.now()Ljava/time/LocalTime;": {
+      const n = new Date();
+      return new JDateTime("java/time/LocalTime", new Date(1970, 0, 1, n.getHours(), n.getMinutes(), n.getSeconds(), n.getMilliseconds()));
+    }
+    case "java/time/LocalDateTime.ofInstant(Ljava/time/Instant;Ljava/time/ZoneId;)Ljava/time/LocalDateTime;":
+    case "java/time/ZonedDateTime.ofInstant(Ljava/time/Instant;Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;":
+      return new JDateTime(name === "ofInstant" && owner.includes("Zoned") ? "java/time/ZonedDateTime" : "java/time/LocalDateTime", new Date(Number((a[0] as JInstant).nanos / 1_000_000n)));
+    case "java/time/ZonedDateTime.now()Ljava/time/ZonedDateTime;":
+      return new JDateTime("java/time/ZonedDateTime", new Date());
+    case "java/time/ZoneId.systemDefault()Ljava/time/ZoneId;":
+      return ZONE_UTC;
+    case "java/time/ZoneId.of(Ljava/lang/String;)Ljava/time/ZoneId;":
+      return new JZone(vm.str(a[0]), 0);
+    case "java/time/ZoneOffset.ofTotalSeconds(I)Ljava/time/ZoneOffset;":
+      return new JZone(null, a[0] as number);
+    case "java/time/ZoneOffset.ofHours(I)Ljava/time/ZoneOffset;":
+      return new JZone(null, (a[0] as number) * 3600);
+    case "java/time/Period.ofDays(I)Ljava/time/Period;":
+      return new JPeriod(0, 0, a[0] as number);
+    case "java/time/Period.ofWeeks(I)Ljava/time/Period;":
+      return new JPeriod(0, 0, (a[0] as number) * 7);
+    case "java/time/Period.ofMonths(I)Ljava/time/Period;":
+      return new JPeriod(0, a[0] as number, 0);
+    case "java/time/Period.ofYears(I)Ljava/time/Period;":
+      return new JPeriod(a[0] as number, 0, 0);
+    case "java/time/Period.of(III)Ljava/time/Period;":
+      return new JPeriod(a[0] as number, a[1] as number, a[2] as number);
     case "java/lang/ref/Cleaner.create()Ljava/lang/ref/Cleaner;":
       return new JCleaner();
     case "java/lang/System.getLogger(Ljava/lang/String;)Ljava/lang/System$Logger;":
@@ -925,6 +997,10 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
 }
 
 export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (owner.startsWith("java/util/zip/") || owner.startsWith("java/util/jar/Jar")) {
+    const z = zipConstruct(owner, desc, a, vm);
+    if (z !== NOT_ZIP) return z;
+  }
   switch (`${owner}${desc}`) {
     case "java/util/StringJoiner(Ljava/lang/CharSequence;)V":
       return new JStringJoiner(vm.str(a[0]), "", "");
@@ -990,7 +1066,120 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
 export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM, _args: unknown[] = []): unknown {
   const a = _args;
   const key = name + desc;
+  if (self !== null && typeof self === "object" && zipClasses(self)) {
+    const z = zipVirtual(self, name, desc, a, vm);
+    if (z !== NOT_ZIP) return z;
+  }
   if (self instanceof JStats) return statsMethod(self, key, a, vm);
+  if (self instanceof JZone) {
+    switch (name) {
+      case "getId":
+      case "toString":
+        return self.id;
+      case "getTotalSeconds":
+        return self.seconds;
+      case "normalized":
+        return self;
+      case "equals":
+        return a[0] instanceof JZone && a[0].id === self.id ? 1 : 0;
+      case "hashCode":
+        return self.seconds;
+    }
+  }
+  if (self instanceof JPeriod) {
+    switch (name) {
+      case "getYears":
+        return self.y;
+      case "getMonths":
+        return self.m;
+      case "getDays":
+        return self.d;
+      case "toString":
+        return self.toString();
+      case "isZero":
+        return !self.y && !self.m && !self.d ? 1 : 0;
+      case "isNegative":
+        return self.y < 0 || self.m < 0 || self.d < 0 ? 1 : 0;
+      case "toTotalMonths":
+        return BigInt(self.y * 12 + self.m);
+      case "plusDays":
+        return new JPeriod(self.y, self.m, self.d + Number(a[0]));
+      case "equals":
+        return a[0] instanceof JPeriod && a[0].toString() === self.toString() ? 1 : 0;
+      case "hashCode":
+        return self.y + (self.m << 8) + (self.d << 16);
+    }
+  }
+  if (self instanceof JDateTime) {
+    const d = self.d;
+    const mk = (kind: JDateTime["kind"], x: Date) => new JDateTime(kind, x);
+    switch (key) {
+      case "toEpochDay()J":
+        return BigInt(Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000));
+      case "toSecondOfDay()I":
+        return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+      case "toLocalTime()Ljava/time/LocalTime;":
+        return mk("java/time/LocalTime", new Date(1970, 0, 1, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds()));
+      case "toLocalDateTime()Ljava/time/LocalDateTime;":
+        return mk("java/time/LocalDateTime", new Date(d));
+      case "toInstant()Ljava/time/Instant;":
+        return new JInstant(BigInt(d.getTime()) * 1_000_000n);
+      case "toEpochSecond()J":
+        return BigInt(Math.floor(d.getTime() / 1000));
+      case "getZone()Ljava/time/ZoneId;":
+      case "getOffset()Ljava/time/ZoneOffset;":
+        return ZONE_UTC;
+      case "atStartOfDay()Ljava/time/LocalDateTime;":
+        return mk("java/time/LocalDateTime", new Date(d.getFullYear(), d.getMonth(), d.getDate()));
+      case "atZone(Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;":
+        return mk("java/time/ZonedDateTime", new Date(d));
+      case "lengthOfMonth()I":
+        return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      case "isLeapYear()Z": {
+        const y = d.getFullYear();
+        return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 1 : 0;
+      }
+    }
+    const plus = /^(plus|minus)(Years|Months|Weeks|Days|Hours|Minutes|Seconds|Nanos)\(J\)/.exec(key);
+    if (plus) {
+      const n = Number(a[0]) * (plus[1] === "minus" ? -1 : 1);
+      const x = new Date(d);
+      switch (plus[2]) {
+        case "Years": x.setFullYear(x.getFullYear() + n); break;
+        case "Months": x.setMonth(x.getMonth() + n); break;
+        case "Weeks": x.setDate(x.getDate() + 7 * n); break;
+        case "Days": x.setDate(x.getDate() + n); break;
+        case "Hours": x.setHours(x.getHours() + n); break;
+        case "Minutes": x.setMinutes(x.getMinutes() + n); break;
+        case "Seconds": x.setSeconds(x.getSeconds() + n); break;
+        case "Nanos": x.setMilliseconds(x.getMilliseconds() + Math.trunc(n / 1e6)); break;
+      }
+      if (self.kind === "java/time/LocalTime") x.setFullYear(1970, 0, 1);
+      return mk(self.kind, x);
+    }
+    const w = /^with(Year|Month|DayOfMonth|Hour|Minute|Second|Nano)\(I\)/.exec(key);
+    if (w) {
+      const x = new Date(d);
+      const v = a[0] as number;
+      switch (w[1]) {
+        case "Year": x.setFullYear(v); break;
+        case "Month": x.setMonth(v - 1); break;
+        case "DayOfMonth": x.setDate(v); break;
+        case "Hour": x.setHours(v); break;
+        case "Minute": x.setMinutes(v); break;
+        case "Second": x.setSeconds(v); break;
+        case "Nano": x.setMilliseconds(Math.trunc(v / 1e6)); break;
+      }
+      return mk(self.kind, x);
+    }
+  }
+  if (self instanceof JInstant) {
+    if (key === "minusSeconds(J)Ljava/time/Instant;") return new JInstant(self.nanos - BigInt(a[0] as bigint) * 1_000_000_000n);
+    if (key === "minusMillis(J)Ljava/time/Instant;") return new JInstant(self.nanos - BigInt(a[0] as bigint) * 1_000_000n);
+    if (key === "atZone(Ljava/time/ZoneId;)Ljava/time/ZonedDateTime;") return new JDateTime("java/time/ZonedDateTime", new Date(Number(self.nanos / 1_000_000n)));
+    if (key === "isSupported(Ljava/time/temporal/TemporalField;)Z" || key === "isSupported(Ljava/time/temporal/TemporalUnit;)Z") return 1;
+  }
+  if (self instanceof JFileTime && key === "toInstant()Ljava/time/Instant;") return new JInstant(BigInt(self.ms) * 1_000_000n);
   // Object.wait: one thread, nobody else can notify; Java allows a waiter to wake without a notify
   // ("spurious wakeup"), and callers wait in a loop on their condition. (Background threads: threads.ts.)
   if ((key === "wait()V" || key === "wait(J)V" || key === "wait(JI)V") && self !== null && self !== undefined) return undefined;
@@ -1636,5 +1825,6 @@ export function moreInvokeVirtual(self: unknown, name: string, desc: string, a: 
     if (name === "toString" && desc === "()Ljava/lang/String;") return `${moreClassName(self)!.replace(/\//g, ".")}@${vm.identityHash(self as object).toString(16)}`;
     if (name === "getClass") return new JClassRef(moreClassName(self)!);
   }
-  return NOT_MORE;
+  // Classes answered in moreAnyVirtual (zones, periods, statistics...).
+  return moreAnyVirtual(self, name, desc, vm, a);
 }

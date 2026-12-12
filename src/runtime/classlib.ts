@@ -574,6 +574,8 @@ export function boxToString(b: JBox): string {
 /** Default toString for built-in kinds; JObjects are handled by the VM (they may override). */
 export function builtinToString(v: unknown, vm: VM): string {
   if (more.isMoreObject(v)) {
+    const r2 = more.moreAnyVirtual(v, "toString", "()Ljava/lang/String;", vm, []);
+    if (typeof r2 === "string") return r2;
     const r = more.moreInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm);
     if (typeof r === "string") return r;
   }
