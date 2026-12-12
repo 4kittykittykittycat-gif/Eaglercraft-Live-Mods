@@ -1,0 +1,702 @@
+{
+  "globalNames": 214060,
+  "structNames": 37957,
+  "structSample": [
+    "net.minecraft.nbt.CompoundTag",
+    "net.minecraft.world.level.block.state.BlockBehaviour$simpleCodec$lambda$_4_0",
+    "net.minecraft.world.item.crafting.Ingredient",
+    "net.minecraft.client.model.geom.EntityModelSet",
+    "net.minecraft.world.entity.EntityAttachments"
+  ],
+  "globalSample": [
+    "net.minecraft.client.animation.Keyframe@vt",
+    "net.minecraft.core.BlockPos@class",
+    "net.minecraft.world.level.block.state.BlockState@class",
+    "net.minecraft.client.animation.AnimationChannel$Interpolations#LINEAR",
+    "net.minecraft.network.chat.Component@class",
+    "net.minecraft.resources.Identifier@class",
+    "net.minecraft.world.item.ItemStack@class",
+    "net.minecraft.server.level.ServerLevel@class"
+  ],
+  "getObj": "modlab.gen.W::obj",
+  "guarded": true,
+  "asyncStrict": false,
+  "fiber": {
+    "functions": 28,
+    "current": true,
+    "isResuming": true,
+    "isSuspending": true,
+    "asyncHooked": 1549,
+    "asyncSample": [
+      "net/minecraft/client/model/geom/ModelPart.render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V@HEAD",
+      "net/minecraft/client/KeyboardHandler.keyPress(JILnet/minecraft/client/input/KeyEvent;)V@RETURN",
+      "net/minecraft/client/MouseHandler.onButton(JLnet/minecraft/client/input/MouseButtonInfo;I)V@RETURN",
+      "net/minecraft/client/gui/GuiGraphicsExtractor.tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V@RETURN",
+      "net/minecraft/client/multiplayer/ClientLevel.<init>(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/extract/LevelExtractor;ZJI)V@RETURN",
+      "net/minecraft/client/multiplayer/ClientLevel.addEntity(Lnet/minecraft/world/entity/Entity;)V@HEAD",
+      "net/minecraft/client/multiplayer/ClientPacketListener.handleRecipeBookAdd(Lnet/minecraft/network/protocol/game/ClientboundRecipeBookAddPacket;)V@RETURN",
+      "net/minecraft/client/multiplayer/ClientPacketListener.handleRecipeBookRemove(Lnet/minecraft/network/protocol/game/ClientboundRecipeBookRemovePacket;)V@RETURN"
+    ],
+    "idleGuard": true,
+    "asyncWoven": {
+      "calls": 318,
+      "methods": 132,
+      "bridge": 32590
+    }
+  },
+  "twinsResolved": 420,
+  "exportAllRequested": 128256,
+  "ctorBodies": 2468,
+  "notInClient": 292,
+  "redirectCandidates": 39547,
+  "redirectWanted": 2551,
+  "requests": 2347,
+  "redirectSlots": 39533,
+  "redirectNoFlag": 0,
+  "level": "everything",
+  "wrapped": 225,
+  "woven": 41698,
+  "byAt": {
+    "HEAD": 796,
+    "RETURN": 570,
+    "TAIL": 251,
+    "INVOKE": 351,
+    "METHOD": 136,
+    "ARG": 47,
+    "REDIRECT": 39547
+  },
+  "valueHooks": 28367,
+  "skipped": {
+    "not a separate function in the module (inlined or removed)": {
+      "count": 303,
+      "sample": [
+        "net/minecraft/client/server/IntegratedServer.initServer()Z@RETURN",
+        "com/mojang/blaze3d/opengl/GlCommandEncoder.submitRenderPass()V@HEAD",
+        "net/minecraft/world/level/gameevent/GameEventDispatcher.post(Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V@HEAD",
+        "net/minecraft/world/level/chunk/LevelChunk.registerAllBlockEntitiesAfterLevelLoad()V@HEAD",
+        "net/minecraft/world/inventory/AnvilMenu.lambda$onTake$0(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V@HEAD",
+        "net/minecraft/world/inventory/CraftingMenu.stillValid(Lnet/minecraft/world/entity/player/Player;)Z@HEAD",
+        "net/minecraft/world/item/crafting/RecipeManager.getRecipeFor(Lnet/minecraft/world/item/crafting/RecipeType;Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/world/level/Level;)Ljava/util/Optional;@HEAD",
+        "net/minecraft/world/level/chunk/LevelChunk.<init>(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V@RETURN",
+        "net/minecraft/world/level/entity/PersistentEntitySectionManager.<init>(Ljava/lang/Class;Lnet/minecraft/world/level/entity/LevelCallback;Lnet/minecraft/world/level/entity/EntityPersistentStorage;)V@RETURN",
+        "net/minecraft/world/level/levelgen/Aquifer$NoiseBasedAquifer.<init>(Lnet/minecraft/world/level/levelgen/NoiseChunk;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/NoiseRouter;Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;IILnet/minecraft/world/level/levelgen/Aquifer$FluidPicker;)V@RETURN",
+        "net/minecraft/world/level/levelgen/DensityFunctions$Ap2.fillArray([DLnet/minecraft/world/level/levelgen/DensityFunction$ContextProvider;)V@HEAD",
+        "net/minecraft/world/level/levelgen/NoiseChunk.wrapNew(Lnet/minecraft/world/level/levelgen/DensityFunction;)Lnet/minecraft/world/level/levelgen/DensityFunction;@HEAD"
+      ]
+    },
+    "changes a f32 return value (not woven yet)": {
+      "count": 14,
+      "sample": [
+        "net/minecraft/world/entity/player/Player.getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F@RETURN",
+        "net/minecraft/client/player/AbstractClientPlayer.getFieldOfViewModifier(ZF)F@TAIL",
+        "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.getDestroyProgress(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F@RETURN",
+        "net/minecraft/client/Camera.modifyFovBasedOnDeathOrFluid(FF)F@RETURN",
+        "net/minecraft/client/gui/screens/inventory/SignEditScreen.getSignYOffset()F@RETURN",
+        "net/minecraft/client/Options.getSoundSourceVolume(Lnet/minecraft/sounds/SoundSource;)F@RETURN",
+        "net/minecraft/client/renderer/LightmapRenderStateExtractor.calculateDarknessScale(Lnet/minecraft/world/entity/LivingEntity;FF)F@RETURN",
+        "net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase.getShadeBrightness(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F@RETURN",
+        "net/minecraft/client/multiplayer/ClientLevel$ClientLevelData.voidDarknessOnsetRange()F@RETURN",
+        "net/minecraft/client/sounds/SoundEngine.calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F@RETURN",
+        "net/minecraft/client/renderer/GameRenderer.nightVisionScale(Lnet/minecraft/world/entity/LivingEntity;F)F@RETURN",
+        "net/minecraft/world/entity/player/Player.getFlyingSpeed()F@RETURN"
+      ]
+    },
+    "ambiguous between overloads": {
+      "count": 176,
+      "sample": [
+        "net/minecraft/network/Connection.disconnect(Lnet/minecraft/network/DisconnectionDetails;)V@HEAD",
+        "net/minecraft/world/Containers.dropContents(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/NonNullList;)V@HEAD",
+        "net/minecraft/world/Containers.dropContents(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/Container;)V@HEAD",
+        "net/minecraft/world/item/ItemStack.<init>(Lnet/minecraft/core/Holder;ILnet/minecraft/core/component/PatchedDataComponentMap;)V@TAIL",
+        "net/minecraft/client/KeyMapping.matches(Lnet/minecraft/client/input/KeyEvent;)Z@HEAD",
+        "net/minecraft/client/KeyMapping.matches(Lcom/mojang/blaze3d/platform/InputConstants$Key;)Z@HEAD",
+        "net/minecraft/world/level/storage/loot/predicates/MatchTool.test(Lnet/minecraft/world/level/storage/loot/LootContext;)Z@HEAD",
+        "net/minecraft/client/multiplayer/ClientChunkCache.getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;@RETURN",
+        "net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition.test(Lnet/minecraft/world/level/storage/loot/LootContext;)Z@HEAD",
+        "net/minecraft/util/datafix/DataFixTypes.update(Lcom/mojang/datafixers/DataFixer;Lcom/mojang/serialization/Dynamic;II)Lcom/mojang/serialization/Dynamic;@HEAD",
+        "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl.handleCustomPayload(Lnet/minecraft/network/protocol/common/ClientboundCustomPayloadPacket;)V@HEAD",
+        "net/minecraft/client/renderer/blockentity/PistonHeadRenderer.extractRenderState(Lnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;Lnet/minecraft/client/renderer/blockentity/state/PistonHeadRenderState;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V@RETURN"
+      ]
+    },
+    "constructor HEAD or static initializer": {
+      "count": 15,
+      "sample": [
+        "net/minecraft/client/gui/components/debug/DebugScreenEntries.<clinit>@RETURN",
+        "net/minecraft/resources/RegistryDataLoader.<clinit>@TAIL",
+        "net/minecraft/core/component/DataComponents.<clinit>@TAIL",
+        "net/minecraft/world/level/storage/loot/LootPool.<clinit>@RETURN",
+        "net/minecraft/world/level/levelgen/structure/pools/StructurePoolElement.<clinit>@RETURN",
+        "net/minecraft/SharedConstants.<clinit>@TAIL",
+        "net/minecraft/world/item/crafting/RecipeManager.<clinit>@TAIL",
+        "net/minecraft/client/resources/model/BlockStateDefinitions.<clinit>@RETURN",
+        "net/minecraft/util/Mth.<clinit>@RETURN",
+        "net/minecraft/client/renderer/BindGroupLayouts.<clinit>@TAIL",
+        "net/minecraft/client/renderer/RenderPipelines.<clinit>@TAIL",
+        "net/minecraft/util/datafix/fixes/BlockStateData.<clinit>@RETURN"
+      ]
+    },
+    "no such method": {
+      "count": 32,
+      "sample": [
+        "net/minecraft/client/gui/components/debug/DebugScreenEntries.bootstrap@RETURN",
+        "net/minecraft/client/gui/Gui.displayScoreboardSidebar@HEAD",
+        "net/minecraft/client/Minecraft.createInitScreens@RETURN",
+        "net/minecraft/network/Connection./^(connect|method_52271|m_290025_)$/@HEAD",
+        "net/minecraft/network/protocol/login/ServerboundKeyPacket.*(Ljava/security/PrivateKey;)[B@HEAD",
+        "net/minecraft/client/Minecraft.runTick()V@HEAD",
+        "net/minecraft/client/renderer/rendertype/PreparedRenderType.draw@HEAD",
+        "net/minecraft/client/renderer/rendertype/PreparedRenderType.draw@TAIL",
+        "net/minecraft/client/renderer/rendertype/RenderType.draw@HEAD",
+        "net/minecraft/client/renderer/rendertype/RenderType.draw@TAIL",
+        "com/mojang/blaze3d/vertex/BufferBuilder.push@TAIL",
+        "net/minecraft/client/renderer/LevelRenderer.lambda$addCloudsPass$3@HEAD"
+      ]
+    },
+    "changes a String return value (not woven yet)": {
+      "count": 23,
+      "sample": [
+        "net/minecraft/client/multiplayer/ClientChunkCache.gatherStats()Ljava/lang/String;@RETURN",
+        "net/minecraft/client/resources/language/ClientLanguage.getOrDefault(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;@HEAD",
+        "net/minecraft/network/chat/contents/objects/PlayerSprite.defaultFallback()Ljava/lang/String;@HEAD",
+        "net/minecraft/client/Minecraft.createTitle()Ljava/lang/String;@RETURN",
+        "net/minecraft/client/Minecraft.createTitle()Ljava/lang/String;@HEAD",
+        "net/minecraft/client/renderer/ShaderManager.getShader(Lnet/minecraft/resources/Identifier;Lcom/mojang/blaze3d/shaders/ShaderType;)Ljava/lang/String;@RETURN",
+        "net/minecraft/server/packs/metadata/pack/PackFormat$IntermediaryFormat.validatePackFormatForRange(II)Ljava/lang/String;@HEAD",
+        "net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FirstFloorRoomCollection.get1x1(Lnet/minecraft/util/RandomSource;)Ljava/lang/String;@HEAD",
+        "net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FirstFloorRoomCollection.get1x1Secret(Lnet/minecraft/util/RandomSource;)Ljava/lang/String;@HEAD",
+        "net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FirstFloorRoomCollection.get1x2FrontEntrance(Lnet/minecraft/util/RandomSource;Z)Ljava/lang/String;@HEAD",
+        "net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FirstFloorRoomCollection.get1x2Secret(Lnet/minecraft/util/RandomSource;)Ljava/lang/String;@HEAD",
+        "net/minecraft/world/level/levelgen/structure/structures/WoodlandMansionPieces$FirstFloorRoomCollection.get1x2SideEntrance(Lnet/minecraft/util/RandomSource;Z)Ljava/lang/String;@HEAD"
+      ]
+    },
+    "class not in the official jar": {
+      "count": 15,
+      "sample": [
+        "net/minecraft/world/entity/animal/Bucketable.lambda$saveDefaultDataToBucketTag$0@RETURN",
+        "net/minecraft/world/entity/animal/Bucketable.loadDefaultDataFromBucketTag(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/nbt/CompoundTag;)V@RETURN",
+        "net/minecraft/class_1011.method_4325@HEAD",
+        "net/minecraft/class_1011.method_4325@RETURN",
+        "net/minecraft/class_1921.method_60895@HEAD",
+        "net/minecraft/class_1921.method_60895@TAIL",
+        "net/minecraft/class_310.method_1481@RETURN",
+        "net/minecraft/class_310.tick()V@HEAD",
+        "net/minecraft/class_318.method_1663(Lnet/minecraft/class_276;)Lnet/minecraft/class_1011;@RETURN",
+        "net/minecraft/class_5945.method_58595@HEAD",
+        "net/minecraft/class_636.method_2918@HEAD",
+        "net/minecraft/class_895.method_61158@HEAD"
+      ]
+    },
+    "changes a f64 return value (not woven yet)": {
+      "count": 1,
+      "sample": [
+        "net/minecraft/client/multiplayer/ClientLevel$ClientLevelData.getHorizonHeight(Lnet/minecraft/world/level/LevelHeightAccessor;)D@RETURN"
+      ]
+    },
+    "call site: not one call in the Wasm (inlined, repeated or a tail call)": {
+      "count": 258,
+      "sample": [
+        "net/minecraft/client/Minecraft.disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V@INVOKE Lnet/minecraft/client/GameNarrator;clear()V 0",
+        "net/minecraft/client/Minecraft.startAttack()Z@INVOKE Lnet/minecraft/client/player/LocalPlayer;resetAttackStrengthTicker()V 0",
+        "net/minecraft/client/gui/screens/Screen.init(II)V@INVOKE Lnet/minecraft/client/gui/screens/Screen;init()V 0",
+        "net/minecraft/client/gui/screens/Screen.rebuildWidgets()V@INVOKE Lnet/minecraft/client/gui/screens/Screen;init()V 0",
+        "net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.extractContents(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V@INVOKE Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;extractLabels(Lnet/minecraft/client/gui/GuiGraphicsExtractor;II)V 0",
+        "net/minecraft/client/multiplayer/ClientPacketListener.handleLogin(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V@INVOKE Lnet/minecraft/client/Options;setServerRenderDistance(I)V 0",
+        "net/minecraft/client/multiplayer/chat/ChatListener.handlePlayerChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/network/chat/ChatType$Bound;)V@INVOKE Ljava/time/Instant;now()Ljava/time/Instant; 0",
+        "net/minecraft/client/multiplayer/chat/ChatListener.handleSystemMessage(Lnet/minecraft/network/chat/Component;Z)V@INVOKE Lnet/minecraft/client/Options;hideMatchedNames()Lnet/minecraft/client/OptionInstance; 0",
+        "net/minecraft/world/entity/item/ItemEntity.playerTouch(Lnet/minecraft/world/entity/player/Player;)V@INVOKE Lnet/minecraft/world/entity/player/Player;take(Lnet/minecraft/world/entity/Entity;I)V 0",
+        "net/minecraft/world/level/BaseSpawner.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V@INVOKE Lnet/minecraft/world/entity/Mob;checkSpawnObstruction(Lnet/minecraft/world/level/LevelReader;)Z 0",
+        "net/minecraft/world/level/BaseSpawner.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V@INVOKE Lnet/minecraft/world/entity/Mob;checkSpawnRules(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/entity/EntitySpawnReason;)Z 0",
+        "net/minecraft/client/Camera.extractRenderState(Lnet/minecraft/client/renderer/state/level/CameraRenderState;F)V@INVOKE Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z 0"
+      ]
+    },
+    "call site: a string constant or locals (not woven yet)": {
+      "count": 313,
+      "sample": [
+        "net/minecraft/client/Minecraft.startUseItem@INVOKE Lnet/minecraft/world/item/ItemStack;isEmpty()Z",
+        "net/minecraft/client/MouseHandler.onScroll@INVOKE Lnet/minecraft/client/gui/screens/Screen;mouseScrolled(DDDD)Z",
+        "net/minecraft/client/MouseHandler.onScroll@INVOKE Lnet/minecraft/client/player/LocalPlayer;isSpectator()Z",
+        "net/minecraft/client/gui/Gui.extractRenderState@INVOKE Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+        "net/minecraft/client/multiplayer/ClientPacketListener.handleRespawn@INVOKE Lnet/minecraft/client/multiplayer/ClientLevel;addEntity(Lnet/minecraft/world/entity/Entity;)V",
+        "net/minecraft/client/multiplayer/chat/ChatListener.handlePlayerChatMessage@INVOKE Lnet/minecraft/client/multiplayer/chat/ChatListener;handleMessage(Lnet/minecraft/network/chat/MessageSignature;Ljava/util/function/BooleanSupplier;)V",
+        "net/minecraft/world/entity/LightningBolt.tick@INVOKE Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;",
+        "net/minecraft/world/entity/item/FallingBlockEntity.tick@INVOKE Lnet/minecraft/world/level/block/Fallable;onLand(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/item/FallingBlockEntity;)V",
+        "net/minecraft/world/entity/npc/CatSpawner.spawnCat@INVOKE Lnet/minecraft/world/entity/EntityType;create(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/EntitySpawnReason;)Lnet/minecraft/world/entity/Entity;",
+        "net/minecraft/world/item/BlockItem.place@INVOKE Lnet/minecraft/world/item/BlockItem;placeBlock(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "net/minecraft/world/item/BucketItem.use@INVOKE Lnet/minecraft/world/phys/BlockHitResult;getType()Lnet/minecraft/world/phys/HitResult$Type;",
+        "net/minecraft/world/level/ServerExplosion.hurtEntities@INVOKE Ljava/util/List;iterator()Ljava/util/Iterator;"
+      ]
+    },
+    "call site: the target is called more than once in the method": {
+      "count": 155,
+      "sample": [
+        "net/minecraft/client/MouseHandler.onButton(JLnet/minecraft/client/input/MouseButtonInfo;I)V@INVOKE Lnet/minecraft/client/gui/Gui;overlay()Lnet/minecraft/client/gui/screens/Overlay; 0",
+        "net/minecraft/world/entity/player/Player.interactOn(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;@INVOKE Lnet/minecraft/world/entity/player/Player;getItemInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack; 0",
+        "net/minecraft/client/Minecraft.handleKeybinds()V@INVOKE Lnet/minecraft/client/Minecraft;startUseItem()V 0",
+        "net/minecraft/world/entity/player/Player.tick()V@INVOKE Lnet/minecraft/world/entity/player/Player;isSpectator()Z 0",
+        "net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer.submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;FF)V@INVOKE Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V 0",
+        "net/minecraft/world/entity/animal/cow/MushroomCow.mobInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;@INVOKE Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/level/block/BeehiveBlock.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;@INVOKE Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/level/portal/PortalShape.getDistanceUntilEdgeAboveFrame(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I@INVOKE Lnet/minecraft/world/level/block/state/BlockBehaviour$StatePredicate;test(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z 0",
+        "net/minecraft/world/level/portal/PortalShape.getDistanceUntilTop(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos$MutableBlockPos;ILorg/apache/commons/lang3/mutable/MutableInt;)I@INVOKE Lnet/minecraft/world/level/block/state/BlockBehaviour$StatePredicate;test(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z 0",
+        "net/minecraft/world/item/ProjectileWeaponItem.getHeldProjectile(Lnet/minecraft/world/entity/LivingEntity;Ljava/util/function/Predicate;)Lnet/minecraft/world/item/ItemStack;@INVOKE Lnet/minecraft/world/entity/LivingEntity;getItemInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack; 0",
+        "net/minecraft/client/server/IntegratedServer.tickServer(Ljava/util/function/BooleanSupplier;)V@INVOKE Ljava/lang/Math;max(II)I 0",
+        "net/minecraft/world/level/levelgen/NoiseChunk.cachedClimateSampler(Lnet/minecraft/world/level/levelgen/NoiseRouter;Ljava/util/List;)Lnet/minecraft/world/level/biome/Climate$Sampler;@INVOKE Lnet/minecraft/world/level/levelgen/DensityFunction;mapAll(Lnet/minecraft/world/level/levelgen/DensityFunction$Visitor;)Lnet/minecraft/world/level/levelgen/DensityFunction; 0"
+      ]
+    },
+    "call site: a long/float/double value (not woven yet)": {
+      "count": 38,
+      "sample": [
+        "net/minecraft/world/level/entity/PersistentEntitySectionManager.addEntity(Lnet/minecraft/world/level/entity/EntityAccess;Z)Z@INVOKE Lnet/minecraft/core/SectionPos;asLong(Lnet/minecraft/core/BlockPos;)J 0",
+        "net/minecraft/world/level/block/ComposterBlock.addItem(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/level/block/state/BlockState;@INVOKE Lit/unimi/dsi/fastutil/objects/Object2FloatMap;getFloat(Ljava/lang/Object;)F 0",
+        "net/minecraft/world/entity/player/Player.entityInteractionRange()D@INVOKE Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D 0",
+        "net/minecraft/world/entity/player/Player.getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F@INVOKE Lnet/minecraft/world/item/ItemStack;getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F 0",
+        "net/minecraft/core/Direction.orderedByNearest(Lnet/minecraft/world/entity/Entity;)[Lnet/minecraft/core/Direction;@INVOKE Lnet/minecraft/world/entity/Entity;getViewXRot(F)F 0",
+        "net/minecraft/core/Direction.orderedByNearest(Lnet/minecraft/world/entity/Entity;)[Lnet/minecraft/core/Direction;@INVOKE Lnet/minecraft/world/entity/Entity;getViewYRot(F)F 0",
+        "net/minecraft/world/entity/boss/wither/WitherBoss.performRangedAttack(ILnet/minecraft/world/entity/LivingEntity;)V@INVOKE Lnet/minecraft/util/RandomSource;nextFloat()F 0",
+        "net/minecraft/world/level/NaturalSpawner.spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V@INVOKE Lnet/minecraft/world/entity/player/Player;distanceToSqr(DDD)D 0",
+        "net/minecraft/client/Camera.update(Lnet/minecraft/client/DeltaTracker;)V@INVOKE Ljava/lang/Math;max(FF)F 0",
+        "net/minecraft/client/renderer/SkyRenderer.extractRenderState(Lnet/minecraft/client/multiplayer/ClientLevel;FLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/state/level/SkyRenderState;)V@INVOKE Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F 0",
+        "net/minecraft/client/renderer/fog/environment/AtmosphericFogEnvironment.getBaseColor(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/Camera;IF)I@INVOKE Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F 0",
+        "net/minecraft/client/renderer/fog/environment/AtmosphericFogEnvironment.getBaseColor(Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/Camera;IF)I@INVOKE Lnet/minecraft/client/multiplayer/ClientLevel;getThunderLevel(F)F 0"
+      ]
+    },
+    "call site: the target isn't a function of its own (inlined or removed)": {
+      "count": 121,
+      "sample": [
+        "net/minecraft/client/renderer/Lightmap.render(Lnet/minecraft/client/renderer/state/LightmapRenderState;)V@INVOKE Lnet/minecraft/util/profiling/ProfilerFiller;pop()V 0",
+        "net/minecraft/world/entity/LivingEntity.addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z@INVOKE Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object; 0",
+        "net/minecraft/world/level/block/CropBlock.getGrowthSpeed(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F@INVOKE Lnet/minecraft/world/level/block/state/BlockState;getValueOrElse(Lnet/minecraft/world/level/block/state/properties/Property;Ljava/lang/Comparable;)Ljava/lang/Comparable; 0",
+        "net/minecraft/world/level/block/CropBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V@INVOKE Lnet/minecraft/util/RandomSource;nextInt(I)I 0",
+        "net/minecraft/world/level/block/StemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V@INVOKE Lnet/minecraft/util/RandomSource;nextInt(I)I 0",
+        "net/minecraft/client/multiplayer/ClientPacketListener.handleLogin(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V@INVOKE Lnet/minecraft/client/telemetry/WorldSessionTelemetryManager;onPlayerInfoReceived(Lnet/minecraft/world/level/GameType;Z)V 0",
+        "net/minecraft/world/entity/animal/golem/SnowGolem.mobInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;@INVOKE Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/entity/animal/sheep/Sheep.mobInteract(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;@INVOKE Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/level/block/ComposterBlock.insertItem(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;@INVOKE Lit/unimi/dsi/fastutil/objects/Object2FloatMap;containsKey(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/level/block/ComposterBlock.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;@INVOKE Lit/unimi/dsi/fastutil/objects/Object2FloatMap;containsKey(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/level/block/ComposterBlock$InputContainer.canPlaceItemThroughFace(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Z@INVOKE Lit/unimi/dsi/fastutil/objects/Object2FloatMap;containsKey(Ljava/lang/Object;)Z 0",
+        "net/minecraft/world/level/block/PumpkinBlock.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;@INVOKE Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z 0"
+      ]
+    },
+    "call site: a constructor call or a static initializer (not woven yet)": {
+      "count": 45,
+      "sample": [
+        "net/minecraft/world/entity/animal/golem/CopperGolemAi.initIdleActivity@INVOKE Lnet/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers;<init>(FLjava/util/function/Predicate;Ljava/util/function/Predicate;IILjava/util/Map;Ljava/util/function/Consumer;Ljava/util/function/Predicate;)V",
+        "net/minecraft/client/Options.<init>@INVOKE Lnet/minecraft/client/OptionInstance$IntRange;<init>(IIZ)V",
+        "net/minecraft/nbt/CompoundTag.<init>()V@INVOKE Lnet/minecraft/nbt/CompoundTag;<init>(Ljava/util/Map;)V",
+        "net/minecraft/nbt/ListTag.<init>()V@INVOKE Lnet/minecraft/nbt/ListTag;<init>(Ljava/util/List;)V",
+        "net/minecraft/world/level/chunk/storage/IOWorker.<init>@INVOKE Lnet/minecraft/util/thread/PriorityConsecutiveExecutor;<init>(ILjava/util/concurrent/Executor;Ljava/lang/String;)V",
+        "net/minecraft/world/scores/PlayerTeam$Packed.<clinit>@INVOKE Lcom/mojang/serialization/codecs/RecordCodecBuilder;create(Ljava/util/function/Function;)Lcom/mojang/serialization/Codec;",
+        "net/minecraft/world/scores/ScoreboardSaveData$Packed.<clinit>@INVOKE Lcom/mojang/serialization/codecs/RecordCodecBuilder;create(Ljava/util/function/Function;)Lcom/mojang/serialization/Codec;",
+        "net/minecraft/client/gui/components/ChatComponent.addMessage@INVOKE Lnet/minecraft/client/multiplayer/chat/GuiMessage;<init>(ILnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/multiplayer/chat/GuiMessageSource;Lnet/minecraft/client/multiplayer/chat/GuiMessageTag;)V",
+        "net/minecraft/client/gui/font/PlayerGlyphProvider.<clinit>@INVOKE Lcom/mojang/blaze3d/font/GlyphInfo;simple(F)Lcom/mojang/blaze3d/font/GlyphInfo;",
+        "net/minecraft/client/Minecraft.<init>@INVOKE Lnet/minecraft/server/packs/repository/PackRepository;<init>([Lnet/minecraft/server/packs/repository/RepositorySource;)V",
+        "net/minecraft/client/tutorial/MovementTutorialStepInstance.<clinit>@INVOKE Lnet/minecraft/client/tutorial/Tutorial;key(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;",
+        "net/minecraft/client/tutorial/MovementTutorialStepInstance.<clinit>@INVOKE Lnet/minecraft/network/chat/Component;translatable(Ljava/lang/String;)Lnet/minecraft/network/chat/MutableComponent;"
+      ]
+    },
+    "whole method: a long/float/double value (not woven yet)": {
+      "count": 21,
+      "sample": [
+        "net/minecraft/world/level/levelgen/Aquifer$NoiseBasedAquifer.calculatePressure(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;Lorg/apache/commons/lang3/mutable/MutableDouble;Lnet/minecraft/world/level/levelgen/Aquifer$FluidStatus;Lnet/minecraft/world/level/levelgen/Aquifer$FluidStatus;)D@METHOD",
+        "net/minecraft/world/level/levelgen/Beardifier.compute(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)D@METHOD",
+        "net/minecraft/world/level/levelgen/Beardifier.getBuryContribution(DDD)D@METHOD",
+        "net/minecraft/world/level/levelgen/DensityFunctions$EndIslandDensityFunction.compute(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)D@METHOD",
+        "net/minecraft/world/level/levelgen/NoiseChunk$CacheAllInCell.compute(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)D@METHOD",
+        "net/minecraft/world/level/levelgen/NoiseChunk$CacheOnce.compute(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)D@METHOD",
+        "net/minecraft/world/level/levelgen/NoiseChunk$NoiseInterpolator.compute(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)D@METHOD",
+        "net/minecraft/world/level/levelgen/synth/BlendedNoise.compute(Lnet/minecraft/world/level/levelgen/DensityFunction$FunctionContext;)D@METHOD",
+        "net/minecraft/world/level/levelgen/synth/ImprovedNoise.noise(DDDDD)D@METHOD",
+        "net/minecraft/world/level/levelgen/synth/ImprovedNoise.sampleAndLerp(IIIDDDD)D@METHOD",
+        "net/minecraft/world/level/levelgen/synth/NormalNoise.getValue(DDD)D@METHOD",
+        "net/minecraft/world/level/levelgen/synth/PerlinNoise.getValue(DDD)D@METHOD"
+      ]
+    },
+    "constructor body: not a function of its own": {
+      "count": 7874,
+      "sample": [
+        "com/mojang/blaze3d/Blaze3D.<init>()V#direct",
+        "com/mojang/blaze3d/GLFWErrorCapture.<init>()V#direct",
+        "com/mojang/blaze3d/GLFWErrorCapture$Error.<init>(ILjava/lang/String;)V#direct",
+        "com/mojang/blaze3d/GLFWErrorScope.<init>(Lorg/lwjgl/glfw/GLFWErrorCallbackI;)V#direct",
+        "com/mojang/blaze3d/GpuDeviceLossException.<init>(Ljava/lang/String;)V#direct",
+        "com/mojang/blaze3d/GpuFormat.<init>(Ljava/lang/String;ILcom/mojang/blaze3d/GpuFormat$ComponentType;I)V#direct",
+        "com/mojang/blaze3d/GpuFormat$ComponentType.<init>(Ljava/lang/String;II)V#direct",
+        "com/mojang/blaze3d/IndexType.<init>(Ljava/lang/String;II)V#direct",
+        "com/mojang/blaze3d/PrimitiveTopology.<init>(Ljava/lang/String;IIIZ)V#direct",
+        "com/mojang/blaze3d/ProjectionType.<init>(Ljava/lang/String;ILcom/mojang/blaze3d/vertex/VertexSorting;Lcom/mojang/blaze3d/ProjectionType$LayeringTransform;)V#direct",
+        "com/mojang/blaze3d/TracyBootstrap.<init>()V#direct",
+        "com/mojang/blaze3d/TracyFrameCapture$Status.<init>(Ljava/lang/String;I)V#direct"
+      ]
+    },
+    "constructor body: ambiguous": {
+      "count": 140,
+      "sample": [
+        "com/mojang/blaze3d/pipeline/BindGroupLayout$UniformDescription.<init>(Ljava/lang/String;Lcom/mojang/blaze3d/shaders/UniformType;)V#direct",
+        "com/mojang/blaze3d/pipeline/BindGroupLayout$UniformDescription.<init>(Ljava/lang/String;Lcom/mojang/blaze3d/GpuFormat;)V#direct",
+        "com/mojang/blaze3d/pipeline/BlendFunction.<init>(Lcom/mojang/blaze3d/platform/BlendFactor;Lcom/mojang/blaze3d/platform/BlendFactor;)V#direct",
+        "com/mojang/blaze3d/pipeline/BlendFunction.<init>(Lcom/mojang/blaze3d/pipeline/BlendEquation;Lcom/mojang/blaze3d/pipeline/BlendEquation;)V#direct",
+        "com/mojang/brigadier/StringReader.<init>(Lcom/mojang/brigadier/StringReader;)V#direct",
+        "com/mojang/realmsclient/RealmsAvailability$Result.<init>(Lcom/mojang/realmsclient/RealmsAvailability$Type;)V#direct",
+        "com/mojang/realmsclient/RealmsAvailability$Result.<init>(Lcom/mojang/realmsclient/exception/RealmsServiceException;)V#direct",
+        "com/mojang/realmsclient/client/worldupload/RealmsUploadFailedException.<init>(Lnet/minecraft/network/chat/Component;)V#direct",
+        "net/minecraft/CrashReportCategory$Entry.<init>(Ljava/lang/String;Ljava/lang/Object;)V#direct",
+        "net/minecraft/CrashReportCategory$Entry.<init>(Ljava/lang/String;Ljava/lang/String;)V#direct",
+        "net/minecraft/advancements/AdvancementRequirements.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V#direct",
+        "net/minecraft/advancements/AdvancementRequirements.<init>(Ljava/util/List;)V#direct"
+      ]
+    },
+    "bridge: no virtual-call function for an overridable method": {
+      "count": 15375,
+      "sample": [
+        "net/minecraft/client/Minecraft.getDebugOverlay()Lnet/minecraft/client/gui/components/DebugScreenOverlay;",
+        "net/minecraft/client/Minecraft.getFps()I",
+        "net/minecraft/client/Minecraft.getGpuUtilization()D",
+        "net/minecraft/client/Minecraft.getLaunchedVersion()Ljava/lang/String;",
+        "net/minecraft/client/Minecraft.showOnlyReducedInfo()Z",
+        "net/minecraft/client/Minecraft.getResourcePackRepository()Lnet/minecraft/server/packs/repository/PackRepository;",
+        "net/minecraft/client/Minecraft.invalidateSurfaceConfiguration()V",
+        "net/minecraft/client/Minecraft.isWindowActive()Z",
+        "net/minecraft/client/Minecraft.setLastInputType(Lnet/minecraft/client/InputType;)V",
+        "net/minecraft/client/Minecraft.disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",
+        "net/minecraft/client/Minecraft.setCameraEntity(Lnet/minecraft/world/entity/Entity;)V",
+        "net/minecraft/client/Minecraft.exitWorldAndClose()V"
+      ]
+    },
+    "bridge: not a function of its own in the module (inlined or removed)": {
+      "count": 27936,
+      "sample": [
+        "net/minecraft/client/Minecraft.countryEqualsISO3(Ljava/lang/Object;)Z",
+        "net/minecraft/client/Minecraft.rollbackResourcePacks(Ljava/lang/Throwable;Lnet/minecraft/client/GameLoadCookie;)V",
+        "net/minecraft/client/Minecraft.onFullscreenError(IJ)V",
+        "net/minecraft/client/Minecraft.debugClientMetricsStop()V",
+        "net/minecraft/client/Minecraft.toggleFriendsScreen()Z",
+        "net/minecraft/client/Minecraft.isLocalOrUnknownPlayer(Ljava/util/UUID;)Z",
+        "net/minecraft/client/Minecraft.formatSeconds(D)Ljava/lang/String;",
+        "net/minecraft/client/Minecraft.getLauncherBrand()Ljava/lang/String;",
+        "net/minecraft/client/Minecraft.lambda$grabPanoramixScreenshot$1(Ljava/io/File;Lnet/minecraft/network/chat/Style;)Lnet/minecraft/network/chat/Style;",
+        "net/minecraft/client/Minecraft.lambda$grabPanoramixScreenshot$0(Lnet/minecraft/network/chat/Component;)V",
+        "net/minecraft/client/Minecraft.lambda$delayTextureReload$0(Ljava/util/concurrent/CompletableFuture;)Ljava/util/concurrent/CompletionStage;",
+        "net/minecraft/client/Minecraft.lambda$fillSystemReport$11()Ljava/lang/Object;"
+      ]
+    },
+    "bridge: ambiguous between overloads": {
+      "count": 6566,
+      "sample": [
+        "net/minecraft/client/gui/GuiGraphicsExtractor.blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIIII)V",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;IIII)V",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;IIIII)V",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;IIIIIIIII)V",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IILnet/minecraft/resources/Identifier;)V",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/resources/Identifier;)V",
+        "com/mojang/brigadier/builder/LiteralArgumentBuilder.getThis()Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;",
+        "com/mojang/brigadier/builder/LiteralArgumentBuilder.build()Lcom/mojang/brigadier/tree/LiteralCommandNode;",
+        "com/mojang/brigadier/builder/LiteralArgumentBuilder.build()Lcom/mojang/brigadier/tree/CommandNode;",
+        "com/mojang/brigadier/builder/LiteralArgumentBuilder.getThis()Lcom/mojang/brigadier/builder/ArgumentBuilder;",
+        "com/mojang/brigadier/builder/RequiredArgumentBuilder.getThis()Lcom/mojang/brigadier/builder/RequiredArgumentBuilder;",
+        "com/mojang/brigadier/builder/RequiredArgumentBuilder.build()Lcom/mojang/brigadier/tree/ArgumentCommandNode;"
+      ]
+    },
+    "bridge: ambiguous between functions": {
+      "count": 4457,
+      "sample": [
+        "net/minecraft/world/entity/Entity.equals(Ljava/lang/Object;)Z",
+        "net/minecraft/world/entity/Entity.isColliding(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "net/minecraft/world/entity/Entity.syncPacketPositionCodec(DDD)V",
+        "net/minecraft/world/entity/Entity.isFree(DDD)Z",
+        "net/minecraft/world/entity/Entity.omnidirectionalAirMover()Z",
+        "net/minecraft/world/entity/Entity.applyEffectsFromBlocks()V",
+        "net/minecraft/world/entity/Entity.hasMovedHorizontallyRecently()Z",
+        "net/minecraft/world/entity/Entity.extinguishFire()V",
+        "net/minecraft/world/entity/Entity.getBlockJumpFactor()F",
+        "net/minecraft/world/entity/Entity.getPrimaryStepSoundBlockPos(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
+        "net/minecraft/world/entity/Entity.playCombinationStepSounds(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "net/minecraft/world/entity/Entity.isInWaterOrRain()Z"
+      ]
+    },
+    "static field: no global of that name": {
+      "count": 6459,
+      "sample": [
+        "net/minecraft/client/Minecraft.MAX_TICKS_PER_UPDATE:I",
+        "net/minecraft/client/Minecraft.UPDATE_DRIVERS_ADVICE:Ljava/lang/String;",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.EXTRA_SPACE_AFTER_FIRST_TOOLTIP_LINE:I",
+        "net/minecraft/locale/Language.DEFAULT:Ljava/lang/String;",
+        "net/minecraft/client/gui/screens/Screen.FADE_IN_TIME:F",
+        "net/minecraft/client/gui/screens/Screen.NARRATE_DELAY_MOUSE_MOVE:J",
+        "net/minecraft/client/gui/screens/Screen.NARRATE_DELAY_MOUSE_ACTION:J",
+        "net/minecraft/client/gui/screens/Screen.NARRATE_DELAY_KEYBOARD_ACTION:J",
+        "net/minecraft/world/entity/Entity.TAG_ID:Ljava/lang/String;",
+        "net/minecraft/world/entity/Entity.TAG_UUID:Ljava/lang/String;",
+        "net/minecraft/world/entity/Entity.TAG_PASSENGERS:Ljava/lang/String;",
+        "net/minecraft/world/entity/Entity.TAG_DATA:Ljava/lang/String;"
+      ]
+    },
+    "parameter: a String or long/float/double (not woven yet)": {
+      "count": 10,
+      "sample": [
+        "com/mojang/blaze3d/vertex/ByteBufferBuilder.ensureCapacity(J)V@ARG 0",
+        "net/minecraft/world/entity/LivingEntity.heal(F)V@ARG 0",
+        "net/minecraft/world/entity/LivingEntity.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V@ARG 0",
+        "net/minecraft/client/renderer/CloudRenderer.render(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V@ARG 2",
+        "net/minecraft/world/entity/LivingEntity.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z@ARG 2",
+        "net/minecraft/world/entity/LivingEntity.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;F)V@ARG 0",
+        "net/minecraft/world/entity/LivingEntity.actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V@ARG 2",
+        "net/minecraft/world/entity/player/Player.actuallyHurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V@ARG 2",
+        "com/mojang/blaze3d/preprocessor/GlslPreprocessor.processImports(Ljava/lang/String;Lcom/mojang/blaze3d/preprocessor/GlslPreprocessor$Context;Ljava/lang/String;)Ljava/util/List;@ARG 0",
+        "com/mojang/blaze3d/audio/Channel.linearAttenuation(F)V@ARG 0"
+      ]
+    },
+    "instance field: no struct field of that name": {
+      "count": 12970,
+      "sample": [
+        "net/minecraft/client/Minecraft.playerSocialManager:Lnet/minecraft/client/gui/screens/social/PlayerSocialManager;",
+        "net/minecraft/client/Minecraft.remoteFriendListUpdateHandler:Lnet/minecraft/client/gui/screens/social/RemoteFriendListUpdateHandler;",
+        "net/minecraft/client/Minecraft.telemetryManager:Lnet/minecraft/client/telemetry/ClientTelemetryManager;",
+        "net/minecraft/client/Minecraft.realmsDataFetcher:Lcom/mojang/realmsclient/gui/RealmsDataFetcher;",
+        "net/minecraft/client/Minecraft.services:Lnet/minecraft/server/Services;",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.pose:Lorg/joml/Matrix3x2fStack;",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.sprites:Lnet/minecraft/client/resources/model/sprite/SpriteGetter;",
+        "net/minecraft/client/gui/GuiGraphicsExtractor.preeditOverlay:Lnet/minecraft/client/gui/components/Renderable;",
+        "com/mojang/brigadier/builder/RequiredArgumentBuilder.name:Ljava/lang/String;",
+        "com/mojang/brigadier/builder/RequiredArgumentBuilder.type:Lcom/mojang/brigadier/arguments/ArgumentType;",
+        "com/mojang/brigadier/builder/RequiredArgumentBuilder.suggestionsProvider:Lcom/mojang/brigadier/suggestion/SuggestionProvider;",
+        "net/minecraft/world/entity/Entity.level:Lnet/minecraft/world/level/Level;"
+      ]
+    },
+    "instance field: the struct field's type doesn't match": {
+      "count": 3,
+      "sample": [
+        "com/mojang/blaze3d/platform/Monitor.monitor:J",
+        "net/minecraft/client/renderer/entity/state/IllagerRenderState.maxCrossbowChargeDuration:I",
+        "net/minecraft/world/inventory/ArmorSlot.slot:Lnet/minecraft/world/entity/EquipmentSlot;"
+      ]
+    },
+    "changes an object return value of an abstract Wasm type (not woven yet)": {
+      "count": 12,
+      "sample": [
+        "net/minecraft/client/Camera.getMaxZoom(F)F@HEAD",
+        "net/minecraft/world/entity/player/Player.getFlyingSpeed()F@HEAD",
+        "net/minecraft/client/player/AbstractClientPlayer.getFieldOfViewModifier(ZF)F@HEAD",
+        "net/minecraft/world/entity/LivingEntity.getAttributeValue(Lnet/minecraft/core/Holder;)D@HEAD",
+        "net/minecraft/client/Minecraft.getTickTargetMillis(F)F@HEAD",
+        "net/minecraft/world/entity/LivingEntity.getFrictionInfluencedSpeed(F)F@HEAD",
+        "net/minecraft/world/item/Item.getDestroySpeed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F@HEAD",
+        "net/minecraft/client/player/LocalPlayer.getViewYRot(F)F@HEAD",
+        "net/minecraft/world/entity/Entity.getViewXRot(F)F@HEAD",
+        "net/minecraft/client/multiplayer/ClientLevel$ClientLevelData.getHorizonHeight(Lnet/minecraft/world/level/LevelHeightAccessor;)D@HEAD",
+        "net/minecraft/world/level/block/state/BlockBehaviour.getShadeBrightness(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F@HEAD",
+        "net/minecraft/world/level/ServerExplosion.getSeenPercent(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;)F@HEAD"
+      ]
+    }
+  },
+  "bridgeMembers": 45320,
+  "staticFields": 21891,
+  "instanceFields": 7876,
+  "bridgeSample": [
+    "net/minecraft/client/Minecraft.isDemo()Z",
+    "net/minecraft/client/Minecraft.getDebugOverlay()Lnet/minecraft/client/gui/components/DebugScreenOverlay;#direct",
+    "net/minecraft/client/Minecraft.getFps()I#direct",
+    "net/minecraft/client/Minecraft.getGpuUtilization()D#direct",
+    "net/minecraft/client/Minecraft.getLaunchedVersion()Ljava/lang/String;#direct",
+    "net/minecraft/client/Minecraft.showOnlyReducedInfo()Z#direct",
+    "net/minecraft/client/Minecraft.getResourcePackRepository()Lnet/minecraft/server/packs/repository/PackRepository;#direct",
+    "net/minecraft/client/Minecraft.invalidateSurfaceConfiguration()V#direct",
+    "net/minecraft/client/Minecraft.isWindowActive()Z#direct",
+    "net/minecraft/client/Minecraft.setLastInputType(Lnet/minecraft/client/InputType;)V#direct",
+    "net/minecraft/client/Minecraft.pauseIfInactive()V",
+    "net/minecraft/client/Minecraft.disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V#direct",
+    "net/minecraft/client/Minecraft.setCameraEntity(Lnet/minecraft/world/entity/Entity;)V#direct",
+    "net/minecraft/client/Minecraft.crash(Lnet/minecraft/client/Minecraft;Ljava/io/File;Lnet/minecraft/CrashReport;I)V",
+    "net/minecraft/client/Minecraft.exitWorldAndClose()V#direct",
+    "net/minecraft/client/Minecraft.fillReport(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/resources/language/LanguageManager;Ljava/lang/String;Lnet/minecraft/client/Options;Lnet/minecraft/CrashReport;)V",
+    "net/minecraft/client/Minecraft.run()V#direct",
+    "net/minecraft/client/Minecraft.getProfileKeyPairManager()Lnet/minecraft/client/multiplayer/ProfileKeyPairManager;#direct",
+    "net/minecraft/client/Minecraft.fillReport(Lnet/minecraft/CrashReport;)Lnet/minecraft/CrashReport;#direct",
+    "net/minecraft/client/Minecraft.saveReport(Ljava/io/File;Lnet/minecraft/CrashReport;)V"
+  ],
+  "absent": 71,
+  "absentSample": [
+    "net/minecraft/client/gui/components/debug/DebugScreenEntries.bootstrap",
+    "net/minecraft/client/gui/Gui.displayScoreboardSidebar",
+    "net/minecraft/client/Minecraft.createInitScreens",
+    "net/minecraft/world/level/chunk/ChunkGenerator.",
+    "net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.",
+    "net/minecraft/world/level/levelgen/feature/GeodeFeature.",
+    "net/minecraft/world/level/levelgen/structure/StructureStart.",
+    "net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement.",
+    "net/minecraft/world/level/levelgen/structure/placement/StructurePlacement.",
+    "net/minecraft/world/level/levelgen/structure/structures/DesertPyramidPiece.",
+    "net/minecraft/world/level/levelgen/structure/structures/JungleTemplePiece.",
+    "net/minecraft/world/level/levelgen/structure/structures/NetherFortressPieces$PieceWeight.",
+    "net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$PieceWeight.",
+    "net/minecraft/world/entity/animal/Bucketable.*",
+    "net/minecraft/client/gui/components/DebugScreenOverlay.getLeftText",
+    "net/minecraft/network/Connection./^",
+    "net/minecraft/network/protocol/login/ServerboundKeyPacket.",
+    "net/minecraft/network/protocol/login/ServerboundKeyPacket./^<init>$/",
+    "net/minecraft/client/renderer/rendertype/RenderTypes.entityCutoutNoCullZOffset",
+    "net/minecraft/client/renderer/rendertype/RenderTypes.entityDecal"
+  ],
+  "virtualDispatch": {
+    "methods": 6854,
+    "classes": 11490
+  },
+  "bytes": {
+    "before": 105647793,
+    "after": 112868588
+  },
+  "ms": 196941,
+  "sample": [
+    {
+      "id": 100000,
+      "owner": "net/minecraft/client/model/geom/ModelPart",
+      "method": "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100001,
+      "owner": "net/minecraft/client/KeyboardHandler",
+      "method": "keyPress(JILnet/minecraft/client/input/KeyEvent;)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100002,
+      "owner": "net/minecraft/client/MouseHandler",
+      "method": "onButton(JLnet/minecraft/client/input/MouseButtonInfo;I)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100003,
+      "owner": "net/minecraft/client/gui/GuiGraphicsExtractor",
+      "method": "tooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100004,
+      "owner": "net/minecraft/client/multiplayer/ClientLevel",
+      "method": "<init>(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/extract/LevelExtractor;ZJI)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100005,
+      "owner": "net/minecraft/client/multiplayer/ClientLevel",
+      "method": "addEntity(Lnet/minecraft/world/entity/Entity;)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100006,
+      "owner": "net/minecraft/client/multiplayer/ClientPacketListener",
+      "method": "handleRecipeBookAdd(Lnet/minecraft/network/protocol/game/ClientboundRecipeBookAddPacket;)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100007,
+      "owner": "net/minecraft/client/multiplayer/ClientPacketListener",
+      "method": "handleRecipeBookRemove(Lnet/minecraft/network/protocol/game/ClientboundRecipeBookRemovePacket;)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100008,
+      "owner": "net/minecraft/client/multiplayer/ClientPacketListener",
+      "method": "handleRespawn(Lnet/minecraft/network/protocol/game/ClientboundRespawnPacket;)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100009,
+      "owner": "net/minecraft/client/multiplayer/ClientPacketListener",
+      "method": "handleUpdateRecipes(Lnet/minecraft/network/protocol/game/ClientboundUpdateRecipesPacket;)V",
+      "at": "RETURN",
+      "woven": true
+    },
+    {
+      "id": 100010,
+      "owner": "net/minecraft/client/multiplayer/ClientPacketListener",
+      "method": "sendChat(Ljava/lang/String;)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100011,
+      "owner": "net/minecraft/client/player/RemotePlayer",
+      "method": "hurtClient(Lnet/minecraft/world/damagesource/DamageSource;)Z",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100012,
+      "owner": "net/minecraft/world/entity/Entity",
+      "method": "hurtClient(Lnet/minecraft/world/damagesource/DamageSource;)Z",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100013,
+      "owner": "net/minecraft/world/entity/Entity",
+      "method": "removeVehicle()V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100014,
+      "owner": "net/minecraft/world/entity/Entity",
+      "method": "startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100015,
+      "owner": "net/minecraft/world/entity/LivingEntity",
+      "method": "die(Lnet/minecraft/world/damagesource/DamageSource;)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100016,
+      "owner": "net/minecraft/world/entity/LivingEntity",
+      "method": "hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100017,
+      "owner": "net/minecraft/world/entity/TamableAnimal",
+      "method": "tame(Lnet/minecraft/world/entity/player/Player;)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100018,
+      "owner": "net/minecraft/world/entity/player/Player",
+      "method": "die(Lnet/minecraft/world/damagesource/DamageSource;)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "woven": true
+    },
+    {
+      "id": 100019,
+      "owner": "net/minecraft/world/entity/player/Player",
+      "method": "drop(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/entity/item/ItemEntity;",
+      "at": "RETURN",
+      "woven": true
+    }
+  ]
+}

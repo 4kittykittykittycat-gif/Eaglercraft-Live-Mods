@@ -1,0 +1,86 @@
+{
+  "configurable": 16,
+  "opened": [
+    {
+      "id": "bclib",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint org.betterx.bclib.BCLib: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.world.level.block.entity.BlockEntityType (at org.betterx.bclib.registry.BaseBlockEntities.<clinit> < org.betterx.bclib.BCLib.onInitialize)",
+        "UNSUPPORTED entrypoint org.betterx.bclib.client.BCLibClient: UNSUPPORTED: new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister(Ljava/lang/String;Ljava/lang/String;)V is not exposed by this build (at org.betterx.bclib.client.BCLibClient.onInitializeClient)"
+      ],
+      "file": "config-bclib.png"
+    },
+    {
+      "id": "betterstats",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint com.thecsdev.betterstats.fabric.BetterStatsFabric: UNSUPPORTED: new net.minecraft.core.MappedRegistry(Lnet/minecraft/resources/ResourceKey;Lcom/mojang/serialization/Lifecycle;)V is not exposed by this build (at com.thecsdev.betterstats.api.registry.BRegistries.<clinit> < com.thecsdev.betterstats.BetterStats.<init> < com.thecsdev.betterstats.client.BetterStatsClient.<init> < com.thecsdev.betterstats.fabric.client.BetterStatsFabricClient.<init>)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.network.chat.ClickEvent$OpenUrl < com.thecsdev.betterstats.resource.BLanguage.<clinit> < com.thecsdev.betterstats.api.client.gui.screen.BetterStatsConfigScreen.<init> < com.thecsdev.betterstats.fabric.client.BetterStatsModmenu.lambda$getModConfigScreenFactory$0)"
+      ],
+      "file": "config-betterstats.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "collective",
+      "state": "modscreen",
+      "status": "disabled",
+      "strikes": 3,
+      "errors": [
+        "UNSUPPORTED entrypoint com.natamus.collective.CollectiveFabric: UNSUPPORTED: game field net/fabricmc/fabric/api/event/lifecycle/v1/ServerLevelEvents.LOAD:Lnet/fabricmc/fabric/api/event/Event; is not readable in this build (at com.natamus.collective.CollectiveFabric.onInitialize)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)"
+      ],
+      "file": "config-collective.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint team.creative.creativecore.CreativeCore: UNSUPPORTED: mod class team.creative.creativecore.CreativeCore$1 extends net.minecraft.world.inventory.MenuType, which this build can't subclass live (at team.creative.creativecore.CreativeCore$1.<init> < team.creative.creativecore.CreativeCore.onInitialize)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.ClassCastException (at (game) java.lang.ClassCastException in new net.minecraft.server.packs.PackLocationInfo < de.cristelknight.cristellib.builtinpacks.RuntimePack.<init> < de.cristelknight.cristellib.CristelLib.<clinit> < de.cristelknight.cristellib.CristelLibFabric.onInitialize)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.config.client.extension.extensions.StructureConfigExtension.lambda$static$0 < de.cristelknight.cristellib.config.client.ScreenBuilder.addToBuilder < de.cristelknight.cristellib.config.client.ScreenBuilder.create)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "entity_texture_features",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-entity_texture_features.png"
+    },
+    {
+      "id": "fallingleaves",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint randommcsomethin.fallingleaves.FallingLeavesClient: UNCAUGHT: uncaught java.lang.ClassCastException: class object cannot be cast to class net.minecraft.core.particles.ParticleType (at randommcsomethin.fallingleaves.init.Leaves.registerLeafParticles < randommcsomethin.fallingleaves.init.Leaves.init < randommcsomethin.fallingleaves.FallingLeavesClient.onInitializeClient)"
+      ],
+      "file": "config-fallingleaves.png"
+    }
+  ]
+}
