@@ -24,6 +24,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { parseClass } from "../../src/classfile.ts";
 import { parseMethodDesc } from "../../src/runtime/values.ts";
+import { builtinEventHooks } from "../../src/runtime/fabric.ts";
 import { I, WasmModule, addCopy, addFunc, applyEdits, newEdits, readS, s as sleb, u, walkBody, type FuncType } from "../../spikes/wasm-weave/weave.ts";
 
 /** Argument pushes (W.fireI(id, 0, x)); the page (src/web/page.ts wovenArg) rebuilds the values. */
@@ -83,6 +84,10 @@ function main(): void {
   // prefix of "owner.method(desc)" to leave out (a class, or one method of it) (bisecting a woven hook that breaks the game).
   const skipAt = new Set((process.env.LM_WEAVE_SKIP_AT ?? "").split(",").filter(Boolean));
   const skipOwner = (process.env.LM_WEAVE_SKIP_OWNER ?? "").split(",").filter(Boolean);
+  // The built-in Fabric events' hooks (src/runtime/fabric.ts): server tick/lifecycle events fire in the
+  // server worker from these, whether or not a mod's mixin asked for the same method.
+  const asked = new Set(reqDecl.hooks.map((h) => `${h.owner}.${selector(h.method).name}@${h.at}`));
+  for (const e of builtinEventHooks()) if (!asked.has(`${e.owner}.${e.method}@${e.at}`)) reqDecl.hooks.push({ owner: e.owner, method: e.method, at: e.at });
   const allReqs = reqDecl.hooks.filter((h) => !skipAt.has(h.at) && !skipOwner.some((p) => `${h.owner}.${h.method}`.startsWith(p)));
   if (skipAt.size || skipOwner.length) console.log(`weave-hooks: skipping ${reqDecl.hooks.length - allReqs.length} requests (LM_WEAVE_SKIP_AT=${[...skipAt]} LM_WEAVE_SKIP_OWNER=${skipOwner})`);
   // The build's bridge (game members the page can call), next to the hook table: missing static methods
