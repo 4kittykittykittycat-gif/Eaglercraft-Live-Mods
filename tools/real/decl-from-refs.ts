@@ -294,7 +294,31 @@ for (const m of mods) {
 const budget = Number(process.env.LM_BRIDGE_MAX || 0);
 const added = [...usedBy.keys()].filter((k) => !baseMembers.has(k));
 if (budget > 0 && added.length > budget) {
-  const rank = added.sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b));
+  // Whole mods first, cheapest first: a mod only works fully with every member it uses, so the budget goes
+  // to the mods it can complete (members shared with mods already in cost nothing more), then the rest by
+  // how many mods use a member. Ranking by use alone spent it on mods that need hundreds of members and
+  // still wouldn't work (TASKS-90 #3).
+  const addedSet = new Set(added);
+  const needs = new Map<string, Set<string>>();
+  for (const k of added) for (const mod of usedBy.get(k)!) (needs.get(mod) ?? needs.set(mod, new Set()).get(mod)!).add(k);
+  const keep = new Set<string>();
+  const open = new Set(needs.keys());
+  for (;;) {
+    let best: string | null = null;
+    let cost = Infinity;
+    for (const mod of open) {
+      let c = 0;
+      for (const k of needs.get(mod)!) if (!keep.has(k)) c++;
+      if (c < cost || (c === cost && best !== null && mod < best)) [best, cost] = [mod, c];
+    }
+    if (best === null || keep.size + cost > budget) break;
+    for (const k of needs.get(best)!) keep.add(k);
+    open.delete(best);
+  }
+  const completed = needs.size - open.size;
+  const rest = added.filter((k) => !keep.has(k) && addedSet.has(k)).sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b));
+  const rank = [...[...keep].sort(), ...rest];
+  console.log(`decl-from-refs: bridge budget ${budget}: ${completed} mod(s) get every member they use`);
   const drop = new Set(rank.slice(budget));
   const lost = new Map<string, number>();
   for (const k of drop) {

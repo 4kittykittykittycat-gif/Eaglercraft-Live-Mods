@@ -84,3 +84,43 @@ test("library gaps (Guava, commons-lang3, Map.ofEntries, Consumer.andThen, Class
   const got = vm.call("mod/G", "run", "()Ljava/lang/String;", undefined, []);
   assert.deepEqual(String(got).split("|"), jvm.split("|"));
 });
+
+test("StringRepresentable.fromEnum for a mod enum: a codec made from game parts (by serialized name), not the game's cast", { skip: !java && "no java on PATH" }, async () => {
+  const { fileURLToPath } = await import("node:url");
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "enumcodec-"));
+  put(
+    join(dir, "src/mod/Color.java"),
+    `package mod;
+import net.minecraft.util.StringRepresentable;
+public enum Color implements StringRepresentable {
+  RED("red"), BLUE("blue");
+  public static final StringRepresentable.EnumCodec<Color> CODEC = StringRepresentable.fromEnum(Color::values);
+  private final String n;
+  Color(String n) { this.n = n; }
+  public String getSerializedName() { return n; }
+  public static Object codec() { return CODEC; }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), join(dir, "src/mod/Color.java")], { stdio: "ignore" });
+  let made: { enc: { f(a: unknown[]): unknown }; dec: { f(a: unknown[]): unknown } } | null = null;
+  const codec = { codec: true };
+  const vm = new Interp({
+    invoke(owner: string, name: string, _desc: string, _self: unknown, args: unknown[]) {
+      if (owner === "com/mojang/serialization/Codec" && name === "stringResolver") {
+        made = { enc: args[0] as never, dec: args[1] as never };
+        return codec;
+      }
+      throw new HostError("UNSUPPORTED", `no ${owner}.${name}`);
+    },
+    getField: no,
+    setField: no,
+  });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Color", "codec", "()Ljava/lang/Object;", undefined, []), codec, "the game's Codec, made by stringResolver");
+  assert.ok(made, "built from the mod's values");
+  const blue = made!.dec.f(["blue"]);
+  assert.equal(made!.enc.f([blue]), "blue");
+  assert.equal(made!.dec.f(["green"]), null);
+});

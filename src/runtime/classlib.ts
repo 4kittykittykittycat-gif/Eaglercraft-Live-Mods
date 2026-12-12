@@ -1072,6 +1072,10 @@ function reflectArray(name: string, desc: string, a: unknown[], vm: VM): unknown
 }
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (owner === "net/minecraft/util/StringRepresentable" && (name === "fromEnum" || name === "fromValues")) {
+    const r = modEnumCodec(args[0], vm);
+    if (r !== NO) return r;
+  }
   // java.lang.invoke (mhandles.ts): handles are names; calling one goes through the normal checks.
   if (owner === "java/lang/invoke/MethodHandles" || owner === "java/lang/invoke/MethodType") {
     const r = mh.mhInvokeStatic(owner, name, desc, args, vm as mh.MhVM);
@@ -2313,3 +2317,28 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
 }
 
 jtext.setBox(box);
+
+/**
+ * StringRepresentable.fromEnum(() -> values()) for a MOD enum: the game's version casts the values to
+ * its own enum type and threw ClassCastException (run 48689518846: Fzzy Config, Forge Config API Port,
+ * MaLiLib, Tom's Storage, in their enums' static init). Made here from game parts instead: a Codec by
+ * serialized name (DFU's Codec.stringResolver, else Codec.STRING.xmap). Game enums: the game's own.
+ */
+function modEnumCodec(supplier: unknown, vm: VM): unknown {
+  const values = jutil.call(vm, supplier, "Supplier", []);
+  if (!(values instanceof JArray)) return NO;
+  const items = Array.from(values.data as ArrayLike<unknown>);
+  if (!items.length || !items.every((x) => x instanceof JObject && !x.host)) return NO;
+  const nameOf = (e: unknown) => vm.callVirtual(e, "getSerializedName", "()Ljava/lang/String;", []);
+  const enc = new jutil.JNativeFn("java/util/function/Function", ([e]) => nameOf(e));
+  const dec = new jutil.JNativeFn("java/util/function/Function", ([n]) => items.find((e) => nameOf(e) === n) ?? null);
+  const C = "com/mojang/serialization/Codec";
+  try {
+    if (vm.invokeStaticGame) return vm.invokeStaticGame(C, "stringResolver", `(Ljava/util/function/Function;Ljava/util/function/Function;)L${C};`, [enc, dec]);
+  } catch (e) {
+    if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
+  }
+  const str = vm.getGameField?.(C, "STRING", "Lcom/mojang/serialization/PrimitiveCodec;", null);
+  if (!str || !vm.invokeVirtual) throw new HostError("UNSUPPORTED", "StringRepresentable.fromEnum for a mod enum: no Codec.stringResolver or Codec.STRING in this build", "net/minecraft/util/StringRepresentable.fromEnum");
+  return vm.invokeVirtual(C, "xmap", `(Ljava/util/function/Function;Ljava/util/function/Function;)L${C};`, str, [dec, enc]);
+}
