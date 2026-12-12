@@ -16,6 +16,7 @@ import { fabricOnGameObject, isRenderStateData, NOT_FABRIC } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
+import * as more from "./jmore.ts";
 import { JNativeFn, JStream, items as jItems, samFor } from "./jutil.ts";
 import { insnLength } from "../hookgen/code.ts";
 import {
@@ -1192,6 +1193,9 @@ export class Interp implements lib.VM {
       const d = this.jdkDefault(self, name, desc, args);
       if (d !== NO) return d;
     }
+    // Defaults every object has: Collection/Iterable.spliterator, Object.notify (runtime/jmore.ts).
+    const any = more.moreAnyVirtual(self, name, desc, this);
+    if (any !== more.NOT_MORE) return any;
     this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
@@ -1334,6 +1338,9 @@ export class Interp implements lib.VM {
       const d = this.jdkDefault(self, name, desc, args);
       if (d !== NO) return d;
     }
+    // Defaults every object has: Collection/Iterable.spliterator, Object.notify (runtime/jmore.ts).
+    const any = more.moreAnyVirtual(self, name, desc, this);
+    if (any !== more.NOT_MORE) return any;
     this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }

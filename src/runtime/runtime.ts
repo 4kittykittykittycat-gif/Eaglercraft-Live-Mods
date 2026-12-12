@@ -415,6 +415,13 @@ export class ModRuntime {
 
     this.dropRejected(id);
     this.mods.push(mod);
+    if (ALL_OR_NOTHING.has(id) && mod.partsOff?.length) {
+      mod.status = "disabled";
+      mod.reason = `its parts only work together and ${mod.partsOff.length} can't hook in here (${mod.partsOff.slice(0, 2).join("; ")})`;
+      this.event(mod, "disabled", mod.reason);
+      this.pending.set(mod, bindings);
+      return infoOf(mod);
+    }
     if (this.opts.safeMode) {
       mod.status = "disabled";
       mod.reason = "safe mode: loaded but not started";
@@ -1488,6 +1495,12 @@ export class ModRuntime {
     if (mod.partsOff?.includes(label)) return;
     partOff(mod, label);
     this.event(mod, "log", `part off: ${where}: ${err instanceof Error ? err.message : String(err)}`);
+    if (ALL_OR_NOTHING.has(mod.id) && mod.status === "active") {
+      mod.status = "disabled";
+      mod.reason = `its parts only work together and ${label} is off`;
+      this.event(mod, "disabled", mod.reason);
+      this.refreshActive();
+    }
   }
 
   private strike(mod: ModState, err: unknown, where: string): void {
@@ -1856,6 +1869,14 @@ function shortName(s: string): string {
   const parts = s.split(/[/.]/);
   return parts.length >= 2 && /^[a-z]/.test(parts[parts.length - 1]) && parts.length > 2 ? `${parts[parts.length - 2]}.${parts[parts.length - 1]}` : parts[parts.length - 1];
 }
+
+/**
+ * Mods whose parts only work together: one part off and the rest breaks the game, so the whole mod
+ * stays off instead (it can be switched on by hand). Packet Fixer raised the NBT and packet size limits
+ * while its chunk-packet and channel parts couldn't hook in: the client threw out every chunk packet
+ * ("Tried to read NBT tag that was too big") and left the world (run 48946330725, shard 7: no world).
+ */
+export const ALL_OR_NOTHING = new Set(["packetfixer"]);
 
 function partOff(mod: ModInfo, label: string): void {
   const list = (mod.partsOff ??= []);

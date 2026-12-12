@@ -29,6 +29,7 @@ import * as jextra from "./jextra.ts";
 import * as jabstract from "./jabstract.ts";
 import * as proxy from "./proxy.ts";
 import * as mh from "./mhandles.ts";
+import * as more from "./jmore.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Built-in objects
@@ -371,6 +372,7 @@ export function builtinInstanceOf(v: unknown, cls: string): boolean | undefined 
   if (v instanceof JClassRef) return KIND_TYPES.class.includes(cls);
   if (reflect.isReflectObject(v)) return reflect.reflectInstanceOf(v, cls);
   if (mh.isMhObject(v)) return mh.mhInstanceOf(v, cls);
+  if (more.isMoreObject(v)) return more.moreInstanceOf(v, cls);
   if (proxy.isProxyObject(v)) return proxy.proxyInstanceOf(v, cls, () => false) ?? false;
   if (threads.isThreadObject(v)) return threads.threadInstanceOf(v, cls);
   if (jtext.isTextObject(v)) return jtext.textInstanceOf(v, cls);
@@ -569,6 +571,10 @@ export function boxToString(b: JBox): string {
 
 /** Default toString for built-in kinds; JObjects are handled by the VM (they may override). */
 export function builtinToString(v: unknown, vm: VM): string {
+  if (more.isMoreObject(v)) {
+    const r = more.moreInvokeVirtual(v, "toString", "()Ljava/lang/String;", [], vm);
+    if (typeof r === "string") return r;
+  }
   if (reflect.isReflectObject(v)) {
     const r = reflect.reflectInvoke(v, "toString", "()Ljava/lang/String;", [], vm as reflect.ReflectVM);
     if (typeof r === "string") return r;
@@ -1072,6 +1078,10 @@ function reflectArray(name: string, desc: string, a: unknown[], vm: VM): unknown
 }
 
 export function invokeStatic(owner: string, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  {
+    const r = more.moreInvokeStatic(owner, name, desc, args, vm);
+    if (r !== more.NOT_MORE) return r;
+  }
   // The default file system is the virtual mod storage (JEI, Mezz Config, Particle Core); the rest of
   // FileSystems (new/zip file systems) stays blocked.
   if (owner === "java/nio/file/FileSystems" && name === "getDefault") return vfs.DEFAULT_FS;
@@ -1559,6 +1569,10 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
     const r = mh.mhInvokeVirtual(self, name, desc, args, vm as mh.MhVM);
     if (r !== mh.NOT_MH) return r;
   }
+  if (more.isMoreObject(self)) {
+    const r = more.moreInvokeVirtual(self, name, desc, args, vm);
+    if (r !== more.NOT_MORE) return r;
+  }
   const del = delegateOf(self);
   if (del !== undefined && del !== self) return invokeVirtual(del, owner, name, desc, args, vm);
   if (self instanceof JList && self.view) {
@@ -1794,6 +1808,7 @@ export function invokeVirtual(self: unknown, owner: string, name: string, desc: 
       if (self instanceof JClassRef) return new JClassRef("java/lang/Class");
       if (jextra.isExtraObject(self)) return new JClassRef(jextra.extraClassName(self));
       if (mh.isMhObject(self)) return new JClassRef(mh.mhClassName(self)!);
+      if (more.isMoreObject(self)) return new JClassRef(more.moreClassName(self)!);
       return new JClassRef("java/lang/Object");
   }
   return NO;
@@ -1892,6 +1907,12 @@ function objectFallback(o: JObject, key: string, a: unknown[], vm: VM): unknown 
 
 /** `new BuiltinType(args)`: returns the object, or NO if this constructor isn't provided. */
 export function construct(owner: string, desc: string, args: unknown[], vm: VM): unknown {
+  {
+    const r = more.moreConstruct(owner, desc, args, vm);
+    if (r !== more.NOT_MORE) return r;
+  }
+  // SecureRandom: a Random (no secrets in mod code here; nextInt & co. as Random's).
+  if (owner === "java/security/SecureRandom" && (desc === "()V" || desc === "([B)V")) return jutil.utilConstruct("java/util/Random", "()V", [], vm);
   if (owner === "java/util/concurrent/ScheduledThreadPoolExecutor" || owner === "java/util/concurrent/ThreadPoolExecutor" || owner === "java/util/concurrent/ForkJoinPool") return new jutil.JExecutor();
   if (owner === "java/lang/Thread" || owner === "java/lang/ThreadLocal" || owner === "java/lang/InheritableThreadLocal" || owner === "java/lang/ThreadGroup" || owner.startsWith("java/util/concurrent/locks/")) {
     const r = threads.threadConstruct(owner, desc, args, vm);
@@ -2258,6 +2279,16 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
     case "isHidden()Z":
     case "isSealed()Z":
       return 0;
+    // From the binary name: java/util/Map$Entry is enclosed by java/util/Map.
+    case "getEnclosingClass()Ljava/lang/Class;":
+    case "getDeclaringClass()Ljava/lang/Class;": {
+      if (c.name.startsWith("[") || !c.name.includes("$")) return null;
+      if (key.startsWith("getDeclaring") && /\$\d/.test(c.name)) return null;
+      return new JClassRef(c.name.slice(0, c.name.lastIndexOf("$")).replace(/\$\d+$/, ""));
+    }
+    // Generic signatures aren't kept: no type variables (code that reads them sees a raw class).
+    case "getTypeParameters()[Ljava/lang/reflect/TypeVariable;":
+      return new JArray("[Ljava/lang/reflect/TypeVariable;", []);
     case "getEnumConstants()[Ljava/lang/Object;": {
       const i = info();
       if (!i) {

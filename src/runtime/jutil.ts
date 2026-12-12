@@ -1735,6 +1735,8 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
     if (name === "equals") return args[0] === self ? 1 : 0;
     return NOT_UTIL;
   }
+  if (self instanceof JLocale && key === "getCountry()Ljava/lang/String;") return self.tag.split(/[_-]/)[1] ?? "";
+  if (self instanceof JLocale && key === "getDisplayCountry()Ljava/lang/String;") return { US: "United States", GB: "United Kingdom" }[self.tag.split(/[_-]/)[1] ?? ""] ?? "";
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
   if (self instanceof JJulLogger) return julMethod(self, name, desc, args, vm);
@@ -1983,6 +1985,17 @@ function atomicMethod(x: JAtomic, name: string, a: unknown[], vm: VM): unknown {
       case "doubleValue":
         return Number(x.v);
     }
+  }
+  // accumulateAndGet(x, fn) / getAndAccumulate: fn(old, x); getAndUpdate on numbers (AtomicInteger/Long).
+  if (name === "accumulateAndGet" || name === "getAndAccumulate") {
+    const old = x.v;
+    x.v = call(vm, a[1], x.kind === "L" ? "BinaryOperator" : x.kind === "I" ? "IntBinaryOperator" : "LongBinaryOperator", [old, a[0]]);
+    return name === "accumulateAndGet" ? x.v : old;
+  }
+  if (x.kind !== "L" && name === "getAndUpdate") {
+    const old = x.v;
+    x.v = call(vm, a[0], x.kind === "I" ? "IntUnaryOperator" : "LongUnaryOperator", [old]);
+    return old;
   }
   if (x.kind === "L" && (name === "updateAndGet" || name === "getAndUpdate")) {
     const old = x.v;
