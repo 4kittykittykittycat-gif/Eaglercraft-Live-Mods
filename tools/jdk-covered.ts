@@ -27,6 +27,23 @@ const GENERIC: RegExp[] = [
   /^java\/io\/Pushback(InputStream|Reader)\./,
   /^java\/awt\/(image\/(BufferedImage|ColorModel|DirectColorModel|Raster|WritableRaster)|Color|Graphics2?D?|Rectangle|Point|Dimension|Insets|geom\/(Point2D|Rectangle2D)(\$Float|\$Double)?)\./, // jawt.ts
   /^javax\/imageio\/ImageIO\.(read|write|get(Reader|Writer)FormatNames)\(/,
+  // Empty JDK bases a mod class extends, and their methods (classlib.ts initSuper, jmore.ts):
+  /^java\/util\/(Observable|Spliterators\$Abstract(Int)?Spliterator|concurrent\/locks\/AbstractQueuedSynchronizer|concurrent\/ForkJoinWorkerThread|TimerTask)\./,
+  /^java\/io\/Filter(Writer|Reader)\.<init>/,
+  /^java\/nio\/file\/SimpleFileVisitor\./,
+  // Reached only through something this runtime answers "not here" to (Desktop.getDesktop() throws as
+  // on a headless JVM; the watch service never reports events; file attribute views are absent = null):
+  /^java\/awt\/Desktop\./,
+  /^java\/nio\/file\/(WatchEvent|WatchKey)\./,
+  /^java\/nio\/file\/attribute\/(Acl|Dos|Posix)File(AttributeView|Attributes)\./,
+  /^java\/io\/InputStreamReader\.getEncoding\(/,
+  /^java\/nio\/file\/FileSystem\.getRootDirectories\(/,
+  /^java\/lang\/(Module\.getLayer|ModuleLayer\.)/,
+  /^java\/lang\/invoke\/MethodHandleProxies\.asInterfaceInstance\(/,
+  /^java\/lang\/management\/ThreadMXBean\.dumpAllThreads\(/,
+  /^java\/math\/BigDecimal\.toBigInteger(Exact)?\(/,
+  /^java\/lang\/Package\.getSpecificationVersion\(/,
+  /^java\/text\/DecimalFormatSymbols\.set/,
   // Signature-polymorphic: any descriptor (mhandles.ts).
   /^java\/lang\/invoke\/MethodHandle\.(invoke|invokeExact)\(/,
   /^java\/math\/BigDecimal\.valueOf\(/,

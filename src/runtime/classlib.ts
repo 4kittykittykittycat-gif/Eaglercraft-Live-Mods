@@ -2042,6 +2042,19 @@ export function initSuper(owner: string, desc: string, self: JObject, args: unkn
   // TimerTask (java.util.Timer in runtime/jmore.ts) and SimpleFileVisitor (Files.walkFileTree in vfs.ts):
   // empty bases; their default methods are answered in jmore.ts moreAnyVirtual.
   if (owner === "java/util/TimerTask" || owner === "java/nio/file/SimpleFileVisitor") return desc === "()V";
+  // More empty JDK bases (their methods in runtime/jmore.ts): Observable, AbstractQueuedSynchronizer,
+  // Spliterators.AbstractSpliterator (estimate, characteristics), ForkJoinWorkerThread, FilterWriter/Reader.
+  if (owner === "java/util/Observable" || owner === "java/util/concurrent/locks/AbstractQueuedSynchronizer") return desc === "()V";
+  if (owner === "java/util/Spliterators$AbstractSpliterator" || owner === "java/util/Spliterators$AbstractIntSpliterator") {
+    self.fields.set("@est", args[0]);
+    self.fields.set("@chars", args[1]);
+    return desc === "(JI)V";
+  }
+  if (owner === "java/util/concurrent/ForkJoinWorkerThread") return true;
+  if (owner === "java/io/FilterWriter" || owner === "java/io/FilterReader") {
+    self.fields.set("@delegate", args[0]);
+    return true;
+  }
   // ClassValue: get(Class) computes once per class with the mod's computeValue (Entity Culling).
   if (owner === "java/lang/ClassValue") return desc === "()V";
   // Guava's AbstractInvocationHandler (Puzzles Lib, Architectury event factories): an empty base here;

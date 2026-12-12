@@ -10,7 +10,7 @@
 import { JArray, JClassRef, JavaThrow } from "./values.ts";
 import { box, type VM } from "./classlib.ts";
 import { collect, JNamedConst, JBigInt, JCharsetCoder, JCollector, utilInvokeStatic, JDateTime, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
-import { JBitSet, JByteBuffer, JDate } from "./jextra.ts";
+import { JBigDecimal, JBitSet, JByteBuffer, JDate } from "./jextra.ts";
 import { JFileTime, JPath } from "./vfs.ts";
 import { NOT_ZIP, zipClasses, zipConstruct, zipVirtual } from "./jzip.ts";
 import { NOT_AWT, awtClasses, awtConstruct, awtField, awtGetStatic, awtStatic, awtVirtual } from "./jawt.ts";
@@ -621,6 +621,10 @@ export class JCodeSource {
   constructor(readonly location: string | null) {}
 }
 
+/** ModuleLayer.boot(): it names no modules a mod could look up. */
+export class JModuleLayer {}
+const BOOT_LAYER = new JModuleLayer();
+
 /** Class.getModule(): every mod class is in the unnamed module here. */
 export class JModule {}
 const UNNAMED_MODULE = new JModule();
@@ -644,6 +648,7 @@ const entryPart = (e: unknown, part: "getKey" | "getValue", vm: VM) => vm.callVi
 const CLASS = new Map<Function, string[]>([
   [JStats, ["java/util/IntSummaryStatistics", "java/util/function/IntConsumer"]],
   [JModule, ["java/lang/Module"]],
+  [JModuleLayer, ["java/lang/ModuleLayer"]],
   [JFutureTask, ["java/util/concurrent/FutureTask", "java/util/concurrent/RunnableFuture", "java/util/concurrent/Future", "java/lang/Runnable"]],
   [JCoderResult, ["java/nio/charset/CoderResult"]],
   [JPrefs, ["java/util/prefs/Preferences", "java/util/prefs/AbstractPreferences"]],
@@ -1050,6 +1055,12 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
       return new JBreakIter("line");
     case "java/util/Date.from(Ljava/time/Instant;)Ljava/util/Date;":
       return dateFromMs(Number((a[0] as JInstant).nanos / 1_000_000n), vm);
+    case "java/lang/invoke/MethodHandleProxies.asInterfaceInstance(Ljava/lang/Class;Ljava/lang/invoke/MethodHandle;)Ljava/lang/Object;": {
+      const mh = a[1];
+      return new JNativeFn((a[0] as JClassRef).name, (args) => vm.callVirtual(mh, "invokeWithArguments", "([Ljava/lang/Object;)Ljava/lang/Object;", [new JArray("[Ljava/lang/Object;", args)]));
+    }
+    case "java/lang/ModuleLayer.boot()Ljava/lang/ModuleLayer;":
+      return BOOT_LAYER;
     case "java/lang/ref/Cleaner.create()Ljava/lang/ref/Cleaner;":
       return new JCleaner();
     case "java/lang/System.getLogger(Ljava/lang/String;)Ljava/lang/System$Logger;":
@@ -1267,6 +1278,117 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
     if (z !== NOT_ZIP) return z;
   }
   if (self instanceof JStats) return statsMethod(self, key, a, vm);
+  if (self instanceof JBigDecimal && key === "toBigInteger()Ljava/math/BigInteger;") return new JBigInt(self.s >= 0 ? self.u / 10n ** BigInt(self.s) : self.u * 10n ** BigInt(-self.s));
+  if (self instanceof JBigDecimal && key === "toBigIntegerExact()Ljava/math/BigInteger;") {
+    if (self.s > 0 && self.u % 10n ** BigInt(self.s) !== 0n) vm.throwJava("java/lang/ArithmeticException", "Rounding necessary");
+    return new JBigInt(self.s >= 0 ? self.u / 10n ** BigInt(self.s) : self.u * 10n ** BigInt(-self.s));
+  }
+  if (self instanceof JModuleLayer) {
+    if (key === "findModule(Ljava/lang/String;)Ljava/util/Optional;") return utilInvokeStatic("java/util/Optional", "empty", "()Ljava/util/Optional;", [], vm);
+    if (key === "modules()Ljava/util/Set;") return utilConstruct("java/util/HashSet", "()V", [], vm);
+  }
+  if (key === "dumpAllThreads(ZZ)[Ljava/lang/management/ThreadInfo;") return new JArray("[Ljava/lang/management/ThreadInfo;", []);
+  // Mod classes extending the empty JDK bases of classlib.ts initSuper: the base's own methods.
+  const jo = self as { fields?: Map<string, unknown> } | null;
+  if (jo && jo.fields instanceof Map) {
+    const f = jo.fields;
+    if ((vm.isInstance?.(self, "java/io/FilterWriter") || vm.isInstance?.(self, "java/io/FilterReader")) && f.has("@delegate")) return vm.callVirtual(f.get("@delegate"), name, desc, a);
+    if (vm.isInstance?.(self, "java/util/Observable")) {
+      const obs = (f.get("@observers") as unknown[] | undefined) ?? [];
+      f.set("@observers", obs);
+      switch (key) {
+        case "addObserver(Ljava/util/Observer;)V":
+          if (a[0] === null) vm.throwJava("java/lang/NullPointerException", null);
+          if (!obs.includes(a[0])) obs.push(a[0]);
+          return undefined;
+        case "deleteObserver(Ljava/util/Observer;)V":
+          if (obs.includes(a[0])) obs.splice(obs.indexOf(a[0]), 1);
+          return undefined;
+        case "deleteObservers()V":
+          obs.length = 0;
+          return undefined;
+        case "countObservers()I":
+          return obs.length;
+        case "setChanged()V":
+          f.set("@changed", 1);
+          return undefined;
+        case "clearChanged()V":
+          f.set("@changed", 0);
+          return undefined;
+        case "hasChanged()Z":
+          return f.get("@changed") ? 1 : 0;
+        case "notifyObservers()V":
+        case "notifyObservers(Ljava/lang/Object;)V":
+          if (!f.get("@changed")) return undefined;
+          f.set("@changed", 0);
+          for (const o of [...obs].reverse()) vm.callVirtual(o, "update", "(Ljava/util/Observable;Ljava/lang/Object;)V", [self, a[0] ?? null]);
+          return undefined;
+      }
+    }
+    if (vm.isInstance?.(self, "java/util/concurrent/locks/AbstractQueuedSynchronizer")) {
+      const st = () => (f.get("@state") as number | undefined) ?? 0;
+      switch (key) {
+        case "getState()I":
+          return st();
+        case "setState(I)V":
+          f.set("@state", a[0]);
+          return undefined;
+        case "compareAndSetState(II)Z":
+          if (st() !== a[0]) return 0;
+          f.set("@state", a[1]);
+          return 1;
+        case "acquire(I)V":
+        case "acquireInterruptibly(I)V":
+          // one thread: the mod's tryAcquire decides; a lock it can't take now never frees up
+          if (!vm.callVirtual(self, "tryAcquire", "(I)Z", [a[0]])) vm.throwJava("java/lang/IllegalMonitorStateException", "would block forever (one thread)");
+          return undefined;
+        case "tryAcquireNanos(IJ)Z":
+          return vm.callVirtual(self, "tryAcquire", "(I)Z", [a[0]]);
+        case "release(I)Z":
+          return vm.callVirtual(self, "tryRelease", "(I)Z", [a[0]]);
+        case "acquireShared(I)V":
+        case "acquireSharedInterruptibly(I)V":
+          if ((vm.callVirtual(self, "tryAcquireShared", "(I)I", [a[0]]) as number) < 0) vm.throwJava("java/lang/IllegalMonitorStateException", "would block forever (one thread)");
+          return undefined;
+        case "releaseShared(I)Z":
+          return vm.callVirtual(self, "tryReleaseShared", "(I)Z", [a[0]]);
+        case "hasQueuedThreads()Z":
+        case "hasContended()Z":
+        case "hasQueuedPredecessors()Z":
+          return 0;
+        case "getQueueLength()I":
+          return 0;
+        case "setExclusiveOwnerThread(Ljava/lang/Thread;)V":
+          f.set("@owner", a[0]);
+          return undefined;
+        case "getExclusiveOwnerThread()Ljava/lang/Thread;":
+          return f.get("@owner") ?? null;
+      }
+    }
+    if (f.has("@est") && f.has("@chars")) {
+      switch (name) {
+        case "estimateSize":
+          return f.get("@est");
+        case "characteristics":
+          return f.get("@chars");
+        case "trySplit":
+          return null;
+        case "forEachRemaining":
+          while (vm.callVirtual(self, "tryAdvance", desc.replace(")V", ")Z"), a)) {
+            // keep going
+          }
+          return undefined;
+        case "getExactSizeIfKnown":
+          return ((f.get("@chars") as number) & SIZED) ? f.get("@est") : -1n;
+        case "hasCharacteristics":
+          return ((f.get("@chars") as number) & (a[0] as number)) === (a[0] as number) ? 1 : 0;
+      }
+    }
+    if (vm.isInstance?.(self, "java/util/concurrent/ForkJoinWorkerThread") && (name === "onStart" || name === "onTermination")) return undefined;
+  }
+  if (key === "getEncoding()Ljava/lang/String;" && vm.isInstance?.(self, "java/io/InputStreamReader")) return "UTF8";
+  if (key === "getRootDirectories()Ljava/lang/Iterable;" && vm.isInstance?.(self, "java/nio/file/FileSystem")) return vm.newList([new JPath("/")]);
+  if (key === "getLayer()Ljava/lang/ModuleLayer;" && self === UNNAMED_MODULE) return null;
   if (self instanceof JNamedConst && self.owner === "java/time/temporal/ChronoUnit") {
     const i = CHRONO_UNITS.indexOf(self.name);
     switch (key) {
