@@ -9,7 +9,7 @@
  */
 import { JArray, JClassRef, JavaThrow } from "./values.ts";
 import { box, type VM } from "./classlib.ts";
-import { JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
+import { utilInvokeStatic, JFuture, JLocale, JMatcher, JNativeFn, JPattern, JStream, naturalCompare, utilConstruct } from "./jutil.ts";
 import { JBitSet, JByteBuffer } from "./jextra.ts";
 import { JFileTime, JPath } from "./vfs.ts";
 import { JInstant, JUrl } from "./jtext.ts";
@@ -400,6 +400,43 @@ function entriesOf(m: unknown, vm: VM): [unknown, unknown][] {
   return out;
 }
 
+/** MD5 (RFC 1321), for UUID.nameUUIDFromBytes. */
+function md5(msg: Uint8Array): Uint8Array {
+  const K = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0);
+  const R = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+  const len = msg.length;
+  const padded = new Uint8Array(((len + 8) >> 6) * 64 + 64);
+  padded.set(msg);
+  padded[len] = 0x80;
+  const dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 8, (len * 8) >>> 0, true);
+  dv.setUint32(padded.length - 4, Math.floor((len * 8) / 2 ** 32), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  for (let off = 0; off < padded.length; off += 64) {
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F: number, g: number;
+      if (i < 16) [F, g] = [(B & C) | (~B & D), i];
+      else if (i < 32) [F, g] = [(D & B) | (~D & C), (5 * i + 1) % 16];
+      else if (i < 48) [F, g] = [B ^ C ^ D, (3 * i + 5) % 16];
+      else [F, g] = [C ^ (B | ~D), (7 * i) % 16];
+      F = (F + A + K[i] + dv.getUint32(off + g * 4, true)) >>> 0;
+      A = D;
+      D = C;
+      C = B;
+      B = (B + ((F << R[i]) | (F >>> (32 - R[i])))) >>> 0;
+    }
+    a0 = (a0 + A) >>> 0;
+    b0 = (b0 + B) >>> 0;
+    c0 = (c0 + C) >>> 0;
+    d0 = (d0 + D) >>> 0;
+  }
+  const out = new Uint8Array(16);
+  const ov = new DataView(out.buffer);
+  [a0, b0, c0, d0].forEach((v, i) => ov.setUint32(i * 4, v, true));
+  return out;
+}
+
 /** Files.newDirectoryStream: an Iterable of Paths that can be closed. */
 export class JDirStream {
   closed = false;
@@ -480,12 +517,22 @@ const CLASS = new Map<Function, string[]>([
 ]);
 
 export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && CLASS.has((v as object).constructor);
+/** Classes whose Java name depends on the instance (summary statistics, typed buffers). */
+function classesOf(v: object): string[] | undefined {
+  if (v instanceof JStats) {
+    const n = v.kind === "I" ? "Int" : v.kind === "J" ? "Long" : "Double";
+    return [`java/util/${n}SummaryStatistics`, `java/util/function/${n}Consumer`];
+  }
+  if (v instanceof JTypedBuffer) return [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
+  return CLASS.get(v.constructor);
+}
+
 export function moreInstanceOf(v: unknown, cls: string): boolean | undefined {
-  const list = v !== null && typeof v === "object" ? CLASS.get((v as object).constructor) : undefined;
+  const list = v !== null && typeof v === "object" ? classesOf(v as object) : undefined;
   return list ? list.includes(cls) || cls === "java/lang/Object" : undefined;
 }
 export function moreClassName(v: unknown): string | null {
-  const list = v !== null && typeof v === "object" ? CLASS.get((v as object).constructor) : undefined;
+  const list = v !== null && typeof v === "object" ? classesOf(v as object) : undefined;
   return list ? list[0] : null;
 }
 
@@ -742,6 +789,23 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
         return undefined;
       });
     }
+    case "java/lang/invoke/VarHandle.acquireFence()V":
+    case "java/lang/invoke/VarHandle.releaseFence()V":
+    case "java/lang/invoke/VarHandle.fullFence()V":
+    case "java/lang/invoke/VarHandle.loadLoadFence()V":
+    case "java/lang/invoke/VarHandle.storeStoreFence()V":
+      return undefined; // one thread: memory fences change nothing
+    case "java/lang/StrictMath.exp(D)D":
+      return Math.exp(a[0] as number);
+    case "java/util/concurrent/ForkJoinPool.getCommonPoolParallelism()I":
+      return 1;
+    case "java/util/UUID.nameUUIDFromBytes([B)Ljava/util/UUID;": {
+      const d = md5(Uint8Array.from((a[0] as JArray).data as ArrayLike<number>, (x) => x & 0xff));
+      d[6] = (d[6] & 0x0f) | 0x30;
+      d[8] = (d[8] & 0x3f) | 0x80;
+      const hex = [...d].map((x) => x.toString(16).padStart(2, "0")).join("");
+      return utilInvokeStatic("java/util/UUID", "fromString", "(Ljava/lang/String;)Ljava/util/UUID;", [`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`], vm);
+    }
     case "java/lang/ref/Cleaner.create()Ljava/lang/ref/Cleaner;":
       return new JCleaner();
     case "java/lang/System.getLogger(Ljava/lang/String;)Ljava/lang/System$Logger;":
@@ -881,6 +945,15 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
     case "java/util/Timer(Ljava/lang/String;)V":
     case "java/util/Timer(Ljava/lang/String;Z)V":
       return new JTimer();
+    case "java/util/LongSummaryStatistics(JJJJ)V":
+    case "java/util/IntSummaryStatistics(JIIJ)V": {
+      const st = new JStats(owner.includes("Long") ? "J" : "I");
+      st.count = a[0] as bigint;
+      st.min = owner.includes("Long") ? (a[1] as bigint) : (a[1] as number);
+      st.max = owner.includes("Long") ? (a[2] as bigint) : (a[2] as number);
+      st.sum = owner.includes("Long") ? (a[3] as bigint) : Number(a[3]);
+      return st;
+    }
     case "java/util/IntSummaryStatistics()V":
       return new JStats("I");
     case "java/util/LongSummaryStatistics()V":
@@ -918,6 +991,16 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
   const a = _args;
   const key = name + desc;
   if (self instanceof JStats) return statsMethod(self, key, a, vm);
+  // Object.wait: one thread, nobody else can notify; Java allows a waiter to wake without a notify
+  // ("spurious wakeup"), and callers wait in a loop on their condition. (Background threads: threads.ts.)
+  if ((key === "wait()V" || key === "wait(J)V" || key === "wait(JI)V") && self !== null && self !== undefined) return undefined;
+  if (key === "deleteOnExit()V") return undefined;
+  if (key === "transferTo(Ljava/io/OutputStream;)J" && vm.isInstance?.(self, "java/io/InputStream")) {
+    const b = vm.callVirtual(self, "readAllBytes", "()[B", []) as JArray;
+    vm.callVirtual(a[0], "write", "([B)V", [b]);
+    return BigInt((b.data as ArrayLike<number>).length);
+  }
+  if (key === "markSupported()Z" && vm.isInstance?.(self, "java/io/Reader")) return 0;
   if (vm.isInstance?.(self, "java/nio/file/SimpleFileVisitor")) {
     if (name === "visitFileFailed" && a[1] !== null && a[1] !== undefined) throw new JavaThrow(a[1] as never);
     if (["preVisitDirectory", "visitFile", "visitFileFailed", "postVisitDirectory"].includes(name)) {

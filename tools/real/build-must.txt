@@ -107,6 +107,7 @@ member net/minecraft/client/renderer/feature/ModelFeatureRenderer$Submit <init>(
 member net/minecraft/client/renderer/item/CuboidItemModelWrapper tints:Ljava/util/List;
 member net/minecraft/client/renderer/item/CuboidItemModelWrapper$Unbaked model()Lnet/minecraft/resources/Identifier;
 member net/minecraft/client/renderer/item/SpecialModelWrapper specialRenderer
+member net/minecraft/client/renderer/special/SpecialModelRenderer extractArgument(Lnet/minecraft/world/item/ItemStack;)Ljava/lang/Obje
 member net/minecraft/client/renderer/special/SpecialModelRenderer extractArgument(Lnet/minecraft/world/item/ItemStack;)Ljava/lang/Object;
 member net/minecraft/client/renderer/state/LightmapRenderState darknessEffectScale:F
 member net/minecraft/client/renderer/state/LightmapRenderState needsUpdate:Z
@@ -216,9 +217,14 @@ member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/core/Holder;Lnet
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/level/gameevent/GameEvent$Context;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;)V
 member net/minecraft/world/level/Level gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/world/phys/Vec3;)V
+member net/minecraft/world/level/Level getNearestPlayer(DDDDLjava/util/function/Predicate;)Lnet/minecraft/world/entity/player/Player;
+member net/minecraft/world/level/Level getNearestPlayer(DDDDZ)Lnet/minecraft/world/entity/player/Player;
 member net/minecraft/world/level/Level getNearestPlayer(Lnet/minecraft/world/entity/Entity;D)Lnet/minecraft/world/entity/player/Player;
 member net/minecraft/world/level/LevelAccessor gameEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder;Lnet/minecraft/core/BlockPos;)V
+member net/minecraft/world/level/LevelReader getChunk(II)Lnet/minecraft/world/level/chunk/ChunkAccess;
+member net/minecraft/world/level/LevelReader getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;)Lnet/minecraft/world/level/chunk/ChunkAccess;
 member net/minecraft/world/level/LevelReader getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;
+member net/minecraft/world/level/LevelReader getChunk(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/chunk/ChunkAccess;
 member net/minecraft/world/level/biome/BiomeManager$NoiseBiomeSource getNoiseBiome(III)Lnet/minecraft/core/Holder;
 member net/minecraft/world/level/block/ButtonBlock type:Lnet/minecraft/world/level/block/state/properties/BlockSetType;
 member net/minecraft/world/level/block/LiquidBlock fluid:Lnet/minecraft/world/level/material/FlowingFluid;
@@ -383,9 +389,9 @@ peer net/minecraft/server/packs/resources/SimplePreparableReloadListener
 peer net/minecraft/tags/TagBuilder
 peer net/minecraft/world/inventory/MenuType
 # no descriptor in mod-refs for member super.mouseDragged#direct
+# no descriptor in mod-refs for member super.positionRider#direct
 # no descriptor in mod-refs for member super.getViewYRot#direct
 # no descriptor in mod-refs for member super.extractContents#direct
-# no descriptor in mod-refs for member super.positionRider#direct
 # class not shipped for live weaving: 
 # no descriptor in mod-refs for member super.extractRenderState#direct
 # no descriptor in mod-refs for member super.aiStep#direct

@@ -9,6 +9,7 @@
  *
  * Clean-room: written from the Java SE API documentation (names, descriptors, behaviour).
  */
+import * as more from "./jmore.ts";
 import { HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional } from "./values.ts";
 import { JEntry, JIterator, JList, JMap, box, javaEquals, javaHash, mapEntries, mapView, stringHash, type VM } from "./classlib.ts";
 import { JInStream, JOutStream, JReader, JWriter } from "./vfs.ts";
@@ -793,6 +794,9 @@ for (const [n, d] of [
   ["groupingBy", "(Ljava/util/function/Function;Ljava/util/function/Supplier;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
   ["partitioningBy", "(Ljava/util/function/Predicate;Ljava/util/stream/Collector;)Ljava/util/stream/Collector;"],
   ["summingLong", "(Ljava/util/function/ToLongFunction;)Ljava/util/stream/Collector;"],
+  ["summarizingInt", "(Ljava/util/function/ToIntFunction;)Ljava/util/stream/Collector;"],
+  ["summarizingLong", "(Ljava/util/function/ToLongFunction;)Ljava/util/stream/Collector;"],
+  ["summarizingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util/stream/Collector;"],
   ["summingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util/stream/Collector;"],
   ["averagingInt", "(Ljava/util/function/ToIntFunction;)Ljava/util/stream/Collector;"],
   ["averagingDouble", "(Ljava/util/function/ToDoubleFunction;)Ljava/util/stream/Collector;"],
@@ -3162,6 +3166,14 @@ function collect(c: JCollector, xs: unknown[], vm: VM): unknown {
       vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 0), fin(f)]);
       vm.callVirtual(m, "put", "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;", [box("Z", 1), fin(t)]);
       return m;
+    }
+    case "summarizingInt":
+    case "summarizingLong":
+    case "summarizingDouble": {
+      const k = c.kind === "summarizingInt" ? "I" : c.kind === "summarizingLong" ? "J" : "D";
+      const st = more.moreConstruct(k === "I" ? "java/util/IntSummaryStatistics" : k === "J" ? "java/util/LongSummaryStatistics" : "java/util/DoubleSummaryStatistics", "()V", [], vm);
+      for (const x of xs) vm.callVirtual(st, "accept", `(${k})V`, [call(vm, a[0], k === "I" ? "ToIntFunction" : k === "J" ? "ToLongFunction" : "ToDoubleFunction", [x])]);
+      return st;
     }
     case "summingLong": {
       let n = 0n;

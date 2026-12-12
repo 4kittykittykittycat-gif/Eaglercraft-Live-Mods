@@ -70,6 +70,7 @@ const LINES: [string, string][] = [
   ["locale-more", `o.append(java.util.Locale.forLanguageTag("en-US").getCountry()).append(java.util.Locale.forLanguageTag("de-DE").getLanguage()).append(java.util.Locale.ENGLISH.getDisplayLanguage(java.util.Locale.ENGLISH))`],
   ["buffers-more", `java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(8); bb.putInt(0, 7); o.append(bb.duplicate().getInt(0)).append(bb.asIntBuffer().get(0)).append(bb.asReadOnlyBuffer().isReadOnly()).append(java.nio.IntBuffer.allocate(3).capacity()).append(java.nio.CharBuffer.allocate(2).capacity()).append(java.nio.IntBuffer.allocate(3).duplicate().capacity()).append(bb.asShortBuffer().get(1))`],
   ["class-more", `o.append(J.class.getDeclaredClasses().length >= 0).append(J.class.getModule() != null)`],
+  ["batch4", `o.append(java.util.UUID.nameUUIDFromBytes("hello".getBytes())).append(java.util.stream.Stream.of("a", "bb").collect(java.util.stream.Collectors.summarizingLong(String::length)).getSum()).append(java.util.stream.Stream.of("a", "bbb").collect(java.util.stream.Collectors.summarizingInt(String::length)).getMax()); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); try { o.append(new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}).transferTo(bo)).append(bo.size()); } catch (java.io.IOException e) { o.append("io"); } Object lock = new Object(); synchronized (lock) { try { lock.wait(1); o.append("woke"); } catch (InterruptedException e) { o.append("int"); } }`],
 ];
 const SRC = `package mod;
 public class J {
