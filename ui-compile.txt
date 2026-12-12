@@ -1,0 +1,95 @@
+== compile tools/real/ui-src against the official jar (with the hook list's widening applied)
+resolved hook 0: net/minecraft/client/Minecraft.tick()V
+resolved hook 1: net/minecraft/client/gui/screens/TitleScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V
+resolved hook 2: net/minecraft/client/Minecraft.tick()V
+resolved hook 3: net/minecraft/world/item/ItemStack.getTooltipLines(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;
+resolved hook 6: net/minecraft/client/multiplayer/ClientLevel.tickEntities()V
+resolved hook 7: net/minecraft/client/multiplayer/ClientLevel.tickEntities()V
+resolved hook 8: net/minecraft/client/gui/Hud.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V
+resolved hook 9: net/minecraft/client/gui/Hud.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V
+resolved hook 10: net/minecraft/server/Bootstrap.bootStrap()V
+resolved hook 11: net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V
+resolved hook -1: net/minecraft/client/gui/screens/TitleScreen.init()V
+resolved hook -1: net/minecraft/client/gui/screens/PauseScreen.init()V
+resolved hook -1: net/minecraft/server/packs/repository/PackRepository.openAllSelected()Ljava/util/List;
+resolved hook -1: net/minecraft/server/packs/repository/PackRepository.discoverAvailable()Ljava/util/Map;
+resolved hook -1: net/minecraft/client/Minecraft.tick()V
+hooked net/minecraft/client/Minecraft.tick()V: 0:HEAD 2:TAIL java:HEAD->livemods/ui/Deferred.run
+hooked net/minecraft/client/gui/screens/TitleScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V: 1:TAIL
+hooked net/minecraft/world/item/ItemStack.getTooltipLines(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;: 3:RETURN
+hooked net/minecraft/client/gui/screens/Screen.init(II)V: 4:HEAD 5:TAIL
+hooked net/minecraft/client/multiplayer/ClientLevel.tickEntities()V: 6:HEAD 7:TAIL
+hooked net/minecraft/client/gui/Hud.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V: 8:HEAD 9:TAIL
+hooked net/minecraft/server/Bootstrap.bootStrap()V: 10:HEAD
+hooked net/minecraft/server/MinecraftServer.tickServer(Ljava/util/function/BooleanSupplier;)V: 11:HEAD
+hooked net/minecraft/client/gui/screens/TitleScreen.init()V: java:TAIL->livemods/ui/LiveModsUi.afterTitleInit
+hooked net/minecraft/client/gui/screens/PauseScreen.init()V: java:TAIL->livemods/ui/LiveModsUi.afterPauseInit
+hooked net/minecraft/server/packs/repository/PackRepository.openAllSelected()Ljava/util/List;: java:RETURN->livemods/ui/ModResources.addTo
+hooked net/minecraft/server/packs/repository/PackRepository.discoverAvailable()Ljava/util/Map;: java:RETURN->livemods/ui/ModPacks.addTo
+hooked net/minecraft/client/multiplayer/ClientPacketListener.sendCommand(Ljava/lang/String;)V: java:HEAD->livemods/ui/ClientCommands.onSendCommand
+hooked net/minecraft/client/multiplayer/ClientPacketListener.sendUnattendedCommand(Ljava/lang/String;Lnet/minecraft/client/gui/screens/Screen;)V: java:HEAD->livemods/ui/ClientCommands.onSendUnattendedCommand
+bridge net/minecraft/client/Minecraft.getInstance -> getInstance()Lnet/minecraft/client/Minecraft;
+bridge net/minecraft/client/Minecraft.font -> font:Lnet/minecraft/client/gui/Font;
+bridge net/minecraft/client/gui/GuiGraphicsExtractor.text -> text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V, text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)V, text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)V, text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V, text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V, text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V
+bridge net/minecraft/locale/Language.getInstance -> getInstance()Lnet/minecraft/locale/Language;
+bridge net/minecraft/locale/Language.getOrDefault -> getOrDefault(Ljava/lang/String;)Ljava/lang/String;, getOrDefault(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+bridge net/minecraft/client/gui/screens/Screen.addRenderableWidget -> addRenderableWidget(Lnet/minecraft/client/gui/components/events/GuiEventListener;)Lnet/minecraft/client/gui/components/events/GuiEventListener;
+bridge net/minecraft/client/gui/screens/Screen.children -> children()Ljava/util/List;, children:Ljava/util/List;
+bridge net/minecraft/client/gui/screens/Screen.getFont -> getFont()Lnet/minecraft/client/gui/Font;
+bridge net/minecraft/client/gui/screens/Screen.removeWidget -> removeWidget(Lnet/minecraft/client/gui/components/events/GuiEventListener;)V
+bridge: com/mojang/brigadier/builder/LiteralArgumentBuilder is not in the input or the libraries (skipped)
+bridge: com/mojang/brigadier/builder/RequiredArgumentBuilder is not in the input or the libraries (skipped)
+peer java/lang/Object: P0, 0 methods (0 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/lang/Runnable: P1, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/concurrent/Callable: P2, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Consumer: P3, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiConsumer: P4, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Supplier: P5, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Function: P6, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiFunction: P7, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/UnaryOperator: P8, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BinaryOperator: P9, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Predicate: P10, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiPredicate: P11, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BooleanSupplier: P12, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntSupplier: P13, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleSupplier: P14, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntConsumer: P15, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntFunction: P16, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntPredicate: P17, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntUnaryOperator: P18, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ToIntFunction: P19, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ToDoubleFunction: P20, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleConsumer: P21, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ObjIntConsumer: P22, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/Comparator: P23, 1 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/screens/Screen: superclass net/minecraft/client/gui/components/events/AbstractContainerEventHandler not found (skipped)
+peer net/minecraft/client/gui/screens/options/OptionsSubScreen: net/minecraft/client/gui/screens/options/OptionsSubScreen is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractWidget: net/minecraft/client/gui/components/AbstractWidget is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractButton: net/minecraft/client/gui/components/AbstractButton is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/Button: net/minecraft/client/gui/components/Button is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractSliderButton: net/minecraft/client/gui/components/AbstractSliderButton is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/EditBox: net/minecraft/client/gui/components/EditBox is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractStringWidget: net/minecraft/client/gui/components/AbstractStringWidget is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/StringWidget: net/minecraft/client/gui/components/StringWidget is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractContainerWidget: net/minecraft/client/gui/components/AbstractContainerWidget is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractSelectionList: net/minecraft/client/gui/components/AbstractSelectionList is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/ObjectSelectionList: net/minecraft/client/gui/components/ObjectSelectionList is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/ObjectSelectionList$Entry: net/minecraft/client/gui/components/ObjectSelectionList$Entry is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/AbstractSelectionList$Entry: net/minecraft/client/gui/components/AbstractSelectionList$Entry is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/ContainerObjectSelectionList: net/minecraft/client/gui/components/ContainerObjectSelectionList is not in the game or its libraries (skipped)
+peer net/minecraft/client/gui/components/ContainerObjectSelectionList$Entry: net/minecraft/client/gui/components/ContainerObjectSelectionList$Entry is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable: net/minecraft/client/gui/components/Renderable is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/components/events/GuiEventListener: net/minecraft/client/gui/components/events/GuiEventListener is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarratableEntry: net/minecraft/client/gui/components/Renderable is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/components/toasts/Toast: net/minecraft/client/gui/components/toasts/Toast is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent: net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/world/inventory/tooltip/TooltipComponent: net/minecraft/world/inventory/tooltip/TooltipComponent is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/components/Button$OnPress: net/minecraft/client/gui/components/Button$OnPress is not in the game or its libraries (skipped)
+peer java/lang/Object&net/minecraft/client/gui/components/Button$CreateNarration: net/minecraft/client/gui/components/Button$CreateNarration is not in the game or its libraries (skipped)
+bridge net/minecraft/client/gui/screens/Screen.addRenderableWidget -> addRenderableWidget(Lnet/minecraft/client/gui/components/events/GuiEventListener;)Lnet/minecraft/client/gui/components/events/GuiEventListener;
+in place: 15 classes rewritten in work/widened
+hookgen: 15 classes in (0 library classes read only), 12 hooks, 88 bridge members, backend teavm
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+UI COMPILE OK
