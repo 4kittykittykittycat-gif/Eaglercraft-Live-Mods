@@ -16,6 +16,7 @@ import { fabricOnGameObject, isRenderStateData, NOT_FABRIC } from "./fabric.ts";
 import { ACC, parseClass, type ClassFile, type ExceptionHandler, type Member } from "../classfile.ts";
 import type { MixinClass } from "../mixin.ts";
 import * as lib from "./classlib.ts";
+import * as more from "./jmore.ts";
 import { JNativeFn, JStream, items as jItems, samFor } from "./jutil.ts";
 import { insnLength } from "../hookgen/code.ts";
 import {
@@ -1192,6 +1193,9 @@ export class Interp implements lib.VM {
       const d = this.jdkDefault(self, name, desc, args);
       if (d !== NO) return d;
     }
+    // Defaults every object has: Collection/Iterable.spliterator, Object.notify (runtime/jmore.ts).
+    const any = more.moreAnyVirtual(self, name, desc, this, args);
+    if (any !== more.NOT_MORE) return any;
     this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
@@ -1334,6 +1338,9 @@ export class Interp implements lib.VM {
       const d = this.jdkDefault(self, name, desc, args);
       if (d !== NO) return d;
     }
+    // Defaults every object has: Collection/Iterable.spliterator, Object.notify (runtime/jmore.ts).
+    const any = more.moreAnyVirtual(self, name, desc, this, args);
+    if (any !== more.NOT_MORE) return any;
     this.headless(owner);
     throw new HostError("UNSUPPORTED", `${dotted(owner)}.${name}${desc} is not available`, `${owner}.${name}${desc}`);
   }
@@ -1852,7 +1859,7 @@ export class Interp implements lib.VM {
                 // A game object's HostRef only knows its declared type, not its class: casts to other
                 // game types are let through (a wrong one fails safely where the game uses it).
                 const hostCast = v instanceof HostRef && !this.classes.has(c);
-                if (v !== null && !hostCast && !this.isInstance(v, c)) this.throwJava("java/lang/ClassCastException", `class ${this.className(v)} cannot be cast to class ${dotted(c)}`);
+                if (v !== null && !hostCast && !this.isInstance(v, c)) this.throwJava("java/lang/ClassCastException", `class ${this.className(v)}${this.className(v) === "object" && v && typeof v === "object" ? ` (runtime ${(v as object).constructor?.name ?? "?"})` : ""} cannot be cast to class ${dotted(c)}`);
                 pc += 3;
                 break;
               }

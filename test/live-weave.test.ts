@@ -46,13 +46,13 @@ ${mixin}
 }
 
 /** A runtime over a pretend game: one Calc object (handle 1) whose base is 10; a redirect slot on calc(I)I. */
-function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "base:I=", "other(I)I"], suspends = false) {
+function runtimeFor(dir: string, slots: string[] = ["calc(I)I"], classes: string[] | Record<string, string[]> = ["calc(I)I", "bump(I)I", "base:I", "base:I=", "other(I)I"], suspends = false, extraHooks: HookTable["hooks"] = []) {
   const table: HookTable = {
     schema: 1,
     kind: "hooktable",
     baseBuildId: "live-weave-test",
     minecraftVersion: "26.2",
-    hooks: slots.map((m, i) => ({ id: i, owner: GAME, method: m, at: "REDIRECT" as const, ...(suspends ? { suspends: true } : {}) })),
+    hooks: [...slots.map((m, i) => ({ id: i, owner: GAME, method: m, at: "REDIRECT" as const, ...(suspends ? { suspends: true } : {}) })), ...extraHooks],
     classes: Array.isArray(classes) ? { [GAME]: classes } : classes,
   };
   const calls: string[] = [];
@@ -141,7 +141,7 @@ test("live weaving: a method that calls a game member the bridge doesn't have is
   private void lm$head(int a, CallbackInfoReturnable<Integer> cir) { }`);
   const { rt, redirected } = runtimeFor(dir, ["calc(I)I"], ["calc(I)I", "base:I"]);
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
-  assert.match(info.partsOff?.[0] ?? "", /Calc\.calc .*bump, which the build's bridge doesn't have/);
+  assert.match(info.partsOff?.[0] ?? "", /Calc\.calc .*bump\(I\)I, which the build's bridge doesn't have/);
   assert.deepEqual(redirected, []);
 });
 
@@ -329,7 +329,7 @@ test("live weaving: a method that writes a field the bridge can only read is ref
   );
   const { rt, redirected } = runtimeFor(dir, ["other(I)I"], ["other(I)I", "base:I"]);
   const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
-  assert.match(info.partsOff?.[0] ?? "", /Calc\.other .*base, which the build's bridge doesn't have/);
+  assert.match(info.partsOff?.[0] ?? "", /Calc\.other .*base:I, which the build's bridge doesn't have/);
   assert.deepEqual(redirected, []);
 });
 
@@ -547,4 +547,19 @@ test("live weaving: @ModifyVariable at INVOKE and INVOKE_ASSIGN (VAR sites) in a
   assert.deepEqual(info.partsOff ?? [], []);
   // a becomes 103 before the call (its argument was already pushed, as in Mixin), b = 10 * 2 after the store.
   assert.equal(rt.runRedirect(0, self, [3]), 103 * 10 + 20);
+});
+
+test("live weaving: a compiled hook that doesn't pass locals is woven live for a handler's @Local", { skip: !java && "no java on PATH" }, async () => {
+  const game = `package net.minecraft.client; public class Calc { public int base = 10; public int calc(int a) { int doubled = a * 2; String tag = "t" + a; return doubled + bump(a) + tag.length(); } public int bump(int a) { return base; } public int other(int a) { return a; } }`;
+  const dir = build(`
+  @Redirect(method = "calc", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Calc;bump(I)I"))
+  private int lm$bump(Calc self, int a, @Local(ordinal = 1) int doubled) { return doubled * 100; }`, game);
+  // The build's own hook at that call (it passes no locals).
+  const { rt, self, redirected } = runtimeFor(dir, undefined, undefined, false, [{ id: 5, owner: GAME, method: "calc(I)I", at: "INVOKE", target: "Lnet/minecraft/client/Calc;bump(I)I" } as HookTable["hooks"][number]]);
+  const info = await rt.addJar(new Uint8Array(readFileSync(join(dir, "livecalc.jar"))), "livecalc.jar");
+  assert.equal(info.status, "active", `${info.reason}`);
+  assert.deepEqual(info.partsOff ?? [], [], "no 'this build doesn't pass local variables'");
+  assert.deepEqual(redirected, [`on ${GAME}.calc(I)I`], "woven live instead of the compiled hook");
+  // a=3: doubled 6 -> bump 600; total 6 + 600 + 2.
+  assert.equal(rt.runRedirect(0, self, [3]), 608);
 });

@@ -15,7 +15,7 @@
  */
 import { JArray } from "./values.ts";
 import { JStream, JWatch, javaFormat, items as listItems } from "./jutil.ts";
-import type { VM } from "./classlib.ts";
+import { box, type VM } from "./classlib.ts";
 
 export const VFS_LIMITS = { fileBytes: 1 << 20, totalBytes: 8 << 20, files: 512 };
 
@@ -512,6 +512,24 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
     case "setLastModifiedTime":
       if (args[1] instanceof JFileTime) v().mtimes.set(p, args[1].ms);
       return args[0];
+    // Attributes (Puzzle, Fzzy Config: "dos:hidden" on a config folder): the virtual storage keeps none
+    // but the modified time; setting one is accepted, as on a file system without that view.
+    case "setAttribute": {
+      if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      const attr = vm.str(args[1]);
+      if ((attr === "lastModifiedTime" || attr === "basic:lastModifiedTime") && args[2] instanceof JFileTime) v().mtimes.set(p, args[2].ms);
+      return args[0];
+    }
+    case "getAttribute": {
+      if (!v().files.has(p) && !v().isDir(p)) vm.throwJava("java/nio/file/NoSuchFileException", p);
+      const attr = vm.str(args[1]).replace(/^basic:/, "");
+      if (attr === "lastModifiedTime" || attr === "lastAccessTime" || attr === "creationTime") return new JFileTime(v().mtimes.get(p) ?? 0);
+      if (attr === "size") return box("J", BigInt(v().files.get(p)?.length ?? 0));
+      if (attr === "isDirectory") return box("Z", v().isDir(p) ? 1 : 0);
+      if (attr === "isRegularFile") return box("Z", v().files.has(p) ? 1 : 0);
+      if (attr === "isSymbolicLink" || attr === "isOther" || attr === "dos:hidden" || attr === "dos:readonly") return box("Z", 0);
+      vm.throwJava("java/lang/UnsupportedOperationException", `'${vm.str(args[1])}' not recognized`);
+    }
     case "copy":
     case "move": {
       if (!(args[1] instanceof JPath)) return NOT_VFS;

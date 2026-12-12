@@ -202,6 +202,9 @@ export class JPattern {
 export class JMatcher {
   m: RegExpExecArray | null = null;
   pos = 0;
+  /** region(start, end): find() looks only there (end null: the whole input). */
+  rs = 0;
+  re: number | null = null;
   constructor(
     readonly p: JPattern,
     public s: string,
@@ -1735,6 +1738,8 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
     if (name === "equals") return args[0] === self ? 1 : 0;
     return NOT_UTIL;
   }
+  if (self instanceof JLocale && key === "getCountry()Ljava/lang/String;") return self.tag.split(/[_-]/)[1] ?? "";
+  if (self instanceof JLocale && key === "getDisplayCountry()Ljava/lang/String;") return { US: "United States", GB: "United Kingdom" }[self.tag.split(/[_-]/)[1] ?? ""] ?? "";
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
   if (self instanceof JJulLogger) return julMethod(self, name, desc, args, vm);
@@ -1911,6 +1916,20 @@ function futureMethod(f: JFuture, name: string, a: unknown[], vm: VM): unknown {
         const g = call(vm, a[0], "Function", [f.value]);
         return g instanceof JFuture ? g.value : g;
       });
+    // Both finished (one thread): the function of both values, or the first failure (Better Stats).
+    case "thenCombine":
+    case "thenCombineAsync":
+    case "thenAcceptBoth":
+    case "thenAcceptBothAsync":
+    case "runAfterBoth":
+    case "runAfterBothAsync": {
+      const g = a[0] instanceof JFuture ? a[0] : new JFuture(a[0]);
+      if (f.error !== null) return new JFuture(null, f.error);
+      if (g.error !== null) return new JFuture(null, g.error);
+      return then(() => (name.startsWith("thenCombine") ? call(vm, a[1], "BiFunction", [f.value, g.value]) : name.startsWith("thenAccept") ? void call(vm, a[1], "BiConsumer", [f.value, g.value]) : void call(vm, a[1], "Runnable", [])));
+    }
+    case "state":
+      return f.error !== null ? "FAILED" : "SUCCESS"; // Future.State constants are their names here (getStatic)
     case "exceptionally":
       return f.error === null ? f : new JFuture(call(vm, a[0], "Function", [f.error]));
     case "whenComplete":
@@ -1983,6 +2002,17 @@ function atomicMethod(x: JAtomic, name: string, a: unknown[], vm: VM): unknown {
       case "doubleValue":
         return Number(x.v);
     }
+  }
+  // accumulateAndGet(x, fn) / getAndAccumulate: fn(old, x); getAndUpdate on numbers (AtomicInteger/Long).
+  if (name === "accumulateAndGet" || name === "getAndAccumulate") {
+    const old = x.v;
+    x.v = call(vm, a[1], x.kind === "L" ? "BinaryOperator" : x.kind === "I" ? "IntBinaryOperator" : "LongBinaryOperator", [old, a[0]]);
+    return name === "accumulateAndGet" ? x.v : old;
+  }
+  if (x.kind !== "L" && name === "getAndUpdate") {
+    const old = x.v;
+    x.v = call(vm, a[0], x.kind === "I" ? "IntUnaryOperator" : "LongUnaryOperator", [old]);
+    return old;
   }
   if (x.kind === "L" && (name === "updateAndGet" || name === "getAndUpdate")) {
     const old = x.v;
@@ -2283,6 +2313,16 @@ export function utilListMethod(l: JList, name: string, desc: string, a: unknown[
       return xs.length ? xs.pop() : null;
     case "descendingIterator()Ljava/util/Iterator;":
       return new JIterator([...xs].reverse());
+    case "removeFirstOccurrence(Ljava/lang/Object;)Z":
+    case "removeLastOccurrence(Ljava/lang/Object;)Z": {
+      mut();
+      let at = -1;
+      if (name === "removeFirstOccurrence") at = xs.findIndex((x) => javaEquals(x, a[0], vm));
+      else for (let i = xs.length - 1; i >= 0 && at < 0; i--) if (javaEquals(xs[i], a[0], vm)) at = i;
+      if (at < 0) return 0;
+      xs.splice(at, 1);
+      return 1;
+    }
     case "subList(II)Ljava/util/List;": {
       const [f, t] = a as number[];
       if (f < 0 || t > xs.length || f > t) vm.throwJava("java/lang/IndexOutOfBoundsException", `fromIndex: ${f}, toIndex: ${t}, size: ${xs.length}`);
@@ -2526,6 +2566,56 @@ export function utilMapMethod(m: JMap, name: string, desc: string, a: unknown[],
       if (!m.m.size) vm.throwJava("java/util/NoSuchElementException", null);
       const ks = sortItems([...m.m.values()].map(([k]) => k), vm, m.tree?.cmp ?? null); // the map's own order
       return name === "firstKey" ? ks[0] : ks[ks.length - 1];
+    }
+  }
+  // NavigableMap (TreeMap): entries in the map's own order.
+  const nav = /^(floor|ceiling|lower|higher)(Entry|Key)$/.exec(name);
+  if (nav && desc.startsWith("(Ljava/lang/Object;)")) {
+    const c = cmpWith(vm, m.tree?.cmp ?? null);
+    const es = mapEntries(m, vm);
+    let hit: [unknown, unknown] | undefined;
+    if (nav[1] === "floor" || nav[1] === "lower") {
+      for (const e of es) if (nav[1] === "floor" ? c(e[0], a[0]) <= 0 : c(e[0], a[0]) < 0) hit = e;
+    } else hit = es.find((e) => (nav[1] === "ceiling" ? c(e[0], a[0]) >= 0 : c(e[0], a[0]) > 0));
+    if (!hit) return null;
+    return nav[2] === "Key" ? hit[0] : new JEntry(hit[0], hit[1]);
+  }
+  switch (name + desc) {
+    case "firstEntry()Ljava/util/Map$Entry;":
+    case "lastEntry()Ljava/util/Map$Entry;":
+    case "pollFirstEntry()Ljava/util/Map$Entry;":
+    case "pollLastEntry()Ljava/util/Map$Entry;": {
+      const es = mapEntries(m, vm);
+      if (!es.length) return null;
+      const e = name.includes("First") ? es[0] : es[es.length - 1];
+      if (name.startsWith("poll")) {
+        mut();
+        m.m.delete(mapKey(e[0]));
+      }
+      return new JEntry(e[0], e[1]);
+    }
+    case "headMap(Ljava/lang/Object;)Ljava/util/SortedMap;":
+    case "headMap(Ljava/lang/Object;Z)Ljava/util/NavigableMap;":
+    case "tailMap(Ljava/lang/Object;)Ljava/util/SortedMap;":
+    case "tailMap(Ljava/lang/Object;Z)Ljava/util/NavigableMap;":
+    case "subMap(Ljava/lang/Object;Ljava/lang/Object;)Ljava/util/SortedMap;":
+    case "subMap(Ljava/lang/Object;ZLjava/lang/Object;Z)Ljava/util/NavigableMap;":
+    case "descendingMap()Ljava/util/NavigableMap;": {
+      // A copy (writes through it don't reach this map; mods read these views).
+      const c = cmpWith(vm, m.tree?.cmp ?? null);
+      let lo: unknown = undefined, loIn = true, hi: unknown = undefined, hiIn = false;
+      if (name === "headMap") [hi, hiIn] = [a[0], a.length > 1 ? Boolean(a[1]) : false];
+      else if (name === "tailMap") [lo, loIn] = [a[0], a.length > 1 ? Boolean(a[1]) : true];
+      else if (name === "subMap") [lo, loIn, hi, hiIn] = a.length === 4 ? [a[0], Boolean(a[1]), a[2], Boolean(a[3])] : [a[0], true, a[1], false];
+      const out = new JMap();
+      const desc_ = name === "descendingMap";
+      out.tree = { cmp: desc_ ? comparator((x, y) => c(y, x)) : (m.tree?.cmp ?? null) };
+      for (const e of mapEntries(m, vm)) {
+        if (lo !== undefined && (loIn ? c(e[0], lo) < 0 : c(e[0], lo) <= 0)) continue;
+        if (hi !== undefined && (hiIn ? c(e[0], hi) > 0 : c(e[0], hi) >= 0)) continue;
+        out.m.set(mapKey(e[0]), [e[0], e[1]]);
+      }
+      return out;
     }
   }
   return NOT_UTIL;
@@ -3228,8 +3318,9 @@ function matcherMethod(m: JMatcher, key: string, a: unknown[], vm: VM): unknown 
     }
     case "find()Z": {
       const re = new RegExp(m.p.re.source, m.p.re.flags);
-      re.lastIndex = m.pos;
-      m.m = m.pos <= m.s.length ? re.exec(m.s) : null;
+      const end = m.re ?? m.s.length;
+      re.lastIndex = Math.max(m.pos, m.rs);
+      m.m = re.lastIndex <= end ? re.exec(m.re === null ? m.s : m.s.slice(0, end)) : null;
       if (m.m) m.pos = m.m[0].length === 0 ? m.m.index + 1 : m.m.index + m.m[0].length;
       return m.m ? 1 : 0;
     }
@@ -3262,11 +3353,28 @@ function matcherMethod(m: JMatcher, key: string, a: unknown[], vm: VM): unknown 
     case "reset()Ljava/util/regex/Matcher;":
       m.pos = 0;
       m.m = null;
+      m.rs = 0;
+      m.re = null;
       return m;
+    case "region(II)Ljava/util/regex/Matcher;": {
+      const [st, en] = a as number[];
+      if (st < 0 || en < st || en > m.s.length) vm.throwJava("java/lang/IndexOutOfBoundsException", `start ${st}, end ${en}`);
+      m.rs = st;
+      m.re = en;
+      m.pos = st;
+      m.m = null;
+      return m;
+    }
+    case "regionStart()I":
+      return m.rs;
+    case "regionEnd()I":
+      return m.re ?? m.s.length;
     case "reset(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;":
       m.s = vm.str(a[0]);
       m.pos = 0;
       m.m = null;
+      m.rs = 0;
+      m.re = null;
       return m;
     case "replaceAll(Ljava/lang/String;)Ljava/lang/String;":
       return m.s.replace(new RegExp(m.p.re.source, m.p.re.flags), javaRepl(vm.str(a[0])));

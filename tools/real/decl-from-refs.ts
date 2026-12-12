@@ -295,6 +295,27 @@ for (const m of mods) {
   }
 }
 
+// The fix map's build fixes (tools/real/build-must.py -> tools/real/build-must.txt; LM_BUILD_MUST=0 skips):
+// members always in the bridge (outside the budget), peers of client classes.
+const mustFile = process.env.LM_BUILD_MUST === "0" ? null : process.env.LM_BUILD_MUST || new URL("./build-must.txt", import.meta.url).pathname;
+const mustMembers = new Set<string>();
+if (mustFile && existsSync(mustFile)) {
+  let nm = 0, np = 0;
+  for (const line of readFileSync(mustFile, "utf8").split("\n")) {
+    const [kind, a, b] = line.trim().split(" ");
+    if (kind === "member" && a && b && isClientGame(a)) {
+      const list = (classes[a] ??= []);
+      if (!list.includes(b)) list.push(b);
+      mustMembers.add(`${a} ${b}`);
+      nm++;
+    } else if (kind === "peer" && a && peerOk(a)) {
+      peers.add(a);
+      np++;
+    }
+  }
+  console.log(`decl-from-refs: build-must: ${nm} member(s) always in, ${np} peer(s)`);
+}
+
 // Budget (LM_BRIDGE_MAX, members over the base table): every bridge member is a function TeaVM links, and
 // the link's memory is what runs out first. Over the budget, the members the most mods use stay; the rest
 // are reported per mod (the runtime then says "uses parts of Minecraft this build doesn't include yet").
@@ -308,7 +329,16 @@ if (budget > 0 && added.length > budget) {
   const addedSet = new Set(added);
   const needs = new Map<string, Set<string>>();
   for (const k of added) for (const mod of usedBy.get(k)!) (needs.get(mod) ?? needs.set(mod, new Set()).get(mod)!).add(k);
-  const keep = new Set<string>();
+  // Members many mods share go in first (Identifier.fromNamespaceAndPath, ChatFormatting...): leaving them
+  // out to complete small mods broke 23 mods in run 48928168032. LM_BRIDGE_SHARED (default 3): used by
+  // at least that many mods, at most half the budget.
+  const shared = Number(process.env.LM_BRIDGE_SHARED || 3);
+  const keep = new Set<string>(
+    added
+      .filter((k) => usedBy.get(k)!.size >= shared)
+      .sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b))
+      .slice(0, Math.floor(budget / 2)),
+  );
   const open = new Set(needs.keys());
   for (;;) {
     let best: string | null = null;
@@ -326,7 +356,7 @@ if (budget > 0 && added.length > budget) {
   const rest = added.filter((k) => !keep.has(k) && addedSet.has(k)).sort((a, b) => usedBy.get(b)!.size - usedBy.get(a)!.size || a.localeCompare(b));
   const rank = [...[...keep].sort(), ...rest];
   console.log(`decl-from-refs: bridge budget ${budget}: ${completed} mod(s) get every member they use`);
-  const drop = new Set(rank.slice(budget));
+  const drop = new Set(rank.slice(budget).filter((k) => !mustMembers.has(k)));
   const lost = new Map<string, number>();
   for (const k of drop) {
     const [o, x] = [k.slice(0, k.indexOf(" ")), k.slice(k.indexOf(" ") + 1)];

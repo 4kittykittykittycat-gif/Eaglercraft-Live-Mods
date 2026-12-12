@@ -38,7 +38,28 @@ goal = int(opt("--goal", "40"))
 # as done in the plan and are marked, so the list says what is still left to do.
 done_file = opt("--done", os.path.join(here, "fixed-since-run.txt"))
 done_res = [re.compile(l.strip()) for l in open(done_file) if l.strip() and not l.startswith("#")] if done_file and os.path.exists(done_file) else []
-is_done = lambda k: any(r.search(k) for r in done_res)
+# Build fixes already in tools/real/build-must.txt (in the next build whatever the bridge budget) count as
+# done too: "member a.b.C.name" / "ctor a.b.C(...)" / "peer a.b.C" keys whose owner and name it lists.
+must_keys = set()
+must_file = os.path.join(here, "build-must.txt")
+if done_file and done_file != "/dev/null" and os.path.exists(must_file):
+    for l in open(must_file):
+        p_ = l.split()
+        if len(p_) >= 3 and p_[0] == "member":
+            nm = re.split(r"[(:]", p_[2])[0]
+            must_keys.add(("ctor" if nm == "<init>" else "member", p_[1].replace("/", "."), nm))
+        elif len(p_) >= 2 and p_[0] == "peer":
+            must_keys.add(("peer", p_[1].replace("/", "."), ""))
+def in_must(k):
+    m = re.match(r"(member|ctor|peer) (\S+)", k)
+    if not m: return False
+    kind, ref = m.groups()
+    if kind == "peer": return ("peer", ref, "") in must_keys
+    if kind == "ctor": return ("ctor", re.split(r"[(]", ref)[0], "<init>") in must_keys
+    ref = re.split(r"[(:]", ref)[0]
+    owner, _, name = ref.rpartition(".")
+    return ("member", owner, name) in must_keys
+is_done = lambda k: any(r.search(k) for r in done_res) or in_must(k)
 md_out = opt("--md")
 json_out = opt("--json")
 if not args:
@@ -94,7 +115,7 @@ def fix_of(b):
         return f"no-method {where}", "runtime"
     if "redirect slot" in b:
         return f"slot {where}", "build"
-    mm = re.search(r"it uses ([\w$./<>]+), which the build's bridge doesn't have", b)
+    mm = re.search(r"it uses (\S+?), which the build's bridge doesn't have", b)
     if mm:
         return f"member {mm.group(1)}", "build"
     mm = re.search(r"it calls ([\w$./<>]+), whose own body the build's bridge doesn't have", b)
@@ -132,13 +153,14 @@ def fix_of(b):
         return f"peer {DOT(mm.group(mm.lastindex))}", "build"
     mm = re.search(r"game method ([\w$/]+\.[\w$<>]+\([^)]*\)\S*) is not exposed", b)
     if mm:
-        return f"member {DOT(mm.group(1))}", "build"
+        return f"member {DOT(mm.group(1))}", "runtime" if mm.group(1).startswith(("net/fabricmc/", "java/")) else "build"
     mm = re.search(r"new ([\w$./]+)(\([^)]*\)V)? is not exposed", b)
     if mm:
         return f"ctor {DOT(mm.group(1))}{mm.group(2) or ''}", "build"
     mm = re.search(r"game field ([\w$/]+\.[\w$]+:\S+) is not (?:writable|readable)", b)
     if mm:
-        return f"field {DOT(mm.group(1))}", "build"
+        # Fabric API classes are the runtime's own (src/runtime/fabric.ts), not the build's.
+        return f"field {DOT(mm.group(1))}", "runtime" if mm.group(1).startswith("net/fabricmc/") else "build"
     mm = re.search(r"needs (net[./][\w$./]+[.:][^ )]+)", b)
     if mm:
         return f"member {DOT(mm.group(1))}", "build"

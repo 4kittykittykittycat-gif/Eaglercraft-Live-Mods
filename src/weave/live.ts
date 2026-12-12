@@ -432,7 +432,8 @@ export class LiveWeaver {
       if (!this.host.isGame(r.owner)) continue;
       // A field write needs a setter (a final field may have none: the copy would fail halfway).
       const member = r.op === "invoke" ? r.name + r.desc : `${r.name}:${r.desc}${r.opcode === 0xb3 || r.opcode === 0xb5 ? "=" : ""}`;
-      if (!this.reachable(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${r.name}, which the build's bridge doesn't have`;
+      // With its descriptor (tools/real/build-must.py puts exactly that member in the next build).
+      if (!this.reachable(r.owner, member)) return `it uses ${r.owner.replace(/\//g, ".")}.${member.replace(/=$/, "")}, which the build's bridge doesn't have`;
     }
     return null;
   }

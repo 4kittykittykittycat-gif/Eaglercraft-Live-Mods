@@ -226,6 +226,14 @@ function bdMethod(x: JBigDecimal, key: string, a: unknown[], vm: VM): unknown {
       return Number(BigInt.asIntN(32, bdRescale(x, 0)));
     case "longValue()J":
       return BigInt.asIntN(64, bdRescale(x, 0));
+    case "longValueExact()J":
+    case "intValueExact()I": {
+      const whole = bdRescale(x, 0);
+      if (x.s > 0 && whole * 10n ** BigInt(x.s) !== x.u) vm.throwJava("java/lang/ArithmeticException", "Rounding necessary");
+      const lim = key === "longValueExact()J" ? 63n : 31n;
+      if (whole >= 1n << lim || whole < -(1n << lim)) vm.throwJava("java/lang/ArithmeticException", "Overflow");
+      return key === "longValueExact()J" ? whole : Number(whole);
+    }
     case "toString()Ljava/lang/String;":
       return bdString(x);
     case "toPlainString()Ljava/lang/String;":

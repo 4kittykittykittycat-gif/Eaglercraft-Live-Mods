@@ -1,31 +1,40 @@
-# Fix keys (tools/real/fix-map.py, regexes) made on ui-dev since the last measured lab run. fix-map counts
-# them as done, so its plan lists what is still left. Clear this file after the next lab run is measured.
-# 2026-12-11 batch (docs/HANDOFF-2026-12-10.md):
-^stub-site
-^site-form
-^weave-kind VAR
-^server
+# Fix keys (tools/real/fix-map.py, regexes) made on ui-dev since the last measured lab run (48946330725).
+# fix-map counts them as done, so its plan lists what is still left. Clear after the next lab run is measured.
+# 2026-12-12 batch: Java library (runtime/jmore.ts and friends)
+BigDecimal\.(valueOf|longValueExact|intValueExact)
+spliterator|Spliterator\.|StreamSupport
+StringJoiner
+System\.getProperties
+Math\.(floorMod|floorDiv|copySign)
+Long\.number(Of)?(Trailing|Leading)Zeros|Long\.bitCount
+Float\.floatToRawIntBits|Double\.doubleToRawLongBits
+Arrays\.fill
+Class\.(getEnclosingClass|getDeclaringClass|getTypeParameters)
+Locale\.getCountry
+accumulateAndGet|getAndAccumulate
+StampedLock
+ReferenceQueue
+AccessController\.doPrivileged
+ParsePosition
+Data(Input|Output)Stream
+SecureRandom
+Object\.(notify|notifyAll|finalize)
+Files\.(setAttribute|getAttribute)
+# Compiled hooks without locals: woven live for @Local / locals capture (runtime.ts lacksLocals)
+doesn't pass local variables|^locals
+# Fabric events / java.util.function (fabric.ts, jmore.ts, jutil.ts)
+ServerTickEvents\.(START|END)_LEVEL_TICK|ServerLevelEvents\.
+(Bi)?Consumer\.andThen
+CompletableFuture\.(thenCombine|thenAcceptBoth|runAfterBoth)
+CompletableFuture\.state|Future\$State
+Matcher\.region
+(Deque|ArrayDeque|LinkedList)\.remove(First|Last)Occurrence
+(NavigableMap|TreeMap|SortedMap)\.(floor|ceiling|lower|higher)(Entry|Key)|(NavigableMap|TreeMap|SortedMap)\.(headMap|tailMap|subMap|descendingMap|firstEntry|lastEntry|poll(First|Last)Entry)
+# Shard 7: Packet Fixer stays off when partly hooked (no world for its shard)
 ^no-world
-^define-class Lookup
-^security java\.lang\.invoke\.
-java\.lang\.invoke\.
-^jdk java\.lang\.Class\.(isAnonymousClass|isLocalClass|isMemberClass)
-^jdk java\.util\.Map\.ofEntries
-^jdk java\.util\.function\.(Bi)?Consumer\.andThen
-^jdk java\.nio\.file\.FileSystems\.getDefault
-Validate\.notEmpty
-BooleanUtils\.
-IntStreams\.
-Sets\.newIdentityHashSet
-Predicates\.
-CacheBuilder
-ImmutableList\.toImmutableList|ImmutableSet\.toImmutableSet
-Logger\.isEnabled
-StringRepresentable\.fromEnum
-Cannot convert .* to a BigInt
-^catalog: add mod balm-fabric
-FileSystems\.getDefault
-BiConsumer\.andThen
-# Build-side (true once the next full build has them): peers of client classes for every mod.
+# Build side (tools/real/build-must.txt: in the bridge / no-inline / peers whatever the budget)
+^member net\.minecraft\.(client\.Minecraft\.services|core\.Registry\.getOptional|world\.level\.block\.LiquidBlock\.fluid|world\.level\.pathfinder\.Node\.y|world\.item\.Item\$TooltipContext\.registries)
+^ctor net\.minecraft\.(world\.inventory\.MenuType|core\.MappedRegistry)
+^member com\.google\.common\.collect\.(Multimap\.asMap|Maps\.unmodifiableBiMap)
 ^peer net\.minecraft\.client\.
-^catalog: add mod wunderlib
+^slot

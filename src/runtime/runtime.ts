@@ -415,6 +415,13 @@ export class ModRuntime {
 
     this.dropRejected(id);
     this.mods.push(mod);
+    if (ALL_OR_NOTHING.has(id) && mod.partsOff?.length) {
+      mod.status = "disabled";
+      mod.reason = `its parts only work together and ${mod.partsOff.length} can't hook in here (${mod.partsOff.slice(0, 2).join("; ")})`;
+      this.event(mod, "disabled", mod.reason);
+      this.pending.set(mod, bindings);
+      return infoOf(mod);
+    }
     if (this.opts.safeMode) {
       mod.status = "disabled";
       mod.reason = "safe mode: loaded but not started";
@@ -600,6 +607,19 @@ export class ModRuntime {
             for (const sel of inj.methods) {
               for (const at of atsOf(inj)) {
                 let hooks = matchHooks(this.opts.table.hooks, target, sel, inj, at);
+                // A compiled hook that doesn't pass the locals the handler asks for (@Local, locals
+                // capture): live weaving reads them from the real frame, so the site is woven instead
+                // (run 48946330725: about 30 mods' parts were off with "this build doesn't pass local
+                // variables"). If live weaving can't, the compiled hook's own refusal stands.
+                if (hooks.length && hooks.every((h) => !h.live) && hooks.some((h) => lacksLocals(inj, h, at))) {
+                  const live = this.liveWeaver();
+                  const got = live ? await live.sites(target, sel, inj, at) : null;
+                  if (got && "hooks" in got) {
+                    hooks = got.hooks;
+                    for (const k of got.keys) liveTouched.add(k);
+                    this.log(mod, `${target}.${sel.raw}: woven live for its locals (the build's hook doesn't pass them)`);
+                  }
+                }
                 if (!hooks.length) {
                   // Mixins into other mods (optional integrations) and into the integrated server
                   // (it runs in a worker) have nothing to bind to here: those parts stay off, as the
@@ -1488,6 +1508,12 @@ export class ModRuntime {
     if (mod.partsOff?.includes(label)) return;
     partOff(mod, label);
     this.event(mod, "log", `part off: ${where}: ${err instanceof Error ? err.message : String(err)}`);
+    if (ALL_OR_NOTHING.has(mod.id) && mod.status === "active") {
+      mod.status = "disabled";
+      mod.reason = `its parts only work together and ${label} is off`;
+      this.event(mod, "disabled", mod.reason);
+      this.refreshActive();
+    }
   }
 
   private strike(mod: ModState, err: unknown, where: string): void {
@@ -1640,6 +1666,16 @@ const REPLACING_ROLES: ReadonlySet<Role> = new Set<Role>(["redirect", "wrapOpera
 
 // ---------------------------------------------------------------------------------------------
 // Binding helpers
+
+/** The handler needs locals this (compiled) hook doesn't pass: shaping it says so. */
+function lacksLocals(inj: Injector, hook: HookDecl, at: AtSpec | null): boolean {
+  try {
+    shapeOf(roleOf(inj, hook, at), hook, inj, "");
+    return false;
+  } catch (err) {
+    return err instanceof HostError && /doesn't pass local variables/.test(err.message);
+  }
+}
 
 function roleOf(inj: Injector, hook: HookDecl, at: AtSpec | null): Role {
   if (inj.kind === "inject") return isCallSite(hook.at) ? (at?.shift === "AFTER" || at?.value === "INVOKE_ASSIGN" ? "injectAfter" : "injectBefore") : "inject";
@@ -1856,6 +1892,14 @@ function shortName(s: string): string {
   const parts = s.split(/[/.]/);
   return parts.length >= 2 && /^[a-z]/.test(parts[parts.length - 1]) && parts.length > 2 ? `${parts[parts.length - 2]}.${parts[parts.length - 1]}` : parts[parts.length - 1];
 }
+
+/**
+ * Mods whose parts only work together: one part off and the rest breaks the game, so the whole mod
+ * stays off instead (it can be switched on by hand). Packet Fixer raised the NBT and packet size limits
+ * while its chunk-packet and channel parts couldn't hook in: the client threw out every chunk packet
+ * ("Tried to read NBT tag that was too big") and left the world (run 48946330725, shard 7: no world).
+ */
+export const ALL_OR_NOTHING = new Set(["packetfixer"]);
 
 function partOff(mod: ModInfo, label: string): void {
   const list = (mod.partsOff ??= []);
