@@ -110,6 +110,10 @@ for p in plan:
 
 # Slots: "Owner.method" from the fix map is the short owner; resolve it against mod-refs owners.
 owners = {k.rsplit(".", 1)[0] for k in known}
+# Every game class the build knows (the run's hook table and weave lists), for owners mods don't name.
+for name in ("hooked/hooktable.json", "weave-hooks.json", "weave-hooks.skipped.json"):
+    for text in [read(name)]:
+        owners |= set(re.findall(r'"?(net/minecraft/[A-Za-z0-9_/$]+)[.:"]', text))
 resolved = []
 for l in lines:
     if l.startswith("noinline ") and "/" not in l and l.count(".") == 1:

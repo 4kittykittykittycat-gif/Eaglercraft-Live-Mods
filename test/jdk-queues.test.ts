@@ -133,6 +133,55 @@ public class Fl {
   assert.equal(vm.call("mod/Fl", "run", "()Ljava/lang/String;", undefined, []), jvm);
 });
 
+test("Files.newDirectoryStream (glob, filter), walkFileTree with a SimpleFileVisitor, find, readAttributes, mismatch, Path.toUri: same as the JVM", { skip: !java && "no java on PATH" }, async () => {
+  const { Vfs } = await import("../src/runtime/vfs.ts");
+  const dir = mkdtempSync(join(tmpdir(), "jdkfw-"));
+  put(
+    join(dir, "src/mod/Fw.java"),
+    `package mod;
+import java.io.IOException;
+import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.*;
+import java.util.stream.*;
+public class Fw {
+  public static String run() throws Exception {
+    Path root = Paths.get("cfgw");
+    Files.createDirectories(root.resolve("sub/deep"));
+    Files.writeString(root.resolve("a.json"), "11");
+    Files.writeString(root.resolve("b.txt"), "12");
+    Files.writeString(root.resolve("sub/c.json"), "3");
+    Files.writeString(root.resolve("sub/deep/d.json"), "4");
+    List<String> globbed = new ArrayList<>();
+    try (DirectoryStream<Path> ds = Files.newDirectoryStream(root, "*.json")) { for (Path p : ds) globbed.add(p.getFileName().toString()); }
+    List<String> filtered = new ArrayList<>();
+    try (DirectoryStream<Path> ds = Files.newDirectoryStream(root, p -> Files.isDirectory(p))) { for (Path p : ds) filtered.add(p.getFileName().toString()); }
+    List<String> visited = new ArrayList<>();
+    Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
+      @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) { visited.add(file.getFileName() + ":" + attrs.size() + ":" + attrs.isDirectory()); return FileVisitResult.CONTINUE; }
+      @Override public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes attrs) { return d.getFileName().toString().equals("deep") ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE; }
+    });
+    Collections.sort(visited);
+    String found;
+    try (Stream<Path> s = Files.find(root, 5, (p, at) -> p.toString().endsWith(".json") && at.isRegularFile())) { found = s.map(p -> p.getFileName().toString()).sorted().collect(Collectors.joining(",")); }
+    BasicFileAttributes at = Files.readAttributes(root.resolve("a.json"), BasicFileAttributes.class);
+    long mm = Files.mismatch(root.resolve("a.json"), root.resolve("b.txt"));
+    boolean uri = root.resolve("a.json").toUri().toString().endsWith("cfgw/a.json");
+    Collections.sort(globbed);
+    return globbed + "|" + filtered + "|" + visited + "|" + found + "|" + at.size() + at.isRegularFile() + "|" + mm + "|" + uri + "|" + Files.isSameFile(root, root);
+  }
+}`,
+  );
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/Fw.java")], { stdio: "ignore" });
+  put(join(dir, "h/H.java"), `public class H { public static void main(String[] a) throws Exception { String r = mod.Fw.run(); System.err.print(r); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "out"), "-d", join(dir, "hout"), join(dir, "h/H.java")], { stdio: "ignore" });
+  const jvm = spawnSync("java", ["-cp", `${join(dir, "out")}:${join(dir, "hout")}`, "H"], { encoding: "utf8", cwd: dir }).stderr.replace(/^Picked up .*\n/gm, "");
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: InstanceType<typeof Vfs> }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Fw", "run", "()Ljava/lang/String;", undefined, []), jvm);
+});
+
 test("a long handed to the game where it takes an int: its low 32 bits (PacketFixer's NbtAccounter quota)", async () => {
   const { checkedRaw } = await import("../src/runtime/handles.ts");
   assert.equal(checkedRaw("I", 2097152n), 2097152);

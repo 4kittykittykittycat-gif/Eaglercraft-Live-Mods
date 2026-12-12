@@ -133,6 +133,9 @@ def fix_of(b):
     mm = re.search(r"it uses (\S+?), which the build's bridge doesn't have", b)
     if mm:
         return f"member {mm.group(1)}", "build"
+    mm = re.search(r"it calls super\.[\w$<>]+, whose own body \(([^)]+\)[^ #)]*)#direct\) the build's bridge doesn't have", b)
+    if mm:
+        return f"member {mm.group(1)}#direct", "build"
     mm = re.search(r"it calls ([\w$./<>]+), whose own body the build's bridge doesn't have", b)
     if mm:
         return f"member {mm.group(1)}#direct", "build"

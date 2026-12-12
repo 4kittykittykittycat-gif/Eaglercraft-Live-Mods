@@ -814,8 +814,9 @@ function byteBufferMethod(b: JByteBuffer, name: string, desc: string, a: unknown
       b.little = (a[0] as JByteOrder).little;
       return b;
     case "isDirect":
-    case "isReadOnly":
       return 0;
+    case "isReadOnly":
+      return (b as JByteBuffer & { readOnly?: boolean }).readOnly ? 1 : 0;
   }
   return NOT_EXTRA;
 }
