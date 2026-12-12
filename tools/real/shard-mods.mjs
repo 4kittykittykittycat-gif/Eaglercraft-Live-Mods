@@ -14,13 +14,40 @@ const jars = readdirSync(dir).filter((f) => f.endsWith(".jar")).sort();
 // here: run 47797052994 had it in one shard only, so libIPN, Fzzy Config, Veinminer and the mods on them
 // were refused for a missing Kotlin in the other nine).
 const SKIP = /^(minecraft|java|fabricloader|fabric-api|fabric|fabric-(?!language-).*|quilt.*)$/;
+/**
+ * fabric.mod.json as Fabric Loader reads it (src/jar.ts parseLenientJson): a BOM and raw control
+ * characters inside strings (literal newlines in descriptions) are accepted. A strict JSON.parse
+ * failing there made a library look like a mod with no dependencies, so it went to one shard only
+ * (run 48689518846: Entity Model Features without Entity Texture Features).
+ */
+function lenientJson(text) {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (const ch of text.replace(/^\uFEFF/, "")) {
+    const c = ch.charCodeAt(0);
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      else if (c < 0x20) {
+        out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : ch === "\t" ? "\\t" : `\\u${c.toString(16).padStart(4, "0")}`;
+        continue;
+      }
+    } else if (ch === '"') inString = true;
+    out += ch;
+  }
+  return JSON.parse(out);
+}
 const meta = new Map();
 for (const j of jars) {
   let m = {};
   try {
     // Untrusted data: parsed as JSON only.
-    m = JSON.parse(execFileSync("unzip", ["-p", join(dir, j), "fabric.mod.json"], { encoding: "utf8", maxBuffer: 1 << 22, stdio: ["ignore", "pipe", "ignore"] }).replace(/^﻿/, ""));
-  } catch {}
+    m = lenientJson(execFileSync("unzip", ["-p", join(dir, j), "fabric.mod.json"], { encoding: "utf8", maxBuffer: 1 << 22, stdio: ["ignore", "pipe", "ignore"] }));
+  } catch (e) {
+    console.log(`shard-mods: ${j}: fabric.mod.json unreadable (${e.message}); treated as a mod with no dependencies`);
+  }
   const ids = [m.id, ...(Array.isArray(m.provides) ? m.provides : [])].filter((x) => typeof x === "string");
   const deps = Object.keys(m.depends && typeof m.depends === "object" ? m.depends : {}).filter((d) => !SKIP.test(d));
   meta.set(j, { ids, deps });

@@ -150,7 +150,7 @@ export interface VerdictReport {
   engineVersion: string;
   baseBuildId: string | null;
   jar: { fileName: string; sha256: string; bytes: number };
-  mod: { id: string; version: string; name?: string; environment: string; loader: string } | null;
+  mod: { id: string; version: string; name?: string; environment: string; loader: string; provides?: string[] } | null;
   verdict: Verdict;
   /** One line for the UI: the top reason. */
   summary: string;
@@ -190,7 +190,7 @@ export async function scanBytes(bytes: Uint8Array, fileName: string, env: ScanEn
     baseBuildId: env.base?.baseBuildId ?? null,
     jar: { fileName, sha256, bytes: bytes.length },
     mod: jar?.mod
-      ? { id: jar.mod.id, version: jar.mod.version, name: jar.mod.name, environment: jar.mod.environment, loader: jar.loader }
+      ? { id: jar.mod.id, version: jar.mod.version, name: jar.mod.name, environment: jar.mod.environment, loader: jar.loader, ...(jar.mod.provides?.length ? { provides: jar.mod.provides } : {}) }
       : null,
     verdict: VERDICT_OF[worst],
     summary: top ? top.message : "No problems found by static scan.",
@@ -242,7 +242,7 @@ async function scanJar(jar: Jar, env: ScanEnv, ctx: Ctx): Promise<void> {
   }
 
   const nestedIds = new Map<string, string>();
-  for (const n of jar.nested) if (n.mod) nestedIds.set(n.mod.id, n.mod.version);
+  for (const n of jar.nested) if (n.mod) for (const nid of [n.mod.id, ...(n.mod.provides ?? [])]) nestedIds.set(nid, n.mod.version);
 
   for (const [dep, preds] of Object.entries(mod.depends)) {
     if (dep === "minecraft") {

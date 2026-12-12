@@ -237,7 +237,7 @@ export class ModRuntime {
     return {
       modId: mod.id,
       events: this.fabricEvents,
-      isModLoaded: (id) => this.opts.providedMods.has(id) || (this.opts.providedMods.has("fabric-api") && isFabricApiModule(id)) || this.mods.some((m) => m.id === id && m.status === "active"),
+      isModLoaded: (id) => this.opts.providedMods.has(id) || (this.opts.providedMods.has("fabric-api") && isFabricApiModule(id)) || this.mods.some((m) => m.status === "active" && (m.id === id || !!m.report.mod?.provides?.includes(id))),
       listenersChanged: () => this.refreshActive(),
       minecraft: () => this.opts.minecraft?.() ?? null,
       commandDispatcher: () => this.commandDispatcher,
@@ -308,7 +308,8 @@ export class ModRuntime {
     const { table, caps = CAPS_LIVE } = this.opts;
     // Mods loaded live count as installed for other mods' dependencies (a library mod first, then its users).
     const providedMods = new Map(this.opts.providedMods);
-    for (const m of this.mods) if (m.status === "active" && m.report.mod) providedMods.set(m.report.mod.id, m.report.mod.version);
+    // A mod's "provides" ids count as installed too (Balm provides balm-fabric), as on Fabric.
+    for (const m of this.mods) if (m.status === "active" && m.report.mod) for (const pid of [m.report.mod.id, ...(m.report.mod.provides ?? [])]) providedMods.set(pid, m.report.mod.version);
     const base = baseIndexOf(table);
     const report = await scanBytes(bytes, fileName, {
       minecraftVersion: this.opts.minecraftVersion,
@@ -412,6 +413,7 @@ export class ModRuntime {
       return this.reject(mod);
     }
 
+    this.dropRejected(id);
     this.mods.push(mod);
     if (this.opts.safeMode) {
       mod.status = "disabled";
@@ -429,7 +431,7 @@ export class ModRuntime {
   private async retryWaiting(): Promise<void> {
     // Only a jar whose missing mods are all here now: retrying every waiting jar after each load
     // re-scanned them all, again and again (the server worker spent minutes on it at world load).
-    const have = (dep: string) => this.opts.providedMods.has(dep) || this.mods.some((m) => m.status === "active" && m.report.mod?.id === dep);
+    const have = (dep: string) => this.opts.providedMods.has(dep) || this.mods.some((m) => m.status === "active" && (m.report.mod?.id === dep || !!m.report.mod?.provides?.includes(dep)));
     for (const [id, jar] of [...this.waiting]) {
       if (!this.waiting.has(id)) continue;
       if (jar.needs.length && !jar.needs.every(have)) continue;
@@ -440,8 +442,18 @@ export class ModRuntime {
     }
   }
 
+  /**
+   * Earlier rejected records of this mod id go when it loads again (a library arrived, a re-import): one
+   * record per mod, its latest outcome (run 48689518846: Cut Through showed "requires puzzleslib" next to
+   * its real record, and the score read the stale one).
+   */
+  private dropRejected(id: string): void {
+    for (let i = this.mods.length - 1; i >= 0; i--) if (this.mods[i].id === id && this.mods[i].status === "rejected") this.mods.splice(i, 1);
+  }
+
   private reject(mod: ModState): ModInfo {
     mod.status = "rejected";
+    this.dropRejected(mod.id);
     this.mods.push(mod);
     this.event(mod, "rejected", mod.reason);
     return infoOf(mod);
@@ -1370,7 +1382,7 @@ export class ModRuntime {
         continue;
       }
       const old = v;
-      v = this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old);
+      v = sameKind(old, this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old));
     }
     return v;
   }
@@ -1848,4 +1860,17 @@ function shortName(s: string): string {
 function partOff(mod: ModInfo, label: string): void {
   const list = (mod.partsOff ??= []);
   if (!list.includes(label) && list.length < 50) list.push(label);
+}
+
+/**
+ * A changed constant/variable keeps the game's type at the boundary: a long stays a BigInt, an int a
+ * number. A handler of another numeric type (an int @ModifyConstant bound to a long constant of the same
+ * value) returned -1 for NbtAccounter.defaultQuota's long, and Wasm threw "Cannot convert -1 to a BigInt"
+ * out of the game (run 48689518846, shard 8: no world).
+ */
+export function sameKind(old: unknown, v: unknown): unknown {
+  if (typeof old === "bigint" && typeof v === "number") return Number.isFinite(v) ? BigInt(Math.trunc(v)) : old;
+  if (typeof old === "number" && typeof v === "bigint") return Number(BigInt.asIntN(32, v));
+  if ((typeof old === "bigint" || typeof old === "number") && (v === null || v === undefined)) return old;
+  return v;
 }

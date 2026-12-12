@@ -238,3 +238,43 @@ test("Fabric Loader live: a mod waiting for a library is retried only once that 
   assert.equal((await rt.addJar(fx("deplib"), "deplib.jar")).status, "active");
   assert.equal(rt.list().find((m) => m.id === "loadermod")?.status, "active");
 });
+
+test("runtime: one record per mod id; a jar loaded again after a rejection replaces the rejected record", async () => {
+  const fx = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/jars/${n}.jar`, import.meta.url)));
+  const rt = new ModRuntime({ table, bridge: handleBridge({ methods: {} }, new HandleRefs()), minecraftVersion: "26.2", providedMods: provided });
+  assert.equal((await rt.addJar(fx("loader"), "loader.jar")).status, "rejected");
+  assert.equal((await rt.addJar(fx("loader"), "loader.jar")).status, "rejected", "still waiting");
+  assert.equal(rt.list().filter((m) => m.id === "loadermod").length, 1, "rejected twice: one record");
+  await rt.addJar(fx("deplib"), "deplib.jar");
+  assert.deepEqual(rt.list().filter((m) => m.id === "loadermod").map((m) => m.status), ["active"]);
+});
+
+test("Fabric Loader live: a dependency on another mod's \"provides\" id is met by that mod (Balm provides balm-fabric)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "provides-"));
+  const jarOf = (id: string, extra: object) => {
+    const d = join(dir, id);
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id, version: "1.0.0", environment: "client", ...extra }));
+    execFileSync("jar", ["--create", "--file", join(dir, `${id}.jar`), "-C", d, "."], { stdio: "ignore" });
+    return new Uint8Array(readFileSync(join(dir, `${id}.jar`)));
+  };
+  const user = jarOf("defaultoptions", { depends: { "balm-fabric": "*" } });
+  const lib = jarOf("balm", { provides: ["balm-fabric"] });
+  const rt = new ModRuntime({ table, bridge: handleBridge({ methods: {} }, new HandleRefs()), minecraftVersion: "26.2", providedMods: provided });
+  assert.equal((await rt.addJar(user, "defaultoptions.jar")).status, "rejected", "balm isn't there yet");
+  assert.equal((await rt.addJar(lib, "balm.jar")).status, "active");
+  assert.equal(rt.list().find((m) => m.id === "defaultoptions")?.status, "active", "balm-fabric is balm");
+});
+
+test("runtime: a changed constant keeps the game's numeric kind (a long stays a BigInt: no Wasm TypeError)", async () => {
+  const { sameKind } = await import("../src/runtime/runtime.ts");
+  assert.equal(sameKind(2097152n, -1), -1n);
+  assert.equal(sameKind(5, 7n), 7);
+  assert.equal(sameKind(3n, null), 3n);
+  assert.equal(sameKind("a", "b"), "b");
+  assert.equal(sameKind(1.5, 2.5), 2.5);
+});

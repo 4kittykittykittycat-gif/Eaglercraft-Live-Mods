@@ -8,7 +8,7 @@
  *
  * Jars stay in the page: nothing is uploaded anywhere.
  */
-import { ModRuntime, type ModInfo } from "../runtime/runtime.ts";
+import { ModRuntime, sameKind, type ModInfo } from "../runtime/runtime.ts";
 import { CallTrace } from "./trace.ts";
 import { playerWords } from "../runtime/words.ts";
 import { launcherMessage, stateMessage } from "./messages.ts";
@@ -1009,12 +1009,12 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
       }
       return traced("fireVoid", id, () => need().fireVoid(id, self, ...a));
     }),
-    fireValue: (id, self, v, ...a) => safe("fireValue", id, () => v, () => traced("fireValue", id, () => need().fireValue(id, self, v, ...a))),
+    fireValue: (id, self, v, ...a) => safe("fireValue", id, () => v, () => traced("fireValue", id, () => sameKind(v, need().fireValue(id, self, v, ...a)))),
     fireCall: (id, self, recv, a, e, l) => safe("fireCall", id, () => 0, () => traced("fireCall", id, () => need().fireCall(id, self, recv, a, e, l))),
     fireCallPre: (id, self, recv, a, e, l) => safe("fireCallPre", id, () => 0, () => traced("fireCallPre", id, () => need().fireCallPre(id, self, recv, a, e, l))),
-    fireCallPost: (id, self, v, e, l) => safe("fireCallPost", id, () => v, () => traced("fireCallPost", id, () => need().fireCallPost(id, self, v, e, l))),
-    fireConst: (id, self, v, e, l) => safe("fireConst", id, () => v, () => traced("fireConst", id, () => need().fireConst(id, self, v, e, l))),
-    fireArg: (id, self, v, e) => safe("fireArg", id, () => v, () => traced("fireArg", id, () => need().fireArg(id, self, v, e))),
+    fireCallPost: (id, self, v, e, l) => safe("fireCallPost", id, () => v, () => traced("fireCallPost", id, () => sameKind(v, need().fireCallPost(id, self, v, e, l)))),
+    fireConst: (id, self, v, e, l) => safe("fireConst", id, () => v, () => traced("fireConst", id, () => sameKind(v, need().fireConst(id, self, v, e, l)))),
+    fireArg: (id, self, v, e) => safe("fireArg", id, () => v, () => traced("fireArg", id, () => sameKind(v, need().fireArg(id, self, v, e)))),
     fireMethod: (id, self, a) => safe("fireMethod", id, () => 0, () => traced("fireMethod", id, () => need().fireMethod(id, self, a))),
     // Throws when the woven copy can't answer: the caller (a redirect slot) lets the game's own method run.
     fireRedirect: (id, self, a) => traced("fireRedirect", id, () => need().fireRedirect(id, self, a)),
