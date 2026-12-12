@@ -42,6 +42,7 @@ member net/minecraft/core/MappedRegistry <init>(Lnet/minecraft/resources/Resourc
 member net/minecraft/core/MappedRegistry <init>(Lnet/minecraft/resources/ResourceKey;Lcom/mojang/serialization/Lifecycle;Z)V
 member net/minecraft/core/Registry getOptional(Lnet/minecraft/resources/ResourceKey;)Ljava/util/Optional;
 member net/minecraft/core/RegistrySetBuilder <init>()V
+member net/minecraft/core/particles/SimpleParticleType <init>(Z)V
 member net/minecraft/network/Connection sharesRegistryObjectsWithServer
 member net/minecraft/network/Connection$1 val$connection
 member net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData heightmaps

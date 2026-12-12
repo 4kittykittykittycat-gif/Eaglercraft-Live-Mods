@@ -39,6 +39,7 @@ const LINES: [string, string][] = [
   ["matcher-region", `java.util.regex.Matcher m = java.util.regex.Pattern.compile("b+").matcher("abbbcbb"); m.region(2, 6); o.append(m.find()).append(m.start()).append(m.end()).append(m.regionStart()).append(m.regionEnd())`],
   ["deque-remove", `java.util.ArrayDeque<String> d = new java.util.ArrayDeque<>(java.util.List.of("a", "b", "a", "c")); o.append(d.removeLastOccurrence("a")).append(d).append(d.removeFirstOccurrence("c")).append(d)`],
   ["navigable", `java.util.TreeMap<Integer, String> t = new java.util.TreeMap<>(java.util.Map.of(1, "a", 5, "b", 9, "c")); o.append(t.floorEntry(6).getValue()).append(t.ceilingEntry(6).getKey()).append(t.lowerEntry(1)).append(t.higherEntry(5).getValue()).append(t.floorKey(4)).append(t.headMap(5, true).size()).append(t.tailMap(5, false).size()).append(t.descendingMap().firstKey())`],
+  ["watch-service", `try (java.nio.file.WatchService ws = java.nio.file.FileSystems.getDefault().newWatchService()) { o.append(ws.poll() == null); } catch (java.io.IOException e) { o.append("io"); }`],
 ];
 const SRC = `package mod;
 public class J {

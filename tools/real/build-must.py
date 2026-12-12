@@ -122,6 +122,10 @@ for l in lines:
         continue
     resolved.append(l)
 
+extra = os.path.join(os.path.dirname(os.path.abspath(__file__)), "build-must-extra.txt")
+if os.path.exists(extra):
+    resolved += [l.strip() for l in open(extra) if l.strip() and not l.startswith("#")]
+
 text = "# Build fixes from the fix map (tools/real/build-must.py " + src + " --goal " + goal + "). Read by\n"
 text += "# decl-from-refs.ts (member/peer lines) and no-inline-list.ts (noinline lines). Regenerate after a run.\n"
 text += "\n".join(sorted(set(resolved))) + "\n" + ("\n".join(notes) + "\n" if notes else "")

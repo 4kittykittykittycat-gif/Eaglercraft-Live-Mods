@@ -666,6 +666,9 @@ export function vfsInvokeVirtual(self: unknown, name: string, desc: string, args
       }
       case "getSeparator":
         return "/";
+      case "newWatchService":
+        // Nothing changes mod files behind their back here (Fzzy Config's ThreadingUtils watches its configs).
+        return new JWatch("service");
       case "isOpen":
         return 1;
       case "isReadOnly":
