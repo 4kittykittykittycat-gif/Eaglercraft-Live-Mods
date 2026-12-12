@@ -81,6 +81,8 @@ interface LiveMethod {
   refused?: string | null;
   /** The game class's lambda bodies the method uses that run from bytecode (not in the bridge). */
   bodies?: Member[];
+  /** A hooked body's compiled method hooks (ARG, HEAD, RETURN/TAIL): run around the woven copy. */
+  around?: HookDecl[];
 }
 
 /** Positions woven live (more come with the other sites: ARG, CONSTANT, FIELD...). */
@@ -349,9 +351,15 @@ export class LiveWeaver {
       rec.pending = [];
       return why;
     };
-    rec.slot ??= this.host.table.hooks.find((h) => h.at === "REDIRECT" && h.owner === rec.owner && h.method === rec.member.name + rec.member.desc);
+    // A hooked body (name$vanilla): the build's slot carries the method's official name, and sits on the
+    // hook stub (which runs the compiled HEAD/RETURN hooks around the body): run() does that part itself.
+    const official = rec.member.name.replace(/\$vanilla\d*$/, "");
+    rec.slot ??= this.host.table.hooks.find((h) => h.at === "REDIRECT" && h.owner === rec.owner && (h.method === rec.member.name + rec.member.desc || h.method === official + rec.member.desc));
+    if (rec.slot && official !== rec.member.name && rec.around === undefined) {
+      rec.around = this.host.table.hooks.filter((h) => h.owner === rec.owner && h.method === official + rec.member.desc && !(h as { woven?: boolean }).woven && (h.at === "HEAD" || h.at === "RETURN" || h.at === "TAIL" || h.at === "ARG"));
+    }
     if (!rec.slot) return fail("the game method has no redirect slot in this build (inlined into its callers, or the build has none)");
-    if ((rec.slot as { suspends?: boolean }).suspends && (this.strictPause || reallyPauses(rec.owner, rec.member.name + rec.member.desc))) return fail("the game method can pause the game (it waits for the browser), so it can't run from the page");
+    if ((rec.slot as { suspends?: boolean }).suspends && (this.strictPause || reallyPauses(rec.owner, rec.slot.method))) return fail("the game method can pause the game (it waits for the browser), so it can't run from the page");
     if (rec.refused === undefined) rec.refused = this.check(rec);
     if (rec.refused) return fail(rec.refused);
     const all = [...rec.decls, ...rec.pending];
@@ -361,7 +369,7 @@ export class LiveWeaver {
     } catch (e) {
       return fail(`the game method's code can't be woven (${(e as Error).message})`);
     }
-    if (!rec.woven && !this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, true)) return fail("the build's redirect slot can't be switched on");
+    if (!rec.woven && !this.host.game.redirect(rec.owner, rec.slot.method, true)) return fail("the build's redirect slot can't be switched on");
     rec.rc ??= detachedClass(rec.cf);
     for (const b of rec.bodies ?? []) this.host.vm().setLiveBody?.(`${rec.owner}.${b.name}${b.desc}`, rec.rc, b);
     rec.woven = woven;
@@ -540,7 +548,28 @@ export class LiveWeaver {
     }
     this.depth++;
     try {
-      const body = (xs: unknown[]) => this.host.vm().runDetached(rec.rc!, rec.woven!, self, xs);
+      const bare = (xs: unknown[]) => this.host.vm().runDetached(rec.rc!, rec.woven!, self, xs);
+      // As the build's Hooks.m<k> does: ARG hooks, HEAD (may cancel), the body, RETURN/TAIL.
+      const around = rec.around ?? [];
+      const body = !around.length
+        ? bare
+        : (xs: unknown[]) => {
+            const args = [...xs];
+            for (const h of around) if (h.at === "ARG" && typeof h.param === "number") args[h.param] = this.host.fireArg(h.id, self, args[h.param], args);
+            for (const h of around) {
+              if (h.at !== "HEAD") continue;
+              const r = this.host.fire(h.id, self, args);
+              if (r.cancel) return r.value;
+            }
+            let ret = bare(args);
+            const isVoid = rec.member.desc.endsWith(")V");
+            for (const h of around) {
+              if (h.at !== "RETURN" && h.at !== "TAIL") continue;
+              const r = this.host.fire(h.id, self, args, isVoid ? undefined : ret);
+              if (!isVoid) ret = r.value;
+            }
+            return ret;
+          };
       // A whole-method hook (@Overwrite / @WrapMethod) goes around the woven body (its other sites).
       const whole = rec.decls.find((h) => h.at === "METHOD");
       return whole ? this.host.fireMethod(whole.id, self, args, body) : body(args);
@@ -548,7 +577,7 @@ export class LiveWeaver {
       // A copy deeper down handed its call back: not this copy's failure (the game runs this one too).
       if (e instanceof LiveTooDeep || (e instanceof RangeError && /call stack/i.test(e.message))) throw e;
       if (++rec.failures >= FAILURES_TO_STOP) {
-        this.host.game.redirect(rec.owner, rec.member.name + rec.member.desc, false);
+        this.host.game.redirect(rec.owner, rec.slot?.method ?? rec.member.name + rec.member.desc, false);
         this.bySlot.delete(slotId);
         const why = `the woven ${rec.owner.replace(/\//g, ".")}.${rec.member.name} failed ${rec.failures} times (last: ${(e as Error).message}); the game's own method runs`;
         this.host.log(`live weaving: ${why}`);

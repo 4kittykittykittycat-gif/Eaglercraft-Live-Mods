@@ -27,3 +27,29 @@ CaseFormat\.(LOWER_UNDERSCORE|UPPER_UNDERSCORE|LOWER_HYPHEN|UPPER_CAMEL)
 # Map defaults on game maps (interp.ts collectionDefault); stateless JDK supers in live weaving
 java\.util\.Map\.(containsValue|forEach)
 super\(\.\.\.\) is a Java library constructor \(java\.(lang\.Record|util\.Abstract)
+# Hooked bodies (name$vanilla) woven live under the method's own slot, compiled method hooks around (live.ts)
+^slot Options\.load$
+^slot ItemInHandRenderer\.tick$
+^slot Minecraft\.resizeGui$
+^slot LoadingOverlay\.extractRenderState$
+^slot ScreenEffectRenderer\.submit$
+^slot Minecraft\.run$
+^slot ChatComponent\.addMessageToDisplayQueue$
+^slot SectionCompiler\.compile$
+^slot AbstractContainerMenu\.doClick$
+^slot ItemStack\.<init>$
+^slot LevelRenderer\.render$
+^slot ClientPacketListener\.handleTakeItemEntity$
+^slot KeyboardHandler\.keyPress$
+^slot TitleScreen\.extractRenderState$
+^slot TitleScreen\.init$
+^slot Entity\.push$
+^slot ItemInHandRenderer\.submitHandsWithItems$
+^slot Hud\.extractCrosshair$
+^slot MouseHandler\.handleAccumulatedMovement$
+^slot Level\.getEntities$
+^slot ExperienceOrb\.playerTouch$
+^slot ChatComponent\.extractRenderState$
+^slot ChatComponent\.forEachLine$
+^slot ChatScreen\.extractRenderState$
+^slot Camera\.extractRenderState$
