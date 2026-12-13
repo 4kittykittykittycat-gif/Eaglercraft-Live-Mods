@@ -1145,6 +1145,10 @@ export class Interp implements lib.VM {
         if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
         const r = this.mapDefault(name, desc, self, args);
         if (r !== NO) return r;
+        // containsValue / forEach(BiConsumer) through entrySet(): Skyboxify's containsValue still failed
+        // in run 49045084209 because only the collection path reached collectionDefault.
+        const r2 = this.collectionDefault(owner, name, desc, self, args);
+        if (r2 !== NO) return r2;
         throw e;
       }
     }

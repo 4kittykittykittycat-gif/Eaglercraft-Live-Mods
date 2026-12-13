@@ -277,3 +277,46 @@ public class Reg {
   assert.equal(struck, 1);
   assert.equal(peers.call(potPeer, 0, [3]), 3, "a working mod provider still runs (and has no fallback)");
 });
+
+test("Map.containsValue and forEach on a game map the build bridges only get/entrySet (Skyboxify, run 49045084209)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-map-"));
+  put(join(dir, "src/game/Dims.java"), `package game; public class Dims { public static java.util.Map<Object, Object> map() { return null; } }`);
+  put(join(dir, "src/mod/Sky.java"), `package mod;
+public class Sky {
+  public static String go() {
+    java.util.Map<Object, Object> m = game.Dims.map();
+    StringBuilder b = new StringBuilder();
+    int[] n = {0};
+    m.forEach((k, v) -> n[0]++);
+    Object v = m.entrySet().iterator().next().getValue();
+    return m.containsValue(v) + ":" + m.containsValue(new Object()) + ":" + n[0];
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const refs = new HandleRefs();
+  const entries: [number, number][] = [[1, 21], [2, 22]];
+  // Handles: 50 = the map, 60 = its entry set, 70+i = entry i, 100+ = iterators.
+  const iters = new Map<number, number>();
+  let nextIt = 100;
+  const bridge = handleBridge(
+    {
+      methods: {
+        "game/Dims.map()Ljava/util/Map;": () => 50,
+        "java/util/Map.entrySet()Ljava/util/Set;": () => 60,
+        "java/lang/Iterable.iterator()Ljava/util/Iterator;": () => (iters.set(++nextIt, 0), nextIt),
+        "java/util/Iterator.hasNext()Z": (s) => (iters.get(s as number)! < entries.length ? 1 : 0),
+        "java/util/Iterator.next()Ljava/lang/Object;": (s) => {
+          const i = iters.get(s as number)!;
+          iters.set(s as number, i + 1);
+          return 70 + i;
+        },
+        "java/util/Map$Entry.getKey()Ljava/lang/Object;": (s) => 200 + entries[(s as number) - 70][0],
+        "java/util/Map$Entry.getValue()Ljava/lang/Object;": (s) => 300 + entries[(s as number) - 70][1],
+      },
+    },
+    refs,
+  );
+  const vm = new Interp(bridge);
+  for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/Sky", "go", "()Ljava/lang/String;", undefined, []), "true:false:2");
+});
