@@ -167,8 +167,9 @@ def covered(blocker, mod):
     # The log's own line for this blocker: the same start, or (a part off at a game method) a line about
     # that method ("Owner.method" -> ".../Owner.method(") that says why.
     head = re.match(r"^([\w$]+)\.([\w$<>]+) \(", blocker)
+    handler = re.search(r"\(@\w+: ([\w/$]+\.[\w$]+)\(", blocker)
     for line in logs.get(mod, []):
-        if stem in line or (head and f"/{head.group(1)}.{head.group(2)}(" in line and "part off" in line):
+        if stem in line or (head and f"/{head.group(1)}.{head.group(2)}(" in line and "part off" in line) or (handler and f"{handler.group(1)}(" in line and "part off" in line):
             full = line
             break
     for r in fixed:
@@ -221,7 +222,7 @@ print(f"  with entrypoint-crash mods (their later setup never ran, so unseen blo
 near = sorted(((sum(1 for _, ok, _ in res if not ok), mod, res) for mod, res in out if not all(ok for _, ok, _ in res)), key=lambda t: (t[0], t[1]))
 print("closest (blockers still uncovered):")
 for n, mod, res in near:
-    if n > 2:
+    if n > int(os.environ.get('NEAR', '2')):
         break
     print(f"  {mod}: {n} left: " + " | ".join(f"{b[:90]} -> {why[:110]}" for b, ok, why in res if not ok))
 if verbose:
