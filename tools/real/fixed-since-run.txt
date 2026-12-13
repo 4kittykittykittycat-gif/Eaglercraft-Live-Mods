@@ -29,3 +29,5 @@ cannot be cast to class dev\.isxander\.yacl3\.mixin\.|yacl3\.mixin\.\w+Accessor
 # A mod's slf4j logger handed to the game is the game's own logger (handles.ts): CraftPresence
 ClassCastException in new net\.minecraft\.DefaultUncaughtExceptionHandler
 craftpresence\.core\.config\.Config\.getDefaults\(\)" because value is null
+# Resource-pack interface peers (decl-from-refs SHARED_PEER_OK): CristelLib's RuntimePack
+ClassCastException in new net\.minecraft\.server\.packs\.PackLocationInfo

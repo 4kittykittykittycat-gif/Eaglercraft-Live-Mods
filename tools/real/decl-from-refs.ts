@@ -91,7 +91,13 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/m
   // Puzzles Lib's LazyHolder (Easy Anvils and the other Puzzles mods' registries, run 49045084209).
   "net/minecraft/core/Holder$Reference",
   // FabricBlockEntityTypeBuilder.build(): the class library's factory as the game's BlockEntitySupplier.
-  "net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier"]);
+  "net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier",
+  // Small interfaces mods hand the game for resource packs and reloads (CristelLib's RuntimePack: its
+  // PackSource and PackResources, run 49045084209; reload listeners: 16 mods), and block entity tickers.
+  "net/minecraft/server/packs/resources/ResourceManagerReloadListener", "net/minecraft/server/packs/resources/IoSupplier",
+  "net/minecraft/server/packs/repository/RepositorySource", "net/minecraft/server/packs/PackResources",
+  "net/minecraft/server/packs/PackResources$ResourceOutput", "net/minecraft/server/packs/repository/Pack$ResourcesSupplier",
+  "net/minecraft/server/packs/repository/PackSource", "net/minecraft/world/level/block/entity/BlockEntityTicker"]);
 // Gson (com/google/gson/): config libraries' TypeAdapters, serializers and exclusion strategies (MidnightLib).
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
