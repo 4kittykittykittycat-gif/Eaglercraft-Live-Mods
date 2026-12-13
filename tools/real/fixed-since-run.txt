@@ -22,3 +22,5 @@ locals capture: local \w+ is L[^,]+, handler wants Ljava/util/Iterator;
 JFabricStub\) cannot be cast to class net\.minecraft\.world\.level\.block\.entity\.BlockEntityType
 # ConfigTracker's LOGGER was null after its static init failed on MarkerFactory (fixed above): Easy Magic
 net\.neoforged\.fml\.config\.ConfigTracker\.trackConfig
+# A library mod's mixins (accessors) are seen by the mods that run its classes (interp.ts MixinTable)
+cannot be cast to class dev\.isxander\.yacl3\.mixin\.|yacl3\.mixin\.\w+Accessor

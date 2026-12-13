@@ -50,6 +50,50 @@ import {
 const NO_FORNAME = new Set(["kotlin/reflect/jvm/internal/ReflectionFactoryImpl", "kotlin/reflect/jvm/internal/impl/load/kotlin/reflect/ReflectKotlinClassFinder"]);
 
 /**
+ * The mixins an interpreter knows: its own, then (as for classes) those of the mods it imports. A library
+ * mod's classes run in its users' interpreters, so its accessor mixins must be seen there too (YACL's
+ * TabNavigationBarAccessor in Dynamic Crosshair's config screen, run 49045084209).
+ */
+class MixinTable extends Map<string, MixinView> {
+  constructor(private readonly imports: () => readonly Interp[]) {
+    super();
+  }
+  override get(k: string): MixinView | undefined {
+    const v = super.get(k);
+    if (v !== undefined) return v;
+    for (const other of this.imports()) {
+      const m = other.ownMixin(k);
+      if (m) return m;
+    }
+    return undefined;
+  }
+  override has(k: string): boolean {
+    return this.get(k) !== undefined;
+  }
+  private cache: { sig: string; all: MixinView[] } | null = null;
+  /** Own views first, then each import's own (no duplicates by name); cached until any of them changes. */
+  override values(): MapIterator<MixinView> {
+    const imports = this.imports();
+    const sig = `${super.size}|${imports.map((o) => o.ownMixinCount()).join(",")}`;
+    if (!this.cache || this.cache.sig !== sig) {
+      const out = new Map<string, MixinView>(super.entries());
+      for (const other of imports) for (const m of other.ownMixins()) if (!out.has(m.name)) out.set(m.name, m);
+      this.cache = { sig, all: [...out.values()] };
+    }
+    return this.cache.all.values();
+  }
+  ownSize(): number {
+    return super.size;
+  }
+  ownGet(k: string): MixinView | undefined {
+    return super.get(k);
+  }
+  ownValues(): MapIterator<MixinView> {
+    return super.values();
+  }
+}
+
+/**
  * The classes an interpreter knows: its own (parsed, or bytes parsed on first use) and, after
  * those, other mods' classes (library mods), looked up in load order and cached here.
  */
@@ -263,7 +307,18 @@ export class Interp implements lib.VM {
   private readonly typeTokens = new WeakMap<JObject, unknown>();
   private readonly classes = new ClassTable(this);
   private readonly builtins = new Map<string, RClass>();
-  private readonly mixins = new Map<string, MixinView>();
+  private readonly mixins = new MixinTable(() => this.classes.imports);
+
+  /** This interpreter's own mixin view of a class (not an import's): what another interpreter sees. */
+  ownMixin(name: string): MixinView | undefined {
+    return this.mixins.ownGet(name);
+  }
+  ownMixins(): MapIterator<MixinView> {
+    return this.mixins.ownValues();
+  }
+  ownMixinCount(): number {
+    return this.mixins.ownSize();
+  }
   /** Game GsonBuilders that asked for pretty printing, and the Gsons they made (by reference key). */
   private readonly prettyGson = new Set<string | number>();
   /** Fields that mixins add to game objects: HostRef.key -> (mixinClass.field -> value). */
@@ -868,6 +923,13 @@ export class Interp implements lib.VM {
       // A mod class extending a game class that a mixin gives an interface (an accessor): as on the JVM,
       // where the mixed-in interface is on the game class (Entity Culling's screen as ScreenAccessor).
       if (v.host && this.mixinInterfaceOf(v.host, cls)) return true;
+      // The same before its game part is made (a cast in its own constructor, or a peer the build lacks):
+      // by the game superclass the class file names (YACL's ScrollableNavigationBar as its
+      // TabNavigationBarAccessor, in its constructor: Dynamic Crosshair, Controlling..., run 49045084209).
+      if (!v.host) {
+        const sup = this.gameSupertypes(v.cls).superName;
+        if (sup && this.mixinInterfaceOfClass(sup, cls)) return true;
+      }
       // A mod class extending a Java collection: what its class-library collection is (Map, List...).
       const d = lib.delegateOf(v);
       return d !== undefined && d !== v ? this.isInstance(d, cls) : false;
@@ -905,6 +967,16 @@ export class Interp implements lib.VM {
     for (const mv of this.mixins.values()) {
       if (mv.name !== cls && !mv.interfaces.includes(cls)) continue;
       for (const t of mv.targets) if (t === v.cls || this.bridge.isInstance?.(v, t)) return true;
+    }
+    return false;
+  }
+
+  /** Whether a mixin of game class `owner` or one of its known game supertypes makes its objects a `cls`. */
+  private mixinInterfaceOfClass(owner: string, cls: string): boolean {
+    const supers = new Set([owner, ...(this.bridge.peer?.supertypes(owner) ?? [])]);
+    for (const mv of this.mixins.values()) {
+      if (mv.name !== cls && !mv.interfaces.includes(cls)) continue;
+      if (mv.targets.some((t) => supers.has(t))) return true;
     }
     return false;
   }

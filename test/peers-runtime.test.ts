@@ -320,3 +320,26 @@ public class Sky {
   for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Sky", "go", "()Ljava/lang/String;", undefined, []), "true:false:2");
 });
+
+test("a library mod's accessor mixin works in the mods that use its classes (YACL's TabNavigationBarAccessor, run 49045084209)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-libmixin-"));
+  put(join(dir, "src/game/Bar.java"), `package game; public class Bar { protected int w; }`);
+  put(join(dir, "src/lib/BarAccessor.java"), `package lib;
+@org.spongepowered.asm.mixin.Mixin(game.Bar.class)
+public interface BarAccessor { @org.spongepowered.asm.mixin.gen.Accessor("w") int lib$getW(); }`);
+  put(join(dir, "src/lib/L.java"), `package lib; public class L { public static int check(Object o) { return o instanceof BarAccessor ? ((BarAccessor) o).lib$getW() : -1; } }`);
+  put(join(dir, "src/user/U.java"), `package user; public class U { public static int go(Object o) { return lib.L.check(o); } }`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const refs = new HandleRefs();
+  const bridge = handleBridge({ methods: {}, fields: { "game/Bar.w:I": { get: () => 7 } } }, refs);
+  const lib = new Interp(bridge);
+  for (const f of files(join(dir, "out/lib"), ".class")) if (!f.endsWith("BarAccessor.class")) lib.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  lib.addClass(parseClass(new Uint8Array(readFileSync(join(dir, "out/lib/BarAccessor.class")))));
+  lib.addMixin(mixinView(readMixinClass(parseClass(new Uint8Array(readFileSync(join(dir, "out/lib/BarAccessor.class")))))!));
+  const user = new Interp(bridge);
+  for (const f of files(join(dir, "out/user"), ".class")) user.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  user.importFrom(lib);
+  const bar = refs.ref("game/Bar", 5);
+  assert.equal(user.call("user/U", "go", "(Ljava/lang/Object;)I", undefined, [bar]), 7);
+});
