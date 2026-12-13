@@ -2318,6 +2318,19 @@ function classRefMethod(c: JClassRef, key: string, a: unknown[], vm: VM): unknow
     case "isHidden()Z":
     case "isSealed()Z":
       return 0;
+    // Modifiers from what's known of the class: public; interface + abstract; enum + final; nested member
+    // classes as static (config classes' usual shape; Gson's Excluder skips non-static inner classes).
+    // Primitives and arrays: public final abstract. (Euphoria Patcher's shaded Gson, run 49045084209.)
+    case "getModifiers()I": {
+      if (c.name.startsWith("[") || PRIMS.has(c.name)) return 0x1 | 0x10 | 0x400;
+      const i = info();
+      const iface = i?.isInterface || isJdkInterface(c.name);
+      let m = 0x1;
+      if (iface) m |= 0x200 | 0x400;
+      if (i?.isEnum) m |= 0x10 | 0x4000;
+      if (/\$[A-Za-z_][^$]*$/.test(c.name) && !/\$\d/.test(c.name)) m |= 0x8;
+      return m;
+    }
     // From the binary name: java/util/Map$Entry is enclosed by java/util/Map.
     case "getEnclosingClass()Ljava/lang/Class;":
     case "getDeclaringClass()Ljava/lang/Class;": {

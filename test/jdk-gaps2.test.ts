@@ -18,6 +18,7 @@ const no = () => {
 
 // Java library calls the fix map lists for the most mods (run 48946330725), one line each.
 const LINES: [string, string][] = [
+  ["class-modifiers", `o.append(java.util.Map.Entry.class.getModifiers()).append(' ').append(int.class.getModifiers()).append(' ').append(int[].class.getModifiers() & 0x411)`],
   ["bigdecimal", `o.append(java.math.BigDecimal.valueOf(2.5)).append(' ').append(java.math.BigDecimal.valueOf(42L)).append(' ').append(java.math.BigDecimal.valueOf(7L).longValueExact())`],
   ["spliterator", `java.util.Spliterator<Integer> sp = new java.util.ArrayList<>(java.util.List.of(1, 2, 3)).spliterator(); o.append(sp.estimateSize()).append(sp.getExactSizeIfKnown()).append(sp.hasCharacteristics(java.util.Spliterator.SIZED)); sp.tryAdvance(x -> o.append('<').append(x)); sp.forEachRemaining(x -> o.append(x)); java.util.Spliterator<Integer> s2 = ((Iterable<Integer>) java.util.List.of(4, 5)).spliterator(); s2.forEachRemaining(o::append)`],
   ["stream-support", `o.append(java.util.stream.StreamSupport.stream(java.util.List.of(1, 2, 3).spliterator(), false).mapToInt(i -> i).sum())`],
