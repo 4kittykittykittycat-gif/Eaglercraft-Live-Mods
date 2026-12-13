@@ -18,3 +18,5 @@ extends net\.minecraft\.core\.Holder\$Reference
 # A failing mod renderer provider falls back to the game's own (peers.ts/interp.ts): shard 8's crash
 # A hidden for-each iterator neither side lists, the loop element next (runtime.ts locals capture)
 locals capture: local \w+ is L[^,]+, handler wants Ljava/util/Iterator;
+# FabricBlockEntityTypeBuilder.build() makes the game's own BlockEntityType (fabric.ts): Puzzles Lib mods
+JFabricStub\) cannot be cast to class net\.minecraft\.world\.level\.block\.entity\.BlockEntityType

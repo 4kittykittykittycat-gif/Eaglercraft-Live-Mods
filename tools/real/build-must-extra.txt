@@ -155,3 +155,8 @@ noinline net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher.g
 noinline net.minecraft.client.renderer.entity.EntityRenderDispatcher.getRenderer
 noinline net.minecraft.world.entity.Avatar.getMaxHeadRotationRelativeToBody
 noinline net.minecraft.world.level.storage.loot.predicates.LootItemKilledByPlayerCondition.test
+# FabricBlockEntityTypeBuilder.build() makes the game's own BlockEntityType (fabric.ts): its constructor,
+# a game Set of the blocks, and a peer so the class library's factory can be its BlockEntitySupplier.
+member net/minecraft/world/level/block/entity/BlockEntityType <init>(Lnet/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V
+member com/google/common/collect/ImmutableSet copyOf([Ljava/lang/Object;)Lcom/google/common/collect/ImmutableSet;
+peer java/lang/Object&net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier

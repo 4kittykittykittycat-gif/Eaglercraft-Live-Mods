@@ -89,7 +89,9 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/m
   // the game's registries are frozen, so they stay unregistered (FABRIC_LIMITED / registry note).
   "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect",
   // Puzzles Lib's LazyHolder (Easy Anvils and the other Puzzles mods' registries, run 49045084209).
-  "net/minecraft/core/Holder$Reference"]);
+  "net/minecraft/core/Holder$Reference",
+  // FabricBlockEntityTypeBuilder.build(): the class library's factory as the game's BlockEntitySupplier.
+  "net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier"]);
 // Gson (com/google/gson/): config libraries' TypeAdapters, serializers and exclusion strategies (MidnightLib).
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:

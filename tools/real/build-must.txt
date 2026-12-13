@@ -10,6 +10,7 @@ member com/google/common/base/CaseFormat to
 member com/google/common/base/Joiner join(Ljava/lang/Object;Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/String;
 member com/google/common/base/Stopwatch createStarted()Lcom/google/common/base/Stopwatch;
 member com/google/common/collect/HashBasedTable create()Lcom/google/common/collect/HashBasedTable;
+member com/google/common/collect/ImmutableSet copyOf([Ljava/lang/Object;)Lcom/google/common/collect/ImmutableSet;
 member com/google/common/collect/MapMaker weakValues()Lcom/google/common/collect/MapMaker;
 member com/google/common/collect/Maps newHashMap()Ljava/util/HashMap;
 member com/google/common/collect/Maps unmodifiableBiMap(Lcom/google/common/collect/BiMap;)Lcom/google/common/collect/BiMap;
@@ -356,6 +357,7 @@ member net/minecraft/world/level/LevelReader getUncachedNoiseBiome(III)Lnet/mine
 member net/minecraft/world/level/biome/BiomeManager$NoiseBiomeSource getNoiseBiome(III)Lnet/minecraft/core/Holder;
 member net/minecraft/world/level/block/ButtonBlock type:Lnet/minecraft/world/level/block/state/properties/BlockSetType;
 member net/minecraft/world/level/block/LiquidBlock fluid:Lnet/minecraft/world/level/material/FlowingFluid;
+member net/minecraft/world/level/block/entity/BlockEntityType <init>(Lnet/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V
 member net/minecraft/world/level/block/piston/PistonStructureResolver <init>(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)V
 member net/minecraft/world/level/block/state/BlockState getSoundType()Lnet/minecraft/world/level/block/SoundType;
 member net/minecraft/world/level/block/state/BlockState getValueOrElse(Lnet/minecraft/world/level/block/state/properties/Property;Ljava/lang/Comparable;)Ljava/lang/Comparable;
@@ -545,6 +547,7 @@ peer com/google/common/reflect/TypeToken
 peer com/mojang/serialization/MapCodec
 peer it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap
 peer java/io/Reader
+peer java/lang/Object&net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier
 peer net/minecraft/client/StringSplitter
 peer net/minecraft/client/gui/components/toasts/ToastManager
 peer net/minecraft/core/Holder$Reference
