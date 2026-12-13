@@ -1,55 +1,18 @@
-# Fixes made since the last real-client run (run 48978382008, results e051897), one regex per line,
-# matched against fix-map keys. Cleared after every run. Library gaps need no line here: fix-map
-# re-checks the census against today's runtime (tools/jdk-covered.ts).
-# Puzzles Lib: a lambda called through its interface's default overload (interp.ts hasDefault)
-FabricEventInvokerRegistryImpl\$FabricEventInvoker\.register
-# Balm: typed Fabric stand-ins (BlockApiLookup) and a real Event.DEFAULT_PHASE (fabric.ts)
-JFabricStub\) cannot be cast to class net\.fabricmc|FabricBalmEventMappings\.mapPhase|FabricBalmCapabilities
-# Falling Leaves: FabricParticleTypes.complex / vanilla stand-in (fabric.ts)
-fallingleaves\.init\.Leaves\.registerLeafParticles
-# Constructor references to game/library classes (interp.ts)
-constructor reference
-# Peers now allowed (decl-from-refs SHARED_PEER_OK): they were in the list but dropped as server-side
-peer (net\.minecraft\.server\.packs\.resources\.SimplePreparableReloadListener|it\.unimi\.dsi\.fastutil\.objects\.Object2BooleanOpenHashMap|net\.minecraft\.network\.codec\.StreamCodec)
-# andThen on a game-made consumer (interp.ts HostRef path)
-BiConsumer\.andThen|Consumer\.andThen
-# Registries open while entrypoints run (runtime.ts openRegistries); creative tab builder (fabric.ts)
-^registry
-FabricCreativeModeTab\.builder
-# Library gaps found at run time (jmore.ts; JVM-compared in test/jdk-gaps2.test.ts)
-Predicate\.not|Spliterators\.|Map\$Entry\.comparingBy|offsetByCodePoints|jar\.Manifest|jar\.Attributes|readNBytes|BigDecimal\.valueOf
-# Run 48999130076 follow-up (runtime): VanillaHudElements ids, server lifecycle reload/save events,
-# registry window types (DefaultedRegistry) + Guava holder map, CaseFormat constants (build)
-GuiLayersContextFabricImpl\.registerGuiLayer
-ServerLifecycleEvents\.(END|START)_DATA_PACK_RELOAD|ServerLifecycleEvents\.(SYNC_DATA_PACK_CONTENTS|BEFORE_SAVE|AFTER_SAVE)
-^registry
-CaseFormat\.(LOWER_UNDERSCORE|UPPER_UNDERSCORE|LOWER_HYPHEN|UPPER_CAMEL)
-# Map defaults on game maps (interp.ts collectionDefault); stateless JDK supers in live weaving
-java\.util\.Map\.(containsValue|forEach)
-super\(\.\.\.\) is a Java library constructor \(java\.(lang\.Record|util\.Abstract)
-# Hooked bodies (name$vanilla) woven live under the method's own slot, compiled method hooks around (live.ts)
-^slot Options\.load$
-^slot ItemInHandRenderer\.tick$
-^slot Minecraft\.resizeGui$
-^slot LoadingOverlay\.extractRenderState$
-^slot ScreenEffectRenderer\.submit$
-^slot Minecraft\.run$
-^slot ChatComponent\.addMessageToDisplayQueue$
-^slot SectionCompiler\.compile$
-^slot AbstractContainerMenu\.doClick$
-^slot ItemStack\.<init>$
-^slot LevelRenderer\.render$
-^slot ClientPacketListener\.handleTakeItemEntity$
-^slot KeyboardHandler\.keyPress$
-^slot TitleScreen\.extractRenderState$
-^slot TitleScreen\.init$
-^slot Entity\.push$
-^slot ItemInHandRenderer\.submitHandsWithItems$
-^slot Hud\.extractCrosshair$
-^slot MouseHandler\.handleAccumulatedMovement$
-^slot Level\.getEntities$
-^slot ExperienceOrb\.playerTouch$
-^slot ChatComponent\.extractRenderState$
-^slot ChatComponent\.forEachLine$
-^slot ChatScreen\.extractRenderState$
-^slot Camera\.extractRenderState$
+# Fixes made since the last real-client run (run 49045084209), one regex per line, matched against
+# fix-map keys and blocker texts (tools/real/project-full.py). Cleared after every run.
+# slf4j/log4j markers in the class library (jutil.ts JMarker): Forge Config API Port's ConfigTracker
+org/slf4j/MarkerFactory\.getMarker|org\.slf4j\.MarkerFactory\.getMarker
+# Map defaults on game maps through entrySet (interp.ts): Skyboxify
+java/util/Map\.containsValue|java\.util\.Map\.containsValue
+# commons-lang mutables/pairs, commons-io, Mixin service calls, LWJGL Platform (jlibs.ts)
+org[./]apache[./]commons[./]io[./](IOUtils[./]closeQuietly|FileUtils[./](write|readFileToString))
+org[./]apache[./]commons[./]lang3[./](mutable[./]Mutable(Int|Long|Float|Double|Boolean)|tuple[./]MutablePair)
+org[./]spongepowered[./]asm[./](service[./]MixinService[./]get(Service|GlobalPropertyService)|mixin[./]injection[./]selectors[./]TargetSelector[./]register|mixin[./]MixinEnvironment[./]getCurrentEnvironment|mixin[./]Mixins[./]addConfiguration)
+org[./]lwjgl[./](system[./]Platform|openal[./]ALC10[./]alcGetCurrentContext)
+# Class.getModifiers on non-mod classes (classlib.ts): Euphoria Patcher's shaded Gson
+java\.lang\.Class\.getModifiers
+# Jar-in-jar siblings meet each other's dependencies (scan.ts): Cardinal Components, LibJF...
+requires mod "(cardinal-components-base|libjf-base|yumi-commons-core)"
+# Holder$Reference peers (decl-from-refs SHARED_PEER_OK): Puzzles Lib's LazyHolder
+extends net\.minecraft\.core\.Holder\$Reference
+# A failing mod renderer provider falls back to the game's own (peers.ts/interp.ts): shard 8's crash
