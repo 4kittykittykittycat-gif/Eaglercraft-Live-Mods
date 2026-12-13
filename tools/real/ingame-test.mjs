@@ -498,18 +498,21 @@ try {
     // suspended under a page frame) made page.evaluate throw and ended the whole test before the world:
     // stop here and let the crash reload below bring the mods back.
     try {
-      await page.evaluate((k) => window.modlab.ui.openConfigScreen?.(k), key);
+      // A page that stops answering (run 49134420851 shard 8: the game had stopped, and this waited 43
+      // minutes for the job timeout): give up on it after a minute and reload below, as for a crash.
+      const answer = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("the page stopped answering")), 60_000))]);
+      await answer(page.evaluate((k) => window.modlab.ui.openConfigScreen?.(k), key));
       const s = await waitState(["modscreen"], 6000);
       await page.waitForTimeout(1500);
       const file = `config-${String(r.id ?? "mod").replace(/[^a-z0-9_-]/gi, "")}.png`;
       await shot(file);
-      const info = await page.evaluate((id) => {
+      const info = await answer(page.evaluate((id) => {
         const m = window.modlab.runtime.list().find((x) => x.id === id);
         return m ? { status: m.status, strikes: m.strikes, errors: m.errors.slice(-3).map((e) => `${e.code} ${e.where}: ${e.message}`) } : null;
-      }, r.id);
+      }, r.id));
       cfgResults.push({ id: r.id, state: s, ...info, file });
       console.log(`  config screen ${r.id}: ${s} ${JSON.stringify(info)}`);
-      await backToTitle();
+      await answer(backToTitle());
     } catch (e) {
       lines.push(`[${secs()}s] PAGE CRASHED in ${r.id}'s settings screen: ${String(e && e.message).slice(0, 200)}`);
       console.log(`  config screen ${r.id}: the game trapped (${String(e && e.message).slice(0, 160)})`);
@@ -540,7 +543,8 @@ try {
   // only blur once per frame"; shard 0, a stack overflow on the way back to the title screen). The
   // page still answers "title" then, so the world test clicked at a crash screen and every mod of the
   // shard went uncounted. Crashed: reload; the saved, enabled mods start again by themselves.
-  const crashedAt = lines.findIndex((l, i) => i >= cfgLineStart && /game crashed, the crash report is on the crash screen|Maximum call stack size exceeded|PAGE CRASHED|pageerror: (illegal cast|unreachable)/.test(l));
+  // Also the game stopping itself ("Stopping!": run 49134420851 shard 8, after an error reached the page).
+  const crashedAt = lines.findIndex((l, i) => i >= cfgLineStart && /game crashed, the crash report is on the crash screen|Maximum call stack size exceeded|PAGE CRASHED|pageerror: (illegal cast|unreachable)|\]: Stopping!$/.test(l));
   if (crashedAt >= 0) {
     console.log(`  the game crashed after the settings screens (${lines[crashedAt].slice(0, 160)}): reloading with the saved mods`);
     await page.goto(url, { waitUntil: "load", timeout: 120000 });
