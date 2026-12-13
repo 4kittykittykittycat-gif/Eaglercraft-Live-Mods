@@ -1,3 +1,5 @@
 # Fixes made since the last real-client run (run 49134420851), one regex per line, matched against
 # fix-map keys and blocker texts (tools/real/project-full.py). Cleared after every run.
 # Timer/delayed-executor tasks guarded; mod errors stopped at the page (shield.ts): shard 8's freeze
+# java.io abstract streams as mod superclasses (jabstract.ts): CristelLib, Iceberg, TerraBlender
+extends java\.io\.(OutputStream|InputStream|Writer|Reader), which can't be subclassed
