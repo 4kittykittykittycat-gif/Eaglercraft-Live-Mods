@@ -20,3 +20,5 @@ extends net\.minecraft\.core\.Holder\$Reference
 locals capture: local \w+ is L[^,]+, handler wants Ljava/util/Iterator;
 # FabricBlockEntityTypeBuilder.build() makes the game's own BlockEntityType (fabric.ts): Puzzles Lib mods
 JFabricStub\) cannot be cast to class net\.minecraft\.world\.level\.block\.entity\.BlockEntityType
+# ConfigTracker's LOGGER was null after its static init failed on MarkerFactory (fixed above): Easy Magic
+net\.neoforged\.fml\.config\.ConfigTracker\.trackConfig

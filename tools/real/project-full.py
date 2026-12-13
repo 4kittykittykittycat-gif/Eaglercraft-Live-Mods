@@ -116,6 +116,7 @@ for l in open(os.path.join(here, "build-must.txt")):
 # Lines the run itself was built with: a member it still lacked despite one of these didn't reach the
 # bridge that way (a synthetic field, a dropped owner), so the same line again isn't a fix.
 prev_must = set()
+prev_noinline = set()
 prev_file = os.path.join(here, "build-must-prev.txt")
 if os.path.exists(prev_file):
     for l in open(prev_file):
@@ -123,6 +124,8 @@ if os.path.exists(prev_file):
         if len(p) >= 3 and p[0] == "member":
             prev_must.add(f"{p[1]}.{p[2]}")
             prev_must.add(f"{p[1]}.{p[2].split('(')[0].split(':')[0]}")
+        elif len(p) >= 2 and p[0] == "noinline":
+            prev_noinline.add(p[1])
 excl = set()
 for _, text in git_files(src, "excluded-bridge.txt"):
     excl.update(l.strip() for l in text.splitlines() if l.strip())
@@ -179,10 +182,14 @@ def covered(blocker, mod):
         if not missing:
             return True, "members in build-must"
         return False, "member(s) not in the build: " + ", ".join(missing)
-    m = re.search(r"live weaving ([\w/$]+)\.([\w$<>]+)\(.*(no redirect slot|whose own body)", full) or re.search(r"whose own body \(([\w.$]+)\.([\w$<>]+)\(", full)
+    m = re.search(r"whose own body \(([\w.$]+)\.([\w$<>]+)\(", full) or re.search(r"live weaving ([\w/$]+)\.([\w$<>]+)\(.*no redirect slot", full)
     if m:
         key = f"{m.group(1).replace('/', '.')}.{m.group(2)}"
-        return False, f"needs a redirect slot / own body ({key}); noinline isn't reliable"
+        # A new noinline line: the method gets a function of its own (a slot, an exported body). One the run
+        # already had and still lacked doesn't work that way (TeaVM keeps it inlined or virtual).
+        if key in noinline and key not in prev_noinline:
+            return True, f"noinline {key} (new)"
+        return False, f"needs a redirect slot / own body ({key}); " + ("noinline didn't give one last run" if key in prev_noinline else "no noinline line")
     if "never reached a world" in full:
         p = prev.get(mod)
         if not p:
@@ -203,7 +210,7 @@ for mod, v in sorted(now.items()):
     if all(ok for _, ok, _ in res):
         # An entrypoint crash or a refusal at load: the rest of the mod never ran here.
         seen = [b for b, _, _ in res] + (prev.get(mod, {}).get("blockers", []) if any("never reached a world" in b for b, _, _ in res) else [])
-        crash = mod in premature or any(re.match(r"(UNCAUGHT|UNSUPPORTED|INTERNAL|SECURITY) entrypoint|requires mod |defines classes", b) for b in seen)
+        crash = mod in premature or any(why.startswith("noinline") for _, _, why in res) or any(re.match(r"(UNCAUGHT|UNSUPPORTED|INTERNAL|SECURITY) entrypoint|requires mod |defines classes", b) for b in seen)
         (risky if crash else floor).append(mod)
     out.append((mod, res))
 
