@@ -16,3 +16,5 @@ requires mod "(cardinal-components-base|libjf-base|yumi-commons-core)"
 # Holder$Reference peers (decl-from-refs SHARED_PEER_OK): Puzzles Lib's LazyHolder
 extends net\.minecraft\.core\.Holder\$Reference
 # A failing mod renderer provider falls back to the game's own (peers.ts/interp.ts): shard 8's crash
+# A hidden for-each iterator neither side lists, the loop element next (runtime.ts locals capture)
+locals capture: local \w+ is L[^,]+, handler wants Ljava/util/Iterator;

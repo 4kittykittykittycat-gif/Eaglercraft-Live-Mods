@@ -1893,6 +1893,14 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
           continue;
         }
         if (!l) fail(`locals capture: handler wants more locals than are visible here`);
+        // The same hidden for-each iterator where this client's frame has the loop's element next (the
+        // official order lines the iterator up with it): the handler gets null for the iterator and the
+        // element for its next parameter (Enchantment Descriptions' sortedEnchantment, run 49045084209).
+        if (/Iterator;$/.test(type) && !localFits(l!.desc, type) && k + 1 < rest.length && localFits(l!.desc, rest[k + 1])) {
+          out.push({ from: "none", i: 0 });
+          if (capOrder) capK--;
+          continue;
+        }
         // An unnamed local's type comes from a stack map frame, which can be less specific than what
         // Mixin infers from the code (Iterator vs ObjectIterator): any reference type fits it.
         const loose = !l!.name && /^[L[]/.test(l!.desc) && /^[L[]/.test(type);
