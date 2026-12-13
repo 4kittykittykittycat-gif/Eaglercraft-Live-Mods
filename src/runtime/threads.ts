@@ -115,6 +115,22 @@ export function blockForever(vm: VM): never {
   if (running.length) throw new ThreadParked("background thread stopped where it would wait forever");
   vm.throwJava("java/lang/InterruptedException", "would wait forever (nothing changes mod files here)");
 }
+/**
+ * A task the page's clock runs later (java.util.Timer, CompletableFuture.delayedExecutor): as a background
+ * thread, and nothing it throws or overruns reaches the page. Run 49134420851: Euphoria Patcher's logging
+ * timer ran past the instruction budget, the page error stopped the game and shard 8 never got a world.
+ * Returns false when the task failed (the caller stops repeating it).
+ */
+export function runLater(vm: VM, what: string, run: () => void): boolean {
+  try {
+    runInThread(run);
+    return true;
+  } catch (e) {
+    vm.log(`limit: background task ${what} stopped: ${e instanceof Error ? e.message : String(e)}`.slice(0, 400));
+    return false;
+  }
+}
+
 function runInThread(run: () => void): void {
   running.push({ blocks: 0 });
   try {

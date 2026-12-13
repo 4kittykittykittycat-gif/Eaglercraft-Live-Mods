@@ -16,6 +16,7 @@ import { NOT_ZIP, zipClasses, zipConstruct, zipVirtual } from "./jzip.ts";
 import { NOT_AWT, awtClasses, awtConstruct, awtField, awtGetStatic, awtStatic, awtVirtual } from "./jawt.ts";
 export { awtField };
 import { JDuration, JInstant, JUrl } from "./jtext.ts";
+import { runLater } from "./threads.ts";
 import { NOT_LIB, libClasses, libConstruct, libGetStatic, libStatic, libVirtual } from "./jlibs.ts";
 import { JIterator, JMap, JStringBuilder, mapEntries } from "./classlib.ts";
 
@@ -1120,7 +1121,7 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
     case "java/util/concurrent/CompletableFuture.delayedExecutor(JLjava/util/concurrent/TimeUnit;Ljava/util/concurrent/Executor;)Ljava/util/concurrent/Executor;": {
       const ms = Number(vm.callVirtual(a[1], "toMillis", "(J)J", [a[0]]) as bigint);
       return new JNativeFn("java/util/concurrent/Executor", ([task]) => {
-        setTimeout(() => lambda(vm, task, "run", "()V", []), ms);
+        setTimeout(() => runLater(vm, "(delayed executor)", () => void lambda(vm, task, "run", "()V", [])), ms);
         return undefined;
       });
     }
@@ -2216,8 +2217,7 @@ export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM
       if (self.cancelled) vm.throwJava("java/lang/IllegalStateException", "Timer already cancelled.");
       const runOnce = () => {
         if (self.cancelled || (task as { cancelled?: boolean }).cancelled) return false;
-        lambda(vm, task, "run", "()V", []);
-        return true;
+        return runLater(vm, "(java.util.Timer)", () => void lambda(vm, task, "run", "()V", []));
       };
       const h = setTimeout(function tick() {
         self.handles.delete(h);
