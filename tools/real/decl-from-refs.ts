@@ -84,7 +84,7 @@ const peers = new Set<string>(base.peers ?? []);
 // Shared (client and server) types a client mod may extend: only reached through peers made from
 // page exports, never from the integrated server. SimpleJsonResourceReloadListener: Paginated
 // Advancements' frame-type loader (its constructor ran into the missing peer: entrypoint strike).
-const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/minecraft/tags/TagBuilder", "net/minecraft/server/packs/AbstractPackResources", "net/minecraft/core/particles/SimpleParticleType", "com/mojang/serialization/MapCodec", "com/google/common/reflect/TypeToken", "com/google/common/collect/ForwardingMap", "net/minecraft/network/codec/StreamCodec", "net/minecraft/server/packs/resources/SimplePreparableReloadListener", "it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap", "net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable", "net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener", "net/minecraft/server/packs/resources/PreparableReloadListener",
+const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/minecraft/tags/TagBuilder", "net/minecraft/server/packs/AbstractPackResources", "net/minecraft/core/particles/SimpleParticleType", "com/mojang/serialization/MapCodec", "com/google/common/collect/ForwardingMap", "net/minecraft/network/codec/StreamCodec", "net/minecraft/server/packs/resources/SimplePreparableReloadListener", "it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap", "net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable", "net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener", "net/minecraft/server/packs/resources/PreparableReloadListener",
   // Content classes (first catalog step): mods' items and mob effects can be made (entrypoints run on);
   // the game's registries are frozen, so they stay unregistered (FABRIC_LIMITED / registry note).
   "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect"]);
@@ -93,7 +93,10 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/m
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
 // lambdas config screens hand to library code (Cloth Config's BooleanConsumer, codecs' Function4).
 const LIB_FN = /^(com\/google\/common\/base\/(Predicate|Supplier|Function)|it\/unimi\/dsi\/fastutil\/\w+\/\w+(Consumer|Predicate|Function|Supplier|Comparator|Operator)|com\/mojang\/datafixers\/util\/Function\d+|net\/minecraft\/util\/FormattedCharSink)$/;
-const peerOk = (key: string) => key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t) || LIB_FN.test(t) || t.startsWith("com/google/gson/"));
+// Guava's reflect package calls Java reflection TeaVM lacks (Constructor.getGenericParameterTypes via
+// TypeToken$2.toString): a peer of it failed the client link in run 49039088786. Never a peer.
+const PEER_DENY = /^com\/google\/common\/reflect\//;
+const peerOk = (key: string) => !key.split("&").some((t) => PEER_DENY.test(t)) && key.split("&").every((t) => t === "java/lang/Object" || t.startsWith("java/util/function/") || t === "java/lang/Runnable" || t === "java/util/Comparator" || t.startsWith("net/minecraft/client/") || t.startsWith("com/mojang/blaze3d/") || t.startsWith("com/mojang/brigadier/") || SHARED_PEER_OK.has(t) || LIB_FN.test(t) || t.startsWith("com/google/gson/"));
 
 // LM_CORE_MODS (a file of Fabric mod ids): only these mods add hook points, bridge members and peers. The
 // rest of mods.txt is tested live with what the build already has: the client link peaked at 12,995 of

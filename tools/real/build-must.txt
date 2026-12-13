@@ -385,7 +385,6 @@ noinline net.minecraft.world.level.block.state.StateDefinition.createSinglePrope
 noinline net.minecraft.world.level.block.state.StateDefinition.lambda$createMultiPropertyStates$0
 noinline net.minecraft.world.level.storage.loot.LootTable.getRandomItems
 peer com/google/common/collect/ForwardingMap
-peer com/google/common/reflect/TypeToken
 peer com/mojang/serialization/MapCodec
 peer it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap
 peer java/io/Reader
