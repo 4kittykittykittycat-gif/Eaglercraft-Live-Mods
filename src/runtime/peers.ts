@@ -225,9 +225,13 @@ export class PeerHost implements PeerBridge {
       if (m.sup) return m.sup(e.handle, raw);
       if (alt && alt.name === m.name) {
         // The game's own provider this mod object replaced: a working value instead of null.
-        const args = raw.map((v, i) => wrapValue(this.refs, sig.params[i], v));
-        const r = e.vm.invokeGame(e.iface, m.name, m.desc, alt.game, args);
-        return sig.ret === "V" ? 0 : checkedRaw(sig.ret, unwrapValue(this.refs, r, sig.ret, e.vm), r);
+        try {
+          const args = raw.map((v, i) => wrapValue(this.refs, sig.params[i], v));
+          const r = e.vm.invokeGame(e.iface, m.name, m.desc, alt.game, args);
+          return sig.ret === "V" ? 0 : checkedRaw(sig.ret, unwrapValue(this.refs, r, sig.ret, e.vm), r);
+        } catch {
+          // The game's own provider isn't reachable in this build: as before, the default value.
+        }
       }
       return sig.ret === "V" ? 0 : defaultRaw(sig.ret);
     };

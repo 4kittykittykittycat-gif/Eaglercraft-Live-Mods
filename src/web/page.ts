@@ -21,6 +21,7 @@ import { Vfs } from "../runtime/vfs.ts";
 import { PeerHost, type PeerSpec } from "../runtime/peers.ts";
 import { unwrapValue, wrapValue } from "../runtime/handles.ts";
 import { parseMethodDesc } from "../runtime/values.ts";
+import { shieldModErrors } from "./shield.ts";
 
 const SCREEN = "net/minecraft/client/gui/screens/Screen";
 import { parseLenientJson } from "../jar.ts";
@@ -219,6 +220,8 @@ export function installModlab(config: PageConfig, g: Record<string, unknown> = g
   // The last calls across the game/mod boundary: the first page error (a Wasm trap) prints them,
   // which names the call that broke the game (HANDOFF §8.1).
   const trace = new CallTrace(120);
+  // Mod errors that slip past every guard stop at the page, not the game (shield.ts).
+  if (typeof addEventListener === "function") shieldModErrors(globalThis as unknown as EventTarget, (m) => console.warn(m));
   if (typeof addEventListener === "function") {
     const dump = (what: string) => {
       const lines = trace.dumpOnce();
