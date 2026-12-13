@@ -166,3 +166,41 @@ test("CAPS_LIVE: every kind scans clean when its hook exists, and needs a hook (
   assert.ok(!rules(adv).has("MIXIN_KIND"));
   assert.ok(adv.findings.filter((f) => f.rule === "NO_HOOK").length >= 3, JSON.stringify(adv.findings));
 });
+
+test("jar-in-jar siblings meet each other's dependencies (Cardinal Components' modules, run 49045084209)", async () => {
+  const { crc32 } = await import("../src/runtime/jzip.ts");
+  const enc = new TextEncoder();
+  const zip = (files: Record<string, Uint8Array | string>): Uint8Array => {
+    const parts: Uint8Array[] = [], central: Uint8Array[] = [];
+    let off = 0;
+    for (const [name, body] of Object.entries(files)) {
+      const data = typeof body === "string" ? enc.encode(body) : body, n = enc.encode(name), crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true);
+      h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, n.length, true);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true);
+      c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, n.length, true); c.setUint32(42, off, true);
+      parts.push(new Uint8Array(h.buffer), n, data);
+      central.push(new Uint8Array(c.buffer), n);
+      off += 30 + n.length + data.length;
+    }
+    const size = central.reduce((a, b) => a + b.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, Object.keys(files).length, true); e.setUint16(10, Object.keys(files).length, true);
+    e.setUint32(12, size, true); e.setUint32(16, off, true);
+    const all = [...parts, ...central, new Uint8Array(e.buffer)];
+    const out = new Uint8Array(all.reduce((a, b) => a + b.length, 0));
+    let p = 0;
+    for (const a of all) { out.set(a, p); p += a.length; }
+    return out;
+  };
+  const fmj = (id: string, depends: Record<string, string>, jars: string[] = []) =>
+    JSON.stringify({ schemaVersion: 1, id, version: "8.0.1", environment: "*", depends, jars: jars.map((file) => ({ file })) });
+  const base = zip({ "fabric.mod.json": fmj("cca-base", { minecraft: "*" }) });
+  const entity = zip({ "fabric.mod.json": fmj("cca-entity", { "cca-base": "*" }) });
+  const api = zip({ "fabric.mod.json": fmj("cca-api", {}, ["META-INF/jars/base.jar", "META-INF/jars/entity.jar"]), "META-INF/jars/base.jar": base, "META-INF/jars/entity.jar": entity });
+  const r = await scanBytes(api, "cca-api.jar", ENV);
+  assert.ok(!rules(r).has("MISSING_DEPENDENCY"), JSON.stringify(r.findings.filter((f) => f.rule === "MISSING_DEPENDENCY")));
+  assert.deepEqual(r.mod?.provides, ["cca-base", "cca-entity"], "nested mods count as provided for other mods");
+});
