@@ -24,3 +24,5 @@ JFabricStub\) cannot be cast to class net\.minecraft\.world\.level\.block\.entit
 net\.neoforged\.fml\.config\.ConfigTracker\.trackConfig
 # A library mod's mixins (accessors) are seen by the mods that run its classes (interp.ts MixinTable)
 cannot be cast to class dev\.isxander\.yacl3\.mixin\.|yacl3\.mixin\.\w+Accessor
+# @Local by type of an enclosing argument the site's locals don't list (runtime.ts): YACL's focus redirects
+@Local L[^;]+; not found at this point

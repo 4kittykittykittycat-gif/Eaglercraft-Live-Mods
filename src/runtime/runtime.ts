@@ -1873,6 +1873,17 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
           else if (ofType.length === 1) pick = ofType[0];
           else if (ofType.length > 1) fail(`@Local ${lp.type} is ambiguous here (${ofType.length} locals of that type; give an ordinal)`);
         }
+        if (!pick && !lp.name && (lp.index === undefined || lp.index < 0)) {
+          // A @Local by type that is one of the enclosing method's own arguments, when the locals passed
+          // at this point don't list the arguments: the argument itself (YACL's ScreenDirection in
+          // ContainerEventHandler.nextFocusPathInDirection, run 49045084209).
+          const args = e.params.map((p, i) => [p, i] as const).filter(([p]) => localFits(p, lp.type) && (p === lp.type || !e.params.includes(lp.type)));
+          const want = lp.ordinal !== undefined && lp.ordinal >= 0 ? args[lp.ordinal] : args.length === 1 ? args[0] : undefined;
+          if (want && !lp.ref) {
+            out.push({ from: "enc", i: want[1] });
+            continue;
+          }
+        }
         if (!pick) fail(capturedLocals ? `@Local ${lp.type} not found at this point` : `@Local ${lp.type}: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
         if (!localFits(pick!.desc, lp.type)) fail(`@Local is ${pick!.desc}, handler wants ${lp.type}`);
         out.push({ from: pick!.from, i: pick!.i, ...(lp.ref ? { ref: true } : {}) });
