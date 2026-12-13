@@ -1,33 +1,3 @@
-# Fixes made since the last real-client run (run 49045084209), one regex per line, matched against
+# Fixes made since the last real-client run (run 49134420851), one regex per line, matched against
 # fix-map keys and blocker texts (tools/real/project-full.py). Cleared after every run.
-# slf4j/log4j markers in the class library (jutil.ts JMarker): Forge Config API Port's ConfigTracker
-org/slf4j/MarkerFactory\.getMarker|org\.slf4j\.MarkerFactory\.getMarker
-# Map defaults on game maps through entrySet (interp.ts): Skyboxify
-java/util/Map\.containsValue|java\.util\.Map\.containsValue
-# commons-lang mutables/pairs, commons-io, Mixin service calls, LWJGL Platform (jlibs.ts)
-org[./]apache[./]commons[./]io[./](IOUtils[./]closeQuietly|FileUtils[./](write|readFileToString))
-org[./]apache[./]commons[./]lang3[./](mutable[./]Mutable(Int|Long|Float|Double|Boolean)|tuple[./]MutablePair)
-org[./]spongepowered[./]asm[./](service[./]MixinService[./]get(Service|GlobalPropertyService)|mixin[./]injection[./]selectors[./]TargetSelector[./]register|mixin[./]MixinEnvironment[./]getCurrentEnvironment|mixin[./]Mixins[./]addConfiguration)
-org[./]lwjgl[./](system[./]Platform|openal[./]ALC10[./]alcGetCurrentContext)
-# Class.getModifiers on non-mod classes (classlib.ts): Euphoria Patcher's shaded Gson
-java\.lang\.Class\.getModifiers
-# Jar-in-jar siblings meet each other's dependencies (scan.ts): Cardinal Components, LibJF...
-requires mod "(cardinal-components-base|libjf-base|yumi-commons-core)"
-# Holder$Reference peers (decl-from-refs SHARED_PEER_OK): Puzzles Lib's LazyHolder
-extends net\.minecraft\.core\.Holder\$Reference
-# A failing mod renderer provider falls back to the game's own (peers.ts/interp.ts): shard 8's crash
-# A hidden for-each iterator neither side lists, the loop element next (runtime.ts locals capture)
-locals capture: local \w+ is L[^,]+, handler wants Ljava/util/Iterator;
-# FabricBlockEntityTypeBuilder.build() makes the game's own BlockEntityType (fabric.ts): Puzzles Lib mods
-JFabricStub\) cannot be cast to class net\.minecraft\.world\.level\.block\.entity\.BlockEntityType
-# ConfigTracker's LOGGER was null after its static init failed on MarkerFactory (fixed above): Easy Magic
-net\.neoforged\.fml\.config\.ConfigTracker\.trackConfig
-# A library mod's mixins (accessors) are seen by the mods that run its classes (interp.ts MixinTable)
-cannot be cast to class dev\.isxander\.yacl3\.mixin\.|yacl3\.mixin\.\w+Accessor
-# @Local by type of an enclosing argument the site's locals don't list (runtime.ts): YACL's focus redirects
-@Local L[^;]+; not found at this point
-# A mod's slf4j logger handed to the game is the game's own logger (handles.ts): CraftPresence
-ClassCastException in new net\.minecraft\.DefaultUncaughtExceptionHandler
-craftpresence\.core\.config\.Config\.getDefaults\(\)" because value is null
-# Resource-pack interface peers (decl-from-refs SHARED_PEER_OK): CristelLib's RuntimePack
-ClassCastException in new net\.minecraft\.server\.packs\.PackLocationInfo
+# Timer/delayed-executor tasks guarded; mod errors stopped at the page (shield.ts): shard 8's freeze
