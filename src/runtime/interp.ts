@@ -144,7 +144,22 @@ export interface PeerBridge {
   setField(vm: Interp, self: JObject, name: string, desc: string, value: unknown): boolean;
   /** Supertypes of a game class or interface that peers know (instanceof on mod objects), or null. */
   supertypes(cls: string): readonly string[] | null;
+  /**
+   * The game's own object to use in place of mod object `target` when its method `name` fails (a
+   * renderer provider the mod registered over the game's own): the game gets a working value, not null.
+   */
+  setFallback?(target: object, game: HostRef, name: string): void;
 }
+
+/**
+ * Registries where a mod's object replaces the game's own one for a key; a failing mod provider
+ * returned null and the game's ImmutableMap.put threw (BetterBlockEntities over the chest renderer,
+ * run 49045084209: the whole shard's game crashed). The provider registered before is the fallback.
+ */
+const PROVIDER_REGISTRIES: Record<string, { field: string; iface: string; method: string }> = {
+  "net/minecraft/client/renderer/blockentity/BlockEntityRenderers.register": { field: "PROVIDERS", iface: "net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider", method: "create" },
+  "net/minecraft/client/renderer/entity/EntityRenderers.register": { field: "PROVIDERS", iface: "net/minecraft/client/renderer/entity/EntityRendererProvider", method: "create" },
+};
 
 /** Protected fields of Java base classes mod classes extend (java.util.AbstractList.modCount). */
 const JDK_PROTECTED_FIELDS = new Set(["modCount:I"]);
@@ -444,6 +459,27 @@ export class Interp implements lib.VM {
   /** A static game method from runtime code (Fabric's ClientCommands.literal -> brigadier). */
   invokeStaticGame(owner: string, name: string, desc: string, args: unknown[]): unknown {
     return this.bridgeInvoke(owner, name, desc, null, args);
+  }
+
+  /** An instance method of a game object, through the bridge (peers' fallback to the game's own provider). */
+  invokeGame(owner: string, name: string, desc: string, self: HostRef, args: unknown[]): unknown {
+    return this.bridgeInvoke(owner, name, desc, self, args);
+  }
+
+  /** Before a mod's provider replaces the game's own (PROVIDER_REGISTRIES), keep the old one as its fallback. */
+  private keepProviderFallback(owner: string, name: string, args: unknown[]): void {
+    const reg = PROVIDER_REGISTRIES[`${owner}.${name}`];
+    const provider = args[1];
+    if (!reg || !this.bridge.peer?.setFallback || provider == null || typeof provider !== "object" || provider instanceof HostRef) return;
+    try {
+      const map = this.bridge.getField(owner, reg.field, "Ljava/util/Map;", null);
+      if (!(map instanceof HostRef)) return;
+      const old = this.bridge.invoke("java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", map, [args[0]], this);
+      if (old instanceof HostRef) this.bridge.peer.setFallback(provider, old, reg.method);
+    } catch (e) {
+      // Not exposed in this build: the mod's provider runs without a fallback, as before.
+      if (!(e instanceof HostError)) throw e;
+    }
   }
 
   /** A mod-defined class (not a mixin), for reflection; null for game, library and Java classes. */
@@ -1122,6 +1158,7 @@ export class Interp implements lib.VM {
         throw e;
       }
     }
+    if (!self && PROVIDER_REGISTRIES[`${owner}.${name}`]) this.keepProviderFallback(owner, name, args);
     // Java library methods on game-owned objects (a game List, Map, Iterator...) go through the
     // bridge when the build exposes them (hook list "jdk" section); static JDK calls never do.
     if (isJdk(owner) && !self) {

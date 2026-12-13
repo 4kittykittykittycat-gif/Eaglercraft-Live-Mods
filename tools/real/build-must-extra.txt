@@ -49,3 +49,11 @@ member org/apache/commons/lang3/tuple/MutablePair getLeft
 member org/apache/commons/lang3/tuple/MutablePair getRight
 member org/apache/commons/lang3/tuple/MutablePair setLeft
 member org/apache/commons/lang3/tuple/MutablePair setRight
+# Provider fallback (interp.ts PROVIDER_REGISTRIES): the game's own renderer provider for a key a mod
+# re-registers, called when the mod's provider fails (BetterBlockEntities crashed shard 8, run 49045084209).
+member net/minecraft/client/renderer/blockentity/BlockEntityRenderers PROVIDERS:Ljava/util/Map;
+member net/minecraft/client/renderer/entity/EntityRenderers PROVIDERS:Ljava/util/Map;
+member net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider create
+member net/minecraft/client/renderer/entity/EntityRendererProvider create
+# BetterBlockEntities' chest renderer provider calls this constructor.
+member net/minecraft/client/renderer/blockentity/ChestRenderer <init>(Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider$Context;)V

@@ -227,3 +227,53 @@ public class Walk {
   for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/Walk", "go", "()Ljava/lang/String;", undefined, []), "3:3:true:3:true:33true");
 });
+
+test("a mod renderer provider that fails falls back to the game's own provider, not null (BetterBlockEntities, run 49045084209)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "peers-alt-"));
+  const P = "net/minecraft/client/renderer/blockentity";
+  put(join(dir, `src/${P}/BlockEntityRendererProvider.java`), `package net.minecraft.client.renderer.blockentity; public interface BlockEntityRendererProvider { Object create(Object ctx); }`);
+  put(join(dir, `src/${P}/BlockEntityRenderers.java`), `package net.minecraft.client.renderer.blockentity; public class BlockEntityRenderers { public static void register(Object type, BlockEntityRendererProvider p) {} }`);
+  put(join(dir, "src/game/Missing.java"), `package game; public class Missing { public static Object make() { return null; } }`);
+  put(join(dir, "src/mod/Reg.java"), `package mod;
+public class Reg {
+  public static void go(Object chest, Object pot) {
+    net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(chest, ctx -> game.Missing.make());
+    net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(pot, ctx -> ctx);
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const objs: Record<string, unknown>[] = [{ name: "null" }, { name: "PROVIDERS" }, { name: "chest" }, { name: "pot" }, { name: "vanilla chest provider" }, { name: "vanilla chest renderer" }];
+  const refs = new HandleRefs();
+  const IFACE = `${P}/BlockEntityRendererProvider`;
+  const specs: PeerSpec[] = [{ key: `java/lang/Object&${IFACE}`, super: "java/lang/Object", interfaces: [IFACE], ancestors: [IFACE], ctors: { "()V": (o) => objs.push({ o }) - 1 }, methods: [{ name: "create", desc: "(Ljava/lang/Object;)Ljava/lang/Object;", abstract: true }], fields: {} }];
+  const peers = new PeerHost(specs, refs);
+  let struck = 0;
+  peers.guard = (_vm, _w, run, fallback) => {
+    try {
+      return run();
+    } catch {
+      struck++;
+      return fallback();
+    }
+  };
+  const registered = new Map<number, number>();
+  const bridge = handleBridge(
+    {
+      methods: {
+        [`${P}/BlockEntityRenderers.register(Ljava/lang/Object;L${IFACE};)V`]: (_s, a) => void registered.set(a[0] as number, a[1] as number),
+        "java/util/Map.get(Ljava/lang/Object;)Ljava/lang/Object;": (_s, a) => (a[0] === 2 ? 4 : 0),
+        [`${IFACE}.create(Ljava/lang/Object;)Ljava/lang/Object;`]: (s) => (s === 4 ? 5 : 0),
+      },
+      fields: { [`${P}/BlockEntityRenderers.PROVIDERS:Ljava/util/Map;`]: { get: () => 1 } },
+    },
+    refs,
+  );
+  const vm = new Interp(bridge);
+  for (const f of files(join(dir, "out/mod"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  vm.call("mod/Reg", "go", "(Ljava/lang/Object;Ljava/lang/Object;)V", undefined, [refs.ref("game/T", 2), refs.ref("game/T", 3)]);
+  const chestPeer = objs[registered.get(2)!].o as number;
+  const potPeer = objs[registered.get(3)!].o as number;
+  assert.equal(peers.call(chestPeer, 0, [0]), 5, "the mod's chest provider failed: the game's own chest renderer, not null");
+  assert.equal(struck, 1);
+  assert.equal(peers.call(potPeer, 0, [3]), 3, "a working mod provider still runs (and has no fallback)");
+});
