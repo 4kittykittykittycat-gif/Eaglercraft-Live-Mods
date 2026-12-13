@@ -78,6 +78,13 @@ interface ModState extends ModInfo {
    * that replace or change a game call are switched off (REPLACING_ROLES); the game makes its own calls.
    */
   setupFailed?: boolean;
+  /**
+   * Loaded in a batch whose entrypoints haven't run yet (addJars): its mixin handlers wait. On Fabric a
+   * mod's entrypoints run before the game reaches the code its mixins change; here the game keeps running
+   * while the rest of the batch loads, and handlers that read what onInitialize sets up struck out first
+   * (Bobby, Dynamic FPS, Shoulder Surfing, Xaero's maps: "... because value is null", run 49045084209).
+   */
+  awaitingInit?: boolean;
   vm: Interp;
   report: VerdictReport;
   frameMs: number;
@@ -506,6 +513,7 @@ export class ModRuntime {
     mod.hooks = [...new Set(bindings.map((b) => b.hook.id))].sort((a, b) => a - b);
     mod.status = "active";
     mod.reason = bindings.length ? `bound to ${mod.hooks.length} hook(s)` : "no hooks used";
+    if (this.batch) mod.awaitingInit = true;
     this.event(mod, "loaded", mod.reason);
     if (this.batch) this.batch.push(mod);
     else this.runEntrypoints(mod);
@@ -530,8 +538,17 @@ export class ModRuntime {
       if (outer) {
         const mods = this.batch ?? [];
         this.batch = null;
+        // Handlers run from a mod's own setup on (its mixins apply while its entrypoints run, as on Fabric).
         for (const phase of this.opts.side === "server" ? (["main"] as const) : (["main", "client"] as const))
-          for (const mod of mods) if (mod.status === "active") this.runEntrypoints(mod, phase);
+          for (const mod of mods)
+            if (mod.status === "active") {
+              if (mod.awaitingInit) {
+                mod.awaitingInit = false;
+                this.refreshActive();
+              }
+              this.runEntrypoints(mod, phase);
+            }
+        for (const mod of mods) mod.awaitingInit = false;
         this.refreshActive();
       }
     }
@@ -999,7 +1016,12 @@ export class ModRuntime {
 
   /** A binding that runs: its mod is active, it wasn't switched off, and it doesn't replace a game call after the mod's setup failed. */
   private live(b: Binding): boolean {
-    return b.mod.status === "active" && !b.off && !(b.mod.setupFailed && REPLACING_ROLES.has(b.role));
+    return this.on(b.mod) && !b.off && !(b.mod.setupFailed && REPLACING_ROLES.has(b.role));
+  }
+
+  /** A mod whose handlers run: active, and not waiting for its batch's entrypoints (awaitingInit). */
+  private on(m: ModState): boolean {
+    return m.status === "active" && !m.awaitingInit;
   }
 
   /**
@@ -1264,7 +1286,7 @@ export class ModRuntime {
     if (!list.length) return { cancel: false, value };
     const targetRet = parseMethodDesc(descOf(hook.method)).ret;
     for (const b of list) {
-      if (b.mod.status !== "active") continue;
+      if (!this.on(b.mod)) continue;
       if (b.role === "modifyReturnValue") {
         const v = value;
         value = this.guard(b, () => this.invoke(b, self, [v, ...this.extra(b, args, [])]), () => v);
@@ -1314,7 +1336,7 @@ export class ModRuntime {
 
     const injects = (role: "injectBefore" | "injectAfter"): CallResult | null => {
       for (const b of of(role)) {
-        if (b.mod.status !== "active") continue;
+        if (!this.on(b.mod)) continue;
         const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
         this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...enc(b)]), () => undefined);
         if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
@@ -1431,14 +1453,14 @@ export class ModRuntime {
     const esig = parseMethodDesc(descOf(hook.method));
     const list = this.bindingsFor(hookId);
     for (const b of list) {
-      if (b.role !== "injectBefore" || b.mod.status !== "active") continue;
+      if (b.role !== "injectBefore" || !this.on(b.mod)) continue;
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
       this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
       if (ci.cancelled) return { cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
     }
     const hasRecv = !callShape(hook).static;
     for (const b of list) {
-      if (b.role !== "wrapWithCondition" || b.mod.status !== "active") continue;
+      if (b.role !== "wrapWithCondition" || !this.on(b.mod)) continue;
       if (!this.guard(b, () => this.invoke(b, self, [...(hasRecv ? [receiver] : []), ...args, ...this.extra(b, enclosing, locals)]) !== 0, () => true)) return { cancel: false, skip: true };
     }
     return { cancel: false };
@@ -1452,12 +1474,12 @@ export class ModRuntime {
     let v = value;
     const list = this.bindingsFor(hookId);
     for (const b of list) {
-      if (b.role !== "modifyExpressionValue" || b.mod.status !== "active") continue;
+      if (b.role !== "modifyExpressionValue" || !this.on(b.mod)) continue;
       const old = v;
       v = this.guard(b, () => this.invoke(b, self, [old, ...this.extra(b, enclosing, locals)]), () => old);
     }
     for (const b of list) {
-      if (b.role !== "injectAfter" || b.mod.status !== "active") continue;
+      if (b.role !== "injectAfter" || !this.on(b.mod)) continue;
       const ci = new JCallbackInfo(b.handler.name, hook.cancellable === true && b.cancellable, esig.ret !== "V");
       this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
       if (ci.cancelled) return { value: undefined, cancel: true, cancelValue: esig.ret === "V" ? undefined : cancelReturn(esig.ret, ci.rv, b.mod.vm) };
@@ -1475,7 +1497,7 @@ export class ModRuntime {
       if (b.role === "inject") {
         // @Inject at CONSTANT: runs before the constant is used; the value isn't changed. A cancel can't
         // return from the game method here: it is ignored and logged (a limit).
-        if (b.mod.status !== "active") continue;
+        if (!this.on(b.mod)) continue;
         const ci = new JCallbackInfo(b.handler.name, b.cancellable, parseMethodDesc(descOf(this.hooks.get(hookId)!.method)).ret !== "V");
         this.guard(b, () => this.invoke(b, self, [...(b.noArgs ? [] : enclosing), ci, ...this.extra(b, enclosing, locals)]), () => undefined);
         if (ci.cancelled) this.log(b.mod, `limit: ${b.handler.name} cancelled at a constant; ignored (the game method can't return there)`);
@@ -1851,6 +1873,17 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
           else if (ofType.length === 1) pick = ofType[0];
           else if (ofType.length > 1) fail(`@Local ${lp.type} is ambiguous here (${ofType.length} locals of that type; give an ordinal)`);
         }
+        if (!pick && !lp.name && (lp.index === undefined || lp.index < 0)) {
+          // A @Local by type that is one of the enclosing method's own arguments, when the locals passed
+          // at this point don't list the arguments: the argument itself (YACL's ScreenDirection in
+          // ContainerEventHandler.nextFocusPathInDirection, run 49045084209).
+          const args = e.params.map((p, i) => [p, i] as const).filter(([p]) => localFits(p, lp.type) && (p === lp.type || !e.params.includes(lp.type)));
+          const want = lp.ordinal !== undefined && lp.ordinal >= 0 ? args[lp.ordinal] : args.length === 1 ? args[0] : undefined;
+          if (want && !lp.ref) {
+            out.push({ from: "enc", i: want[1] });
+            continue;
+          }
+        }
         if (!pick) fail(capturedLocals ? `@Local ${lp.type} not found at this point` : `@Local ${lp.type}: this build doesn't pass local variables at ${hook.owner}.${hook.method} (${hook.at})`);
         if (!localFits(pick!.desc, lp.type)) fail(`@Local is ${pick!.desc}, handler wants ${lp.type}`);
         out.push({ from: pick!.from, i: pick!.i, ...(lp.ref ? { ref: true } : {}) });
@@ -1871,6 +1904,14 @@ function shapeOf(role: Role, hook: HookDecl, inj: Injector, where: string): Pick
           continue;
         }
         if (!l) fail(`locals capture: handler wants more locals than are visible here`);
+        // The same hidden for-each iterator where this client's frame has the loop's element next (the
+        // official order lines the iterator up with it): the handler gets null for the iterator and the
+        // element for its next parameter (Enchantment Descriptions' sortedEnchantment, run 49045084209).
+        if (/Iterator;$/.test(type) && !localFits(l!.desc, type) && k + 1 < rest.length && localFits(l!.desc, rest[k + 1])) {
+          out.push({ from: "none", i: 0 });
+          if (capOrder) capK--;
+          continue;
+        }
         // An unnamed local's type comes from a stack map frame, which can be less specific than what
         // Mixin infers from the code (Iterator vs ObjectIterator): any reference type fits it.
         const loose = !l!.name && /^[L[]/.test(l!.desc) && /^[L[]/.test(type);

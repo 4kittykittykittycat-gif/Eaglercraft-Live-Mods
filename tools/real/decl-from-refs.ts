@@ -87,7 +87,17 @@ const peers = new Set<string>(base.peers ?? []);
 const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/minecraft/tags/TagBuilder", "net/minecraft/server/packs/AbstractPackResources", "net/minecraft/core/particles/SimpleParticleType", "com/mojang/serialization/MapCodec", "com/google/common/collect/ForwardingMap", "net/minecraft/network/codec/StreamCodec", "net/minecraft/server/packs/resources/SimplePreparableReloadListener", "it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap", "net/minecraft/world/inventory/tooltip/TooltipComponent", "net/minecraft/util/StringRepresentable", "net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener", "net/minecraft/server/packs/resources/PreparableReloadListener",
   // Content classes (first catalog step): mods' items and mob effects can be made (entrypoints run on);
   // the game's registries are frozen, so they stay unregistered (FABRIC_LIMITED / registry note).
-  "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect"]);
+  "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect",
+  // Puzzles Lib's LazyHolder (Easy Anvils and the other Puzzles mods' registries, run 49045084209).
+  "net/minecraft/core/Holder$Reference",
+  // FabricBlockEntityTypeBuilder.build(): the class library's factory as the game's BlockEntitySupplier.
+  "net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier",
+  // Small interfaces mods hand the game for resource packs and reloads (CristelLib's RuntimePack: its
+  // PackSource and PackResources, run 49045084209; reload listeners: 16 mods), and block entity tickers.
+  "net/minecraft/server/packs/resources/ResourceManagerReloadListener", "net/minecraft/server/packs/resources/IoSupplier",
+  "net/minecraft/server/packs/repository/RepositorySource", "net/minecraft/server/packs/PackResources",
+  "net/minecraft/server/packs/PackResources$ResourceOutput", "net/minecraft/server/packs/repository/Pack$ResourcesSupplier",
+  "net/minecraft/server/packs/repository/PackSource", "net/minecraft/world/level/block/entity/BlockEntityTicker"]);
 // Gson (com/google/gson/): config libraries' TypeAdapters, serializers and exclusion strategies (MidnightLib).
 // Brigadier: client commands' callbacks (Command, SuggestionProvider, custom ArgumentTypes...).
 // Functional interfaces of the game's libraries (Guava, fastutil, DataFixerUpper) and text sinks:
@@ -302,6 +312,7 @@ for (const m of mods) {
 // members always in the bridge (outside the budget), peers of client classes.
 const mustFile = process.env.LM_BUILD_MUST === "0" ? null : process.env.LM_BUILD_MUST || new URL("./build-must.txt", import.meta.url).pathname;
 const mustMembers = new Set<string>();
+const dropped: string[] = [];
 if (mustFile && existsSync(mustFile)) {
   let nm = 0, np = 0;
   for (const line of readFileSync(mustFile, "utf8").split("\n")) {
@@ -314,9 +325,14 @@ if (mustFile && existsSync(mustFile)) {
     } else if (kind === "peer" && a && peerOk(a)) {
       peers.add(a);
       np++;
+    } else if ((kind === "member" || kind === "peer") && a) {
+      // Never reaches the build (not a client game/library owner, or not a peer it allows): said, so a
+      // fix counted as done isn't silently missing (MarkerFactory and Holder$Reference, run 49045084209).
+      dropped.push(`${kind} ${a}${b ? ` ${b}` : ""}`);
     }
   }
   console.log(`decl-from-refs: build-must: ${nm} member(s) always in, ${np} peer(s)`);
+  if (dropped.length) console.log(`decl-from-refs: build-must: ${dropped.length} line(s) the build can't take (the class library or runtime must answer them): ${dropped.join("; ")}`);
 }
 
 // Budget (LM_BRIDGE_MAX, members over the base table): every bridge member is a function TeaVM links, and

@@ -113,3 +113,38 @@ test("addJars: every mod is in before any entrypoint runs (optional integrations
   const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown } }[] }).mods[0].vm;
   assert.equal(vm.getStaticField("ba/A", "seen"), "zzz loaded: true");
 });
+
+test("addJars: a mod's mixin handlers wait for its entrypoints (no strikes from what onInitialize sets up; Bobby, run 49045084209)", { skip: !java && "no java on PATH" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "await-rt-"));
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubs"), ...files(join(root, "test/fixtures/java/stubs"), ".java")], { stdio: "ignore" });
+  const src: Record<string, string> = {
+    "net/minecraft/client/Toy.java": `package net.minecraft.client; public class Toy { public void tick() {} }`,
+    "aw/Mod.java": `package aw; public class Mod implements net.fabricmc.api.ClientModInitializer { public static StringBuilder log; public void onInitializeClient() { log = new StringBuilder("init;"); } }`,
+    "aw/mixin/ToyMixin.java": `package aw.mixin;
+@org.spongepowered.asm.mixin.Mixin(net.minecraft.client.Toy.class)
+public class ToyMixin {
+  @org.spongepowered.asm.mixin.injection.Inject(method = "tick", at = @org.spongepowered.asm.mixin.injection.At("HEAD"))
+  private void aw$tick(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) { aw.Mod.log.append("tick;"); }
+}`,
+  };
+  for (const [p, t] of Object.entries(src)) put(join(dir, "src", p), t);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubs"), "-d", join(dir, "out"), ...files(join(dir, "src"), ".java")], { stdio: "ignore" });
+  const jarDir = join(dir, "jar");
+  for (const f of files(join(dir, "out", "aw"), ".class")) put(join(jarDir, relative(join(dir, "out"), f)), readFileSync(f));
+  put(join(jarDir, "fabric.mod.json"), JSON.stringify({ schemaVersion: 1, id: "awaiter", version: "1.0.0", environment: "client", mixins: ["awaiter.mixins.json"], entrypoints: { client: ["aw.Mod"] } }));
+  put(join(jarDir, "awaiter.mixins.json"), JSON.stringify({ required: true, package: "aw.mixin", client: ["ToyMixin"] }));
+  execFileSync("jar", ["--create", "--file", join(dir, "awaiter.jar"), "-C", jarDir, "."], { stdio: "ignore" });
+  const no = () => {
+    throw new HostError("UNSUPPORTED", "no game");
+  };
+  const toy = new HostRef(TOY, 1, 1);
+  let rt: ModRuntime;
+  // The game ticks while the batch is still loading: right after the mod is in, before its entrypoint.
+  rt = new ModRuntime({ table, bridge: { invoke: no, getField: no, setField: no }, minecraftVersion: "26.2", providedMods: ENV.providedMods, onEvent: (e) => void (e.type === "loaded" && rt.fire(0, toy, [])) });
+  const [info] = await rt.addJars([{ bytes: new Uint8Array(readFileSync(join(dir, "awaiter.jar"))), fileName: "awaiter.jar" }]);
+  assert.equal(info.status, "active", info.reason);
+  assert.equal(rt.list()[0].strikes, 0, JSON.stringify(rt.list()[0].errors));
+  rt.fire(0, toy, []);
+  const vm = (rt as unknown as { mods: { vm: { getStaticField(c: string, n: string): unknown; str(v: unknown): string } }[] }).mods[0].vm;
+  assert.equal(vm.str(vm.getStaticField("aw/Mod", "log")), "init;tick;");
+});

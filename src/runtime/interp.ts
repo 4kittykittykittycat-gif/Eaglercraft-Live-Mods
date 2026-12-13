@@ -50,6 +50,50 @@ import {
 const NO_FORNAME = new Set(["kotlin/reflect/jvm/internal/ReflectionFactoryImpl", "kotlin/reflect/jvm/internal/impl/load/kotlin/reflect/ReflectKotlinClassFinder"]);
 
 /**
+ * The mixins an interpreter knows: its own, then (as for classes) those of the mods it imports. A library
+ * mod's classes run in its users' interpreters, so its accessor mixins must be seen there too (YACL's
+ * TabNavigationBarAccessor in Dynamic Crosshair's config screen, run 49045084209).
+ */
+class MixinTable extends Map<string, MixinView> {
+  constructor(private readonly imports: () => readonly Interp[]) {
+    super();
+  }
+  override get(k: string): MixinView | undefined {
+    const v = super.get(k);
+    if (v !== undefined) return v;
+    for (const other of this.imports()) {
+      const m = other.ownMixin(k);
+      if (m) return m;
+    }
+    return undefined;
+  }
+  override has(k: string): boolean {
+    return this.get(k) !== undefined;
+  }
+  private cache: { sig: string; all: MixinView[] } | null = null;
+  /** Own views first, then each import's own (no duplicates by name); cached until any of them changes. */
+  override values(): MapIterator<MixinView> {
+    const imports = this.imports();
+    const sig = `${super.size}|${imports.map((o) => o.ownMixinCount()).join(",")}`;
+    if (!this.cache || this.cache.sig !== sig) {
+      const out = new Map<string, MixinView>(super.entries());
+      for (const other of imports) for (const m of other.ownMixins()) if (!out.has(m.name)) out.set(m.name, m);
+      this.cache = { sig, all: [...out.values()] };
+    }
+    return this.cache.all.values();
+  }
+  ownSize(): number {
+    return super.size;
+  }
+  ownGet(k: string): MixinView | undefined {
+    return super.get(k);
+  }
+  ownValues(): MapIterator<MixinView> {
+    return super.values();
+  }
+}
+
+/**
  * The classes an interpreter knows: its own (parsed, or bytes parsed on first use) and, after
  * those, other mods' classes (library mods), looked up in load order and cached here.
  */
@@ -144,7 +188,22 @@ export interface PeerBridge {
   setField(vm: Interp, self: JObject, name: string, desc: string, value: unknown): boolean;
   /** Supertypes of a game class or interface that peers know (instanceof on mod objects), or null. */
   supertypes(cls: string): readonly string[] | null;
+  /**
+   * The game's own object to use in place of mod object `target` when its method `name` fails (a
+   * renderer provider the mod registered over the game's own): the game gets a working value, not null.
+   */
+  setFallback?(target: object, game: HostRef, name: string): void;
 }
+
+/**
+ * Registries where a mod's object replaces the game's own one for a key; a failing mod provider
+ * returned null and the game's ImmutableMap.put threw (BetterBlockEntities over the chest renderer,
+ * run 49045084209: the whole shard's game crashed). The provider registered before is the fallback.
+ */
+const PROVIDER_REGISTRIES: Record<string, { field: string; iface: string; method: string }> = {
+  "net/minecraft/client/renderer/blockentity/BlockEntityRenderers.register": { field: "PROVIDERS", iface: "net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider", method: "create" },
+  "net/minecraft/client/renderer/entity/EntityRenderers.register": { field: "PROVIDERS", iface: "net/minecraft/client/renderer/entity/EntityRendererProvider", method: "create" },
+};
 
 /** Protected fields of Java base classes mod classes extend (java.util.AbstractList.modCount). */
 const JDK_PROTECTED_FIELDS = new Set(["modCount:I"]);
@@ -248,7 +307,18 @@ export class Interp implements lib.VM {
   private readonly typeTokens = new WeakMap<JObject, unknown>();
   private readonly classes = new ClassTable(this);
   private readonly builtins = new Map<string, RClass>();
-  private readonly mixins = new Map<string, MixinView>();
+  private readonly mixins = new MixinTable(() => this.classes.imports);
+
+  /** This interpreter's own mixin view of a class (not an import's): what another interpreter sees. */
+  ownMixin(name: string): MixinView | undefined {
+    return this.mixins.ownGet(name);
+  }
+  ownMixins(): MapIterator<MixinView> {
+    return this.mixins.ownValues();
+  }
+  ownMixinCount(): number {
+    return this.mixins.ownSize();
+  }
   /** Game GsonBuilders that asked for pretty printing, and the Gsons they made (by reference key). */
   private readonly prettyGson = new Set<string | number>();
   /** Fields that mixins add to game objects: HostRef.key -> (mixinClass.field -> value). */
@@ -444,6 +514,27 @@ export class Interp implements lib.VM {
   /** A static game method from runtime code (Fabric's ClientCommands.literal -> brigadier). */
   invokeStaticGame(owner: string, name: string, desc: string, args: unknown[]): unknown {
     return this.bridgeInvoke(owner, name, desc, null, args);
+  }
+
+  /** An instance method of a game object, through the bridge (peers' fallback to the game's own provider). */
+  invokeGame(owner: string, name: string, desc: string, self: HostRef, args: unknown[]): unknown {
+    return this.bridgeInvoke(owner, name, desc, self, args);
+  }
+
+  /** Before a mod's provider replaces the game's own (PROVIDER_REGISTRIES), keep the old one as its fallback. */
+  private keepProviderFallback(owner: string, name: string, args: unknown[]): void {
+    const reg = PROVIDER_REGISTRIES[`${owner}.${name}`];
+    const provider = args[1];
+    if (!reg || !this.bridge.peer?.setFallback || provider == null || typeof provider !== "object" || provider instanceof HostRef) return;
+    try {
+      const map = this.bridge.getField(owner, reg.field, "Ljava/util/Map;", null);
+      if (!(map instanceof HostRef)) return;
+      const old = this.bridge.invoke("java/util/Map", "get", "(Ljava/lang/Object;)Ljava/lang/Object;", map, [args[0]], this);
+      if (old instanceof HostRef) this.bridge.peer.setFallback(provider, old, reg.method);
+    } catch (e) {
+      // Not exposed in this build: the mod's provider runs without a fallback, as before.
+      if (!(e instanceof HostError)) throw e;
+    }
   }
 
   /** A mod-defined class (not a mixin), for reflection; null for game, library and Java classes. */
@@ -832,6 +923,13 @@ export class Interp implements lib.VM {
       // A mod class extending a game class that a mixin gives an interface (an accessor): as on the JVM,
       // where the mixed-in interface is on the game class (Entity Culling's screen as ScreenAccessor).
       if (v.host && this.mixinInterfaceOf(v.host, cls)) return true;
+      // The same before its game part is made (a cast in its own constructor, or a peer the build lacks):
+      // by the game superclass the class file names (YACL's ScrollableNavigationBar as its
+      // TabNavigationBarAccessor, in its constructor: Dynamic Crosshair, Controlling..., run 49045084209).
+      if (!v.host) {
+        const sup = this.gameSupertypes(v.cls).superName;
+        if (sup && this.mixinInterfaceOfClass(sup, cls)) return true;
+      }
       // A mod class extending a Java collection: what its class-library collection is (Map, List...).
       const d = lib.delegateOf(v);
       return d !== undefined && d !== v ? this.isInstance(d, cls) : false;
@@ -869,6 +967,16 @@ export class Interp implements lib.VM {
     for (const mv of this.mixins.values()) {
       if (mv.name !== cls && !mv.interfaces.includes(cls)) continue;
       for (const t of mv.targets) if (t === v.cls || this.bridge.isInstance?.(v, t)) return true;
+    }
+    return false;
+  }
+
+  /** Whether a mixin of game class `owner` or one of its known game supertypes makes its objects a `cls`. */
+  private mixinInterfaceOfClass(owner: string, cls: string): boolean {
+    const supers = new Set([owner, ...(this.bridge.peer?.supertypes(owner) ?? [])]);
+    for (const mv of this.mixins.values()) {
+      if (mv.name !== cls && !mv.interfaces.includes(cls)) continue;
+      if (mv.targets.some((t) => supers.has(t))) return true;
     }
     return false;
   }
@@ -1109,6 +1217,10 @@ export class Interp implements lib.VM {
         if (!(e instanceof HostError) || e.code !== "UNSUPPORTED") throw e;
         const r = this.mapDefault(name, desc, self, args);
         if (r !== NO) return r;
+        // containsValue / forEach(BiConsumer) through entrySet(): Skyboxify's containsValue still failed
+        // in run 49045084209 because only the collection path reached collectionDefault.
+        const r2 = this.collectionDefault(owner, name, desc, self, args);
+        if (r2 !== NO) return r2;
         throw e;
       }
     }
@@ -1122,6 +1234,7 @@ export class Interp implements lib.VM {
         throw e;
       }
     }
+    if (!self && PROVIDER_REGISTRIES[`${owner}.${name}`]) this.keepProviderFallback(owner, name, args);
     // Java library methods on game-owned objects (a game List, Map, Iterator...) go through the
     // bridge when the build exposes them (hook list "jdk" section); static JDK calls never do.
     if (isJdk(owner) && !self) {

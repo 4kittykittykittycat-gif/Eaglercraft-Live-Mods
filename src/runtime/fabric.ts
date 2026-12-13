@@ -20,7 +20,7 @@ import * as extra from "./fabric-extra.ts";
 import { HostError, HostRef, JArray, JClassRef, JLambda, JOptional, parseMethodDesc } from "./values.ts";
 import { JMap, type VM } from "./classlib.ts";
 import { JFile, JPath } from "./vfs.ts";
-import { newStringSet } from "./jutil.ts";
+import { JNativeFn, newStringSet } from "./jutil.ts";
 import { satisfies } from "../version.ts";
 
 export const FABRIC_API_VERSION = "0.0.0+livemods.1";
@@ -192,6 +192,26 @@ export class JClientCommandSource {
  */
 export class JMappingResolver {}
 const MAPPINGS = new JMappingResolver();
+
+/**
+ * FabricBlockEntityTypeBuilder: build() makes the game's own BlockEntityType (its factory calls the mod's),
+ * so Registry.register and casts take it (Puzzles Lib's Easy Magic and Visual Workbench got a stand-in and
+ * failed "cannot be cast to BlockEntityType", run 49045084209).
+ */
+export class JBlockEntityTypeBuilder {
+  constructor(
+    readonly factory: unknown,
+    readonly blocks: unknown[],
+  ) {}
+}
+const BE_TYPE = "net/minecraft/world/level/block/entity/BlockEntityType";
+const BE_BUILDER = "net/fabricmc/fabric/api/object/builder/v1/block/entity/FabricBlockEntityTypeBuilder";
+function buildBlockEntityType(b: JBlockEntityTypeBuilder, vm: VM): unknown {
+  if (!vm.newGameObject || !vm.invokeStaticGame) return new JFabricStub("FabricBlockEntityTypeBuilder.build", null);
+  const supplier = new JNativeFn(`${BE_TYPE}$BlockEntitySupplier`, ([pos, state]) => vm.callLambda(b.factory, [pos, state]));
+  const blocks = vm.invokeStaticGame("com/google/common/collect/ImmutableSet", "copyOf", "([Ljava/lang/Object;)Lcom/google/common/collect/ImmutableSet;", [new JArray("[Ljava/lang/Object;", b.blocks)]);
+  return vm.newGameObject(BE_TYPE, `(L${BE_TYPE}$BlockEntitySupplier;Ljava/util/Set;)V`, [supplier, blocks]);
+}
 
 export class JFabricStub {
   /** type: the Fabric API type the call that made it returns, so casts to it pass (Balm's BlockApiLookup). */
@@ -536,7 +556,7 @@ export class JScreenWidgets {
 }
 
 export const isFabricObject = (v: unknown): boolean =>
-  v instanceof JScreenWidgets || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
+  v instanceof JScreenWidgets || v instanceof JBlockEntityTypeBuilder || v instanceof JFabricEvent || v instanceof JFabricLoader || v instanceof JFabricStub || v instanceof JEnvType ||
   v instanceof JRenderStateKey || v instanceof JLanguageAdapter || v instanceof JModContainer || v instanceof JModMetadata || v instanceof JFabricVersion || v instanceof JPerson || v instanceof JEntrypointContainer || v instanceof JVersionPredicate || v instanceof JClientCommandSource || v instanceof JMappingResolver || extra.isExtraObject(v);
 
 export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
@@ -555,6 +575,7 @@ export function fabricInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JFabricEvent) return cls === "net/fabricmc/fabric/api/event/Event";
   if (v instanceof JScreenWidgets) return cls === "java/util/List" || cls === "java/util/Collection" || cls === "java/lang/Iterable";
   if (v instanceof JEnvType) return cls === "net/fabricmc/api/EnvType" || cls === "java/lang/Enum";
+  if (v instanceof JBlockEntityTypeBuilder) return cls === BE_BUILDER;
   return undefined;
 }
 
@@ -759,6 +780,10 @@ export function fabricInvokeStatic(owner: string, name: string, desc: string, ar
       }
     }
   }
+  if (owner === BE_BUILDER && name === "create") {
+    const blocks = args[1] instanceof JArray ? Array.from(args[1].data as ArrayLike<unknown>) : args.slice(1);
+    return new JBlockEntityTypeBuilder(args[0], blocks);
+  }
   if (NO_EFFECT_OWNERS.some((p) => owner.startsWith(p))) return stubResult(name, desc, vm);
   return NOT_FABRIC;
 }
@@ -775,6 +800,19 @@ function stubResult(name: string, desc: string, vm: VM): unknown {
 }
 
 export function fabricInvokeVirtual(self: unknown, name: string, desc: string, args: unknown[], vm: VM): unknown {
+  if (self instanceof JBlockEntityTypeBuilder) {
+    switch (name) {
+      case "addBlock":
+        self.blocks.push(args[0]);
+        return self;
+      case "addBlocks":
+        for (const x of args[0] instanceof JArray ? Array.from(args[0].data as ArrayLike<unknown>) : args) self.blocks.push(x);
+        return self;
+      case "build":
+        return buildBlockEntityType(self, vm);
+    }
+    return NOT_FABRIC;
+  }
   if (extra.isExtraObject(self)) {
     const r = extra.extraInvokeVirtual(self, name, desc, args, vm, null);
     return r === extra.NOT_EXTRA ? NOT_FABRIC : r;

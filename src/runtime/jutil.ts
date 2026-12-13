@@ -293,6 +293,21 @@ export class JLogger {
   ) {}
 }
 
+/**
+ * An slf4j/log4j Marker (MarkerFactory.getMarker): loggers here drop markers, so a name and children
+ * are all it holds. Forge Config API Port's ConfigTracker makes one in its static initializer (Puzzles
+ * Lib mods: Cut Through, Easy Anvils, Easy Magic, Visual Workbench, run 49045084209).
+ */
+export class JMarker {
+  readonly refs: JMarker[] = [];
+  constructor(
+    readonly name: string,
+    readonly api: "slf4j" | "log4j",
+  ) {}
+}
+const MARKERS = new Map<string, JMarker>();
+const markerOf = (name: string, api: "slf4j" | "log4j") => MARKERS.get(`${api}:${name}`) ?? MARKERS.set(`${api}:${name}`, new JMarker(name, api)).get(`${api}:${name}`)!;
+
 /** java.util.logging.Logger (SnakeYAML and other bundled libraries): lines go to the mod's log. */
 export class JJulLogger {
   level: JJulLevel | null = null;
@@ -422,7 +437,7 @@ export class JCache {
   readonly m = new JMap();
   constructor(readonly loader: unknown) {}
 }
-const UTIL_CLASSES = [JCacheBuilder, JCache, JDateTime, JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst];
+const UTIL_CLASSES = [JCacheBuilder, JCache, JDateTime, JLocalRef, JFieldUpdater, JThreadFactoryBuilder, JServiceLoader, JServiceProvider, JRandom, JNativeFn, JSet, JStream, JCollector, JOptionalPrim, JListIter, JPattern, JMatcher, JUuid, JCharset, JLocale, JLogger, JBigInt, JWatch, JPair, JMutable, JExecutor, JFuture, JAtomic, JJulLogger, JJulLevel, JPackage, JCharsetCoder, JNamedConst, JMarker];
 export const isUtilObject = (v: unknown): boolean => UTIL_CLASSES.some((c) => v instanceof c);
 
 const COLL = ["java/util/Collection", "java/lang/Iterable", "java/util/SequencedCollection"];
@@ -448,6 +463,7 @@ export function utilInstanceOf(v: unknown, cls: string): boolean | undefined {
   if (v instanceof JLocale) return cls === "java/util/Locale";
   if (v instanceof JLogger) return cls === (v.api === "slf4j" ? "org/slf4j/Logger" : "org/apache/logging/log4j/Logger");
   if (v instanceof JJulLogger) return cls === "java/util/logging/Logger";
+  if (v instanceof JMarker) return cls === (v.api === "slf4j" ? "org/slf4j/Marker" : "org/apache/logging/log4j/Marker") || cls === "java/io/Serializable";
   if (v instanceof JJulLevel) return cls === "java/util/logging/Level" || cls === "java/io/Serializable";
   if (v instanceof JPackage) return cls === "java/lang/Package" || cls === "java/lang/reflect/AnnotatedElement";
   if (v instanceof JCharsetCoder) return cls === (v.kind === "decoder" ? "java/nio/charset/CharsetDecoder" : "java/nio/charset/CharsetEncoder");
@@ -470,6 +486,7 @@ export function utilToString(v: unknown, vm: VM): string | null {
   if (v instanceof JUuid) return uuidString(v);
   if (v instanceof JCharset) return v.name;
   if (v instanceof JLocale) return v.tag;
+  if (v instanceof JMarker) return v.name;
   if (v instanceof JPattern) return v.src;
   if (v instanceof JBigInt) return v.v.toString();
   if (v instanceof JPair) return `(${vm.str(v.l)},${vm.str(v.r)})`;
@@ -972,6 +989,10 @@ def(S("java/lang/String", "copyValueOf", "([C)Ljava/lang/String;"), ([arr]) => S
 const loggerName = (a: unknown[], vm: VM) => (a.length === 0 ? "mod" : a[0] instanceof JClassRef ? a[0].name.replace(/\//g, ".") : vm.str(a[0]));
 for (const d of ["(Ljava/lang/String;)Lorg/slf4j/Logger;", "(Ljava/lang/Class;)Lorg/slf4j/Logger;"]) def(S("org/slf4j/LoggerFactory", "getLogger", d), (a, vm) => new JLogger(loggerName(a, vm), "slf4j"));
 def(S("com/mojang/logging/LogUtils", "getLogger", "()Lorg/slf4j/Logger;"), () => new JLogger("mod", "slf4j"));
+def(S("org/slf4j/MarkerFactory", "getMarker", "(Ljava/lang/String;)Lorg/slf4j/Marker;"), ([n], vm) => markerOf(vm.str(n), "slf4j"));
+def(S("org/slf4j/MarkerFactory", "getDetachedMarker", "(Ljava/lang/String;)Lorg/slf4j/Marker;"), ([n], vm) => new JMarker(vm.str(n), "slf4j"));
+def(S("org/apache/logging/log4j/MarkerManager", "getMarker", "(Ljava/lang/String;)Lorg/apache/logging/log4j/Marker;"), ([n], vm) => markerOf(vm.str(n), "log4j"));
+def(S("org/apache/logging/log4j/MarkerManager", "exists", "(Ljava/lang/String;)Z"), ([n], vm) => (MARKERS.has(`log4j:${vm.str(n)}`) ? 1 : 0));
 for (const d of [
   "()Lorg/apache/logging/log4j/Logger;",
   "(Ljava/lang/String;)Lorg/apache/logging/log4j/Logger;",
@@ -1761,6 +1782,35 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
   if (self instanceof JLocale && key === "getDisplayCountry()Ljava/lang/String;") return { US: "United States", GB: "United Kingdom" }[self.tag.split(/[_-]/)[1] ?? ""] ?? "";
   if (self instanceof JLocale) return key === "toString()Ljava/lang/String;" || key === "toLanguageTag()Ljava/lang/String;" ? self.tag.replace("_", key.startsWith("toLanguage") ? "-" : "_") : key === "getLanguage()Ljava/lang/String;" ? self.tag.split("_")[0] : NOT_UTIL;
   if (self instanceof JLogger) return loggerMethod(self, name, desc, args, vm);
+  if (self instanceof JMarker) {
+    switch (name) {
+      case "getName":
+      case "toString":
+        return self.name;
+      case "hashCode":
+        return stringHash(self.name);
+      case "equals":
+        return args[0] === self ? 1 : 0;
+      case "add":
+      case "addParents":
+        for (const m of args.flatMap((x) => (x instanceof JArray ? Array.from(x.data as ArrayLike<unknown>) : [x]))) if (m instanceof JMarker && !self.refs.includes(m)) self.refs.push(m);
+        return name === "addParents" ? self : undefined;
+      case "remove":
+        return self.refs.splice(self.refs.indexOf(args[0] as JMarker) >>> 0, self.refs.includes(args[0] as JMarker) ? 1 : 0).length ? 1 : 0;
+      case "hasReferences":
+      case "hasChildren":
+      case "hasParents":
+        return self.refs.length ? 1 : 0;
+      case "contains":
+      case "isInstanceOf": {
+        const want = typeof args[0] === "string" ? args[0] : args[0] instanceof JMarker ? args[0].name : vm.str(args[0]);
+        const seen = new Set<JMarker>();
+        const walk = (m: JMarker): boolean => !seen.has(m) && (seen.add(m), m.name === want || m.refs.some(walk));
+        return walk(self) ? 1 : 0;
+      }
+    }
+    return NOT_UTIL;
+  }
   if (self instanceof JJulLogger) return julMethod(self, name, desc, args, vm);
   if (self instanceof JJulLevel) {
     if (name === "intValue") return self.value;

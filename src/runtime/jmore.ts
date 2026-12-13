@@ -16,6 +16,7 @@ import { NOT_ZIP, zipClasses, zipConstruct, zipVirtual } from "./jzip.ts";
 import { NOT_AWT, awtClasses, awtConstruct, awtField, awtGetStatic, awtStatic, awtVirtual } from "./jawt.ts";
 export { awtField };
 import { JDuration, JInstant, JUrl } from "./jtext.ts";
+import { NOT_LIB, libClasses, libConstruct, libGetStatic, libStatic, libVirtual } from "./jlibs.ts";
 import { JIterator, JMap, JStringBuilder, mapEntries } from "./classlib.ts";
 
 export const NOT_MORE = Symbol("not jmore");
@@ -120,6 +121,10 @@ export class JAttrName {
 }
 const ATTR_NAME_OBJS = new Map<string, JAttrName>();
 export function moreGetStatic(owner: string, name: string): unknown {
+  if (!owner.startsWith("java/")) {
+    const l = libGetStatic(owner, name);
+    if (l !== NOT_LIB) return l;
+  }
   if (owner.startsWith("java/awt/")) {
     const w = awtGetStatic(owner, name);
     if (w !== NOT_AWT) return w;
@@ -837,7 +842,7 @@ const CLASS = new Map<Function, string[]>([
   [JDataIn, ["java/io/DataInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/DataInput", "java/io/Closeable", "java/lang/AutoCloseable"]],
 ]);
 
-export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || v instanceof JPushback || v instanceof JTypedBuffer || v instanceof JStats || !!zipClasses(v as object) || !!awtClasses(v as object));
+export const isMoreObject = (v: unknown): boolean => v !== null && typeof v === "object" && (CLASS.has((v as object).constructor) || !!libClasses(v as object) || v instanceof JPushback || v instanceof JTypedBuffer || v instanceof JStats || !!zipClasses(v as object) || !!awtClasses(v as object));
 /** Classes whose Java name depends on the instance (summary statistics, typed buffers). */
 function classesOf(v: object): string[] | undefined {
   if (v instanceof JStats) {
@@ -846,7 +851,7 @@ function classesOf(v: object): string[] | undefined {
   }
   if (v instanceof JTypedBuffer) return v.kind === "Char" ? ["java/nio/CharBuffer", "java/nio/Buffer", "java/lang/CharSequence", "java/lang/Appendable", "java/lang/Readable", "java/lang/Comparable"] : [`java/nio/${v.kind}Buffer`, "java/nio/Buffer"];
   if (v instanceof JPushback) return v.reader ? ["java/io/PushbackReader", "java/io/FilterReader", "java/io/Reader", "java/io/Closeable", "java/lang/Readable", "java/lang/AutoCloseable"] : ["java/io/PushbackInputStream", "java/io/FilterInputStream", "java/io/InputStream", "java/io/Closeable", "java/lang/AutoCloseable"];
-  return zipClasses(v) ?? awtClasses(v) ?? CLASS.get(v.constructor);
+  return zipClasses(v) ?? awtClasses(v) ?? libClasses(v) ?? CLASS.get(v.constructor);
 }
 
 export function moreInstanceOf(v: unknown, cls: string): boolean | undefined {
@@ -917,6 +922,10 @@ const PROPS: [string, string][] = [
 ];
 
 export function moreInvokeStatic(owner: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (owner.startsWith("org/")) {
+    const l = libStatic(owner, name, desc, a, vm);
+    if (l !== NOT_LIB) return l;
+  }
   const key = `${owner}.${name}${desc}`;
   if (owner.startsWith("java/awt/") || owner.startsWith("javax/imageio/")) {
     const w = awtStatic(owner, name, desc, a, vm);
@@ -1355,6 +1364,10 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
 }
 
 export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (owner.startsWith("org/apache/commons/lang3/")) {
+    const l = libConstruct(owner, desc, a);
+    if (l !== NOT_LIB) return l;
+  }
   if (owner.startsWith("java/awt/")) {
     const w = awtConstruct(owner, desc, a, vm);
     if (w !== NOT_AWT) return w;
@@ -1449,6 +1462,10 @@ export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM)
 export function moreAnyVirtual(self: unknown, name: string, desc: string, vm: VM, _args: unknown[] = []): unknown {
   const a = _args;
   const key = name + desc;
+  if (self !== null && typeof self === "object" && libClasses(self)) {
+    const l = libVirtual(self, name, desc, a, vm);
+    if (l !== NOT_LIB) return l;
+  }
   if (self !== null && typeof self === "object" && awtClasses(self)) {
     const w = awtVirtual(self, name, desc, a, vm);
     if (w !== NOT_AWT) return w;

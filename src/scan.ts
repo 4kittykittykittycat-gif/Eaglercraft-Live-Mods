@@ -171,7 +171,18 @@ export async function scanBytes(bytes: Uint8Array, fileName: string, env: ScanEn
   let jar: Jar | null = null;
   try {
     jar = await openJar(bytes, fileName, env.limits ?? DEFAULT_JAR_LIMITS);
-    await scanJar(jar, env, ctx);
+    // Every mod in the jar's tree (the outer one and all jar-in-jar mods) is installed with it, as on
+    // Fabric: a nested module's dependency on a sibling module is met (Cardinal Components' entity
+    // module needs cardinal-components-base from the same jar; rejected in run 49045084209).
+    const tree = new Map<string, string>();
+    const walk = (j: Jar) => {
+      if (j.mod) for (const id of [j.mod.id, ...(j.mod.provides ?? [])]) if (!tree.has(id)) tree.set(id, j.mod.version);
+      for (const n of j.nested) walk(n);
+    };
+    walk(jar);
+    const providedMods = new Map(env.providedMods);
+    for (const [id, v] of tree) if (!providedMods.has(id)) providedMods.set(id, v);
+    await scanJar(jar, { ...env, providedMods }, ctx);
   } catch (err) {
     if (!(err instanceof FormatError)) throw err; // a bug in the scanner, not a bad jar: surface it
     ctx.add({
@@ -190,7 +201,20 @@ export async function scanBytes(bytes: Uint8Array, fileName: string, env: ScanEn
     baseBuildId: env.base?.baseBuildId ?? null,
     jar: { fileName, sha256, bytes: bytes.length },
     mod: jar?.mod
-      ? { id: jar.mod.id, version: jar.mod.version, name: jar.mod.name, environment: jar.mod.environment, loader: jar.loader, ...(jar.mod.provides?.length ? { provides: jar.mod.provides } : {}) }
+      ? (() => {
+          // Mods nested in the jar (jar-in-jar) load with it, as on Fabric: they count as provided for
+          // other mods (Comforts needs cardinal-components-base from Cardinal Components' jar).
+          const nestedIds: string[] = [];
+          const walk = (j: Jar) => {
+            for (const n of j.nested) {
+              if (n.mod && !bundledFabricApi(n, env)) for (const id of [n.mod.id, ...(n.mod.provides ?? [])]) if (id !== jar!.mod!.id && !nestedIds.includes(id)) nestedIds.push(id);
+              walk(n);
+            }
+          };
+          walk(jar);
+          const provides = [...(jar.mod.provides ?? []), ...nestedIds.filter((id) => !(jar!.mod!.provides ?? []).includes(id))];
+          return { id: jar.mod.id, version: jar.mod.version, name: jar.mod.name, environment: jar.mod.environment, loader: jar.loader, ...(provides.length ? { provides } : {}) };
+        })()
       : null,
     verdict: VERDICT_OF[worst],
     summary: top ? top.message : "No problems found by static scan.",

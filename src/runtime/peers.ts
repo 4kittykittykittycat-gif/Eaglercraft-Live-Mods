@@ -69,6 +69,12 @@ export class PeerHost implements PeerBridge {
   /** Lambdas and class-library objects already handed to the game (same value, same game object). */
   private readonly made = new WeakMap<object, number>();
   private nextId = 1;
+  /** Game objects to call when a mod object's method fails (setFallback): mod object -> game object, method. */
+  private readonly alts = new WeakMap<object, { game: HostRef; name: string }>();
+
+  setFallback(target: object, game: HostRef, name: string): void {
+    this.alts.set(target, { game, name });
+  }
   /** Runs mod code for the game (ModRuntime.runFor: strikes, budgets); the fallback is the game's own behaviour. */
   guard: (vm: Interp, where: string, run: () => unknown, fallback: () => unknown) => unknown = (_vm, _w, run) => run();
 
@@ -214,7 +220,17 @@ export class PeerHost implements PeerBridge {
     if (!e || !m) return 0;
     const sig = parseMethodDesc(m.desc);
     // Fallback: the game's own method, else null/0/false (as raw values the generated code reads).
-    const fallback = () => (m.sup ? m.sup(e.handle, raw) : sig.ret === "V" ? 0 : defaultRaw(sig.ret));
+    const alt = e.target && typeof e.target === "object" ? this.alts.get(e.target) : undefined;
+    const fallback = () => {
+      if (m.sup) return m.sup(e.handle, raw);
+      if (alt && alt.name === m.name) {
+        // The game's own provider this mod object replaced: a working value instead of null.
+        const args = raw.map((v, i) => wrapValue(this.refs, sig.params[i], v));
+        const r = e.vm.invokeGame(e.iface, m.name, m.desc, alt.game, args);
+        return sig.ret === "V" ? 0 : checkedRaw(sig.ret, unwrapValue(this.refs, r, sig.ret, e.vm), r);
+      }
+      return sig.ret === "V" ? 0 : defaultRaw(sig.ret);
+    };
     return this.guard(
       e.vm,
       `${dotted(e.iface)}.${m.name}`,
