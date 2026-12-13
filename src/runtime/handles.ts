@@ -12,7 +12,7 @@ import type { PeerHost } from "./peers.ts";
 import { GameThrow, HostError, HostRef, JArray, JBox, JClassRef, JLambda, JObject, JOptional, JavaThrow, parseMethodDesc } from "./values.ts";
 import { JFile, JPath, JReader, JWriter } from "./vfs.ts";
 import { JIterator, JList, JMap, box, mapEntries } from "./classlib.ts";
-import { JListIter, JSet, JStream, items } from "./jutil.ts";
+import { JListIter, JLogger, JSet, JStream, items } from "./jutil.ts";
 import { callShape, isCallSite } from "./hooktable.ts";
 
 /** Game-side implementations, keyed "owner.name(desc)" (methods) and "owner.name:desc" (fields). Objects travel as handles. */
@@ -286,6 +286,12 @@ export function unwrapValue(refs: HandleRefs, v: unknown, desc: string | undefin
     const h = refs.io.writer();
     refs.pendingWriters.push({ h, w: v });
     return h;
+  }
+  // A mod's logger (the class library's) where the game wants an slf4j Logger: the game's own logger
+  // (CraftPresence hands one to new DefaultUncaughtExceptionHandler, run 49045084209).
+  if (v instanceof JLogger && v.api === "slf4j" && (desc === "Lorg/slf4j/Logger;" || desc === "Ljava/lang/Object;") && vm) {
+    const g = vm.invokeStaticGame("com/mojang/logging/LogUtils", "getLogger", "()Lorg/slf4j/Logger;", []);
+    if (g instanceof HostRef) return g.handle;
   }
   if (v === null || v === undefined) return desc && desc.length === 1 ? 0 : 0;
   if (v instanceof JArray && desc?.startsWith("[")) return toGameArray(refs, v, desc, vm);

@@ -343,3 +343,12 @@ public interface BarAccessor { @org.spongepowered.asm.mixin.gen.Accessor("w") in
   const bar = refs.ref("game/Bar", 5);
   assert.equal(user.call("user/U", "go", "(Ljava/lang/Object;)I", undefined, [bar]), 7);
 });
+
+test("a mod's logger handed to the game as an slf4j Logger is the game's own logger (CraftPresence, run 49045084209)", async () => {
+  const { unwrapValue } = await import("../src/runtime/handles.ts");
+  const { JLogger } = await import("../src/runtime/jutil.ts");
+  const refs = new HandleRefs();
+  const bridge = handleBridge({ methods: { "com/mojang/logging/LogUtils.getLogger()Lorg/slf4j/Logger;": () => 42 } }, refs);
+  const vm = new Interp(bridge);
+  assert.equal(unwrapValue(refs, new JLogger("craftpresence", "slf4j"), "Lorg/slf4j/Logger;", vm), 42);
+});

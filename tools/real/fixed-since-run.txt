@@ -26,3 +26,6 @@ net\.neoforged\.fml\.config\.ConfigTracker\.trackConfig
 cannot be cast to class dev\.isxander\.yacl3\.mixin\.|yacl3\.mixin\.\w+Accessor
 # @Local by type of an enclosing argument the site's locals don't list (runtime.ts): YACL's focus redirects
 @Local L[^;]+; not found at this point
+# A mod's slf4j logger handed to the game is the game's own logger (handles.ts): CraftPresence
+ClassCastException in new net\.minecraft\.DefaultUncaughtExceptionHandler
+craftpresence\.core\.config\.Config\.getDefaults\(\)" because value is null
