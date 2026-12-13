@@ -9,7 +9,133 @@ import { JStream } from "./jutil.ts";
 
 export const NOT_ABSTRACT = Symbol("not abstract");
 
-const ABSTRACTS = ["java/util/AbstractList", "java/util/AbstractSequentialList", "java/util/AbstractSet", "java/util/AbstractCollection", "java/util/AbstractMap", "java/util/AbstractQueue"];
+const ABSTRACTS = [
+  "java/util/AbstractList", "java/util/AbstractSequentialList", "java/util/AbstractSet", "java/util/AbstractCollection", "java/util/AbstractMap", "java/util/AbstractQueue",
+  // java.io's abstract streams: their other methods built on the one the mod class writes, as the JDK's
+  // (CristelLib's OutputStream, Iceberg's Writer, TerraBlender's Reader, run 49134420851).
+  "java/io/OutputStream", "java/io/InputStream", "java/io/Writer", "java/io/Reader",
+];
+const IO = new Set(["java/io/OutputStream", "java/io/InputStream", "java/io/Writer", "java/io/Reader"]);
+
+/** java.io.OutputStream / InputStream / Writer / Reader, on the mod's write(int) / read() / write(char[],int,int) / read(char[],int,int). */
+function ioMethod(o: JObject, base: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  const key = name + desc;
+  const arr = (x: unknown) => x as JArray;
+  switch (base) {
+    case "java/io/OutputStream":
+      switch (key) {
+        case "write([B)V":
+          return void call(vm, o, "write", "([BII)V", [a[0], 0, arr(a[0]).length]);
+        case "write([BII)V": {
+          const d = arr(a[0]).data as Int8Array, off = a[1] as number, len = a[2] as number;
+          if (off < 0 || len < 0 || off + len > d.length) vm.throwJava("java/lang/IndexOutOfBoundsException", null);
+          for (let i = 0; i < len; i++) call(vm, o, "write", "(I)V", [d[off + i]]);
+          return undefined;
+        }
+        case "flush()V":
+        case "close()V":
+          return undefined;
+      }
+      return NOT_ABSTRACT;
+    case "java/io/InputStream":
+      switch (key) {
+        case "read([B)I":
+          return call(vm, o, "read", "([BII)I", [a[0], 0, arr(a[0]).length]);
+        case "read([BII)I": {
+          const d = arr(a[0]).data as Int8Array, off = a[1] as number, len = a[2] as number;
+          if (off < 0 || len < 0 || off + len > d.length) vm.throwJava("java/lang/IndexOutOfBoundsException", null);
+          if (len === 0) return 0;
+          let n = 0;
+          for (; n < len; n++) {
+            const c = call(vm, o, "read", "()I") as number;
+            if (c < 0) return n === 0 ? -1 : n;
+            d[off + n] = (c << 24) >> 24;
+          }
+          return n;
+        }
+        case "readAllBytes()[B": {
+          const out: number[] = [];
+          for (let c = call(vm, o, "read", "()I") as number; c >= 0; c = call(vm, o, "read", "()I") as number) out.push((c << 24) >> 24);
+          return new JArray("[B", Int8Array.from(out));
+        }
+        case "skip(J)J": {
+          let n = 0n;
+          while (n < (a[0] as bigint) && (call(vm, o, "read", "()I") as number) >= 0) n++;
+          return n;
+        }
+        case "available()I":
+          return 0;
+        case "close()V":
+        case "mark(I)V":
+          return undefined;
+        case "markSupported()Z":
+          return 0;
+        case "transferTo(Ljava/io/OutputStream;)J": {
+          let n = 0n;
+          for (let c = call(vm, o, "read", "()I") as number; c >= 0; c = call(vm, o, "read", "()I") as number, n++) vm.callVirtual(a[0], "write", "(I)V", [c]);
+          return n;
+        }
+      }
+      return NOT_ABSTRACT;
+    case "java/io/Writer": {
+      const put = (s: string) => {
+        const c = new JArray("[C", new Uint16Array(s.length));
+        for (let i = 0; i < s.length; i++) (c.data as Uint16Array)[i] = s.charCodeAt(i);
+        call(vm, o, "write", "([CII)V", [c, 0, s.length]);
+      };
+      switch (key) {
+        case "write(I)V":
+          return void put(String.fromCharCode((a[0] as number) & 0xffff));
+        case "write([C)V":
+          return void call(vm, o, "write", "([CII)V", [a[0], 0, arr(a[0]).length]);
+        case "write(Ljava/lang/String;)V":
+          return void put(vm.str(a[0]));
+        case "write(Ljava/lang/String;II)V":
+          return void put(vm.str(a[0]).substr(a[1] as number, a[2] as number));
+        case "append(C)Ljava/io/Writer;":
+          put(String.fromCharCode(a[0] as number));
+          return o;
+        case "append(Ljava/lang/CharSequence;)Ljava/io/Writer;":
+          put(a[0] === null ? "null" : vm.str(a[0]));
+          return o;
+        case "append(Ljava/lang/CharSequence;II)Ljava/io/Writer;":
+          put((a[0] === null ? "null" : vm.str(a[0])).slice(a[1] as number, a[2] as number));
+          return o;
+      }
+      return NOT_ABSTRACT;
+    }
+    case "java/io/Reader":
+      switch (key) {
+        case "read()I": {
+          const c = new JArray("[C", new Uint16Array(1));
+          const n = call(vm, o, "read", "([CII)I", [c, 0, 1]) as number;
+          return n <= 0 ? -1 : (c.data as Uint16Array)[0];
+        }
+        case "read([C)I":
+          return call(vm, o, "read", "([CII)I", [a[0], 0, arr(a[0]).length]);
+        case "skip(J)J": {
+          let n = 0n;
+          const c = new JArray("[C", new Uint16Array(1));
+          while (n < (a[0] as bigint) && (call(vm, o, "read", "([CII)I", [c, 0, 1]) as number) > 0) n++;
+          return n;
+        }
+        case "ready()Z":
+        case "markSupported()Z":
+          return 0;
+        case "transferTo(Ljava/io/Writer;)J": {
+          let n = 0n;
+          const c = new JArray("[C", new Uint16Array(1024));
+          for (let k = call(vm, o, "read", "([CII)I", [c, 0, 1024]) as number; k > 0; k = call(vm, o, "read", "([CII)I", [c, 0, 1024]) as number) {
+            vm.callVirtual(a[0], "write", "([CII)V", [c, 0, k]);
+            n += BigInt(k);
+          }
+          return n;
+        }
+      }
+      return NOT_ABSTRACT;
+  }
+  return NOT_ABSTRACT;
+}
 export const isAbstractBase = (owner: string): boolean => ABSTRACTS.includes(owner);
 
 /** Which skeleton a mod class builds on (its nearest JDK abstract superclass), or null. */
@@ -56,6 +182,7 @@ function itemsOf(v: unknown, vm: VM): unknown[] {
 const uoe = (vm: VM): never => vm.throwJava("java/lang/UnsupportedOperationException", null);
 
 export function abstractMethod(o: JObject, base: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
+  if (IO.has(base)) return ioMethod(o, base, name, desc, a, vm);
   if (base === "java/util/AbstractMap") return mapMethod(o, name, desc, a, vm);
   const xs = () => elements(o, base, vm);
   switch (name) {

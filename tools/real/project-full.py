@@ -160,7 +160,7 @@ def members_in(text):
     return out
 
 
-def covered(blocker, mod):
+def covered(blocker, mod, depth=0):
     """(True/False, why) for one blocker: the full text is the first log line of the mod that starts the same."""
     full = blocker
     stem = blocker[:80]
@@ -192,13 +192,13 @@ def covered(blocker, mod):
             return True, f"noinline {key} (new)"
         return False, f"needs a redirect slot / own body ({key}); " + ("noinline didn't give one last run" if key in prev_noinline else "no noinline line")
     if "never reached a world" in full:
-        p = prev.get(mod)
+        p = prev.get(mod) if depth == 0 else None
         if not p:
             return False, "its shard never reached a world (no earlier run to go by)"
         if p["full"]:
             return True, "was fully working in --prev"
         # Not measured here: go by its blockers in the earlier run.
-        rest = [covered(b, mod) for b in p["blockers"]]
+        rest = [covered(b, mod, depth + 1) for b in p["blockers"]]
         return (True, "its --prev blockers are all covered") if all(ok for ok, _ in rest) else (False, "its --prev blockers: " + "; ".join(w for ok, w in rest if not ok))
     return False, "no fix matches"
 
