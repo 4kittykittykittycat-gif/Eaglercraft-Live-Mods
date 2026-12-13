@@ -8,4 +8,6 @@ public interface Logger {
   void warn(String msg, Throwable t);
   void debug(String msg);
   boolean isDebugEnabled();
+  void info(Marker marker, String fmt, Object arg);
+  void debug(Marker marker, String fmt, Object arg);
 }
