@@ -232,7 +232,7 @@ const mkFile = (s: string): JFile => new JFile(normPath(s), !s.replace(/\\/g, "/
 const join = (a: JPath | JFile, b: string): string => (b.startsWith("/") ? normPath(b) : normPath(`${a.p}/${b}`));
 const optNames = (arr: unknown): string[] => (arr instanceof JArray ? (arr.data as unknown[]).filter((o): o is JOpenOption => o instanceof JOpenOption).map((o) => o.name) : []);
 
-function readFile(p: string, vm: VM): Uint8Array {
+export function readFile(p: string, vm: VM): Uint8Array {
   const f = vfs(vm).files.get(p);
   if (!f) {
     if (vfs(vm).isDir(p)) vm.throwJava("java/io/IOException", `${p} is a directory`);
@@ -240,7 +240,7 @@ function readFile(p: string, vm: VM): Uint8Array {
   }
   return f;
 }
-function writeFile(p: string, data: Uint8Array, vm: VM, opts: string[] = []): void {
+export function writeFile(p: string, data: Uint8Array, vm: VM, opts: string[] = []): void {
   const v = vfs(vm);
   const exists = v.files.has(p);
   if (opts.includes("CREATE_NEW") && exists) vm.throwJava("java/nio/file/FileAlreadyExistsException", p);
