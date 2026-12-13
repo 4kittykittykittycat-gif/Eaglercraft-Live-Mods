@@ -120,11 +120,31 @@ const frozenOut: string[] = [];
 // On by default in the lab shape (LM_EXPORT_ALL=1, lab/eighty's lab.env); LM_PEERS_EVERY_MOD=0 turns it off.
 const peersEvery = process.env.LM_PEERS_EVERY_MOD === "1" || (process.env.LM_PEERS_EVERY_MOD !== "0" && process.env.LM_EXPORT_ALL === "1");
 const extraPeers = new Map<string, Set<string>>();
+// LM_MEMBERS_EVERY_MOD=1: mods outside LM_CORE_MODS still add no hook points (compiled hooks are what ran
+// the link out of memory; the rest are woven after the link), but their game members and shadows compete
+// for the bridge budget with the core mods' (whole mods cheapest first). 88 mods got no member at all in
+// run 49134420851; bridge members cost the link little (4,500 members peaked at 12,745 MiB, 5,873 at 12,721).
+const membersEvery = process.env.LM_MEMBERS_EVERY_MOD === "1";
+const addMembersOf = (m: (typeof mods)[number]) => {
+  for (const ref of [...m.gameMethods, ...m.gameFields]) {
+    const dot = ref.indexOf(".");
+    const owner = ref.slice(0, dot);
+    add(owner, ref.slice(dot + 1));
+    if (ref.endsWith(`:L${owner};`)) add(owner, "<enumconstants>");
+  }
+  for (const s of m.shadows) {
+    if (s.includes("<accessor")) continue;
+    const at = s.indexOf(";.");
+    if (s.startsWith("L") && at > 0) add(s.slice(1, at), s.slice(at + 2));
+    else if (s.indexOf(".") > 0) add(s.slice(0, s.indexOf(".")), s.slice(s.indexOf(".") + 1));
+  }
+};
 for (const m of mods) {
   currentMod = m.modId ?? "?";
   if (core && !core.has(currentMod)) {
     frozenOut.push(currentMod);
     if (peersEvery) for (const k of m.peers ?? []) if (peerOk(k)) (extraPeers.get(k) ?? extraPeers.set(k, new Set()).get(k)!).add(currentMod);
+    if (membersEvery) addMembersOf(m);
     continue;
   }
   for (const h of m.hooks) {
@@ -339,6 +359,25 @@ if (mustFile && existsSync(mustFile)) {
 // the link's memory is what runs out first. Over the budget, the members the most mods use stay; the rest
 // are reported per mod (the runtime then says "uses parts of Minecraft this build doesn't include yet").
 const budget = Number(process.env.LM_BRIDGE_MAX || 0);
+// Members the last build's export-all already exported (post-link, from the functions TeaVM kept for the
+// game itself: no link memory): not compiled again and not counted against the budget, so it goes to the
+// members that need the link (tools/real/exported-members.txt, from the last run's bridge.json; 7,675 of
+// the 24,991 members mods use in run 49134420851). LM_EXPORTED_MEMBERS=0 turns it off.
+const exportedFile = process.env.LM_EXPORTED_MEMBERS === "0" ? null : process.env.LM_EXPORTED_MEMBERS || (process.env.LM_EXPORT_ALL === "1" ? new URL("./exported-members.txt", import.meta.url).pathname : null);
+const exported = new Set<string>();
+if (exportedFile && existsSync(exportedFile)) for (const l of readFileSync(exportedFile, "utf8").split("\n")) if (l && !l.startsWith("#")) exported.add(l.trim());
+let freeExported = 0;
+for (const k of [...usedBy.keys()]) {
+  if (baseMembers.has(k) || mustMembers.has(k)) continue;
+  const sp = k.indexOf(" ");
+  const [o, x] = [k.slice(0, sp), k.slice(sp + 1)];
+  if (!exported.has(`${o}.${x}`)) continue;
+  classes[o] = (classes[o] ?? []).filter((y) => y !== x);
+  if (!classes[o].length) delete classes[o];
+  usedBy.delete(k);
+  freeExported++;
+}
+if (exported.size) console.log(`decl-from-refs: ${freeExported} member(s) mods use come from export-all (exported last build): outside the budget, not compiled`);
 const added = [...usedBy.keys()].filter((k) => !baseMembers.has(k));
 if (budget > 0 && added.length > budget) {
   // Whole mods first, cheapest first: a mod only works fully with every member it uses, so the budget goes
@@ -398,5 +437,5 @@ writeFileSync(outFile, JSON.stringify(out, null, 2) + "\n");
 if (officialDir) console.log(`decl-from-refs: official locals: ${hooks.filter((h) => h.officialLocals).length} capture sites lined up, ${officialNamed} STORE/LOAD locals named`);
 console.log(`decl-from-refs: ${mods.length} mods -> ${hooks.length - base.hooks.length} new hook points, ${Object.values(classes).reduce((n, l) => n + l.length, 0)} bridge entries in ${Object.keys(classes).length} classes, ${peers.size} peers`);
 for (const m of leftOutMods) console.log(`  mod left out of the build: ${m}`);
-if (frozenOut.length) console.log(`decl-from-refs: ${frozenOut.length} mods tested with the build's existing hooks and members only (not in LM_CORE_MODS): ${frozenOut.join(", ")}`);
+if (frozenOut.length) console.log(`decl-from-refs: ${frozenOut.length} mods outside LM_CORE_MODS (no hook points of their own${membersEvery ? "; their members compete for the budget, LM_MEMBERS_EVERY_MOD=1" : ", no members"}): ${frozenOut.join(", ")}`);
 for (const s of skipped) console.log(`  left out: ${s}`);

@@ -37,7 +37,7 @@ link_client() {
   local lw="$proj/wasm-toolchain/link-web-target-standalone.js"
   echo "== link heap settings in $lw:"; grep -n -E "Xmx|Xms|MaxRAM|totalmem|heap" "$lw" | head -20 || true
   if [ -n "${LM_LINK_XMX:-}" ]; then
-    sed -i -E "s/-Xmx[0-9]+[gGmM]?/-Xmx${LM_LINK_XMX}/g; s/-XX:MaxRAMPercentage=[0-9.]+/-XX:MaxRAMPercentage=180/g" "$lw"
+    sed -i -E "s/-Xmx[0-9]+[gGmM]?/-Xmx${LM_LINK_XMX}/g; s/-Xmx\$\{[A-Za-z_]+\}[gGmM]?/-Xmx${LM_LINK_XMX}/g; s/-XX:MaxRAMPercentage=[0-9.]+/-XX:MaxRAMPercentage=180/g" "$lw"
     # The link script passes its own -Xmx and a memory cap to run-memory-capped.js: rewritten there.
     export LM_LINK_CAP_MIB="${LM_LINK_CAP_MIB:-60000}"
     export NODE_OPTIONS="${NODE_OPTIONS:-} --require $(cd "$(dirname "$0")" && pwd)/link-override.cjs"
@@ -45,7 +45,16 @@ link_client() {
   fi
   local fast=()
   [ "${LM_FAST_LINK:-0}" = 1 ] && fast=(--fast-analysis)
-  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client "${fast[@]}")
+  local llog; llog=$(mktemp)
+  (cd "$proj" && JAVA_HOME="${JAVA_HOME_25_X64:-$JAVA_HOME}" PATH="$(dirname "$node"):${JAVA_HOME_25_X64:-$JAVA_HOME}/bin:$PATH" node wasm-toolchain/link-web-target-standalone.js client "${fast[@]}") 2>&1 | tee "$llog"
+  local rc=${PIPESTATUS[0]}
+  # Said either way, so a run shows whether the bigger heap reached the link (never seen before run 4914...).
+  if [ -n "${LM_LINK_XMX:-}" ]; then
+    grep -h "\[livemods\] link override" "$llog" | sort | uniq -c || true
+    grep -q "\[livemods\] link override: .*-Xmx" "$llog" || echo "::warning::LM_LINK_XMX=${LM_LINK_XMX} did not reach the link's java (no -Xmx rewritten)"
+  fi
+  rm -f "$llog"
+  return "$rc"
   if [ "${LM_FAST_LINK:-0}" = 1 ]; then
     # The fast link installs into wasm-gc-fast-analysis/; packaging (--reuse-client) reads wasm-gc/.
     local g="$proj/target_teavm_wasm_gc/build/generated/teavm"
