@@ -65,6 +65,23 @@ test("frame-budget watchdog strikes a mod that is slow on many frames in a row",
   assert.ok(m.errors.every((e) => e.code === "BUDGET"));
 });
 
+test("frame budget: the game's own work inside a mod's wrapper isn't the mod's time (run 49198757832: Entity Culling, Zoomify...)", async () => {
+  let clock = 0;
+  const { game, runtime } = setup({ now: () => clock, frameBudgetMs: 1, slowFramesToStrike: 3 });
+  await runtime.addJar(fixture("method"), "method.jar"); // @WrapMethod around Minecraft.getLaunchedVersion
+  const originals = game.originals as Record<number, (...a: unknown[]) => unknown>;
+  const body = originals[8];
+  originals[8] = (...a) => ((clock += 5), body(...a)); // the game's own body: 5 ms
+  for (let i = 0; i < 6; i++) {
+    runtime.beginFrame();
+    assert.equal(game.version(), "[26.2]");
+    runtime.endFrame();
+  }
+  const m = runtime.list().find((x) => x.id === "methodmod")!;
+  assert.equal(m.status, "active", m.errors.map((e) => e.message).join("; "));
+  assert.deepEqual(m.errors, []);
+});
+
 test("a second jar with a mod id already loaded is that mod (one copy runs, as on Fabric), not an error", async () => {
   const { runtime } = setup();
   const first = await runtime.addJar(fixture("good"), "good.jar");

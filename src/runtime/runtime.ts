@@ -561,7 +561,7 @@ export class ModRuntime {
     const liveTouched = new Set<string>();
     const resources = new Map<string, Uint8Array>();
     const resourceBytes = { n: 0 };
-    mod.vm.resource = (name) => resources.get(name) ?? null;
+    mod.vm.ownResource = (name) => resources.get(name) ?? null;
     const visit = async (jar: Jar) => {
       // Class bytes first, parsed when first used (a bundled library's classes mostly never run);
       // a mixin config plugin (mod code) then decides which mixins apply.
@@ -1044,12 +1044,13 @@ export class ModRuntime {
   private guardMod(mod: ModState, where: string, run: () => unknown): void {
     if (mod.status !== "active" || this.offWhere.get(mod)?.has(where)) return;
     const t0 = this.now();
+    const g0 = this.gameMs;
     try {
       run();
     } catch (err) {
       this.strike(mod, err, where);
     } finally {
-      const dt = this.now() - t0;
+      const dt = this.now() - t0 - (this.gameMs - g0);
       mod.calls++;
       mod.totalMs += dt;
       mod.frameMs += dt;
@@ -1204,6 +1205,7 @@ export class ModRuntime {
   /** Run one handler; on any engine error strike the mod and return the fail-open fallback. */
   private guard<T>(b: Binding, run: () => T, fallback: () => T): T {
     const t0 = this.now();
+    const g0 = this.gameMs;
     let ok = false;
     let out: T | undefined;
     this.valueVm = b.mod.vm;
@@ -1220,7 +1222,7 @@ export class ModRuntime {
       } else this.strike(b.mod, err, where);
     } finally {
       this.valueVm = b.mod.vm; // a nested handler (a wrapped operation) may have run in another mod
-      const dt = this.now() - t0;
+      const dt = this.now() - t0 - (this.gameMs - g0);
       b.mod.calls++;
       b.mod.totalMs += dt;
       b.mod.frameMs += dt;
@@ -1395,7 +1397,7 @@ export class ModRuntime {
               const op = new JOperation((all0) => {
                 const all = this.keepGameArgs(w, hookId, all0, given, descs);
                 ran = true;
-                return (result = hasRecv ? inner(all[0], all.slice(1)) : inner(null, all));
+                return (result = this.asGame(() => (hasRecv ? inner(all[0], all.slice(1)) : inner(null, all))));
               }, descs, tsig.ret);
               return this.invoke(w, self, [...(hasRecv ? [r] : []), ...xs, op, ...enc(w)]);
             },
@@ -1527,7 +1529,7 @@ export class ModRuntime {
       core = (xs) => {
         let ran = false;
         let result: unknown;
-        return this.guard(w, () => this.invoke(w, self, [...xs, new JOperation((all) => ((ran = true), (result = inner(all))), esig.params, esig.ret)]), () => (ran ? result : inner(xs)));
+        return this.guard(w, () => this.invoke(w, self, [...xs, new JOperation((all) => ((ran = true), (result = this.asGame(() => inner(all)))), esig.params, esig.ret)]), () => (ran ? result : inner(xs)));
       };
     }
     return core(args);
@@ -1537,6 +1539,22 @@ export class ModRuntime {
   // Frames, control
 
   private frameStart = -1;
+
+  /**
+   * Time spent in the game's own work that a mod's handler asked for (a wrapped operation's original
+   * call, a @WrapMethod's inner body): the game would have done it anyway, so it isn't the mod's frame
+   * time (run 49198757832: Entity Culling, Gamma Utils, Zoomify, Resourceful Lib, Drippy Loading Screen
+   * struck "over the 1 ms frame budget" with the game's own rendering inside their wrappers).
+   */
+  private gameMs = 0;
+  private asGame<T>(fn: () => T): T {
+    const t0 = this.now();
+    try {
+      return fn();
+    } finally {
+      this.gameMs += this.now() - t0;
+    }
+  }
 
   /** Call at the start of each frame. */
   beginFrame(): void {

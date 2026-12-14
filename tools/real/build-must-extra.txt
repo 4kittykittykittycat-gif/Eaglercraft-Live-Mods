@@ -160,3 +160,19 @@ noinline net.minecraft.world.level.storage.loot.predicates.LootItemKilledByPlaye
 member net/minecraft/world/level/block/entity/BlockEntityType <init>(Lnet/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V
 member com/google/common/collect/ImmutableSet copyOf([Ljava/lang/Object;)Lcom/google/common/collect/ImmutableSet;
 peer java/lang/Object&net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier
+# Library members partial mods named in run 49198757832 (class library gaps the game's own copy answers).
+member it/unimi/dsi/fastutil/ints/Int2LongArrayMap <init>()V
+member it/unimi/dsi/fastutil/objects/Object2BooleanLinkedOpenHashMap <init>()V
+member it/unimi/dsi/fastutil/objects/ObjectRBTreeSet <init>(Ljava/util/Comparator;)V
+member it/unimi/dsi/fastutil/objects/Reference2ObjectMaps emptyMap()Lit/unimi/dsi/fastutil/objects/Reference2ObjectMap;
+member com/google/common/util/concurrent/AtomicDouble <init>()V
+member com/google/common/collect/Multimap clear()V
+member com/google/common/collect/ListMultimap clear()V
+member com/google/common/base/Preconditions checkArgument(ZLjava/lang/Object;)V
+member io/netty/buffer/Unpooled directBuffer()Lio/netty/buffer/ByteBuf;
+member org/apache/logging/log4j/Logger getMessageFactory()Lorg/apache/logging/log4j/message/MessageFactory;
+member org/apache/logging/log4j/Level isLessSpecificThan(Lorg/apache/logging/log4j/Level;)Z
+member org/apache/commons/lang3/ClassUtils primitiveToWrapper(Ljava/lang/Class;)Ljava/lang/Class;
+# Wanted by ~33 mods (StringRepresentable) and ~11 (DynamicOps: Lithostitched/Tectonic's Json5Ops, run 49198757832).
+peer java/lang/Object&net/minecraft/util/StringRepresentable
+peer java/lang/Object&com/mojang/serialization/DynamicOps

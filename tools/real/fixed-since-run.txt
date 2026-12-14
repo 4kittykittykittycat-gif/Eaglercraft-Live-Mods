@@ -1,5 +1,27 @@
-# Fixes made since the last real-client run (run 49134420851), one regex per line, matched against
+# Fixes made since the last real-client run (run 49198757832), one regex per line, matched against
 # fix-map keys and blocker texts (tools/real/project-full.py). Cleared after every run.
-# Timer/delayed-executor tasks guarded; mod errors stopped at the page (shield.ts): shard 8's freeze
-# java.io abstract streams as mod superclasses (jabstract.ts): CristelLib, Iceberg, TerraBlender
-extends java\.io\.(OutputStream|InputStream|Writer|Reader), which can't be subclassed
+# Library mods' jar resources found from the mods that import them (Forge Config API Port's default config)
+ForgeConfigApiPortConfig\.loadFrom
+ConfigTracker\.setupConfigFile
+# Members run 49198757832 lost to the exported-members shortcut (now off): Preconditions, ImmutableMap.of...
+Preconditions\.checkArgument\(ZLjava/lang/Object;\)V
+ImmutableMap\.of\(
+# OutputStreamWriter over any OutputStream (CristelLib)
+java\.io\.OutputStreamWriter\(Ljava/io/OutputStream;Ljava/nio/charset/Charset;\)V is not available
+# Cipher.getInstance throws NoSuchAlgorithmException (Xaero's Patreon check catches it)
+javax\.crypto\.Cipher\.getInstance
+# Netty DefaultThreadFactory, Guava AtomicDouble, commons-lang3 Triple, ALC10.alcGetContextsDevice
+io\.netty\.util\.concurrent\.DefaultThreadFactory
+AtomicDouble\.<init>
+MutableTriple\.of
+ALC10\.alcGetContextsDevice
+# A mod's DynamicOps as a peer (Lithostitched/Tectonic Json5Ops)
+game part of mod dev\.worldgen\.apollib\.codec\.Json5Ops
+frame budget
+# ASM Type.getDescriptor/getInternalName (ModernFix's mixin plugin)
+org/objectweb/asm/Type\.getDescriptor
+# netty DefaultThreadFactory (Bobby)
+DefaultThreadFactory
+# System.Logger.Level constants, log4j Level comparisons
+System\$Logger\$Level
+isLessSpecificThan

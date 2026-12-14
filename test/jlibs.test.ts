@@ -69,3 +69,63 @@ public class L {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/L", "go", "()Ljava/lang/String;", undefined, []), "771010;1099511627779;1.75;truefalse;a2;hi there;dfltset;true;falsetrue");
 });
+
+const STUBS2: Record<string, string> = {
+  "com/google/common/util/concurrent/AtomicDouble.java": `package com.google.common.util.concurrent; public class AtomicDouble extends Number { public AtomicDouble() {} public double get() { return 0; } public double addAndGet(double d) { return 0; } public boolean compareAndSet(double e, double u) { return false; } public int intValue() { return 0; } public long longValue() { return 0; } public float floatValue() { return 0; } public double doubleValue() { return 0; } }`,
+  "org/apache/commons/lang3/tuple/MutableTriple.java": `package org.apache.commons.lang3.tuple; public class MutableTriple<L, M, R> { public static <L, M, R> MutableTriple<L, M, R> of(L l, M m, R r) { return null; } public L getLeft() { return null; } public M getMiddle() { return null; } public R getRight() { return null; } public void setMiddle(M m) {} }`,
+  "io/netty/util/concurrent/DefaultThreadFactory.java": `package io.netty.util.concurrent; public class DefaultThreadFactory implements java.util.concurrent.ThreadFactory { public DefaultThreadFactory(String n, boolean d) {} public Thread newThread(Runnable r) { return null; } }`,
+  "org/objectweb/asm/Type.java": `package org.objectweb.asm; public class Type { public static String getDescriptor(Class<?> c) { return null; } public static String getInternalName(Class<?> c) { return null; } }`,
+};
+
+test("Guava AtomicDouble, commons-lang3 MutableTriple, Netty DefaultThreadFactory, ASM Type descriptors, OutputStreamWriter over any stream, Cipher (run 49198757832)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jlibs2-"));
+  for (const [p, t] of Object.entries(STUBS2)) put(join(dir, "stubs", p), t);
+  put(join(dir, "src/mod/M.java"), `package mod;
+public class M {
+  static class Sink extends java.io.OutputStream {
+    final StringBuilder got = new StringBuilder();
+    public void write(int b) { got.append((char) b); }
+  }
+  public static String go() throws Exception {
+    StringBuilder o = new StringBuilder();
+    com.google.common.util.concurrent.AtomicDouble d = new com.google.common.util.concurrent.AtomicDouble();
+    o.append(d.addAndGet(1.5)).append(d.compareAndSet(1.5, 4.0)).append(d.compareAndSet(1.5, 9.0)).append(d.get()).append(d.intValue()).append(';');
+    org.apache.commons.lang3.tuple.MutableTriple<String, Integer, String> t = org.apache.commons.lang3.tuple.MutableTriple.of("a", 1, "c");
+    t.setMiddle(2); o.append(t.getLeft()).append(t.getMiddle()).append(t.getRight()).append(';');
+    Thread th = new io.netty.util.concurrent.DefaultThreadFactory("bobby", true).newThread(() -> {});
+    o.append(th.getName()).append(';');
+    o.append(org.objectweb.asm.Type.getDescriptor(String.class)).append(org.objectweb.asm.Type.getDescriptor(int.class)).append(org.objectweb.asm.Type.getDescriptor(String[].class)).append(org.objectweb.asm.Type.getInternalName(String.class)).append(';');
+    Sink sink = new Sink();
+    try (java.io.Writer w = new java.io.OutputStreamWriter(sink, java.nio.charset.StandardCharsets.UTF_8)) { w.write("{a:1}"); }
+    o.append(sink.got).append(';');
+    try { javax.crypto.Cipher.getInstance("AES"); o.append("cipher"); } catch (java.security.GeneralSecurityException e) { o.append("nocipher"); }
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubout"), ...files(join(dir, "stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubout"), "-d", join(dir, "out"), join(dir, "src/mod/M.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: Vfs }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/M", "go", "()Ljava/lang/String;", undefined, []), '1.5truefalse4.04;a2c;bobby-1-1;Ljava/lang/String;I[Ljava/lang/String;java/lang/String;{a:1};nocipher');
+});
+
+test("log levels: System.Logger.Level constants and log4j Level comparisons (LibJF, REI; run 49198757832)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jlibs3-"));
+  put(join(dir, "stubs/org/apache/logging/log4j/Level.java"), `package org.apache.logging.log4j; public final class Level { public static final Level ERROR = null, INFO = null, DEBUG = null; public boolean isLessSpecificThan(Level l) { return false; } public boolean isMoreSpecificThan(Level l) { return false; } public int intLevel() { return 0; } }`);
+  put(join(dir, "src/mod/G.java"), `package mod;
+import org.apache.logging.log4j.Level;
+public class G {
+  public static String go() {
+    System.Logger.Level e = System.Logger.Level.ERROR;
+    StringBuilder o = new StringBuilder().append(e.name()).append(e.getSeverity()).append(e == System.Logger.Level.ERROR).append(';');
+    o.append(Level.DEBUG.isLessSpecificThan(Level.INFO)).append(Level.ERROR.isLessSpecificThan(Level.INFO)).append(Level.ERROR.isMoreSpecificThan(Level.INFO)).append(Level.INFO.intLevel());
+    return o.toString();
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "stubout"), ...files(join(dir, "stubs"), ".java")], { stdio: "ignore" });
+  execFileSync("javac", ["--release", "21", "-nowarn", "-cp", join(dir, "stubout"), "-d", join(dir, "out"), join(dir, "src/mod/G.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/G", "go", "()Ljava/lang/String;", undefined, []), "ERROR1000true;truefalsetrue400");
+});

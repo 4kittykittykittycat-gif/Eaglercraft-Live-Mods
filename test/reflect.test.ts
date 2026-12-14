@@ -320,7 +320,7 @@ test("class library extras match the JVM: Class/record map keys, Vector, Stack, 
   const want = execFileSync("java", ["-cp", out, "x.Main"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const vm = new Interp({ invoke: no, getField: no, setField: no });
   for (const f of files(out, ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
-  vm.resource = (n) => (n === "x/data.json" ? new TextEncoder().encode('{"ok":true}\n') : null);
+  vm.ownResource = (n) => (n === "x/data.json" ? new TextEncoder().encode('{"ok":true}\n') : null);
   assert.equal(vm.call("x/Main", "run", "()Ljava/lang/String;", undefined, []), want);
 });
 
@@ -747,4 +747,19 @@ public class Look { public net.minecraft.resources.Identifier icon; public Strin
   const got = String(vm.call("cfg/Look", "run", `(Lcom/google/gson/Gson;L${ID};)Ljava/lang/String;`, undefined, [new HostRef("com/google/gson/Gson", 1, 1), new HostRef(ID, 2, 2)]));
   assert.equal(got, `{"icon":"minecraft:stone","name":"n"}|Identifier`);
   assert.deepEqual(parsed, ["mymod:star"]);
+});
+
+test("a library mod's jar resources are found from a mod that imports it (Forge Config API Port's default config, run 49198757832)", () => {
+  const no = () => {
+    throw new Error("no game");
+  };
+  const lib = new Interp({ invoke: no, getField: no, setField: no });
+  const mod = new Interp({ invoke: no, getField: no, setField: no });
+  lib.ownResource = (n) => (n === "forgeconfigapiport.toml" ? new Uint8Array([1]) : null);
+  mod.ownResource = (n) => (n === "own.json" ? new Uint8Array([2]) : null);
+  assert.equal(mod.resource!("forgeconfigapiport.toml"), null, "not imported yet");
+  mod.importFrom(lib);
+  assert.deepEqual(mod.resource!("forgeconfigapiport.toml"), new Uint8Array([1]));
+  assert.deepEqual(mod.resource!("own.json"), new Uint8Array([2]), "its own jar first");
+  assert.equal(lib.resource!("own.json"), null, "not the other way round");
 });
