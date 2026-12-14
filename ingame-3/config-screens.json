@@ -1,0 +1,84 @@
+{
+  "configurable": 16,
+  "opened": [
+    {
+      "id": "bclib",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint org.betterx.bclib.BCLib: UNSUPPORTED: new net.minecraft.world.item.crafting.RecipeSerializer(Lcom/mojang/serialization/MapCodec;Lnet/minecraft/network/codec/StreamCodec;)V is not exposed by this build (at org.betterx.bclib.recipes.AnvilRecipe.<clinit> < org.betterx.bclib.BCLib.onInitialize)",
+        "UNSUPPORTED entrypoint org.betterx.bclib.client.BCLibClient: UNSUPPORTED: new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister(Ljava/lang/String;Ljava/lang/String;)V is not exposed by this build (at org.betterx.bclib.client.BCLibClient.onInitializeClient)"
+      ],
+      "file": "config-bclib.png"
+    },
+    {
+      "id": "bettergrass",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-bettergrass.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "collective",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/client/gui/screens/Screen;): game part of mod com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen; arg 1 (Ljava/net/URI;): object; arg 2 (Z): Z) (at (game) java.lang.ClassCastException in net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLink < com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.init)"
+      ],
+      "file": "config-collective.png"
+    },
+    {
+      "id": "controlify",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint dev.isxander.controlify.fabric.impl.ControlifyBootstrap: UNSUPPORTED: new it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap()V is not exposed by this build (at dev.isxander.controlify.impl.config.settings.ControlifySettings.<init> < dev.isxander.controlify.impl.config.settings.ControlifySettings.defaults < dev.isxander.controlify.impl.config.ConfigManager.<init> < dev.isxander.controlify.impl.Controlify.preInitialiseControlify)"
+      ],
+      "file": "config-controlify.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint team.creative.creativecore.CreativeCore: UNCAUGHT: uncaught java.lang.ClassCastException: class [Ljava/lang/Object; cannot be cast to class [Ljava.lang.String; (at team.creative.creativecore.common.config.holder.ConfigHolder.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.CristelLibRegistry.getConfigs < de.cristelknight.cristellib.CristelLib.init < de.cristelknight.cristellib.CristelLibFabric.onInitialize)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.config.client.extension.extensions.StructureConfigExtension.lambda$static$0 < de.cristelknight.cristellib.config.client.ScreenBuilder.addToBuilder < de.cristelknight.cristellib.config.client.ScreenBuilder.create)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "distanthorizons",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint com.seibel.distanthorizons.fabric.FabricMain: UNCAUGHT: uncaught java.lang.LinkageError: Unknown platform: browser (at com.seibel.distanthorizons.core.jar.EPlatform.<clinit> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<init> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<clinit> < com.seibel.distanthorizons.common.wrappers.DependencySetup.createClientBindings)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.seibel.distanthorizons.core.wrapperInterfaces.config.ILangWrapper.langExists()\" because value is null (at com.seibel.distanthorizons.common.wrappers.gui.classicConfig.DhConfigScreen.<init> < com.seibel.distanthorizons.common.wrappers.gui.classicConfig.ClassicConfigGUI.getScreen < com.seibel.distanthorizons.common.wrappers.gui.GetConfigScreen.getScreen < com.seibel.distanthorizons.fabric.wrappers.config.ModMenuIntegration.lambda$getModConfigScreenFactory$0)"
+      ],
+      "file": "config-distanthorizons.png"
+    }
+  ]
+}

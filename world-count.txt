@@ -1,0 +1,4 @@
+TOTAL WORLD COUNT: 0 real mods running in a world (0 fully, 0 with parts off or strikes); 0 loaded but stopped; 0 seen
+fully: 
+parts off: 
+stopped: 

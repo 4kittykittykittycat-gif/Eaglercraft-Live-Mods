@@ -1,0 +1,98 @@
+▲ [WARNING] This case clause will never be evaluated because it duplicates an earlier case clause [duplicate-case]
+
+    src/runtime/classlib.ts:2185:9:
+      2185 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  The earlier case clause is here:
+
+    src/runtime/classlib.ts:2179:9:
+      2179 │     case "toString()Ljava/lang/String;":
+           ╵          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+web-inject: added scripts to work/web-built/index.html
+web-inject: 42466 hooks, 50385 bridge methods, 31640 bridge fields
+  ok   [1s] client page loads
+  ok   [2s] page runtime installed before the game
+  ok   [11s] game registered with the page runtime (first hooked call ran)
+  ok   [21s] hello.jar loads live: WORKS, active
+  ok   [21s] tick mod runs inside Minecraft.tick
+  ok   [21s] hello-title.jar loads live: active
+  ok   [38s] title mod runs inside TitleScreen.extractRenderState
+  ok   [47s] the mod's yellow text is on screen, and goes away when the mod is switched off
+  ok   [50s] hello-assets.jar loads live: active
+  ok   [60s] mod assets load: the game translates the mod's key from its lang file (built-in resource pack)
+  real mod architectury-api.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[198,207,260,295,344,355,438,546,100001,100002,100003,100004,100005,100006,100007,100008,100009,100010,100011,100012,100013,100014,100015,100016,100017,100018,100019,100020,100021,100022,100023,100024,101619,101620,101621,101622,101623,101624,101625,101626,101627,101970,102017,5000226,5000757,5000918,5000972,5001036,5001058,5001060,5001315,5001321,5001439,5001491,5001501] (bound to 55 hook(s))
+  real mod badoptimizations.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[264,100129,100130,100131,100132,100133,100134,100135,100136,101641,5001503] (bound to 11 hook(s))
+  real mod balm.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[8,9,126,132,168,215,270,294,296,516,517,100032,100033,100087,100137,100138,100139,100140,100141,100142,100143,100144,100145,100146,100147,100148,100149,100150,100151,100152,100153,100154,100155,100156,100157,100158,100159,100160,100161,100162,101642,101643,101644,101645,5001215,5001217,5001251,5001253,5001255,5001519,5001526,5001547,5001784,5001787,5001799] (bound to 55 hook(s))
+  real mod bclib.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[100163,100164,100165,100166,100167,100168,100169,100170,100171,100172,100173,100174,100175,100176,100177,100178,100179,100180,100181,100182,100912,5010261,5011110,5011169,5011213,5011219,5011270,5011279,5011290] (bound to 29 hook(s))
+  real mod bisect-mod.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[43,44,45,46,47,48,101654] (bound to 7 hook(s))
+  real mod chatanimation.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,56,57,58,60,62,63,64,111] (bound to 9 hook(s))
+  real mod cicada.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod cloth-config.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod collective.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod crash-assistant.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[268,100491,100492,5001324] (bound to 4 hook(s))
+  real mod creativecore.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[230,100493,100494,101708,102035,5002076,5002080,5002085,5002088] (bound to 9 hook(s))
+  real mod cristel-lib.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[74] (bound to 1 hook(s))
+  real mod dungeons-and-taverns.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod entityculling.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[12,13,14,21,82,83,84,85,86,87,88] (bound to 11 hook(s))
+  real mod entitytexturefeatures.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[108,172,181,230,332,100000,100348,100526,100543,100562,100573,100574,100575,100576,100577,100578,100579,100580,100581,100582,100583,100585,100586,100587,100588,100589,100590,100591,100592,100593,100594,100595,100596,100597,100598,100599,101742,101743,101744,101745,101981,101982,101983,101984,101985,101986,101987,101988,101989,101990,101991,101992,101993,101994,101995,101996,5002141,5002167,5002183,5002226,5002231,5002259] (bound to 62 hook(s))
+  real mod fabric-language-kotlin.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod fancymenu.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[0,111,154,184,198,208,216,230,258,260,270,272,273,294,295,297,302,309,310,344,418,438,443,539,540,100001,100002,100010,100031,100052,100140,100447,100469,100471,100475,100493,100528,100544,100545,100600,100601,100602,100603,100604,100605,100606,100607,100608,100609,100610,100611,100612,100613,100614,100615,100616,100617,100618,100619,100620,100621,100622,100623,100624,100625,100626,100627,100628,100629,100630,100631,100632,100633,100634,100635,100636,100637,100638,100639,100640,100641,100642,100643,100644,100645,100646,100647,100648,100649,100650,100651,100652,100653,100654,100655,100656,100657,100658,100659,100660,100661,100662,100663,100664,100665,100666,100667,100668,100669,100670,100671,100672,100673,100674,100675,100676,100677,100678,100679,100680,100681,100682,100683,100684,100685,100686,100687,100688,100689,100690,100691,100692,100693,100694,100695,100696,100697,100698,100699,100700,100701,100702,100703,100704,100705,100706,100708,101712,101721,101736,101737,101746,101747,101748,101749,101750,101751,101752,101753,101754,101755,101756,101757,101758,101759,101760,101761,101762,101763,101764,101765,5001299,5001449,5002623,5002629,5005855,5005856,5005865,5005871,5005890,5006205,5006211,5006240,5006555,5006767,5006783,5006815,5006978,5006980,5007000,5007001,5007008,5007013,5007306] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod ferrite-core.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[100732,100733,102043,102044] (bound to 4 hook(s))
+  real mod forge-config-api-port.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod fzzy-config.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod glitchcore.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[0,2,8,34,111,197,198,200,201,202,203,204,5002499] (bound to 13 hook(s))
+  real mod iceberg.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[132,148,198,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220] (bound to 19 hook(s))
+  real mod immediatelyfast.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[132,268,100793,100794,100795,100796,100797,100798,100799,100800,100801,101773,101774,101775,101776,101777,101778,101779,101780,101781,5002606] (bound to 21 hook(s))
+  real mod jei.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[208,273,277,100009,100141,100854,100914,100915,100916,100917,100918,100919,101794,102001,5002617,5002620,5002623,5002629] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod konkrete.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[268,269,270,271,272] (bound to 5 hook(s))
+  real mod libipn.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[0,111,294,295,296,297,298,299,300,301,302] (bound to 11 hook(s))
+  real mod lithium.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[86,100159,100302,100303,100328,101006,101007,101008,101009,101010,101011,101012,101013,101014,101015,101016,101017,101018,101019,101020,101021,101022,101023,101024,101025,101026,101027,101028,101029,101030,101031,101032,101033,101034,101035,101036,101037,101038,101039,101040,101041,101042,101043,101044,101045,101046,101047,101048,101049,101050,101051,101052,101053,101054,101055,101056,101057,101060,101061,101062,101064,101065,101066,101067,101068,101069,101070,101071,101072,101073,101074,101075,101076,101077,101078,101079,101080,101081,101082,101083,101084,101085,101086,101087,101089,101090,101091,101092,101093,101094,101095,101096,101097,101098,101099,101100,101805,101806,101807,101808,101809,101810,101811,101812,101813,101814,101815,101816,101817,101818,101819,101820,101821,101822,101823,101824,101825,101826,101827,101828,101829,101830,101831,101832,101833,101834,101835,101836,101837,101838,101839,101840,101841,101842,101843,101844,101845,101846,101847,101848,101849,101850,101851,101852,101853,101854,102002,102003,102004,102019,102026,102045,102046,102078,102079,102080,102081,102082,102083,102084,102085,102086,102087,102088,102089,102090,102091,102092,102093,102094,102095,102096,102097,102098,102099,102100,102101,102102,102103,102104,102105,102106,102107,102108,102109,102110,102111,102112,102113,102114,5002689,5002804,5002977,5002979,5003024,5003029,5003033,5003083,5003092,5003139,5003215,5003216,5003217,5003218,5003220,5003231,5003234,5003240,5003241,5003246,5003249,5003253,5003256,5003257,5003259,5003266,5003552,5003561,5003569,5003809,5003842,5003843,5004127,5004141,5004415,5004417,5004425,5004498] (disabled after 3 strikes (last: SECURITY))
+  real mod lithostitched.jar: WORKS_WITH_LIMITS active strikes=2 hooks=[101101,101102,101103,101111,101113,101855,101856,5004722,5004759,5004900,5004961,5004962,5004963,5004964,5004965,5004966,5004967,5004968,5004969,5004970,5004971,5004972,5004973,5004974,5004992] (bound to 25 hook(s))
+  real mod malilib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[110,132,201,264,268,274,297,100040,100041,100140,100605,100606,100607,100613,100860,101128,101129,101130,101131,101132,101133,101134,101135,101136,101137,101138,101139,101140,101862,101863,5001324,5005031,5005066,5005166,5005326,5005351] (bound to 36 hook(s))
+  real mod melody.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[310,311] (bound to 2 hook(s))
+  real mod mezzconfig.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod moreculling.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[] (no hooks used)
+  real mod mru.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod owo-lib.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[344,418,501,100270,100611,100669,100936,101252,101253,101254,101255,101256,101257,101258,101259,101260,101261,101262,101263,101264,101265,101266,101267,101268,101269,101270,101272,101273,101275,101879,101880,101881,101882,101883,101884,101885,101886,101887,102009,102129,102130,102131,102132,102133,5002629,5005064,5005878,5006031,5006743,5007149,5007306,5007440,5007447,5007492,5007933,5007934,5007937,5007945,5007981,5007987,5008029,5008037,5008041,5008042,5008083,5008686,5008754,5008785,5008822] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod player-animation-library.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[179,345,346,351,101893,5009007,5009024] (bound to 7 hook(s))
+  real mod prickle.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod prism-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[217,218,219,410] (bound to 4 hook(s))
+  real mod puzzles-lib.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[131,132,168,198,215,254,277,294,446,546,547,100005,100013,100015,100018,100033,100038,100136,100156,100176,100409,100441,100445,100446,100447,100449,100450,100454,100485,100704,100775,101202,101225,101373,101375,101376,101378,101379,101380,101381,101385,101386,101388,101389,101735,101765,101907,101909,101910,101911,5000757,5000918,5000958,5001192,5001449,5001960,5002338,5009037,5009053,5009060,5009062,5009071,5009094,5009096,5009109,5009118,5009126,5009154,5009167,5009194,5009216,5009424,5009446,5009480,5009496,5009592,5009596,5009598] (bound to 78 hook(s))
+  real mod resourceful-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[100074,100168,100912,101195,101401] (bound to 5 hook(s))
+  real mod scalablelux.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,557,5000919] (bound to 17 hook(s))
+  real mod searchables.jar: WORKS active strikes=0 hooks=[] (no hooks used)
+  real mod shogi.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod sodium.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[231,247,545,100004,100063,100262,100316,100429,100521,100691,100842,100857,101144,101328,101453,101454,101455,101456,101458,101459,101460,101461,101462,101463,101464,101465,101466,101467,101468,101469,101470,101471,101472,101473,101474,101475,101476,101477,101478,101479,101480,101481,101482,101483,101484,101485,101486,101935,101936,101937,101938,101939,101940,102138,102139,102140,102141,102142,102143,102144,102145,102146,102147,102148,102149,102150,102151,102152,102153,5007149,5009843,5010917] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod sound.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[257,272,474,100450,100910,101493,101494,101495,101496,101497,101498,101499,101500,101501,101502,101503,101504,101505,101506,101508,101509,101510,101511,101512,101944,101945,101946,5011582,5011737,5011774,5011790,5011795,5011796] (bound to 33 hook(s))
+  real mod supermartijn642s-config-lib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod tcdcommons.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[408,100004,100824,101564,101565,101660,101966,5001126] (bound to 8 hook(s))
+  real mod terrablender.jar: WORKS_WITH_LIMITS active strikes=1 hooks=[101568,101569,101570,101571,101572,101573,101574,5004715] (bound to 8 hook(s))
+  real mod ukulib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[2,318,509,510] (bound to 4 hook(s))
+  real mod unilib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod veinminer.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod worldweaver.jar: WORKS_WITH_LIMITS disabled strikes=5 hooks=[100175,100224,100540,101271,101561,101594,101595,101596,101597,101598,101599,101600,101601,101602,101866,101967,101968,101969,5011029,5011082] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod wunderlib.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[] (no hooks used)
+  real mod xaeros-minimap.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[0,11,111,132,272,349,523,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,543,545,546,547,549,100010,100315,100544,100921,100922,101611,101613,101614,101615,101616,101617,102016,5010278,5011486] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod xaeros-world-map.jar: WORKS_WITH_LIMITS disabled strikes=3 hooks=[0,11,108,111,132,272,523,524,526,527,528,529,530,532,533,534,535,536,537,538,539,540,542,545,546,548,549] (disabled after 3 strikes (last: UNCAUGHT))
+  real mod yacl.jar: WORKS_WITH_LIMITS active strikes=0 hooks=[550,551,552,553] (bound to 4 hook(s))
+  ok   [222s] real mods imported live (46/55 running); the game keeps ticking
+  ok   [222s] built-in Mods menu is in the game (title screen hook ran)
+  ok   [232s] Mods screens open and close without errors
+  game classes: {"n":10974,"minecraft":157628,"magic":"cafebabe"}
+  ok   [233s] the game's classes load for live weaving (10974 classes)
+  mod resource packs: {"n":0,"ids":[],"offered":0}
+  config screen badoptimizations: modscreen {"status":"active","strikes":2,"errors":["UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"me.thosea.badoptimizations.platform.PlatformMethods.getConfigFolder()\" because value is null (at me.thosea.badoptimizations.config.Config.<clinit> < me.thosea.badoptimizations.screen.BOConfigScreen.init)","UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.NullPointerException (at me.thosea.badoptimizations.screen.BOConfigScreen.init)"]}
+  config screen bclib: modscreen {"status":"active","strikes":2,"errors":["UNSUPPORTED entrypoint org.betterx.bclib.BCLib: UNSUPPORTED: new net.minecraft.world.item.crafting.RecipeSerializer(Lcom/mojang/serialization/MapCodec;Lnet/minecraft/network/codec/StreamCodec;)V is not exposed by this build (at org.betterx.bclib.recipes.AnvilRecipe.<clinit> < org.betterx.bclib.BCLib.onInitialize)","UNSUPPORTED entrypoint org.betterx.bclib.client.BCLibClient: UNSUPPORTED: new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister(Ljava/lang/String;Ljava/lang/String;)V is not exposed by this build (at org.betterx.bclib.client.BCLibClient.onInitializeClient)"]}
+  config screen chatanimation: title {"status":"active","strikes":0,"errors":[]}
+  config screen cloth-config: modscreen {"status":"active","strikes":0,"errors":[]}
+  config screen collective: modscreen {"status":"disabled","strikes":3,"errors":["UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/client/gui/screens/Screen;): game part of mod com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen; arg 1 (Ljava/net/URI;): object; arg 2 (Z): Z) (at (game) java.lang.ClassCastException in net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLink < com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.init)","UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)","UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)"]}
+  config screen creativecore: title {"status":"active","strikes":1,"errors":["UNCAUGHT entrypoint team.creative.creativecore.CreativeCore: UNCAUGHT: uncaught java.lang.ClassCastException: class [Ljava/lang/Object; cannot be cast to class [Ljava.lang.String; (at team.creative.creativecore.common.config.holder.ConfigHolder.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init>)"]}
+  config screen cristellib: title {"status":"active","strikes":2,"errors":["UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.CristelLibRegistry.getConfigs < de.cristelknight.cristellib.CristelLib.init < de.cristelknight.cristellib.CristelLibFabric.onInitialize)","UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.config.client.extension.extensions.StructureConfigExtension.lambda$static$0 < de.cristelknight.cristellib.config.client.ScreenBuilder.addToBuilder < de.cristelknight.cristellib.config.client.ScreenBuilder.create)"]}
+  config screen entityculling: modscreen {"status":"active","strikes":0,"errors":[]}
+  ok   [413s] mods' own settings screens open live (5/8 shown)
+  FAIL [1036s] a singleplayer world loads (clicked through the menus) -- title > screen > worker-booted > choice:createWorld > 402,651:screen > screen
+  final: 47 active of 58
+  ok   [1039s] no strikes on our test mods
+in-game test: FAIL (1041s)
