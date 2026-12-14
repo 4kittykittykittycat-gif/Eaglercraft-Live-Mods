@@ -213,12 +213,14 @@ function infoOf({ vm: _vm, report: _r, frameMs: _f, slowFrames: _s, ...info }: M
 
 /**
  * Mod hooks that, once they run, stop every world from loading: kept off until their cause is fixed
- * (the rest of the mod runs). Malilib's post-join hook: when it ran to the end (Multimap.clear bridged,
- * run 49221062639; run 49198757832's shard 8, the one shard where it already ran), the game's
- * ClientboundLoginPacket handling failed with a ClassCastException in every shard: no world anywhere.
+ * (the rest of the mod runs). Architectury's @ModifyArg on Entity.setLevelCallback hands the game its own
+ * wrapper of the entity's EntityInLevelCallback; the game's compiled code can't hold a mod object there.
+ * It ran for the first time once SectionPos.asLong was bridged (run 49221062639): ClientboundLoginPacket
+ * failed with a ClassCastException in every shard (and Entity.setPosRaw trapped "illegal cast" in
+ * run 49172694746, whose every-mod members bridged it too): no world anywhere.
  */
 const KNOWN_WORLD_BREAKERS = new Map<string, string>([
-  ["fi/dy/masa/malilib/mixin/network/MixinClientPacketListener.malilib_onPostGameJoin", "kept off: when it runs, the game's join-world packet fails for every mod (run 49221062639)"],
+  ["dev/architectury/mixin/fabric/MixinEntity.modifyLevelCallback_setLevelCallback", "kept off: the game can't hold Architectury's level-callback wrapper; with it no world loads (run 49221062639)"],
 ]);
 
 export class ModRuntime {
