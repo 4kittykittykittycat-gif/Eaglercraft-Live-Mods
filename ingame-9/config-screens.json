@@ -1,0 +1,83 @@
+{
+  "configurable": 17,
+  "opened": [
+    {
+      "id": "bclib",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint org.betterx.bclib.BCLib: UNSUPPORTED: new net.minecraft.world.item.crafting.RecipeSerializer(Lcom/mojang/serialization/MapCodec;Lnet/minecraft/network/codec/StreamCodec;)V is not exposed by this build (at org.betterx.bclib.recipes.AnvilRecipe.<clinit> < org.betterx.bclib.BCLib.onInitialize)",
+        "UNSUPPORTED entrypoint org.betterx.bclib.client.BCLibClient: UNSUPPORTED: new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister(Ljava/lang/String;Ljava/lang/String;)V is not exposed by this build (at org.betterx.bclib.client.BCLibClient.onInitializeClient)"
+      ],
+      "file": "config-bclib.png"
+    },
+    {
+      "id": "bettercombat",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED entrypoint net.bettercombat.fabric.FabricMod: UNSUPPORTED: mod class net.bettercombat.particle.BetterCombatParticles$1 extends net.minecraft.core.particles.ParticleType, which this build can't subclass live (at net.bettercombat.particle.BetterCombatParticles$1.<init> < net.bettercombat.particle.BetterCombatParticles.createParticle < net.bettercombat.particle.BetterCombatParticles$Entry.<init> < net.bettercombat.particle.BetterCombatParticles$Entry.<init>)"
+      ],
+      "file": "config-bettercombat.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "collective",
+      "state": "modscreen",
+      "status": "disabled",
+      "strikes": 3,
+      "errors": [
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/client/gui/screens/Screen;): game part of mod com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen; arg 1 (Ljava/net/URI;): object; arg 2 (Z): Z) (at (game) java.lang.ClassCastException in net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLink < com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.init)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)"
+      ],
+      "file": "config-collective.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint team.creative.creativecore.CreativeCore: UNCAUGHT: uncaught java.lang.ClassCastException: class [Ljava/lang/Object; cannot be cast to class [Ljava.lang.String; (at team.creative.creativecore.common.config.holder.ConfigHolder.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.CristelLibRegistry.getConfigs < de.cristelknight.cristellib.CristelLib.init < de.cristelknight.cristellib.CristelLibFabric.onInitialize)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.config.client.extension.extensions.StructureConfigExtension.lambda$static$0 < de.cristelknight.cristellib.config.client.ScreenBuilder.addToBuilder < de.cristelknight.cristellib.config.client.ScreenBuilder.create)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "dynamiccrosshair",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-dynamiccrosshair.png"
+    },
+    {
+      "id": "entity_texture_features",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-entity_texture_features.png"
+    }
+  ]
+}

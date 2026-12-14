@@ -1,0 +1,6 @@
+setup: trying https://eaglercraft-26-2-u1-cdn.u2471966200.workers.dev/Eaglercraft-26.2-u1-Setup.jar
+size mismatch: 77806952
+setup: rejected (https://eaglercraft-26-2-u1-cdn.u2471966200.workers.dev/Eaglercraft-26.2-u1-Setup.jar)
+setup: no pinned copy; saved the CDN upload as data only: 77806952 bytes, sha256 1c0f0cf7465a876a23542d805b0eddce5b8cca55ee603b61122c5e7a1f14f7a2
+client: OK (39193383 bytes, sha1 2dc72797acbc1b63fc16a11c4ac393605f453754)
+client: SHA-256 matches the kit's expected jar

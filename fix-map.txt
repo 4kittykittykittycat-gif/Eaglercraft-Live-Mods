@@ -1,0 +1,4 @@
+FIX MAP: 0/201 fully working; done since the run: +0 mods; 1 more fixes complete 53 more (runtime 1)
+    1. [runtime] no-world (shard)  (177 mods)  -> advancementplaques, appleskin, betteradvancements, bettermounthud, bhmenu, biomesoplenty, boatiview, capes, cloth-config, clumps, controlling, durabilitytooltip, enchdesc, essential-container, explorerscompass, fabrishot, fallingleaves, fastipping, fzzy_config, gammautils, highlighter, iceberg, imblocker, invmove, ixeris, livemods_features, main_menu_credits, make_bubbles_pop, melody, midnightlib, mousetweaks, mr_dungeons_andtaverns, mr_trek, mru, naturescompass, paginatedadvancements, particle_core, pingwheel, placeholder-api, prickle, puzzle, resourcify, searchables, shogi, skyboxify, supermartijn642configlib, t_and_t, veinminer, veinminer_enchantment, villagernames, wunderlib, yeetusexperimentus, yosbr
+wrote fix-map.md
+wrote fix-map.json
