@@ -1,0 +1,12 @@
+shard 0: 55 jars (38 libraries + 17)
+shard 1: 55 jars (38 libraries + 17)
+shard 2: 55 jars (38 libraries + 17)
+shard 3: 55 jars (38 libraries + 17)
+shard 4: 55 jars (38 libraries + 17)
+shard 5: 55 jars (38 libraries + 17)
+shard 6: 55 jars (38 libraries + 17)
+shard 7: 55 jars (38 libraries + 17)
+shard 8: 55 jars (38 libraries + 17)
+shard 9: 55 jars (38 libraries + 17)
+libraries in every shard: architectury-api.jar, balm.jar, bclib.jar, cicada.jar, cloth-config.jar, collective.jar, creativecore.jar, cristel-lib.jar, entitytexturefeatures.jar, fabric-language-kotlin.jar, fancymenu.jar, forge-config-api-port.jar, fzzy-config.jar, glitchcore.jar, iceberg.jar, konkrete.jar, libipn.jar, lithostitched.jar, malilib.jar, melody.jar, mezzconfig.jar, mru.jar, player-animation-library.jar, prickle.jar, puzzles-lib.jar, resourceful-lib.jar, searchables.jar, shogi.jar, sodium.jar, supermartijn642s-config-lib.jar, tcdcommons.jar, terrablender.jar, unilib.jar, veinminer.jar, worldweaver.jar, wunderlib.jar, xaeros-world-map.jar, yacl.jar
+shards: run as 10 parallel jobs (job: shards)

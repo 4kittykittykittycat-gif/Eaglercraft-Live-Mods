@@ -1,0 +1,89 @@
+{
+  "configurable": 17,
+  "opened": [
+    {
+      "id": "skinlayers3d",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 0,
+      "errors": [],
+      "file": "config-skinlayers3d.png"
+    },
+    {
+      "id": "bclib",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNSUPPORTED entrypoint org.betterx.bclib.BCLib: UNSUPPORTED: new net.minecraft.world.item.crafting.RecipeSerializer(Lcom/mojang/serialization/MapCodec;Lnet/minecraft/network/codec/StreamCodec;)V is not exposed by this build (at org.betterx.bclib.recipes.AnvilRecipe.<clinit> < org.betterx.bclib.BCLib.onInitialize)",
+        "UNSUPPORTED entrypoint org.betterx.bclib.client.BCLibClient: UNSUPPORTED: new net.minecraft.client.renderer.texture.atlas.sources.DirectoryLister(Ljava/lang/String;Ljava/lang/String;)V is not exposed by this build (at org.betterx.bclib.client.BCLibClient.onInitializeClient)"
+      ],
+      "file": "config-bclib.png"
+    },
+    {
+      "id": "cloth-config",
+      "state": "modscreen",
+      "status": "disabled",
+      "strikes": 3,
+      "errors": [
+        "UNSUPPORTED net.minecraft.client.gui.screens.Screen.init: UNSUPPORTED: mod class me.shedaniel.clothconfig2.gui.GlobalizedClothConfigScreen$3 extends net.minecraft.client.gui.components.Button, which this build can't subclass live (at me.shedaniel.clothconfig2.gui.GlobalizedClothConfigScreen$3.<init> < me.shedaniel.clothconfig2.gui.GlobalizedClothConfigScreen.init)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"net.minecraft.client.gui.components.AbstractWidget.setX()\" because value is null (at me.shedaniel.clothconfig2.gui.GlobalizedClothConfigScreen.extractRenderState)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"net.minecraft.client.gui.components.AbstractWidget.setX()\" because value is null (at me.shedaniel.clothconfig2.gui.GlobalizedClothConfigScreen.extractRenderState)"
+      ],
+      "file": "config-cloth-config.png"
+    },
+    {
+      "id": "collective",
+      "state": "modscreen",
+      "status": "disabled",
+      "strikes": 3,
+      "errors": [
+        "UNSUPPORTED net.minecraft.client.gui.screens.Screen.init: UNSUPPORTED: mod class com.natamus.collective_common_fabric.config.screen.DuskConfigButton extends net.minecraft.client.gui.components.Button, which this build can't subclass live (at com.natamus.collective_common_fabric.config.screen.DuskConfigButton.<init> < com.natamus.collective_common_fabric.config.screen.DuskConfigButton.<init> < com.natamus.collective_common_fabric.config.screen.DuskConfigSetting.<init> < com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.init)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)",
+        "UNCAUGHT net.minecraft.client.gui.screens.Screen.extractRenderState: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"com.natamus.collective_common_fabric.config.screen.DuskConfigList.extractRenderState()\" because value is null (at com.natamus.collective_common_fabric.config.screen.DuskConfigEditScreen.extractRenderState)"
+      ],
+      "file": "config-collective.png"
+    },
+    {
+      "id": "creativecore",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint team.creative.creativecore.CreativeCore: UNCAUGHT: uncaught java.lang.ClassCastException: class [Ljava/lang/Object; cannot be cast to class [Ljava.lang.String; (at team.creative.creativecore.common.config.holder.ConfigHolder.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init> < team.creative.creativecore.common.config.holder.ConfigHolderObject.<init>)"
+      ],
+      "file": "config-creativecore.png"
+    },
+    {
+      "id": "cristellib",
+      "state": "title",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cristelknight.cristellib.CristelLibRegistry.getConfigs < de.cristelknight.cristellib.CristelLib.init < de.cristelknight.cristellib.CristelLibFabric.onInitialize)"
+      ],
+      "file": "config-cristellib.png"
+    },
+    {
+      "id": "debugify",
+      "state": "title",
+      "status": "active",
+      "strikes": 2,
+      "errors": [
+        "UNCAUGHT entrypoint dev.isxander.debugify.Debugify::onInitialize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke \"dev.isxander.debugify.config.DebugifyConfig.getBugFixes()\" because value is null (at dev.isxander.debugify.Debugify.onInitialize)",
+        "UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException (at dev.isxander.debugify.client.gui.ConfigGuiHelper.createConfigGui < dev.isxander.debugify.client.integrations.ModMenuIntegration.lambda$getModConfigScreenFactory$0)"
+      ],
+      "file": "config-debugify.png"
+    },
+    {
+      "id": "entity_texture_features",
+      "state": "modscreen",
+      "status": "active",
+      "strikes": 1,
+      "errors": [
+        "UNSUPPORTED net.minecraft.client.gui.screens.Screen.init: UNSUPPORTED: mod class traben.tconfig.gui.entries.TConfigEntryBoolean$BooleanButtonWidget extends net.minecraft.client.gui.components.Button$Plain, which this build can't subclass live (at traben.tconfig.gui.entries.TConfigEntryBoolean$BooleanButtonWidget.<init> < traben.tconfig.gui.entries.TConfigEntryBoolean.<init> < traben.entity_texture_features.config.ETFConfig.getGUIOptions < traben.tconfig.gui.TConfigScreenMain.lambda$initConfigs$0)"
+      ],
+      "file": "config-entity_texture_features.png"
+    }
+  ]
+}
