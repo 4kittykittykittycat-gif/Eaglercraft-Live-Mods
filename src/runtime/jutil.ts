@@ -330,8 +330,6 @@ export class JCharsetCoder {
   ) {}
 }
 /** A constant of a small JDK class that only names something (CodingErrorAction.REPORT). */
-const LOG4J_INT: Record<string, number> = { OFF: 0, FATAL: 100, ERROR: 200, WARN: 300, INFO: 400, DEBUG: 500, TRACE: 600, ALL: 2147483647 };
-const SYS_SEVERITY: Record<string, number> = { ALL: -2147483648, TRACE: 400, DEBUG: 500, INFO: 800, WARNING: 900, ERROR: 1000, OFF: 2147483647 };
 export class JNamedConst {
   constructor(
     readonly owner: string,
@@ -1773,30 +1771,6 @@ export function utilInvokeVirtual(self: unknown, name: string, desc: string, arg
       case "toString": return `uppercase: ${up}, delimiter: "", prefix: "", suffix: ""`;
     }
     return NOT_UTIL;
-  }
-  if (self instanceof JNamedConst && (self.owner === "org/apache/logging/log4j/Level" || self.owner === "java/lang/System$Logger$Level")) {
-    // Log levels compare by severity: log4j's intLevel (OFF 0 ... ALL max), System.Logger's getSeverity
-    // (ALL MIN_VALUE ... OFF MAX_VALUE). REI's Level.isLessSpecificThan, LibJF's System.Logger.Level.ERROR.
-    const log4j = self.owner === "org/apache/logging/log4j/Level";
-    const sev = (c: unknown) => (c instanceof JNamedConst ? (log4j ? LOG4J_INT[c.name] : SYS_SEVERITY[c.name]) ?? 0 : 0);
-    switch (name) {
-      case "intLevel":
-        return LOG4J_INT[self.name] ?? 0;
-      case "getSeverity":
-        return SYS_SEVERITY[self.name] ?? 0;
-      case "getName":
-        return log4j ? self.name : self.name;
-      case "ordinal":
-        return (log4j ? Object.keys(LOG4J_INT) : Object.keys(SYS_SEVERITY)).indexOf(self.name);
-      case "isLessSpecificThan":
-        return sev(self) >= sev(args[0]) ? 1 : 0;
-      case "isMoreSpecificThan":
-        return sev(self) <= sev(args[0]) ? 1 : 0;
-      case "isInRange":
-        return sev(self) >= sev(args[0]) && sev(self) <= sev(args[1]) ? 1 : 0;
-      case "compareTo":
-        return Math.sign(sev(self) - sev(args[0]));
-    }
   }
   if (self instanceof JNamedConst) {
     if (name === "toString" || name === "name") return self.name;

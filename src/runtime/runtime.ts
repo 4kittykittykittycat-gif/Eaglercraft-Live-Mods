@@ -211,18 +211,6 @@ function infoOf({ vm: _vm, report: _r, frameMs: _f, slowFrames: _s, ...info }: M
   return { ...info, errors: [...info.errors], log: [...info.log], hooks: [...info.hooks] };
 }
 
-/**
- * Mod hooks that, once they run, stop every world from loading: kept off until their cause is fixed
- * (the rest of the mod runs). Architectury's @ModifyArg on Entity.setLevelCallback hands the game its own
- * wrapper of the entity's EntityInLevelCallback; the game's compiled code can't hold a mod object there.
- * It ran for the first time once SectionPos.asLong was bridged (run 49221062639): ClientboundLoginPacket
- * failed with a ClassCastException in every shard (and Entity.setPosRaw trapped "illegal cast" in
- * run 49172694746, whose every-mod members bridged it too): no world anywhere.
- */
-const KNOWN_WORLD_BREAKERS = new Map<string, string>([
-  ["dev/architectury/mixin/fabric/MixinEntity.modifyLevelCallback_setLevelCallback", "kept off: the game can't hold Architectury's level-callback wrapper; with it no world loads (run 49221062639)"],
-]);
-
 export class ModRuntime {
   private readonly mods: ModState[] = [];
   private readonly byHook = new Map<number, Binding[]>();
@@ -573,7 +561,7 @@ export class ModRuntime {
     const liveTouched = new Set<string>();
     const resources = new Map<string, Uint8Array>();
     const resourceBytes = { n: 0 };
-    mod.vm.ownResource = (name) => resources.get(name) ?? null;
+    mod.vm.resource = (name) => resources.get(name) ?? null;
     const visit = async (jar: Jar) => {
       // Class bytes first, parsed when first used (a bundled library's classes mostly never run);
       // a mixin config plugin (mod code) then decides which mixins apply.
@@ -644,12 +632,6 @@ export class ModRuntime {
         for (const inj of mx.injectors) {
           if (inj.kind === "accessor" || inj.kind === "invoker") continue; // reached through the bridge
           const member = cf.methods.find((m) => m.name === inj.handler.name && m.desc === inj.handler.desc)!;
-          const known = KNOWN_WORLD_BREAKERS.get(`${cf.name}.${inj.handler.name}`);
-          if (known) {
-            partOff(mod, `${shortName(cf.name)}.${inj.handler.name} (${known})`.slice(0, 200));
-            this.log(mod, `part off: ${cf.name}.${inj.handler.name}: ${known}`);
-            continue;
-          }
           for (const target of mx.targets) {
             for (const sel of inj.methods) {
               for (const at of atsOf(inj)) {
@@ -1062,13 +1044,12 @@ export class ModRuntime {
   private guardMod(mod: ModState, where: string, run: () => unknown): void {
     if (mod.status !== "active" || this.offWhere.get(mod)?.has(where)) return;
     const t0 = this.now();
-    const g0 = this.gameMs;
     try {
       run();
     } catch (err) {
       this.strike(mod, err, where);
     } finally {
-      const dt = this.now() - t0 - (this.gameMs - g0);
+      const dt = this.now() - t0;
       mod.calls++;
       mod.totalMs += dt;
       mod.frameMs += dt;
@@ -1223,7 +1204,6 @@ export class ModRuntime {
   /** Run one handler; on any engine error strike the mod and return the fail-open fallback. */
   private guard<T>(b: Binding, run: () => T, fallback: () => T): T {
     const t0 = this.now();
-    const g0 = this.gameMs;
     let ok = false;
     let out: T | undefined;
     this.valueVm = b.mod.vm;
@@ -1240,7 +1220,7 @@ export class ModRuntime {
       } else this.strike(b.mod, err, where);
     } finally {
       this.valueVm = b.mod.vm; // a nested handler (a wrapped operation) may have run in another mod
-      const dt = this.now() - t0 - (this.gameMs - g0);
+      const dt = this.now() - t0;
       b.mod.calls++;
       b.mod.totalMs += dt;
       b.mod.frameMs += dt;
@@ -1415,7 +1395,7 @@ export class ModRuntime {
               const op = new JOperation((all0) => {
                 const all = this.keepGameArgs(w, hookId, all0, given, descs);
                 ran = true;
-                return (result = this.asGame(() => (hasRecv ? inner(all[0], all.slice(1)) : inner(null, all))));
+                return (result = hasRecv ? inner(all[0], all.slice(1)) : inner(null, all));
               }, descs, tsig.ret);
               return this.invoke(w, self, [...(hasRecv ? [r] : []), ...xs, op, ...enc(w)]);
             },
@@ -1547,7 +1527,7 @@ export class ModRuntime {
       core = (xs) => {
         let ran = false;
         let result: unknown;
-        return this.guard(w, () => this.invoke(w, self, [...xs, new JOperation((all) => ((ran = true), (result = this.asGame(() => inner(all)))), esig.params, esig.ret)]), () => (ran ? result : inner(xs)));
+        return this.guard(w, () => this.invoke(w, self, [...xs, new JOperation((all) => ((ran = true), (result = inner(all))), esig.params, esig.ret)]), () => (ran ? result : inner(xs)));
       };
     }
     return core(args);
@@ -1557,22 +1537,6 @@ export class ModRuntime {
   // Frames, control
 
   private frameStart = -1;
-
-  /**
-   * Time spent in the game's own work that a mod's handler asked for (a wrapped operation's original
-   * call, a @WrapMethod's inner body): the game would have done it anyway, so it isn't the mod's frame
-   * time (run 49198757832: Entity Culling, Gamma Utils, Zoomify, Resourceful Lib, Drippy Loading Screen
-   * struck "over the 1 ms frame budget" with the game's own rendering inside their wrappers).
-   */
-  private gameMs = 0;
-  private asGame<T>(fn: () => T): T {
-    const t0 = this.now();
-    try {
-      return fn();
-    } finally {
-      this.gameMs += this.now() - t0;
-    }
-  }
 
   /** Call at the start of each frame. */
   beginFrame(): void {

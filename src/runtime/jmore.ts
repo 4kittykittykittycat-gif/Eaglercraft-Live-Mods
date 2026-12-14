@@ -131,8 +131,6 @@ export function moreGetStatic(owner: string, name: string): unknown {
     if (w !== NOT_AWT) return w;
   }
   if (owner === "java/time/temporal/ChronoUnit" && CHRONO_UNITS.includes(name)) return CHRONO.get(name);
-  // System.Logger.Level (LibJF's SystemLoggerPlus, run 49198757832): constants of the class library's logger.
-  if (owner === "java/lang/System$Logger$Level" && SYS_LEVELS.includes(name)) return (SYS_LEVEL_OBJS[name] ??= new JNamedConst(owner, name));
   if (owner === "java/math/BigInteger" && ["ZERO", "ONE", "TWO", "TEN"].includes(name)) return new JBigInt(BigInt(["ZERO", "ONE", "TWO", "TEN"].indexOf(name) === 3 ? 10 : ["ZERO", "ONE", "TWO"].indexOf(name)));
   if (owner === "java/nio/charset/CoderResult" && (name === "UNDERFLOW" || name === "OVERFLOW")) return name === "UNDERFLOW" ? CODER_UNDERFLOW : CODER_OVERFLOW;
   if (owner === "java/text/CharacterIterator" && name === "DONE") return 0xffff;
@@ -799,8 +797,6 @@ export class JCleanable {
   constructor(readonly action: unknown) {}
 }
 /** System.getLogger: messages to the page console. */
-const SYS_LEVELS = ["ALL", "TRACE", "DEBUG", "INFO", "WARNING", "ERROR", "OFF"];
-const SYS_LEVEL_OBJS: Record<string, JNamedConst> = {};
 export class JSysLogger {
   constructor(readonly name: string) {}
 }
@@ -927,7 +923,7 @@ const PROPS: [string, string][] = [
 ];
 
 export function moreInvokeStatic(owner: string, name: string, desc: string, a: unknown[], vm: VM): unknown {
-  if (owner.startsWith("org/") || owner === "javax/crypto/Cipher") {
+  if (owner.startsWith("org/")) {
     const l = libStatic(owner, name, desc, a, vm);
     if (l !== NOT_LIB) return l;
   }
@@ -1369,7 +1365,7 @@ export function moreInvokeStatic(owner: string, name: string, desc: string, a: u
 }
 
 export function moreConstruct(owner: string, desc: string, a: unknown[], vm: VM): unknown {
-  if (owner.startsWith("org/apache/commons/lang3/") || owner === "com/google/common/util/concurrent/AtomicDouble" || owner === "io/netty/util/concurrent/DefaultThreadFactory") {
+  if (owner.startsWith("org/apache/commons/lang3/")) {
     const l = libConstruct(owner, desc, a);
     if (l !== NOT_LIB) return l;
   }

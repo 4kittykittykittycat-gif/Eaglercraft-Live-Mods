@@ -206,23 +206,10 @@ export class JBlockEntityTypeBuilder {
 }
 const BE_TYPE = "net/minecraft/world/level/block/entity/BlockEntityType";
 const BE_BUILDER = "net/fabricmc/fabric/api/object/builder/v1/block/entity/FabricBlockEntityTypeBuilder";
-/** A value the game can hold as itself: a game object, or a mod object backed by one (JObject.host). */
-export function gameSide(v: unknown): boolean {
-  return v instanceof HostRef || (typeof v === "object" && v !== null && "host" in v && !!(v as { host: unknown }).host);
-}
 function buildBlockEntityType(b: JBlockEntityTypeBuilder, vm: VM): unknown {
   if (!vm.newGameObject || !vm.invokeStaticGame) return new JFabricStub("FabricBlockEntityTypeBuilder.build", null);
-  // Only blocks the game holds as its own go in the type's block set, and a block entity the mod makes
-  // that isn't a game object is no block entity (BlockEntityType.create may return null): the game casts
-  // what it finds in both, and a mod-only object there is a ClassCastException in game code (run
-  // 49198757832 shard 8: Lootr's types, ClientboundLoginPacket "couldn't be processed", no world).
-  const supplier = new JNativeFn(`${BE_TYPE}$BlockEntitySupplier`, ([pos, state]) => {
-    const be = vm.callLambda(b.factory, [pos, state]);
-    return gameSide(be) ? be : null;
-  });
-  const own = b.blocks.filter(gameSide);
-  if (!own.length) return new JFabricStub("FabricBlockEntityTypeBuilder.build", BE_TYPE);
-  const blocks = vm.invokeStaticGame("com/google/common/collect/ImmutableSet", "copyOf", "([Ljava/lang/Object;)Lcom/google/common/collect/ImmutableSet;", [new JArray("[Ljava/lang/Object;", own)]);
+  const supplier = new JNativeFn(`${BE_TYPE}$BlockEntitySupplier`, ([pos, state]) => vm.callLambda(b.factory, [pos, state]));
+  const blocks = vm.invokeStaticGame("com/google/common/collect/ImmutableSet", "copyOf", "([Ljava/lang/Object;)Lcom/google/common/collect/ImmutableSet;", [new JArray("[Ljava/lang/Object;", b.blocks)]);
   return vm.newGameObject(BE_TYPE, `(L${BE_TYPE}$BlockEntitySupplier;Ljava/util/Set;)V`, [supplier, blocks]);
 }
 
