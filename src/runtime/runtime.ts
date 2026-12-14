@@ -211,6 +211,16 @@ function infoOf({ vm: _vm, report: _r, frameMs: _f, slowFrames: _s, ...info }: M
   return { ...info, errors: [...info.errors], log: [...info.log], hooks: [...info.hooks] };
 }
 
+/**
+ * Mod hooks that, once they run, stop every world from loading: kept off until their cause is fixed
+ * (the rest of the mod runs). Malilib's post-join hook: when it ran to the end (Multimap.clear bridged,
+ * run 49221062639; run 49198757832's shard 8, the one shard where it already ran), the game's
+ * ClientboundLoginPacket handling failed with a ClassCastException in every shard: no world anywhere.
+ */
+const KNOWN_WORLD_BREAKERS = new Map<string, string>([
+  ["fi/dy/masa/malilib/mixin/network/MixinClientPacketListener.malilib_onPostGameJoin", "kept off: when it runs, the game's join-world packet fails for every mod (run 49221062639)"],
+]);
+
 export class ModRuntime {
   private readonly mods: ModState[] = [];
   private readonly byHook = new Map<number, Binding[]>();
@@ -632,6 +642,12 @@ export class ModRuntime {
         for (const inj of mx.injectors) {
           if (inj.kind === "accessor" || inj.kind === "invoker") continue; // reached through the bridge
           const member = cf.methods.find((m) => m.name === inj.handler.name && m.desc === inj.handler.desc)!;
+          const known = KNOWN_WORLD_BREAKERS.get(`${cf.name}.${inj.handler.name}`);
+          if (known) {
+            partOff(mod, `${shortName(cf.name)}.${inj.handler.name} (${known})`.slice(0, 200));
+            this.log(mod, `part off: ${cf.name}.${inj.handler.name}: ${known}`);
+            continue;
+          }
           for (const target of mx.targets) {
             for (const sel of inj.methods) {
               for (const at of atsOf(inj)) {
