@@ -113,6 +113,24 @@ jobs:
         # LM_CORE_MODS / LM_BRIDGE_MAX come from tools/real/lab.env (the Lab settings step).
         run: bash tools/real/real-mods.sh work/realmods tools/real/hooks.decl.json work/hooks.full.decl.json 2>&1 | tee realmods.log
 
+      # Maven Central answered 429 to every retry for 10+ minutes (runs 49221062639, 49259846804,
+      # 49389705959, 49389712494): Gradle fetches Maven Central artifacts from Google's mirror of it first.
+      - name: Use a Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/central-mirror.gradle <<'GRADLE'
+          def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def addMirror = { RepositoryHandler repos ->
+            if (!repos.findByName('centralMirror')) {
+              def m = repos.maven { name = 'centralMirror'; url = MIRROR }
+              repos.remove(m); repos.addFirst(m)
+            }
+          }
+          beforeSettings { settings -> addMirror(settings.pluginManagement.repositories) }
+          allprojects { addMirror(buildscript.repositories); addMirror(repositories) }
+          GRADLE
+          cat ~/.gradle/init.d/central-mirror.gradle
+
       - name: Compile the real game and generate its hook sites
         id: hookgame
         if: steps.project.outcome == 'success'
