@@ -1,0 +1,9 @@
+expect: plugin,plugin-extra,reflection,object,command,field,local,assign,store,extendable
+bonus: new
+world: world-tooltip
+field: Lnet/minecraft/client/Minecraft;clientTickCount:J #0 (before the first branch)
+local: profiler (slot 1, Lnet/minecraft/util/profiling/ProfilerFiller;) from Lnet/minecraft/util/profiling/Profiler;get()Lnet/minecraft/util/profiling/ProfilerFiller; #0, captured at Lnet/minecraft/util/profiling/ProfilerFiller;push(Ljava/lang/String;)V #0, store #0
+new: net/minecraft/ReportedException
+world-tooltip: Hud.extractRenderState HEAD -> GuiGraphicsExtractor.setTooltipForNextFrame(Font, ItemStack, int, int)
+extendable candidates: net/minecraft/client/renderer/chunk/TranslucencyPointOfView()V net/minecraft/client/renderer/texture/MissingTextureAtlasSprite()V net/minecraft/client/sounds/SoundPreviewHandler()V net/minecraft/client/telemetry/events/PerformanceMetricsEvent()V
+extendable: net/minecraft/client/renderer/chunk/TranslucencyPointOfView()

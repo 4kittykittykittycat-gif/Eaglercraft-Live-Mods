@@ -1,0 +1,767 @@
+ALL: 65/201 fully working (90% = 181; 7 left out: score-exclude.txt)
+blockers by kind (mods): hook 90, mod error 84, inject-point 33, member 28, jdk 14, no world 13, absent 10, peer 9, suspend 6, security 4, defines classes 2, registry 1
+  architectury: active, 32 blocker(s)
+      [inject-point] LightningBolt.tick (@Inject: dev/architectury/mixin/MixinLightningBolt.handleLightning(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Ljava/util/List;)V: locals capture: handler wants mo
+      [inject-point] CatSpawner.spawnCat (@Inject: dev/architectury/mixin/fabric/MixinCatSpawner.checkCatSpawn(Lnet/minecraft/core/BlockPos;Lnet/minecraft/server/level/ServerLevel;ZLorg/spongepowered/asm/mixin/injection/c
+      [mod error] MixinEntity.modifyLevelCallback_setLevelCallback (kept off: the game can't hold Architectury's level-callback wrapper; with it no world loads (run 49221062639))
+      [inject-point] PatrolSpawner.spawnPatrolMember (@Inject: dev/architectury/mixin/fabric/MixinPatrolSpawner.checkPatrolSpawn(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/Ran
+      [inject-point] PhantomSpawner.tick (@Inject: dev/architectury/mixin/fabric/MixinPhantomSpawner.checkPhantomSpawn(Lnet/minecraft/server/level/ServerLevel;ZLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;
+      [inject-point] SerializableChunkData.read (@Inject: dev/architectury/mixin/fabric/MixinSerializableChunkData.load(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/ai/village/poi/PoiManager;Lnet/mi
+  attributefix: active, 1 blocker(s)
+      [mod error] Fabric event listener (needs com.google.common.collect.ImmutableMap.of(Ljava.lang.Object;Ljava.lang.Object;Ljava.lang.Object;Ljava.lang.Object;Ljava.lang.Object;Ljava.lang.Object;Ljava.lang.Object;Lja
+  axiom: rejected, 1 blocker(s)
+      [defines classes] defines classes at runtime (java/lang/ClassLoader.defineClass)
+  azurelib: active, 3 blocker(s)
+      [hook] AbstractContainerMenu.doClick (no hook in this build; live weaving: it uses net.minecraft.world.entity.player.Player.updateTutorialInventoryAction(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/wo
+      [hook] ItemStack.<init> (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] HumanoidArmorLayer.submit (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+  badoptimizations: disabled, 8 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] DebugScreenEntries.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] BlockEntityRenderDispatcher.getRenderer (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] EntityRenderDispatcher.getRenderer (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [member] MixinEntityRendererDispatcher.afterReload (needs net.minecraft.client.renderer.entity.EntityRenderDispatcher.renderers:Ljava.util.Map;)
+      [mod error] UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "me.thosea.badoptimizations.platform.PlatformMethods.getConfigFolder()" because 
+  balm: active, 11 blocker(s)
+      [hook] LivingEntity.actuallyHurt (@ModifyVariable: no hook in this build, and no matching site in the game method (asked VAR, target Lnet/minecraft/world/entity/LivingEntity;setAbsorptionAmount(F)V, desc (Ln
+      [hook] Player.actuallyHurt (@ModifyVariable: no hook in this build, and no matching site in the game method (asked VAR, target Lnet/minecraft/world/entity/player/Player;setAbsorptionAmount(F)V, desc (Lnet/mi
+      [inject-point] AbstractClientPlayer.getFieldOfViewModifier (@Inject: net/blay09/mods/balm/fabric/internal/mixin/AbstractClientPlayerMixin.getFieldOfViewModifier(ZFLorg/spongepowered/asm/mixin/injection/callback/Call
+      [hook] ChestRenderer.submit (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] CropBlock.randomTick (no hook in this build; live weaving: it uses net.minecraft.server.level.ServerLevel.getRawBrightness(Lnet/minecraft/core/BlockPos;I)I, which the build's bridge doesn't have)
+      [hook] StemBlock.randomTick (no hook in this build; live weaving: it uses net.minecraft.server.level.ServerLevel.getRawBrightness(Lnet/minecraft/core/BlockPos;I)I, which the build's bridge doesn't have)
+  bclib: disabled, 20 blocker(s)
+      [mod error] disabled after 3 strikes (last: INTERNAL)
+      [hook] RegistryDataLoader.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] SpriteSourceList.load (@ModifyVariable: no hook in this build, and no matching site in the game method (asked VAR, target Lnet/minecraft/client/renderer/texture/atlas/SpriteSourceList;<init>(Ljava/uti
+      [hook] ClientPacketListener.handleLogin (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/telemetry/WorldSessionTelemetryManager;onPlayerInf
+      [hook] AnvilMenu.lambda$onTake$0 (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] ComposterBlock.useItemOn (no hook in this build; live weaving: it calls super.useItemOn, whose own body (net.minecraft.world.level.block.Block.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecr
+  bettercombat: disabled, 6 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] DataComponents.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [member] MinecraftClientInject.pre_Tick (needs net.minecraft.world.entity.player.Player.getAttachedOrCreate(Lnet.fabricmc.fabric.api.attachment.v1.AttachmentType;)Ljava.lang.Object;)
+      [peer] UNSUPPORTED entrypoint net.bettercombat.fabric.FabricMod: UNSUPPORTED: mod class net.bettercombat.particle.BetterCombatParticles$1 extends net.minecraft.core.particles.ParticleType, which this build c
+      [mod error] UNCAUGHT net/bettercombat/mixin/player/PlayerEntityMixin.post_Tick: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.bettercombat.client.animation.AttackAnimationStack.isActive()"
+      [mod error] UNCAUGHT net/bettercombat/mixin/player/PlayerEntityMixin.post_Tick: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.bettercombat.client.animation.AttackAnimationStack.isActive()"
+  betterf3: active, 1 blocker(s)
+      [hook] DebugScreenOverlay.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.DebugScreenOverlay.extractCompactPerformance(Lnet/minecraft/client/gui/GuiGraphi
+  bettergrass: active, 3 blocker(s)
+      [hook] SectionCompiler.compile (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;getBlockState(Lnet/minec
+      [inject-point] SectionCompiler.compile (@ModifyVariable: dev/ultimatchamp/bettergrass/mixin/SectionCompilerMixin.bettergrass$setGrassState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockP
+      [hook] SectionCompiler.compile (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+  betternether: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] CopperGolemAi.initIdleActivity (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers
+      [peer] UNSUPPORTED entrypoint org.betterx.betternether.BetterNether: UNSUPPORTED: mod class org.betterx.betternether.blocks.BlockTerrain extends net.minecraft.world.level.block.Block, which this build can't 
+      [mod error] INTERNAL entrypoint org.betterx.betternether.client.BetterNetherClient: dereferencing a null pointer
+      [mod error] UNCAUGHT org/betterx/betternether/mixin/client/StandArmorMixin.onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.List.iterator()" because value is null (at org.better
+  betterstats: disabled, 2 blocker(s)
+      [jdk] turned off: its setup needs java.net.DatagramSocket.<init> (java.net.DatagramSocket.<init>), which live mods block for safety
+      [security] SECURITY entrypoint com.thecsdev.betterstats.fabric.BetterStatsFabric: SECURITY: blocked: java.net.DatagramSocket.<init> (at com.thecsdev.betterstats.resource.dto.BetterStatsRestAPI$RateLimitingInfo.c
+  biomesoplenty: active, 2 blocker(s)
+      [mod error] UNCAUGHT biomesoplenty/fabric/mixin/MixinBloodFluid.setupFog: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.world.level.material.Fluid.isSame()" because value is null
+      [mod error] UNCAUGHT biomesoplenty/fabric/mixin/MixinLiquidNullFluid.setupFog: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.world.level.material.Fluid.isSame()" because value is
+  bobby: active, 2 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+      [member] UNSUPPORTED entrypoint de.johni0702.minecraft.bobby.Bobby: UNSUPPORTED: game method ca/stellardrift/confabricate/Confabricate.fileWatcher()Lorg/spongepowered/configurate/reference/WatchServiceListener
+  bookshelf: disabled, 8 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] LightningBolt.powerLightningRod (@Inject: net/darkhax/bookshelf/common/mixin/patch/entity/MixinLightningBolt.onLightningStrike(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lnet/minecra
+      [hook] LootPool.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] LootItemKilledByPlayerCondition.test (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [mod error] UNCAUGHT java.util.function.Function.apply: uncaught java.lang.IllegalStateException: Class net.minecraft.world.item.Rarity is not an enum! (at net.darkhax.bookshelf.common.api.data.codecs.map.MapCode
+      [mod error] UNCAUGHT java.util.function.Function.apply: uncaught java.lang.NullPointerException: Cannot invoke "net.darkhax.bookshelf.common.api.data.codecs.map.MapCodecHelper.setCodec()" because value is null (a
+  c2me: rejected, 1 blocker(s)
+      [defines classes] defines classes at runtime (java/lang/ClassLoader.defineClass)
+  cardinal-components: disabled, 19 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNSUPPORTED)
+      [absent] Bucketable.lambda$saveDefaultDataToBucketTag$0 (@Inject: required, not in this game version)
+      [absent] Bucketable.loadDefaultDataFromBucketTag (@Inject: required, not in this game version)
+      [hook] ScoreboardSaveData$Packed.<clinit> (@WrapOperation: no hook in this build (static initializers aren't woven live yet))
+      [hook] PlayerTeam$Packed.<clinit> (@WrapOperation: no hook in this build (static initializers aren't woven live yet))
+      [inject-point] Scoreboard.loadPlayerTeam (@ModifyVariable: org/ladysnake/cca/mixin/scoreboard/MixinScoreboard.unpackComponents(Lnet/minecraft/world/scores/PlayerTeam;Lorg/ladysnake/cca/internal/scoreboard/CcaPackedS
+  carpet: disabled, 54 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] Player.causeExtraKnockback (@Redirect: carpet/mixins/Player_fakePlayersMixin.velocityModifiedAndNotCarpetFakePlayer(Lnet/minecraft/world/entity/Entity;)Z: returns Z, expected V)
+      [inject-point] PistonStructureResolver.addBranchingBlocks (@Inject: carpet/mixins/PistonStructureResolver_customStickyMixin.captureNeighborPositions(Lnet/minecraft/core/BlockPos;Lorg/spongepowered/asm/mixin/injectio
+      [hook] Commands.performCommand (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] Level.setBlock (no hook in this build; live weaving: it uses net.minecraft.world.level.Level.setBlocksDirty(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraf
+      [hook] LevelChunk.setBlockState (no hook in this build; live weaving: it uses net.minecraft.world.level.chunk.ChunkSource.onSectionEmptinessChanged(IIIZ)V, which the build's bridge doesn't have)
+  carryon: active, 6 blocker(s)
+      [hook] Inventory.addAndPickItem (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] Inventory.pickSlot (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] HumanoidModel.setupAnim (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [member] END_CLIENT_TICK listener (needs net.minecraft.world.entity.player.Player.getAttachedOrCreate(Lnet.fabricmc.fabric.api.attachment.v1.AttachmentType;)Ljava.lang.Object;)
+      [member] ItemInHandRendererMixin.submitArmWithItem (needs net.minecraft.world.entity.player.Player.getAttachedOrCreate(Lnet.fabricmc.fabric.api.attachment.v1.AttachmentType;)Ljava.lang.Object;)
+      [member] InventoryMixin.onSwapPaint (needs net.minecraft.world.entity.player.Player.getAttachedOrCreate(Lnet.fabricmc.fabric.api.attachment.v1.AttachmentType;)Ljava.lang.Object;)
+  chat_heads: active, 8 blocker(s)
+      [hook] ChatComponent.addMessage (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/multiplayer/chat/GuiMessage;<init>(ILnet/minecraft/netw
+      [hook] PlayerGlyphProvider.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] ChatComponent$1.accept (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.ChatComponent$ChatGraphicsAccess.handleTag(IIIIFLnet/minecraft/client/multiplayer/chat/GuiMessa
+      [hook] ChatComponent.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.ChatComponent$1.<init>(Lnet/minecraft/client/gui/components/ChatComponent;IIILnet/min
+      [hook] ChatListener.lambda$handleDisguisedChatMessage$0 (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] CommandSuggestions$SuggestionsList.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.CommandSuggestions$SuggestionsList.this$0:Lnet/minecraft/client/
+  chatanimation: active, 5 blocker(s)
+      [inject-point] ChatComponent.forEachLine (@ModifyVariable: com/ezzenix/chatanimation/mixin/ChatComponentMixin.modifyChatOpacity(FLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;)F: @Local Lnet/minecraft/clien
+      [inject-point] ChatScreen.extractRenderState (@WrapOperation: com/ezzenix/chatanimation/mixin/ChatScreenMixin.wrapScreenRender(Lnet/minecraft/client/gui/screens/ChatScreen;Lnet/minecraft/client/gui/GuiGraphicsExtrac
+      [hook] ChatComponent.forEachLine (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.ChatComponent$LineConsumer.accept(Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)
+      [hook] ChatScreen.extractRenderState (no hook in this build; live weaving: it calls super.extractRenderState, whose own body (net.minecraft.client.gui.screens.Screen.extractRenderState(Lnet/minecraft/client/
+      [mod error] config screen (needs com.terraformersmc.modmenu.util.NullScreenFactory.<init>()V)
+  cherishedworlds: active, 4 blocker(s)
+      [hook] ServerSelectionList.updateOnlineServers (no hook in this build; live weaving: it uses net.minecraft.client.gui.screens.multiplayer.ServerSelectionList$OnlineServerEntry.<init>(Lnet/minecraft/client/gu
+      [hook] WorldOpenFlows.openWorldCheckVersionCompatibility (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+      [hook] WorldSelectionList.fillLevels (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+      [hook] Minecraft.<init> (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.Minecraft.lambda$new$4 isn't in the build's bridge (its body: its lambda or method reference 
+  collective: active, 1 blocker(s)
+      [mod error] UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/client/gui/screens/Screen;): 
+  comforts: disabled, 15 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] CatSitOnBlockGoal.isValidTarget (@Inject: com/illusivesoulworks/comforts/mixin/MixinCatSitOnBlockGoal.comforts$isValidTarget(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lorg/sp
+      [absent] Bucketable.lambda$saveDefaultDataToBucketTag$0 (@Inject: required, not in this game version)
+      [absent] Bucketable.loadDefaultDataFromBucketTag (@Inject: required, not in this game version)
+      [hook] Cat$CatRelaxOnOwnerGoal.canUse (no hook in this build; live weaving: it uses net.minecraft.world.entity.animal.feline.Cat$CatRelaxOnOwnerGoal.cat:Lnet/minecraft/world/entity/animal/feline/Cat;, which 
+      [hook] CatSitOnBlockGoal.isValidTarget (no hook in this build; live weaving: it uses net.minecraft.world.level.block.state.BlockState.is(Lnet/minecraft/tags/TagKey;Ljava/util/function/Predicate;)Z, which the
+  continuity: active, 6 blocker(s)
+      [inject-point] CuboidItemModelWrapper.update (@Inject: me/pepperbell/continuity/client/mixin/CuboidItemModelWrapperMixin.onReturnUpdate(Lnet/minecraft/client/renderer/item/ItemStackRenderState;Lnet/minecraft/world/i
+      [hook] CuboidItemModelWrapper.update (no hook in this build; live weaving: it uses net.minecraft.client.renderer.item.CuboidItemModelWrapper.extents:Ljava/util/function/Supplier;, which the build's bridge do
+      [hook] CuboidItemModelWrapper$Unbaked.bake (no hook in this build; live weaving: it uses net.minecraft.client.resources.model.ResolvedModel.getTopTextureSlots()Lnet/minecraft/client/resources/model/sprite/Te
+      [hook] SpriteSourceList.list (no hook in this build; live weaving: it uses net.minecraft.client.renderer.texture.atlas.SpriteSourceList$1.<init>(Lnet/minecraft/client/renderer/texture/atlas/SpriteSourceList;
+      [member] Screen.init (needs net.minecraft.network.chat.CommonComponents.optionStatus(Z)Lnet.minecraft.network.chat.Component;)
+      [registry] UNCAUGHT entrypoint me.pepperbell.continuity.client.ContinuityClient: UNCAUGHT: uncaught java.lang.IllegalArgumentException: Cannot register processing data key for ID 'continuity:mutable_pos' to froz
+  controlify: active, 42 blocker(s)
+      [hook] Minecraft.close (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/telemetry/ClientTelemetryManager;close()V; method ()V; 25 site(s) s
+      [hook] MovementTutorialStepInstance.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] OpenInventoryTutorialStep.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] PunchTreeTutorialStepInstance.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] ChatComponent.extractRenderState (@ModifyExpressionValue: no hook in this build)
+      [hook] ChatScreen.init (@ModifyExpressionValue: no hook in this build)
+  craftpresence: active, 1 blocker(s)
+      [mod error] UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "com.gitlab.cdagaming.craftpresence.core.config.Config.getDefaults()" because value is null (at com.gitlab.cdag
+  crash_assistant: active, 2 blocker(s)
+      [hook] TitleScreen.tick (@Inject: no hook in this build, and no such method in the game class)
+      [hook] Minecraft.close (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+  creativecore: active, 3 blocker(s)
+      [hook] Shapes.joinUnoptimized (no hook in this build; live weaving: it uses net.minecraft.world.phys.shapes.CubeVoxelShape.<init>(Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;)V, which the build's bri
+      [hook] ClientConfigurationPacketListenerImpl.handleConfigurationFinished (no hook in this build; live weaving: it uses net.minecraft.client.server.IntegratedServer.registryAccess()Lnet/minecraft/core/Registr
+      [mod error] UNCAUGHT entrypoint team.creative.creativecore.CreativeCore: UNCAUGHT: uncaught java.lang.ClassCastException: class [Ljava/lang/Object; cannot be cast to class [Ljava.lang.String; (at team.creative.cr
+  cristellib: active, 2 blocker(s)
+      [mod error] UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristell
+      [mod error] UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cr
+  customskinloader-bootstrap: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  cutthrough: active, 1 blocker(s)
+      [mod error] UNCAUGHT entrypoint fuzs.cutthrough.fabric.CutThroughFabric: UNCAUGHT: uncaught com.electronwill.nightconfig.core.io.WritingException: An I/O error occured (at com.electronwill.nightconfig.core.concur
+  cwb: active, 2 blocker(s)
+      [hook] Main.main (no hook in this build; live weaving: it uses net.minecraft.client.main.Main$1.<init>(Ljava/lang/Class;)V, which the build's bridge doesn't have)
+      [hook] Window.setMode (no hook in this build; live weaving: it uses com.mojang.blaze3d.platform.Window.y:I, which the build's bridge doesn't have)
+  debugify: active, 49 blocker(s)
+      [hook] MobEffects.<clinit> (@ModifyArg: no hook in this build (static initializers aren't woven live yet))
+      [hook] FoodProperties.onConsume (@ModifyArg: no hook in this build)
+      [hook] Blocks.<clinit> (@ModifyArg: no hook in this build (static initializers aren't woven live yet))
+      [hook] Strider.finalizeSpawn (@ModifyExpressionValue: no hook in this build)
+      [hook] Raid.playSound (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/network/protocol/game/ClientboundSoundPacket;<init>(Lnet/minecraft/core/
+      [hook] FileUtil.<clinit> (@ModifyArg: no hook in this build (static initializers aren't woven live yet))
+  defaultoptions: active, 2 blocker(s)
+      [hook] Minecraft.<init> (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.Minecraft.lambda$new$4 isn't in the build's bridge (its body: its lambda or method reference 
+      [member] UNSUPPORTED entrypoint net.blay09.mods.defaultoptions.fabric.client.FabricDefaultOptionsClient: UNSUPPORTED: game method com/mojang/serialization/Codec.withAlternative(Lcom/mojang/serialization/Codec;
+  diagonalfences: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [mod error] UNCAUGHT java.util.function.Function.apply: uncaught java.lang.NullPointerException: Cannot invoke "com.mojang.serialization.Codec.listOf()" because value is null (at fuzs.puzzleslib.common.api.data.v
+      [mod error] UNCAUGHT entrypoint fuzs.diagonalfences.fabric.DiagonalFencesFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at (game) java.lang.NullPointerException in java.lang.Object.toString < fuzs.puz
+      [mod error] UNCAUGHT entrypoint fuzs.diagonalblocks.fabric.impl.DiagonalBlocksFabric: UNCAUGHT: uncaught com.electronwill.nightconfig.core.io.WritingException: An I/O error occured (at com.electronwill.nightconfi
+  distanthorizons: disabled, 9 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] SharedConstants.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] LevelTicks.schedule (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] FogRenderer.setupFog (no hook in this build; live weaving: it uses net.minecraft.client.renderer.fog.environment.FogEnvironment.isApplicable(Lnet/minecraft/world/level/material/FogType;Lnet/minecraft/
+      [hook] GameRenderer.renderLevel (no hook in this build; live weaving: it uses net.minecraft.client.Options.eaglerOptimizedShader()Lnet/minecraft/client/OptionInstance;, which the build's bridge doesn't have)
+      [jdk] MixinClientPacketListener.onHandleLoginEnd (needs org.apache.logging.log4j.Logger.getMessageFactory()Lorg.apache.logging.log4j.message.MessageFactory;)
+  do_a_barrel_roll: disabled, 7 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] Commands.sendCommands (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] AvatarRenderer.setupRotations (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] LocalPlayer.sendPosition (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [mod error] UNCAUGHT nl/enjarai/doabarrelroll/mixin/client/roll/CameraMixin.doABarrelRoll$setRoll: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.lang.ThreadLocal.get()" because value is n
+      [mod error] UNCAUGHT nl/enjarai/doabarrelroll/mixin/client/roll/CameraMixin.doABarrelRoll$setRoll: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.lang.ThreadLocal.get()" because value is n
+  drippyloadingscreen: active, 5 blocker(s)
+      [hook] LoadingOverlay.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.server.packs.resources.ReloadInstance.getActualProgress()F, which the build's bridge doesn't have)
+      [mod error] MixinLoadingOverlay.afterConstructDrippy (needs de.keksuccino.fancymenu.util.window.FancyWindow.getPreciseGuiScale_FancyMenu()D)
+      [mod error] MixinLoadingOverlay.after_render_Drippy (needs de.keksuccino.fancymenu.util.window.FancyWindow.getPreciseGuiScale_FancyMenu()D)
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+  dynamic_fps: disabled, 3 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [mod error] UNCAUGHT dynamic_fps/impl/mixin/FramerateLimitTrackerMixin.getFramerateLimit: uncaught java.lang.NullPointerException: Cannot invoke "dynamic_fps.impl.config.DynamicFPSConfig.idle()" because value is 
+      [mod error] UNCAUGHT dynamic_fps/impl/mixin/FramerateLimitTrackerMixin.getFramerateLimit: uncaught java.lang.NullPointerException: Cannot invoke "dynamic_fps.impl.config.DynamicFPSConfig.idle()" because value is 
+  dynamiccrosshair: active, 1 blocker(s)
+      [inject-point] Hud.extractCrosshair (@WrapOperation: mod/crend/dynamiccrosshair/mixin/HudMixin.dynamiccrosshair$drawCrosshair(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lcom/mojang/blaze3d/pipeline/RenderPipelin
+  e4mc: active, 5 blocker(s)
+      [absent] Connection./^ (@ModifyArg: required, not in this game version)
+      [absent] Connection./^ (@WrapOperation: required, not in this game version)
+      [hook] ServerNameResolver.<clinit> (@ModifyArg: no hook in this build (static initializers aren't woven live yet))
+      [hook] Connection.setEncryptionKey (no hook in this build; live weaving: it uses net.minecraft.network.CipherEncoder.<init>(Ljavax/crypto/Cipher;)V, which the build's bridge doesn't have)
+      [hook] ServerNameResolver.resolveAddress (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.multiplayer.resolver.AddressCheck.isAllowed isn't in the build's bridge)
+  easyanvils: active, 2 blocker(s)
+      [member] UNSUPPORTED entrypoint fuzs.easyanvils.fabric.EasyAnvilsFabric: UNSUPPORTED: game method com/google/common/base/Preconditions.checkArgument(ZLjava/lang/Object;)V is not exposed by this build (at fuzs.
+      [member] UNSUPPORTED entrypoint fuzs.easyanvils.fabric.client.EasyAnvilsFabricClient: UNSUPPORTED: game method com/google/common/base/Preconditions.checkArgument(ZLjava/lang/Object;)V is not exposed by this bu
+  easymagic: active, 2 blocker(s)
+      [mod error] UNCAUGHT entrypoint fuzs.easymagic.fabric.EasyMagicFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.resolve()" because value is null (at net.neoforged.fml.c
+      [member] UNSUPPORTED entrypoint fuzs.easymagic.fabric.client.EasyMagicFabricClient: UNSUPPORTED: game method com/google/common/base/Preconditions.checkArgument(ZLjava/lang/Object;)V is not exposed by this buil
+  enhancedvisuals: active, 2 blocker(s)
+      [hook] ServerExplosion.hurtEntities (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [mod error] UNCAUGHT entrypoint team.creative.enhancedvisuals.EnhancedVisuals: UNCAUGHT: uncaught java.lang.RuntimeException: No field type found for BlockInteraction (at team.creative.creativecore.common.network
+  entity_model_features: disabled, 26 blocker(s)
+      [mod error] disabled after 3 strikes (last: MIXIN)
+      [hook] ChestRenderer.extractRenderState (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] ChestRenderer.submit (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] ChestSpecialRenderer$Unbaked.bake (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] EntityRenderDispatcher.submit (no hook in this build; live weaving: it uses net.minecraft.client.renderer.SubmitNodeCollector.submitFlame(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/ren
+      [hook] EntityRenderer.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.renderer.entity.state.EntityRenderState.isDiscrete:Z, which the build's bridge doesn't have)
+  entity_texture_features: active, 17 blocker(s)
+      [absent] RenderTypes.entitySmoothCutout (@ModifyVariable: required, not in this game version)
+      [absent] RenderTypes.itemEntityTranslucentCull (@ModifyVariable: required, not in this game version)
+      [absent] RenderTypes.entityCutoutNoCullZOffset (@ModifyVariable: required, not in this game version)
+      [absent] RenderTypes.entityDecal (@ModifyVariable: required, not in this game version)
+      [absent] RenderTypes.entityNoOutline (@ModifyVariable: required, not in this game version)
+      [hook] LevelRenderer.submitEntities (no hook in this build; live weaving: it uses net.minecraft.client.renderer.LevelRenderer.entityRenderDispatcher:Lnet/minecraft/client/renderer/entity/EntityRenderDispatch
+  entityculling: active, 1 blocker(s)
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+  euphoria_patcher: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  fancymenu: disabled, 54 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] GameLoadCookie.<init> (@Inject: de/keksuccino/fancymenu/mixin/mixins/common/client/MixinGameLoadCookie.after_construct_FancyMenu(Lcom/mojang/realmsclient/client/RealmsClient;Lnet/minecraft/client/main
+      [hook] GuiGraphicsExtractor.innerBlit (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(Lcom/mo
+      [hook] GuiGraphicsExtractor.innerTiledBlit (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/state/gui/TiledBlitRenderState;<ini
+      [suspend] KeyboardHandler.keyPress (@WrapOperation: the call it changes can pause the game; only changes before or after it run live)
+      [hook] LevelExtractor.extractVisibleEntities (@WrapOperation: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/extract/LevelExtractor;extrac
+  farmersdelight: active, 18 blocker(s)
+      [hook] LivingEntity.knockback (@ModifyVariable: no hook in this build, and no matching site in the game method (asked ARG; method 2 overloads; 11 site(s) seen))
+      [hook] RecipeBookSettings.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] RecipeManager.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] SecondaryPoiSensor.doTick (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] LivingEntity.hurtServer (no hook in this build; live weaving: it uses net.minecraft.server.level.ServerLevel.broadcastDamageEvent(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/D
+      [hook] RecipeBookSettings.copy (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  fastquit: active, 1 blocker(s)
+      [hook] LevelStorageSource.lambda$loadLevelSummaries$0 (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+  ferritecore: disabled, 8 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] StateHolder.getNullableValue (@Redirect: malte0811/ferritecore/mixin/fastmap/FastMapStateHolderMixin.redirectPropertyValueAccess([Ljava/lang/Comparable;I)Ljava/lang/Comparable;: returns Ljava/lang/Com
+      [inject-point] StateHolder.lambda$getValues$0 (@Redirect: malte0811/ferritecore/mixin/fastmap/FastMapStateHolderMixin.redirectPropertyValueAccess([Ljava/lang/Comparable;I)Ljava/lang/Comparable;: returns Ljava/lang/C
+      [hook] StateDefinition.createMultiPropertyStates (no hook in this build; live weaving: it uses net.minecraft.world.level.block.state.StateDefinition$StateCollection.<init>(Ljava/util/Map;Ljava/util/Map;)V, w
+      [hook] StateDefinition.createSinglePropertyStates (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [mod error] UNCAUGHT malte0811/ferritecore/mixin/fastmap/FastMapStateHolderMixin.setValueInternal: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "malte0811.ferritecore.fastmap.FastMap.with()" b
+  freecam: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  friendsandfoes: disabled, 20 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] Raid$RaiderType.<clinit> (@ModifyArg: no hook in this build (static initializers aren't woven live yet))
+      [hook] Bee.registerGoals (no hook in this build; live weaving: it uses net.minecraft.world.entity.animal.bee.Bee$BeeAttackGoal.<init>(Lnet/minecraft/world/entity/animal/bee/Bee;Lnet/minecraft/world/entity/Pa
+      [hook] Chicken.registerGoals (no hook in this build; live weaving: it uses net.minecraft.world.entity.ai.goal.FloatGoal.<init>(Lnet/minecraft/world/entity/Mob;)V, which the build's bridge doesn't have)
+      [hook] LivingEntity.travelInAir (no hook in this build; live weaving: it uses net.minecraft.world.level.Level.hasChunkAt(Lnet/minecraft/core/BlockPos;)Z, which the build's bridge doesn't have)
+      [hook] PatrolSpawner.spawnPatrolMember (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  fusion: disabled, 17 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] LevelRenderer.submitBlockDestroyAnimation (@Inject: com/supermartijn642/fusion/mixin/LevelRendererMixin.submitBlockDestroyAnimation(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/
+      [hook] Minecraft.<init> (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/Options;<init>(Lnet/minecraft/client/Minecraft;Ljava/io/File;)V, o
+      [inject-point] ModelDiscovery.createAndQueueWrapper (@Inject: com/supermartijn642/fusion/mixin/ModelDiscoveryMixin.createAndQueueWrapper(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/resources/model/Unba
+      [inject-point] ModelDiscovery.discoverDependencies (@Inject: com/supermartijn642/fusion/mixin/ModelDiscoveryMixin.discoverDependencies(Ljava/util/List;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lne
+      [inject-point] ModelManager.loadModels (@Inject: com/supermartijn642/fusion/mixin/ModelManagerMixin.captureBlockItemSprites(Lnet/minecraft/client/renderer/texture/SpriteLoader$Preparations;Lnet/minecraft/client/rend
+  gammautils: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: BUDGET)
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+  geckolib: active, 6 blocker(s)
+      [hook] AbstractContainerMenu.doClick (no hook in this build; live weaving: it uses net.minecraft.world.entity.player.Player.updateTutorialInventoryAction(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/wo
+      [hook] HashedStack$ActualItem.matches (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] RemoteSlot$Synchronized.matches (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] HumanoidArmorLayer.submit (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] SpecialModelWrapper.update (no hook in this build; live weaving: it uses net.minecraft.client.renderer.item.SpecialModelWrapper.transformation:Lorg/joml/Matrix4fc;, which the build's bridge doesn't ha
+      [peer] UNSUPPORTED com/geckolib/mixin/client/ModelMixin.geckolib$callModelSetupCallbacks: UNSUPPORTED: mod class com.geckolib.constant.DataTickets$1 extends com.google.common.reflect.TypeToken, which this bu
+  glitchcore: active, 3 blocker(s)
+      [hook] Minecraft.startUseItem (no hook in this build; live weaving: it uses net.minecraft.client.player.LocalPlayer.isWithinEntityInteractionRange(Lnet/minecraft/world/entity/Entity;D)Z, which the build's br
+      [hook] Hud.extractAirBubbles (no hook in this build; live weaving: it uses net.minecraft.client.gui.Hud.random:Lnet/minecraft/util/RandomSource;, which the build's bridge doesn't have)
+      [mod error] UNCAUGHT entrypoint glitchcore.fabric.core.GlitchCoreFabric: UNCAUGHT: uncaught java.lang.UnsupportedOperationException (at glitchcore.network.PacketHandler.register < glitchcore.core.GlitchCore.regis
+  globalpacks: disabled, 6 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] CreateWorldScreen.openCreateWorldScreen (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/server/packs/repository/PackRepository;<init>([
+      [hook] Minecraft.<init> (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/server/packs/repository/PackRepository;<init>([Lnet/minecraft/server/p
+      [mod error] UNCAUGHT net/brazier_modding/gdarp/mixin/PackRepositoryMixin.globalpackls_discoverAvailable: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.net.URL.openStream()" because value 
+      [mod error] UNCAUGHT net/brazier_modding/gdarp/mixin/PackRepositoryMixin.globalpackls_discoverAvailable: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.brazier_modding.gdarp.config.PackConf
+      [mod error] UNCAUGHT net/brazier_modding/gdarp/mixin/PackRepositoryMixin.globalpackls_discoverAvailable: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.brazier_modding.gdarp.config.PackConf
+  immediatelyfast: active, 15 blocker(s)
+      [hook] DebugScreenEntries.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] RenderTypeFeatureRenderer$Group.<init> (@ModifyVariable: no hook in this build, and no matching site in the game method (asked ARG; method ()V; 0 site(s) seen))
+      [hook] FontTexture.<init> (@Inject: no hook in this build (CTOR_HEAD sites aren't woven live yet))
+      [hook] FontTexture.* (@ModifyConstant: no hook in this build, and no such method in the game class)
+      [hook] GlCommandEncoder.submitRenderPass (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] GlCommandEncoder.presentTexture (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  immersive_aircraft: active, 5 blocker(s)
+      [hook] LocalPlayer.getViewYRot (no hook in this build; live weaving: it calls super.getViewYRot, whose own body (net.minecraft.client.player.AbstractClientPlayer.getViewYRot(F)F#direct) the build's bridge do
+      [hook] HumanoidModel.setupAnim (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] LivingEntityRenderer.extractRenderState (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [mod error] INTERNAL entrypoint immersive_aircraft.fabric.CommonFabric: dereferencing a null pointer
+      [mod error] UNCAUGHT entrypoint immersive_aircraft.fabric.ClientFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.function.Supplier.get()" because value is null (at immersive_air
+  impact-frames: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  inventoryprofilesnext: active, 5 blocker(s)
+      [hook] MerchantScreen.extractContents (no hook in this build; live weaving: it calls super.extractContents, whose own body (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen.extractContents(
+      [member] MixinMinecraftClient.tick (needs net.minecraft.WorldVersion.id()Ljava.lang.String;)
+      [jdk] MixinClientPlayNetworkHandler.onPostGameJoin (needs java.io.InputStreamReader.<init>(Ljava.io.InputStream;Ljava.nio.charset.Charset;)V)
+      [mod error] INTERNAL org/anti_ad/mc/ipnext/mixin/MixinGameRenderer.postScreenRender: [object WebAssembly.Exception]
+      [mod error] UNCAUGHT org/anti_ad/mc/ipnext/mixin/MixinMinecraftClient.tick2: UNCAUGHT: uncaught java.lang.NullPointerException:  must not be null (at kotlin.jvm.internal.Intrinsics.checkNotNullExpressionValue < o
+  jade: disabled, 13 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] FogRenderer.setupFog (@Inject: snownee/jade/mixin/FogRendererMixin.jade$setupFog(Lnet/minecraft/client/Camera;ILnet/minecraft/client/DeltaTracker;FLnet/minecraft/client/multiplayer/ClientLevel;Lorg/sp
+      [inject-point] LanguageManager.onResourceManagerReload (@Inject: snownee/jade/mixin/LanguageManagerMixin.jade$onResourceManagerReload(Lnet/minecraft/server/packs/resources/ResourceManager;Lorg/spongepowered/asm/mixi
+      [hook] FogRenderer.setupFog (no hook in this build; live weaving: it uses net.minecraft.client.renderer.fog.environment.FogEnvironment.isApplicable(Lnet/minecraft/world/level/material/FogType;Lnet/minecraft/
+      [hook] GuiGraphicsExtractor.setTooltipForNextFrame (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] KeyBindsList.<init> (no hook in this build; live weaving: it uses net.minecraft.client.gui.screens.options.controls.KeyBindsList$CategoryEntry.<init>(Lnet/minecraft/client/gui/screens/options/controls
+  jamlib: active, 1 blocker(s)
+      [suspend] KeyboardHandler.keyPress (@WrapOperation: the call it changes can pause the game; only changes before or after it run live)
+  jecharacters: active, 2 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+      [mod error] UNCAUGHT entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: UNCAUGHT: uncaught java.lang.ExceptionInInitializerError: java.lang.NoSuchFieldException: gui (at me.towdium.jecharacters.Modern
+  jei: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] EffectsInInventory.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.gui.screens.inventory.EffectsInInventory.minecraft:Lnet/minecraft/client/Minecraft;, which the 
+      [jdk] UNSUPPORTED entrypoint mezz.jei.fabric.JustEnoughItems: UNSUPPORTED: new java.security.DigestOutputStream(Ljava/io/OutputStream;Ljava/security/MessageDigest;)V is not available (at net.mezzdev.config.
+      [mod error] UNCAUGHT entrypoint mezz.jei.fabric.JustEnoughItemsClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.api.Configs$IConfigProvider.createRegistration()" becaus
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.file.ConfigManager.logUntranslatedKeysIfReady()" because value is null (a
+  journeymap: disabled, 11 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] DebugScreenEntries.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] ClientPacketListener.handleLogin (no hook in this build; live weaving: it uses net.minecraft.client.multiplayer.MultiPlayerGameMode.<init>(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multipl
+      [hook] ClientPacketListener.handleRespawn (no hook in this build; live weaving: it uses net.minecraft.client.multiplayer.ClientPacketListener.levelData:Lnet/minecraft/client/multiplayer/ClientLevel$ClientLev
+      [hook] PersistentEntitySectionManager.addEntity (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] Minecraft.disconnect (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+  kiwi: active, 11 blocker(s)
+      [hook] Recipe.<clinit> (@WrapOperation: no hook in this build (static initializers aren't woven live yet))
+      [hook] Options.load (@WrapOperation: no hook in this build, and no matching site in the game method (asked INVOKE, target Lcom/google/common/io/Files;newReader(Ljava/io/File;Ljava/nio/charset/Charset;)Ljava/
+      [hook] ShapelessRecipe.createPlacementInfo (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] ShapelessRecipe.matches (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] ShapelessRecipe.display (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] ClientLanguage.loadFrom (no hook in this build; live weaving: it uses net.minecraft.client.resources.language.ClientLanguage.<init>(Ljava/util/Map;Z)V, which the build's bridge doesn't have)
+  krypton: active, 2 blocker(s)
+      [hook] SharedConstants.<clinit> (@Redirect: no hook in this build (static initializers aren't woven live yet))
+      [member] UNSUPPORTED entrypoint me.steinborn.krypton.mod.shared.KryptonSharedInitializer: UNSUPPORTED: game method io/netty/buffer/Unpooled.directBuffer()Lio/netty/buffer/ByteBuf; is not exposed by this build 
+  lambdynlights: disabled, 14 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] ClientLevel.removeEntity (@Inject: dev/lambdaurora/lambdynlights/mixin/ClientLevelMixin.lambdynlights$onFinishRemovingEntity(ILnet/minecraft/world/entity/Entity$RemovalReason;Lorg/spongepowered/asm/mi
+      [inject-point] Gui.extractRenderState (@Inject: dev/lambdaurora/lambdynlights/mixin/GuiMixin.lambdynlights$onExtractRenderState(Lnet/minecraft/client/DeltaTracker;ZZLorg/spongepowered/asm/mixin/injection/callback/Ca
+      [hook] BeaconBlockEntity.tick (@Inject: no hook in this build, and no matching site in the game method (asked FIELD, target Lnet/minecraft/world/level/block/entity/BeaconBlockEntity;beamSections:Ljava/util/L
+      [hook] Minecraft.<init> (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/Options;<init>(Lnet/minecraft/client/Minecraft;Ljava/io/File;)V; m
+      [hook] ClientLevel.removeEntity (no hook in this build; live weaving: it uses net.minecraft.world.level.entity.LevelEntityGetter.get(I)Lnet/minecraft/world/level/entity/EntityAccess;, which the build's bridg
+  languagereload: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [mod error] UNCAUGHT jerozgen/languagereload/mixin/TranslatableContentsMixin.onVisitStyled: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.get()" because value is null (at jerozge
+      [mod error] UNCAUGHT jerozgen/languagereload/mixin/TranslatableContentsMixin.onVisitStyled: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.get()" because value is null (at jerozge
+      [mod error] UNCAUGHT jerozgen/languagereload/mixin/TranslatableContentsMixin.onVisitStyled: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.get()" because value is null (at jerozge
+  leavesbegone: active, 9 blocker(s)
+      [inject-point] SerializableChunkData.parse (@ModifyVariable: fuzs/leavesbegone/common/mixin/SerializableChunkDataMixin.parse(Lnet/minecraft/world/level/chunk/ChunkAccess$PackedTicks;Lnet/minecraft/world/level/LevelH
+      [hook] LevelChunk.unpackTicks (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] LevelChunk.registerTickContainerInLevel (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] LevelChunk.unregisterTickContainerFromLevel (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] LevelChunk.getTicksForSerialization (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] SerializableChunkData.parse (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  libjf: active, 4 blocker(s)
+      [hook] Minecraft.emergencySaveAndCrash (no hook in this build; live weaving: it uses net.minecraft.client.Minecraft.eaglerRethrowIfCrashUnwinding()V, which the build's bridge doesn't have)
+      [hook] Minecraft.crash (no hook in this build; live weaving: it uses net.minecraft.client.Minecraft.eaglerRethrowIfCrashUnwinding()V, which the build's bridge doesn't have)
+      [hook] RecipeManager.prepare (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [jdk] UNSUPPORTED entrypoint dev.jfronny.libjf.web.impl.JfWeb: UNSUPPORTED: dev.jfronny.commons.logger.SystemLoggerPlus.log(Ljava/lang/System$Logger$Level;Ljava/lang/String;Ljava/lang/Throwable;)V is not av
+  lithium: disabled, 54 blocker(s)
+      [security] disabled after 3 strikes (last: SECURITY)
+      [inject-point] WalkNodeEvaluator.getPathTypeFromState (@Inject: net/caffeinemc/mods/lithium/mixin/ai/pathing/WalkNodeEvaluatorMixin.getLithiumCachedCommonNodeType(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraf
+      [hook] EntitySection.getEntities (@Redirect: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/util/ClassInstanceMultiMap;iterator()Ljava/util/Iterator;, des
+      [hook] CompoundTag.<init> (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/nbt/CompoundTag;<init>(Ljava/util/Map;)V, desc ()V; method ()V; 0 si
+      [inject-point] PalettedContainer.count (@ModifyArg: net/caffeinemc/mods/lithium/mixin/chunk/serialization/PalettedContainerMixin.getFastCountingLambda(Ljava/util/function/IntConsumer;Lit/unimi/dsi/fastutil/ints/Int2
+      [inject-point] EntitySectionStorage.forEachAccessibleNonEmptySection (@Inject: net/caffeinemc/mods/lithium/mixin/entity/fast_retrieval/EntitySectionStorageMixin.forEachInBox(Lnet/minecraft/world/phys/AABB;Lnet/minec
+  lithostitched: disabled, 36 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] MultiNoiseBiomeSource.<clinit> (@Redirect: no hook in this build (static initializers aren't woven live yet))
+      [hook] MultiNoiseBiomeSourceParameterList.<clinit> (@Redirect: no hook in this build (static initializers aren't woven live yet))
+      [hook] Biome.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] Beardifier.forStructuresInChunk (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] GameTestServer.initServer (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  livemods_features: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  lootr: active, 3 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+      [member] UNSUPPORTED entrypoint noobanidus.mods.lootr.fabric.Lootr: UNSUPPORTED: new net.minecraft.world.level.levelgen.structure.BoundingBox(IIIIII)V is not exposed by this build (at noobanidus.mods.lootr.com
+      [mod error] UNCAUGHT entrypoint noobanidus.mods.lootr.fabric.LootrClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "noobanidus.mods.lootr.common.api.interfaces.lootr.ILootrRegistry.getChes
+  malilib: active, 19 blocker(s)
+      [hook] SharedConstants.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [inject-point] Gui.extractRenderState (@Inject: fi/dy/masa/malilib/mixin/gui/MixinGui.malilib_onGameOverlayPost(Lnet/minecraft/client/DeltaTracker;ZZLorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lnet/
+      [hook] BindGroupLayouts.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] RenderPipelines.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] BaseContainerBlockEntity.createMenu (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] ChestBlock$2$1.createMenu (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  mcwwindows: active, 1 blocker(s)
+      [mod error] INTERNAL entrypoint net.kikoz.mcwwindows.MacawsWindows: illegal cast
+  mezz_config: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [security] SECURITY ClientTickEvents.END_CLIENT_TICK listener: SECURITY: blocked: java.nio.channels.FileChannel.open (at net.mezzdev.config.modshade.net.mezzdev.atomicfile.internal.FileIo.lambda$write$3 < net.me
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.file.ConfigManager.logUntranslatedKeysIfReady()" because value is null (a
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.file.ConfigManager.logUntranslatedKeysIfReady()" because value is null (a
+  modernfix: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] SuggestionsBuilder.* (@Redirect: no hook in this build, and the game class isn't shipped for live weaving)
+      [mod error] UNCAUGHT entrypoint org.embeddedt.modernfix.ModernFixFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "org.embeddedt.modernfix.core.config.ModernFixEarlyConfig.getEffectiveOpti
+      [mod error] UNCAUGHT entrypoint org.embeddedt.modernfix.ModernFixClientFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "org.embeddedt.modernfix.core.config.ModernFixEarlyConfig.getEffecti
+      [mod error] UNCAUGHT org/embeddedt/modernfix/fabric/mixin/core/ClientCommonPacketListenerImplMixin.signalTags: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "org.embeddedt.modernfix.ModernFixCl
+  modmenu: active, 7 blocker(s)
+      [hook] PauseScreen.createPauseMenu (@Inject: no hook in this build, and no matching site in the game method (asked STORE; method ()V; 8 site(s) seen))
+      [hook] PauseScreen.createPauseMenu (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/gui/layouts/GridLayout$RowHelper;addChild(Lnet/minecraf
+      [hook] TitleScreen.init (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lcom/mojang/realmsclient/gui/screens/RealmsNotificationsScreen;init(II)V; method ()V;
+      [inject-point] TitleScreen.init (@Inject: com/terraformersmc/modmenu/mixin/MixinTitleScreen.adjustAmountOfIconButtons(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lcom/llamalad7/mixinextras/sugar/ref
+      [hook] TitleScreen.init (@Inject: no hook in this build)
+      [hook] TitleScreen.init (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.gui.screens.TitleScreen.lambda$init$2 isn't in the build's bridge (its body: it uses net.mine
+  morechathistory: active, 1 blocker(s)
+      [hook] ChatComponent.<init> (@WrapOperation: no hook in this build, and no matching site in the game method (asked NEW; method (Lnet/minecraft/client/Minecraft;)V; 3 site(s) seen))
+  moreculling: active, 1 blocker(s)
+      [peer] UNSUPPORTED entrypoint ca.fxco.moreculling.MoreCullingFabric: UNSUPPORTED: mod class ca.fxco.moreculling.config.MoreCullingConfig$1 extends it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap, whi
+  naturalist: active, 3 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+      [mod error] INTERNAL entrypoint com.crispytwig.naturalist.fabric.NaturalistFabric: dereferencing a null pointer
+      [mod error] UNCAUGHT entrypoint com.crispytwig.naturalist.fabric.client.NaturalistFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "com.crispytwig.naturalist.platform.registry.Deferr
+  nochatreports: active, 14 blocker(s)
+      [absent] YggdrasilUserApiService.newTelemetrySession (@Inject: required, not in this game version)
+      [inject-point] ServerData.read (@Inject: com/aizistral/nochatreports/common/mixins/client/MixinServerData.onRead(Lnet/minecraft/nbt/CompoundTag;Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable;
+      [inject-point] ServerStatusPinger$1.<init> (@Inject: com/aizistral/nochatreports/common/mixins/client/MixinServerStatusPinger$1.captureServerData(Lnet/minecraft/client/multiplayer/ServerStatusPinger;Lnet/minecraft/n
+      [hook] TitleScreen.lambda$createNormalMenuOptions$4 (@Inject: no hook in this build, and no such method in the game class)
+      [hook] ByteBufCodecs$34.encode (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] ByteBufCodecs$34.decode (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+  notenoughanimations: active, 1 blocker(s)
+      [hook] Player.getMaxHeadRotationRelativeToBody (no hook in this build; live weaving: it calls super.getMaxHeadRotationRelativeToBody, whose own body (net.minecraft.world.entity.Avatar.getMaxHeadRotationRelat
+  notenoughcrashes: active, 2 blocker(s)
+      [hook] Minecraft.run (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+      [mod error] UNCAUGHT entrypoint fudge.notenoughcrashes.fabric.NotEnoughCrashesFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "fudge.notenoughcrashes.platform.NecPlatform.getGameDirectory
+  nuit: active, 3 blocker(s)
+      [hook] LevelRenderer.render (no hook in this build; live weaving: it uses net.minecraft.client.renderer.LevelRenderer.featureRenderDispatcher:Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;, 
+      [jdk] Function.apply (needs it.unimi.dsi.fastutil.ints.Int2LongArrayMap.<init>()V)
+      [mod error] UNCAUGHT entrypoint me.flashyreese.mods.nuit.fabric.NuitClientFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/core/Registry;
+  openpartiesandclaims: disabled, 24 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] PistonBaseBlock.moveBlocks (@Inject: xaero/pac/common/mixin/MixinPistonBaseBlock.onMoveBlocks(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;ZLorg/spongepo
+      [hook] ServerExplosion.hurtEntities (@ModifyVariable: no hook in this build, and no matching site in the game method (asked VAR, target Lnet/minecraft/server/level/ServerLevel;getEntities(Lnet/minecraft/worl
+      [hook] AbstractBoat.tick (no hook in this build; live weaving: it calls super.tick, whose own body (net.minecraft.world.entity.vehicle.VehicleEntity.tick()V#direct) the build's bridge doesn't have)
+      [hook] Entity.handlePortal (no hook in this build; live weaving: it uses net.minecraft.server.level.ServerLevel.isAllowedToEnterPortal(Lnet/minecraft/world/level/Level;)Z, which the build's bridge doesn't ha
+      [hook] FishingHook.retrieve (no hook in this build; live weaving: it uses net.minecraft.server.MinecraftServer.reloadableRegistries()Lnet/minecraft/server/ReloadableServerRegistries$Holder;, which the build'
+  owo: disabled, 43 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] DataResult.error (@Inject: no hook in this build, and the game class isn't shipped for live weaving)
+      [hook] DataResult$Error.resultOrPartial (@WrapOperation: no hook in this build, and the game class isn't shipped for live weaving)
+      [hook] DataResult$Error.promotePartial (@WrapOperation: no hook in this build, and the game class isn't shipped for live weaving)
+      [hook] DataResult$Error.ap (@WrapOperation: no hook in this build, and the game class isn't shipped for live weaving)
+      [hook] DataResult$Error.flatMap (@WrapOperation: no hook in this build, and the game class isn't shipped for live weaving)
+  packetfixer: disabled, 2 blocker(s)
+      [hook] its parts only work together and 1 can't hook in here (Connection$1.initChannel (no hook in this build; live weaving: it uses net.minecraft.network.Connection$1.val$connection:Lnet/minecraft/network/C
+      [hook] Connection$1.initChannel (no hook in this build; live weaving: it uses net.minecraft.network.Connection$1.val$connection:Lnet/minecraft/network/Connection;, which the build's bridge doesn't have)
+  paginatedadvancements: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  particlerain: disabled, 6 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] ClientLevel.doAnimateTick (@Inject: pigcart/particlerain/mixin/render/ClientLevelMixin.hookDoAnimateTick(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core
+      [hook] SpriteLoader.stitch (@ModifyExpressionValue: no hook in this build, and no matching site in the game method (asked NEW; method (Ljava/util/List;ILjava/util/concurrent/Executor;)Lnet/minecraft/client/r
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.values()" because value is null (at pigcart.particlerain.ParticleSpawner.tickS
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.values()" because value is null (at pigcart.particlerain.ParticleSpawner.tickS
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.values()" because value is null (at pigcart.particlerain.ParticleSpawner.tickS
+  pickupnotifier: active, 3 blocker(s)
+      [hook] GuiRenderer.submitBlitFromItemAtlas (@ModifyArgs: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/state/gui/BlitRenderState;<init>(L
+      [hook] ClientPacketListener.handleTakeItemEntity (no hook in this build; live weaving: it uses net.minecraft.client.multiplayer.ClientPacketListener.random:Lnet/minecraft/util/RandomSource;, which the build'
+      [mod error] UNCAUGHT entrypoint fuzs.pickupnotifier.fabric.PickUpNotifierFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.ClassCastException: class fuzs.puzzleslib.common.impl.data.SortingTagBuild
+  player_animation_library: active, 17 blocker(s)
+      [absent] Avatar.tick (@Inject: required, not in this game version)
+      [absent] Avatar.method_5773 (@Inject: required, not in this game version)
+      [hook] ItemModelGenerator.bake (@WrapOperation: no hook in this build, and no such method in the game class)
+      [hook] CapeLayer.submit (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/mod
+      [hook] ItemInHandLayer.submitArmWithItem (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lcom/mojang/blaze3d/vertex/PoseStack;rotateDegrees(Lcom/mojang/math/Axi
+      [absent] ItemInHandRenderer.renderHandsWithItems (@Inject: required, not in this game version)
+  polytone: disabled, 54 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] Biome.getGrassColor (@ModifyReturnValue: net/mehvahdjukaar/polytone/mixins/DarkOakColorMixin.poly$modifyColor(II)I: @Local I: this build doesn't pass local variables at net/minecraft/world/level/biome
+      [hook] AnimationMetadataSection.<clinit> (@ModifyExpressionValue: no hook in this build (static initializers aren't woven live yet))
+      [hook] AtmosphericFogEnvironment.setupFog (@ModifyExpressionValue: no hook in this build, and no matching site in the game method (asked CONSTANT, ordinal 1; method (Lnet/minecraft/client/renderer/fog/FogDat
+      [hook] AtmosphericFogEnvironment.setupFog (@ModifyExpressionValue: no hook in this build, and no matching site in the game method (asked CONSTANT; method (Lnet/minecraft/client/renderer/fog/FogData;Lnet/mine
+      [hook] BlindnessFogEnvironment.setupFog (@ModifyExpressionValue: no hook in this build, and no matching site in the game method (asked CONSTANT; method (Lnet/minecraft/client/renderer/fog/FogData;Lnet/minecr
+  presencefootsteps: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] Minecraft.<init> (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.Minecraft.lambda$new$4 isn't in the build's bridge (its body: its lambda or method reference 
+      [mod error] UNCAUGHT entrypoint eu.ha3.presencefootsteps.PresenceFootsteps: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/lang/Class;): object) (at (ga
+      [mod error] UNCAUGHT com/minelittlepony/common/mixin/MixinScreen.onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot assign field "width" because value is null (at com.minelittlepony.common.mixin.Mi
+      [mod error] UNCAUGHT com/minelittlepony/common/mixin/MixinScreen.onInit: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot assign field "width" because value is null (at com.minelittlepony.common.mixin.Mi
+  puzzleslib: active, 45 blocker(s)
+      [inject-point] BowItem.releaseUsing (@ModifyVariable: fuzs/puzzleslib/fabric/mixin/BowItemFabricMixin.releaseUsing(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Li
+      [inject-point] LivingEntity.actuallyHurt (@ModifyVariable: fuzs/puzzleslib/fabric/mixin/LivingEntityFabricMixin.actuallyHurt(FLnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;Lo
+      [inject-point] LivingEntity.applyItemBlocking (@ModifyExpressionValue: fuzs/puzzleslib/fabric/mixin/LivingEntityFabricMixin.applyItemBlocking(FLnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesourc
+      [inject-point] Player.actuallyHurt (@ModifyVariable: fuzs/puzzleslib/fabric/mixin/PlayerFabricMixin.actuallyHurt(FLnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;Lorg/spongepow
+      [inject-point] RunAroundLikeCrazyGoal.tick (@ModifyExpressionValue: fuzs/puzzleslib/fabric/mixin/RunAroundLikeCrazyGoalFabricMixin.tick(ILnet/minecraft/world/entity/player/Player;)I: @Local Lnet/minecraft/world/enti
+      [inject-point] StartAttacking.lambda$create$3 (@ModifyArg: fuzs/puzzleslib/fabric/mixin/StartAttackingFabricMixin.create(Ljava/lang/Object;Lnet/minecraft/world/entity/Mob;Lorg/spongepowered/asm/mixin/injection/callb
+  replaymod: active, 1 blocker(s)
+      [peer] UNSUPPORTED entrypoint com.replaymod.core.ReplayModBackend: UNSUPPORTED: mod class com.replaymod.core.versions.scheduler.SchedulerImpl$ReplayModExecutor extends net.minecraft.util.thread.ReentrantBloc
+  resourcefullib: active, 2 blocker(s)
+      [hook] LevelExtractor.extractBlockOutline (no hook in this build; live weaving: it uses net.minecraft.world.level.block.state.BlockState.getOcclusionShape()Lnet/minecraft/world/phys/shapes/VoxelShape;, which
+      [hook] ScreenEffectRenderer.submit (no hook in this build; live weaving: it uses net.minecraft.client.resources.model.sprite.SpriteGetter.get(Lnet/minecraft/client/resources/model/sprite/SpriteId;)Lnet/minec
+  resourcepackoverrides: active, 1 blocker(s)
+      [hook] Options.load (no hook in this build; live weaving: it uses net.minecraft.client.Options.decodeStoredOptions([B)Ljava/lang/String;, which the build's bridge doesn't have)
+  respackopts: active, 3 blocker(s)
+      [inject-point] LanguageManager.onResourceManagerReload (@Inject: dev/jfronny/respackopts/mixin/LanguageManagerMixin.rpo$appendTranslations(Lnet/minecraft/server/packs/resources/ResourceManager;Lorg/spongepowered/asm
+      [hook] GlslPreprocessor.processImports (no hook in this build; live weaving: it uses com.mojang.blaze3d.preprocessor.GlslPreprocessor$Context.sourceId:I, which the build's bridge doesn't have)
+      [hook] PackSelectionScreen$Watcher.pollForChanges (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  roughlyenoughitems: disabled, 7 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] PacketEncoder.encode (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [jdk] MixinTagLoader.loadPost (needs it.unimi.dsi.fastutil.objects.Reference2ObjectMaps.emptyMap()Lit.unimi.dsi.fastutil.objects.Reference2ObjectMap;)
+      [member] MixinTagLoader.load (needs net.minecraft.tags.TagEntry.required:Z)
+      [peer] UNSUPPORTED entrypoint me.shedaniel.rei.impl.init.RoughlyEnoughItemsInitializer::onInitialize: UNSUPPORTED: mod class me.shedaniel.rei.impl.common.fluid.FluidSupportProviderImpl extends com.google.com
+      [mod error] UNCAUGHT entrypoint me.shedaniel.rei.impl.init.RoughlyEnoughItemsInitializer::onInitializeClient: UNCAUGHT: uncaught java.lang.RuntimeException: Failed to initialize REI entry point: me.shedaniel.rei.
+  rrls: active, 28 blocker(s)
+      [suspend] Minecraft.setScreenAndShow (@WrapOperation: the call it changes can pause the game; only changes before or after it run live)
+      [hook] KeyboardHandler.* (@WrapOperation: no hook in this build, and no such method in the game class)
+      [hook] MouseHandler.* (@WrapOperation: no hook in this build, and no such method in the game class)
+      [hook] FramerateLimitTracker.* (@WrapOperation: no hook in this build, and no such method in the game class)
+      [inject-point] ShaderManager$CompilationCache.getOrLoadPostChain (@WrapOperation: org/redlance/dima_dencep/mods/rrls/mixins/workaround/CompilationCacheMixin.rrls$suppressMissingCache(Lnet/minecraft/client/renderer/S
+      [inject-point] EntityRenderDispatcher.submit (@WrapOperation: org/redlance/dima_dencep/mods/rrls/mixins/workaround/EntityRenderDispatcherMixin.rrls$workaroundEntityCrash(Ljava/lang/Throwable;Ljava/lang/String;Lcom/l
+  scalablelux: active, 1 blocker(s)
+      [hook] ClientChunkCache.<init> (no hook in this build; live weaving: it uses net.minecraft.client.multiplayer.ClientChunkCache$Storage.<init>(Lnet/minecraft/client/multiplayer/ClientChunkCache;I)V, which the
+  shouldersurfing: disabled, 3 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [mod error] UNCAUGHT com/github/exopandora/shouldersurfing/mixin/GameRendererMixin.render: UNCAUGHT: uncaught java.lang.IllegalStateException: Cannot get config value before config is loaded. (at (game) java.lang
+      [mod error] UNCAUGHT com/github/exopandora/shouldersurfing/mixin/GameRendererMixin.render: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "com.github.exopandora.shouldersurfing.client.ShoulderSu
+  shulkerboxtooltip: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [absent] PlayerEnderChestContainer.setChanged (@Inject: required, not in this game version)
+      [jdk] UNSUPPORTED entrypoint com.misterpemodder.shulkerboxtooltip.fabric.ShulkerBoxTooltipImpl: UNSUPPORTED: com.google.common.collect.ImmutableList.iterator()Lcom/google/common/collect/UnmodifiableIterator
+      [mod error] UNCAUGHT entrypoint com.misterpemodder.shulkerboxtooltip.fabric.ShulkerBoxTooltipClientImpl: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot read field "preview" because "com.misterpemodder.
+      [mod error] UNCAUGHT com/misterpemodder/shulkerboxtooltip/mixin/client/fabric/ItemStackMixin.onGetTooltip: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot read field "preview" because "com.misterpemodde
+  smoothscroll: active, 6 blocker(s)
+      [inject-point] ChatComponent.extractRenderState (@ModifyVariable: io/github/smajloslovakian/smoothscroll/mixin/client/Chat/ChatComponentMixin.modifyYPos(ILnet/minecraft/client/gui/components/ChatComponent$ChatGraphi
+      [inject-point] ChatComponent.extractRenderState (@WrapOperation: io/github/smajloslovakian/smoothscroll/mixin/client/Chat/ChatComponentMixin.forVisibleLineWrap(Lnet/minecraft/client/gui/components/ChatComponent;Ljav
+      [inject-point] ChatComponent.extractRenderState (@ModifyVariable: io/github/smajloslovakian/smoothscroll/mixin/client/Chat/ChatComponentMixin.scrollbarSmooth(IIII)I: @Local I: this build doesn't pass local variables
+      [hook] ActiveTextCollector$Parameters.withScissor (@WrapMethod: no hook in this build, and no matching site in the game method (asked METHOD; method 2 overloads; 2 site(s) seen))
+      [hook] Minecraft.reloadResourcePacks (@Inject: no hook in this build, and no matching site in the game method (asked HEAD; method 2 overloads; 2 site(s) seen))
+      [hook] ChatComponent.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.ChatComponent$1.<init>(Lnet/minecraft/client/gui/components/ChatComponent;IIILnet/min
+  sound_physics_remastered: disabled, 7 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] SoundEngine.play (no hook in this build; live weaving: it uses net.minecraft.client.sounds.SoundEngine.soundManager:Lnet/minecraft/client/sounds/SoundManager;, which the build's bridge doesn't have)
+      [hook] SoundEngine.tickInGameSound (no hook in this build; live weaving: it uses net.minecraft.client.resources.sounds.TickableSoundInstance.isStopped()Z, which the build's bridge doesn't have)
+      [jdk] SoundSystemMixin.loadLibrary (needs org.lwjgl.openal.ALC10.alcIsExtensionPresent(JLjava.lang.CharSequence;)Z)
+      [jdk] UNSUPPORTED entrypoint com.sonicether.soundphysics.FabricSoundPhysicsMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at
+      [jdk] UNSUPPORTED entrypoint com.sonicether.soundphysics.FabricSoundPhysicsMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at
+  sounds: active, 4 blocker(s)
+      [hook] CreativeModeInventoryScreen.slotClicked (@ModifyExpressionValue: no hook in this build)
+      [hook] SoundManager.prepare (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] Inventory.pickSlot (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] AbstractContainerScreen.mouseDragged (no hook in this build; live weaving: it calls super.mouseDragged, whose own body (net.minecraft.client.gui.screens.Screen.mouseDragged(Lnet/minecraft/client/input
+  spark: active, 1 blocker(s)
+      [mod error] UNSUPPORTED entrypoint me.lucko.spark.fabric.FabricSparkMod::initializeClient: UNSUPPORTED: mod class extends java.util.concurrent.ScheduledThreadPoolExecutor, which can't be subclassed from mod code 
+  subtle_effects: active, 3 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+      [peer] UNSUPPORTED entrypoint einstein.subtle_effects.SubtleEffectsFabric: UNSUPPORTED: mod class einstein.subtle_effects.init.ModParticles$1 extends net.minecraft.core.particles.ParticleType, which this bui
+      [mod error] UNCAUGHT entrypoint einstein.subtle_effects.SubtleEffectsFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException: Parameter specified as non-null is null: method me.fzzyhmstrs.fzzy_config.vali
+  supermartijn642corelib: active, 10 blocker(s)
+      [hook] RecipeManager.prepare (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/server/packs/resources/SimpleJsonResourceReloadListener;scanDirector
+      [hook] MappedRegistry.register (no hook in this build; live weaving: it uses net.minecraft.core.MappedRegistry.byId:Lit/unimi/dsi/fastutil/objects/ObjectList;, which the build's bridge doesn't have)
+      [hook] GuiRenderer.<init> (no hook in this build; live weaving: it uses net.minecraft.client.renderer.CubeMap.<init>(Lnet/minecraft/resources/Identifier;)V, which the build's bridge doesn't have)
+      [hook] LevelExtractor.extract (no hook in this build; live weaving: it uses net.minecraft.core.SectionPos.of(Lnet/minecraft/core/Position;)Lnet/minecraft/core/SectionPos;, which the build's bridge doesn't ha
+      [hook] Minecraft.<init> (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.Minecraft.lambda$new$4 isn't in the build's bridge (its body: its lambda or method reference 
+      [hook] ModelBakery.bakeModels (no hook in this build; live weaving: it uses net.minecraft.client.resources.model.ModelBakery.missingModel:Lnet/minecraft/client/resources/model/ResolvedModel;, which the build
+  tcdcommons: active, 1 blocker(s)
+      [hook] ClientboundAwardStatsPacket.handle (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+  tectonic: disabled, 11 blocker(s)
+      [mod error] disabled after 3 strikes (last: MIXIN)
+      [hook] BlendingData.getHeightAtXZ (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] ChunkAccess.getOrCreateOffsetList (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] SerializableChunkData.parse (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] SerializableChunkData.write (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] IOWorker.isOldChunk (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  terrablender: active, 3 blocker(s)
+      [hook] MultiNoiseBiomeSource.addDebugInfo (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] WorldOpenFlows.confirmWorldCreation (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [mod error] UNCAUGHT entrypoint terrablender.core.TerraBlenderFabric: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/core/Registry;): object; a
+  terralith: active, 1 blocker(s)
+      [mod error] UNCAUGHT entrypoint net.stardustlabs.terralith.TerralithFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.RuntimeException: com.google.gson.JsonParseException (at net.stardustlabs.terra
+  toms_storage: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: INTERNAL)
+      [mod error] UNCAUGHT java.util.function.Function.apply: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;): lambda java.util.function.Supplie
+      [mod error] UNCAUGHT entrypoint com.tom.storagemod.StorageMod: UNCAUGHT: uncaught java.lang.NullPointerException (at (game) java.lang.NullPointerException in com.mojang.serialization.Codec.xmap < com.tom.storagem
+      [mod error] INTERNAL entrypoint com.tom.storagemod.StorageModClient: [object WebAssembly.Exception]
+  travelersbackpack: active, 5 blocker(s)
+      [hook] LootTable.getRandomItems (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] ItemEntity.ignoreExplosion (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [member] PlayerMixin.abilityTick (needs net.minecraft.world.entity.player.Player.getAttachedOrCreate(Lnet.fabricmc.fabric.api.attachment.v1.AttachmentType;)Ljava.lang.Object;)
+      [mod error] UNCAUGHT entrypoint com.tiviacz.travelersbackpack.TravelersBackpack: UNCAUGHT: uncaught com.electronwill.nightconfig.core.io.WritingException: An I/O error occured (at com.electronwill.nightconfig.cor
+      [mod error] UNCAUGHT entrypoint com.tiviacz.travelersbackpack.TravelersBackpackClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.resolve()" because value is null (at net
+  ukulib: active, 5 blocker(s)
+      [hook] PauseScreen.createPauseMenu (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/Minecraft;getSingleplayerServer()Lnet/minecraft/client/
+      [inject-point] TitleScreen.init (@Inject: net/uku3lig/ukulib/mixin/MixinTitleScreen.adjustAmountOfIconButtons(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lcom/llamalad7/mixinextras/sugar/ref/LocalIn
+      [inject-point] TitleScreen.extractRenderState (@Inject: net/uku3lig/ukulib/mixin/MixinTitleScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIFLorg/spongepowered/asm/mixin/injection/callback/
+      [hook] TitleScreen.init (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.gui.screens.TitleScreen.lambda$init$2 isn't in the build's bridge (its body: it uses net.mine
+      [hook] TitleScreen.extractRenderState (no hook in this build; live weaving: it calls super.extractRenderState, whose own body (net.minecraft.client.gui.screens.Screen.extractRenderState(Lnet/minecraft/client
+  veinminer_enchantment: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  visuality: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] Entity.spawnSprintParticle (@Inject: visuality/mixin/EntityMixin.spawnSprintingParticles(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lnet/minecraft/world/level/block/state/BlockState;
+      [mod error] UNCAUGHT entrypoint visuality.VisualityMod: UNCAUGHT: uncaught java.lang.IllegalStateException: Trying to access unbound value 'ResourceKey[minecraft:particle_type / visuality:bone]' from registry Reg
+      [mod error] UNCAUGHT visuality/mixin/LivingEntityMixin.tick: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.world.entity.LivingEntity.getItemBySlot()" because value is null (at vi
+      [mod error] UNCAUGHT visuality/mixin/LivingEntityMixin.tick: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.world.entity.LivingEntity.getItemBySlot()" because value is null (at vi
+  visualworkbench: active, 2 blocker(s)
+      [mod error] UNCAUGHT entrypoint fuzs.visualworkbench.fabric.VisualWorkbenchFabric: UNCAUGHT: uncaught com.electronwill.nightconfig.core.io.WritingException: An I/O error occured (at com.electronwill.nightconfig.c
+      [member] UNSUPPORTED entrypoint fuzs.visualworkbench.fabric.client.VisualWorkbenchFabricClient: UNSUPPORTED: game method com/google/common/base/Preconditions.checkArgument(ZLjava/lang/Object;)V is not exposed 
+  vmp: active, 9 blocker(s)
+      [hook] Connection.* (@Redirect: no hook in this build, and no such method in the game class)
+      [hook] LocalMobCapCalculator$MobCounts.<init> (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] LocalMobCapCalculator$MobCounts.add (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] LocalMobCapCalculator$MobCounts.canSpawn (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] Connection.disconnect (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] Connection.tick (no hook in this build; live weaving: it uses net.minecraft.network.Connection.tickCount:I, which the build's bridge doesn't have)
+  voicechat: disabled, 8 blocker(s)
+      [mod error] disabled after 3 strikes (last: INTERNAL)
+      [hook] AvatarRenderer.submitNameDisplay (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+      [hook] KeyboardHandler.keyPress (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+      [hook] PlayerEntry.<init> (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] PlayerEntry.extractContent (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [jdk] UNSUPPORTED entrypoint de.maxhenkel.voicechat.FabricVoicechatMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxh
+  waveycapes: active, 1 blocker(s)
+      [member] PlayerMixin.moveCloakUpdate (needs net.minecraft.world.entity.LivingEntity.updateSimulation(I)V)
+  waystones: active, 2 blocker(s)
+      [mod error] UNCAUGHT entrypoint net.blay09.mods.waystones.fabric.FabricWaystones: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;
+      [mod error] UNCAUGHT entrypoint net.blay09.mods.waystones.fabric.client.FabricWaystonesClient: UNCAUGHT: uncaught java.lang.NullPointerException (at net.blay09.mods.balm.client.color.block.internal.AbstractBalmBl
+  wover: disabled, 22 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [hook] RegistryDataLoader.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] VanillaRegistries.<clinit> (@Inject: no hook in this build (static initializers aren't woven live yet))
+      [hook] ModelProvider$BlockStateGeneratorCollector.lambda$validate$0 (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] PoiManager.checkConsistencyWithBlocks (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [hook] PoiType.is (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+  xaerominimap: disabled, 6 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [suspend] Minecraft.runTick (@ModifyArg: the call it changes can pause the game; only changes before or after it run live)
+      [hook] PreparedRenderType.drawFromBuffer (no hook in this build; live weaving: it uses net.minecraft.client.renderer.rendertype.PreparedRenderType$Texture.name:Ljava/lang/String;, which the build's bridge do
+      [mod error] UNCAUGHT xaero/common/mixin/MixinFabricMinecraftClient.onTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+      [mod error] UNCAUGHT xaero/common/mixin/MixinFabricMinecraftClient.onTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+      [mod error] UNCAUGHT xaero/common/mixin/MixinFabricMinecraftClient.onTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+  xaeroplus: active, 1 blocker(s)
+      [mod error] UNCAUGHT entrypoint xaeroplus.fabric.XaeroPlusFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "xaeroplus.fabric.util.compat.VersionCheckResult.minimapCompatible()" because val
+  xaeroworldmap: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [suspend] Minecraft.runTick (@ModifyArg: the call it changes can pause the game; only changes before or after it run live)
+      [mod error] UNCAUGHT xaero/map/mixin/MixinFabricMinecraftClient.onRunTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+      [mod error] UNCAUGHT xaero/map/mixin/MixinFabricMinecraftClient.onRunTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+      [mod error] UNCAUGHT xaero/map/mixin/MixinFabricMinecraftClient.onRunTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+  yosbr: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  zoomify: disabled, 9 blocker(s)
+      [mod error] disabled after 3 strikes (last: BUDGET)
+      [hook] AbstractClientPlayer.getFieldOfViewModifier (@ModifyExpressionValue: no hook in this build, and no matching site in the game method (asked CONSTANT; method (ZF)F; 11 site(s) seen))
+      [hook] SpyglassItem.stopUsing (@WrapWithCondition: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/world/entity/player/Player;playSound(Lnet/minecraft/soun
+      [inject-point] Camera.calculateFov (@ModifyReturnValue: dev/isxander/zoomify/mixins/zoom/CameraMixin.modifyFovWithZoom(FF)F: @Local F: this build doesn't pass local variables at net/minecraft/client/Camera.calculate
+      [inject-point] Camera.calculateHudFov (@ModifyReturnValue: dev/isxander/zoomify/mixins/zoom/CameraMixin.modifyHudFovWithZoom(FF)F: @Local F: this build doesn't pass local variables at net/minecraft/client/Camera.cal
+      [hook] Camera.extractRenderState (no hook in this build; live weaving: it uses net.minecraft.client.renderer.state.level.CameraRenderState.smartCull:Z, which the build's bridge doesn't have)
+wrote blockers.md
+TARGET 80: 49/80 fully working (90% = 72; 7 left out: score-exclude.txt)
+blockers by kind (mods): mod error 16, hook 12, inject-point 6, security 3, suspend 2, peer 2, no world 2, member 1, jdk 1
+  collective: active, 1 blocker(s)
+      [mod error] UNCAUGHT net.minecraft.client.gui.screens.Screen.init: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Lnet/minecraft/client/gui/screens/Screen;): 
+  entityculling: active, 1 blocker(s)
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+  gammautils: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: BUDGET)
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+      [mod error] BUDGET frame budget: BUDGET: over the 1 ms frame budget for 60 frames in a row
+  jamlib: active, 1 blocker(s)
+      [suspend] KeyboardHandler.keyPress (@WrapOperation: the call it changes can pause the game; only changes before or after it run live)
+  biomesoplenty: active, 2 blocker(s)
+      [mod error] UNCAUGHT biomesoplenty/fabric/mixin/MixinBloodFluid.setupFog: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.world.level.material.Fluid.isSame()" because value is null
+      [mod error] UNCAUGHT biomesoplenty/fabric/mixin/MixinLiquidNullFluid.setupFog: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.minecraft.world.level.material.Fluid.isSame()" because value is
+  cristellib: active, 2 blocker(s)
+      [mod error] UNCAUGHT entrypoint de.cristelknight.cristellib.CristelLibFabric: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristell
+      [mod error] UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.RuntimeException: [cristellib] Tried to access Registry before initialized. (at de.cristelknight.cristellib.CristelLibRegistry.getConfigMap < de.cr
+  mcwwindows: active, 1 blocker(s)
+      [mod error] INTERNAL entrypoint net.kikoz.mcwwindows.MacawsWindows: illegal cast
+  mezz_config: disabled, 4 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [security] SECURITY ClientTickEvents.END_CLIENT_TICK listener: SECURITY: blocked: java.nio.channels.FileChannel.open (at net.mezzdev.config.modshade.net.mezzdev.atomicfile.internal.FileIo.lambda$write$3 < net.me
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.file.ConfigManager.logUntranslatedKeysIfReady()" because value is null (a
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.file.ConfigManager.logUntranslatedKeysIfReady()" because value is null (a
+  moreculling: active, 1 blocker(s)
+      [peer] UNSUPPORTED entrypoint ca.fxco.moreculling.MoreCullingFabric: UNSUPPORTED: mod class ca.fxco.moreculling.config.MoreCullingConfig$1 extends it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap, whi
+  notenoughanimations: active, 1 blocker(s)
+      [hook] Player.getMaxHeadRotationRelativeToBody (no hook in this build; live weaving: it calls super.getMaxHeadRotationRelativeToBody, whose own body (net.minecraft.world.entity.Avatar.getMaxHeadRotationRelat
+  replaymod: active, 1 blocker(s)
+      [peer] UNSUPPORTED entrypoint com.replaymod.core.ReplayModBackend: UNSUPPORTED: mod class com.replaymod.core.versions.scheduler.SchedulerImpl$ReplayModExecutor extends net.minecraft.util.thread.ReentrantBloc
+  scalablelux: active, 1 blocker(s)
+      [hook] ClientChunkCache.<init> (no hook in this build; live weaving: it uses net.minecraft.client.multiplayer.ClientChunkCache$Storage.<init>(Lnet/minecraft/client/multiplayer/ClientChunkCache;I)V, which the
+  terralith: active, 1 blocker(s)
+      [mod error] UNCAUGHT entrypoint net.stardustlabs.terralith.TerralithFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.RuntimeException: com.google.gson.JsonParseException (at net.stardustlabs.terra
+  waveycapes: active, 1 blocker(s)
+      [member] PlayerMixin.moveCloakUpdate (needs net.minecraft.world.entity.LivingEntity.updateSimulation(I)V)
+  betterstats: disabled, 2 blocker(s)
+      [jdk] turned off: its setup needs java.net.DatagramSocket.<init> (java.net.DatagramSocket.<init>), which live mods block for safety
+      [security] SECURITY entrypoint com.thecsdev.betterstats.fabric.BetterStatsFabric: SECURITY: blocked: java.net.DatagramSocket.<init> (at com.thecsdev.betterstats.resource.dto.BetterStatsRestAPI$RateLimitingInfo.c
+  craftpresence: active, 1 blocker(s)
+      [mod error] UNCAUGHT config screen: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "com.gitlab.cdagaming.craftpresence.core.config.Config.getDefaults()" because value is null (at com.gitlab.cdag
+  dynamiccrosshair: active, 1 blocker(s)
+      [inject-point] Hud.extractCrosshair (@WrapOperation: mod/crend/dynamiccrosshair/mixin/HudMixin.dynamiccrosshair$drawCrosshair(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lcom/mojang/blaze3d/pipeline/RenderPipelin
+  euphoria_patcher: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)
+  xaeroworldmap: disabled, 5 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [suspend] Minecraft.runTick (@ModifyArg: the call it changes can pause the game; only changes before or after it run live)
+      [mod error] UNCAUGHT xaero/map/mixin/MixinFabricMinecraftClient.onRunTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+      [mod error] UNCAUGHT xaero/map/mixin/MixinFabricMinecraftClient.onRunTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+      [mod error] UNCAUGHT xaero/map/mixin/MixinFabricMinecraftClient.onRunTickStart: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileName()" beca
+  bettergrass: active, 3 blocker(s)
+      [hook] SectionCompiler.compile (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/renderer/chunk/RenderSectionRegion;getBlockState(Lnet/minec
+      [inject-point] SectionCompiler.compile (@ModifyVariable: dev/ultimatchamp/bettergrass/mixin/SectionCompilerMixin.bettergrass$setGrassState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockP
+      [hook] SectionCompiler.compile (no hook in this build; live weaving: the game method has no redirect slot in this build (inlined into its callers, or the build has none))
+  chatanimation: active, 5 blocker(s)
+      [inject-point] ChatComponent.forEachLine (@ModifyVariable: com/ezzenix/chatanimation/mixin/ChatComponentMixin.modifyChatOpacity(FLnet/minecraft/client/multiplayer/chat/GuiMessage$Line;)F: @Local Lnet/minecraft/clien
+      [inject-point] ChatScreen.extractRenderState (@WrapOperation: com/ezzenix/chatanimation/mixin/ChatScreenMixin.wrapScreenRender(Lnet/minecraft/client/gui/screens/ChatScreen;Lnet/minecraft/client/gui/GuiGraphicsExtrac
+      [hook] ChatComponent.forEachLine (no hook in this build; live weaving: it uses net.minecraft.client.gui.components.ChatComponent$LineConsumer.accept(Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)
+      [hook] ChatScreen.extractRenderState (no hook in this build; live weaving: it calls super.extractRenderState, whose own body (net.minecraft.client.gui.screens.Screen.extractRenderState(Lnet/minecraft/client/
+      [mod error] config screen (needs com.terraformersmc.modmenu.util.NullScreenFactory.<init>()V)
+  fastquit: active, 1 blocker(s)
+      [hook] LevelStorageSource.lambda$loadLevelSummaries$0 (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+  particlerain: disabled, 6 blocker(s)
+      [mod error] disabled after 3 strikes (last: UNCAUGHT)
+      [inject-point] ClientLevel.doAnimateTick (@Inject: pigcart/particlerain/mixin/render/ClientLevelMixin.hookDoAnimateTick(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core
+      [hook] SpriteLoader.stitch (@ModifyExpressionValue: no hook in this build, and no matching site in the game method (asked NEW; method (Ljava/util/List;ILjava/util/concurrent/Executor;)Lnet/minecraft/client/r
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.values()" because value is null (at pigcart.particlerain.ParticleSpawner.tickS
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.values()" because value is null (at pigcart.particlerain.ParticleSpawner.tickS
+      [mod error] UNCAUGHT ClientTickEvents.END_CLIENT_TICK listener: uncaught java.lang.NullPointerException: Cannot invoke "java.util.Map.values()" because value is null (at pigcart.particlerain.ParticleSpawner.tickS
+  ukulib: active, 5 blocker(s)
+      [hook] PauseScreen.createPauseMenu (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/Minecraft;getSingleplayerServer()Lnet/minecraft/client/
+      [inject-point] TitleScreen.init (@Inject: net/uku3lig/ukulib/mixin/MixinTitleScreen.adjustAmountOfIconButtons(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lcom/llamalad7/mixinextras/sugar/ref/LocalIn
+      [inject-point] TitleScreen.extractRenderState (@Inject: net/uku3lig/ukulib/mixin/MixinTitleScreen.extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIFLorg/spongepowered/asm/mixin/injection/callback/
+      [hook] TitleScreen.init (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.gui.screens.TitleScreen.lambda$init$2 isn't in the build's bridge (its body: it uses net.mine
+      [hook] TitleScreen.extractRenderState (no hook in this build; live weaving: it calls super.extractRenderState, whose own body (net.minecraft.client.gui.screens.Screen.extractRenderState(Lnet/minecraft/client
+  crash_assistant: active, 2 blocker(s)
+      [hook] TitleScreen.tick (@Inject: no hook in this build, and no such method in the game class)
+      [hook] Minecraft.close (no hook in this build; live weaving: the game method can pause the game (it waits for the browser), so it can't run from the page)
+  waystones: active, 2 blocker(s)
+      [mod error] UNCAUGHT entrypoint net.blay09.mods.waystones.fabric.FabricWaystones: UNCAUGHT: uncaught java.lang.ClassCastException: the game couldn't cast a value it was given (arg 0 (Ljava/util/function/Supplier;
+      [mod error] UNCAUGHT entrypoint net.blay09.mods.waystones.fabric.client.FabricWaystonesClient: UNCAUGHT: uncaught java.lang.NullPointerException (at net.blay09.mods.balm.client.color.block.internal.AbstractBalmBl
+  creativecore: active, 3 blocker(s)
+      [hook] Shapes.joinUnoptimized (no hook in this build; live weaving: it uses net.minecraft.world.phys.shapes.CubeVoxelShape.<init>(Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;)V, which the build's bri
+      [hook] ClientConfigurationPacketListenerImpl.handleConfigurationFinished (no hook in this build; live weaving: it uses net.minecraft.client.server.IntegratedServer.registryAccess()Lnet/minecraft/core/Registr
+      [mod error] UNCAUGHT entrypoint team.creative.creativecore.CreativeCore: UNCAUGHT: uncaught java.lang.ClassCastException: class [Ljava/lang/Object; cannot be cast to class [Ljava.lang.String; (at team.creative.cr
+  enhancedvisuals: active, 2 blocker(s)
+      [hook] ServerExplosion.hurtEntities (no hook in this build; live weaving: server-side: only the integrated server's worker runs it (its mixins apply there))
+      [mod error] UNCAUGHT entrypoint team.creative.enhancedvisuals.EnhancedVisuals: UNCAUGHT: uncaught java.lang.RuntimeException: No field type found for BlockInteraction (at team.creative.creativecore.common.network
+  glitchcore: active, 3 blocker(s)
+      [hook] Minecraft.startUseItem (no hook in this build; live weaving: it uses net.minecraft.client.player.LocalPlayer.isWithinEntityInteractionRange(Lnet/minecraft/world/entity/Entity;D)Z, which the build's br
+      [hook] Hud.extractAirBubbles (no hook in this build; live weaving: it uses net.minecraft.client.gui.Hud.random:Lnet/minecraft/util/RandomSource;, which the build's bridge doesn't have)
+      [mod error] UNCAUGHT entrypoint glitchcore.fabric.core.GlitchCoreFabric: UNCAUGHT: uncaught java.lang.UnsupportedOperationException (at glitchcore.network.PacketHandler.register < glitchcore.core.GlitchCore.regis
+  modmenu: active, 7 blocker(s)
+      [hook] PauseScreen.createPauseMenu (@Inject: no hook in this build, and no matching site in the game method (asked STORE; method ()V; 8 site(s) seen))
+      [hook] PauseScreen.createPauseMenu (@Inject: no hook in this build, and no matching site in the game method (asked INVOKE, target Lnet/minecraft/client/gui/layouts/GridLayout$RowHelper;addChild(Lnet/minecraf
+      [hook] TitleScreen.init (@ModifyArg: no hook in this build, and no matching site in the game method (asked INVOKE, target Lcom/mojang/realmsclient/gui/screens/RealmsNotificationsScreen;init(II)V; method ()V;
+      [inject-point] TitleScreen.init (@Inject: com/terraformersmc/modmenu/mixin/MixinTitleScreen.adjustAmountOfIconButtons(Lorg/spongepowered/asm/mixin/injection/callback/CallbackInfo;Lcom/llamalad7/mixinextras/sugar/ref
+      [hook] TitleScreen.init (@Inject: no hook in this build)
+      [hook] TitleScreen.init (no hook in this build; live weaving: its lambda or method reference net.minecraft.client.gui.screens.TitleScreen.lambda$init$2 isn't in the build's bridge (its body: it uses net.mine
+  impact-frames: active, 1 blocker(s)
+      [no world] loaded, but its shard never reached a world (not measured)

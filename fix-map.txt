@@ -1,0 +1,28 @@
+FIX MAP: 65/201 fully working; done since the run: +2 mods; 56 more fixes complete 38 more (runtime 20, mod 20, build 16)
+    1. [runtime] no-world (shard)  (13 mods)  -> livemods_features, paginatedadvancements, veinminer_enchantment, yosbr
+    2. [runtime] jdk java.lang.Package.getImplementationVersion()Ljava.lang.String; (predicted)  (3 mods)  -> customskinloader-bootstrap
+    3. [mod] crash ExceptionInInitializerError @ me.towdium.jecharacters.ModernMessageSender.createGetChat: java.lang.NoSuchFieldException: gui  (1 mods)  -> jecharacters
+    4. [mod] crash WritingException @ com.electronwill.nightconfig.core.concurrent.SynchronizedConfig.bulkCommentedUpdate: An I/O error occured  (7 mods)  -> cutthrough
+    5. [build] member com.google.common.base.Preconditions.checkArgument(ZLjava.lang.Object;)V  (5 mods)  -> easyanvils, easymagic, visualworkbench
+    6. [build] member net.minecraft.client.Options.decodeStoredOptions([B)Ljava/lang/String;  (2 mods)  -> resourcepackoverrides
+    7. [build] member net.minecraft.client.multiplayer.ClientChunkCache$Storage.<init>(Lnet/minecraft/client/multiplayer/ClientChunkCache;I)V  (2 mods)  -> scalablelux
+    8. [runtime] pause LevelStorageSource.lambda$loadLevelSummaries$0  (1 mods)  -> fastquit
+    9. [mod] crash NullPointerException @ jerozgen.languagereload.mixin.ClientLanguageMixin.languagereload_getTargetLanguage: Cannot invoke "…" because v  (1 mods)  -> languagereload
+   10. [runtime] site ChatComponent.<init> @NEW  (1 mods)  -> morechathistory
+   11. [build] peer it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap  (1 mods)  -> moreculling
+   12. [build] member net.minecraft.network.Connection$1.val$connection:Lnet/minecraft/network/Connection;  (1 mods)  -> packetfixer
+   13. [build] slot ClientboundAwardStatsPacket.handle  (1 mods)  -> tcdcommons
+   14. [mod] crash RuntimeException @ net.stardustlabs.terralith.config.ConfigHandler.load: java.lang.RuntimeException: com.google.gson.JsonParseExceptio  (1 mods)  -> terralith
+   15. [runtime] locals   (31 mods)
+   16. [runtime] other Hud.extractCrosshair (@WrapOperation: mod/crend/dynamiccrosshair/mixin/HudMixin.dynamiccrosshair$drawCrosshair  (1 mods)  -> dynamiccrosshair
+   17. [mod] crash NullPointerException @ fuzs.puzzleslib.common.api.data.v2.tags.AbstractTagProvider.lambda$static$0: Cannot invoke "…" because value is  (1 mods)
+   18. [mod] crash NullPointerException @ java.lang.Object.toString  (1 mods)  -> diagonalfences
+   19. [runtime] pause KeyboardHandler.keyPress  (4 mods)
+   20. [runtime] other Lnet/minecraft/client/gui/screens/Screen;keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z can suspend (it wa  (3 mods)  -> jamlib
+   21. [build] member net.minecraft.client.gui.components.DebugScreenOverlay.extractCompactPerformance(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V  (2 mods)
+   22. [runtime] other DebugScreenOverlay.extractRenderState (no hook in this build; live weaving: it uses C(Lnet/minecraft/client/gu  (2 mods)  -> betterf3
+   23. [runtime] jdk java.lang.Class.getRecordComponents()[Ljava.lang.reflect.RecordComponent; (predicted)  (3 mods)
+   24. [mod] crash RuntimeException @ de.cristelknight.cristellib.CristelLibRegistry.getConfigMap: [cristellib] Tried to access Registry before initializ  (1 mods)  -> cristellib
+   25. [runtime] server ServerExplosion.hurtEntities  (3 mods)
+wrote fix-map.md
+wrote fix-map.json
