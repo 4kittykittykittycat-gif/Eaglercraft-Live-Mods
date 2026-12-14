@@ -839,6 +839,8 @@ function main(): void {
         if (c.name === "<clinit>" || c.access & (ACC_ABSTRACT | ACC_NATIVE)) continue;
         const key = `${owner}.${c.name}${c.desc}`;
         if (redirKeys.has(key)) continue;
+        // LM_WEAVE_SKIP_OWNER leaves a method's redirect slot out too (run 49189541564: Entity.setPosRaw).
+        if (skipOwner.some((p) => key.startsWith(p))) continue;
         const isStatic = !!(c.access & ACC_STATIC);
         const fs = (byName.get(`${owner.replace(/\//g, ".")}::${c.name}`) ?? []).filter((f) => sigMatches(f, isStatic, c.desc));
         const twins = ms.filter((o) => o.name === c.name && o !== c && !!(o.access & ACC_STATIC) === isStatic && parseMethodDesc(o.desc).params.map(kind).join() === parseMethodDesc(c.desc).params.map(kind).join());
