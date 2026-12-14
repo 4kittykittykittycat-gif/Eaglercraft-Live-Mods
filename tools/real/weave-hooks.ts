@@ -84,6 +84,11 @@ function main(): void {
   // prefix of "owner.method(desc)" to leave out (a class, or one method of it) (bisecting a woven hook that breaks the game).
   const skipAt = new Set((process.env.LM_WEAVE_SKIP_AT ?? "").split(",").filter(Boolean));
   const skipOwner = (process.env.LM_WEAVE_SKIP_OWNER ?? "").split(",").filter(Boolean);
+  // LM_WEAVE_SKIP_CALL: call sites ("owner.method@INVOKE Ltarget;name(desc)ret", "|"-separated prefixes) left
+  // out while the method's other hooks stay woven. Run 49172694746: Entity.setPosRaw's call to
+  // SectionPos.blockToSectionCoord, woven for the first time (the bigger bridge kept it a function of its
+  // own), trapped "illegal cast" on the first player position packet in 9 of 10 shards.
+  const skipCall = (process.env.LM_WEAVE_SKIP_CALL ?? "").split("|").filter(Boolean);
   // The built-in Fabric events' hooks (src/runtime/fabric.ts): server tick/lifecycle events fire in the
   // server worker from these, whether or not a mod's mixin asked for the same method.
   const asked = new Set(reqDecl.hooks.map((h) => `${h.owner}.${selector(h.method).name}@${h.at}`));
@@ -908,6 +913,10 @@ function main(): void {
     // original through the export lmw_o<id>); after the call, a cancel returns from f.
     const exportsAdded: { name: string; func: number }[] = [];
     for (const { cs } of calls ? callWork : []) {
+      if (skipCall.some((p) => `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`.startsWith(p))) {
+        skip("call site: left out (LM_WEAVE_SKIP_CALL)", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
+        continue;
+      }
       if (isAsync(cs.T) && (asyncCount.calls++, asyncStrict)) {
         skip("call site: the call can suspend (TeaVM async), so it can't run under the page", `${cs.site.owner}.${cs.site.name}@INVOKE ${cs.target}`);
         continue;
