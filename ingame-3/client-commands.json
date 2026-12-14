@@ -1,0 +1,7 @@
+{
+  "has": true,
+  "names": "cmdclientconfig,cristellib_screen,configure,fzzy_config_restart,fzzy_config_leave_game,fzzy_config_reload_resources,wunderlib",
+  "first": "cmdclientconfig",
+  "handled": true,
+  "unknown": false
+}

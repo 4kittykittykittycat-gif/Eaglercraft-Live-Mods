@@ -1,0 +1,134 @@
+[298s] worker started: http://127.0.0.1:45985/worker-bootstrap.js?v=e354a066ea86a797
+[298s] worker started: http://127.0.0.1:45985/worker-bootstrap.js?v=e354a066ea86a797
+[298s] log: [wasm-worker] runtime loaded, instantiating shared module...
+[298s] log: [wasm-worker] runtime loaded, instantiating shared module...
+[298s] log: [wasm-worker] instantiated; entering main([])
+[299s] log: [wasm-worker] instantiated; entering main(["_worker_process_"])
+[299s] log: [04:49:39+434][main/INFO][ServerWorkerHost]: [ServerWorker] role:server accepted — booting integrated-server worker
+[299s] log: [04:49:39+532][main/INFO][ServerWorkerHost]: [ServerWorker] world filesystem: indexeddb:_net_lax1dude_eaglercraft_v1_8_internal_PlatformFilesystem_1_8_8_worlds
+[299s] log: [04:49:39+550][main/INFO][BrowserRuntime]: Downloading: http://127.0.0.1:45985/assets.epk?v=e354a066ea86a797
+[299s] log: [04:49:39+781][main/INFO][BrowserRuntime]: Decompressing: http://127.0.0.1:45985/assets.epk?v=e354a066ea86a797
+[300s] log: [04:49:40+771][main/INFO][ServerWorkerHost]: [ServerWorker] EPK assets loaded in worker realm: 19509 entries
+[308s] log: [04:49:48+710][main/INFO][ServerWorkerHost]: [ServerWorker] Bootstrap.bootStrap() complete
+[308s] log: [04:49:48+711][main/INFO][EaglerIntegratedServerWorker26]: Eagler integrated server worker (26.2) has started
+[340s] log: [04:50:21+013][main/INFO][EaglerIntegratedServerWorker26]: Worker received StartServer for world 'New World' (owner 'YeelerVool1244', view 2, simulation 2)
+[340s] log: [04:50:21+015][main/INFO][EaglerIntegratedServerWorker26]: Worker is spinning up the integrated server core
+[340s] log: [04:50:21+017][main/INFO][WorkerWorldLoader]: Building world 'New World' in the integrated-server worker realm
+[341s] log: [16:50:22][IntegratedServerWorker/INFO][NormalNoise]: [rustnoise] native noise kernel enabled (parity maxErr=0.0)
+[346s] log: [16:50:26][IntegratedServerWorker/INFO][Minecraft]: Loaded 1585 recipes
+[346s] log: [16:50:26][IntegratedServerWorker/INFO][Minecraft]: Loaded 1688 advancements
+[346s] log: [16:50:26][IntegratedServerWorker/INFO][com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[346s] log: [04:50:26+750][main/INFO][WorkerWorldLoader]: World 'New World' data loaded; spinning integrated server core
+[346s] log: [16:50:26][Server thread/INFO][Minecraft]: Starting integrated minecraft server version 26.2
+[348s] log: [16:50:29][Server thread/INFO][Minecraft]: Selecting global world spawn...
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: Loading 0 persistent chunks...
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: ThreadedAnvilChunkStorage (world): All chunks are saved
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[362s] log: [16:50:42][Server thread/INFO][Minecraft]: ThreadedAnvilChunkStorage: All dimensions are saved
+[362s] log: [16:50:42][IntegratedServerWorker/INFO][io.netty.util.internal.PlatformDependent]: Your platform does not provide complete low-level API for accessing direct buffers reliably. Unless explicitly requested, heap buffer will always be preferred to avoid potential system instability.
+[362s] log: [04:50:42+887][main/INFO][WorkerPacketBridge]: Created server-side worker packet bridge (EmbeddedChannel, forced-memory)
+[362s] log: [04:50:42+887][main/INFO][EaglerIntegratedServerWorker26]: Integrated server core is ready (worker packet bridge bound)
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Loading 24 chunks for player spawn...
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:43][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[363s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:44][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[364s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:45][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[365s] log: [16:50:46][Server thread/INFO][Minecraft]: Preparing spawn area: 16%
+[366s] log: [16:50:46][Server thread/INFO][Minecraft]: Preparing spawn area: 20%
+[366s] log: [16:50:47][Server thread/INFO][Minecraft]: Preparing spawn area: 20%
+[367s] log: [16:50:47][Server thread/INFO][Minecraft]: Preparing spawn area: 20%
+[367s] log: [16:50:48][Server thread/INFO][Minecraft]: Preparing spawn area: 20%
+[368s] log: [16:50:48][Server thread/INFO][Minecraft]: Preparing spawn area: 20%
+[368s] log: [16:50:49][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[369s] log: [16:50:49][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[370s] log: [16:50:50][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[370s] log: [16:50:50][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[370s] log: [16:50:51][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[371s] log: [16:50:51][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[371s] log: [16:50:52][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[372s] log: [16:50:52][Server thread/INFO][Minecraft]: Preparing spawn area: 23%
+[372s] log: [16:50:53][Server thread/INFO][Minecraft]: Preparing spawn area: 27%
+[373s] log: [16:50:53][Server thread/INFO][Minecraft]: Preparing spawn area: 30%
+[373s] log: [16:50:54][Server thread/INFO][Minecraft]: Preparing spawn area: 41%
+[374s] log: [16:50:55][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[375s] log: [16:50:55][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[375s] log: [16:50:55][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[375s] log: [16:50:56][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[376s] log: [16:50:56][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[376s] log: [16:50:57][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[377s] log: [16:50:57][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[378s] log: [16:50:58][Server thread/INFO][Minecraft]: Preparing spawn area: 44%
+[378s] log: [16:50:58][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[378s] log: [16:50:59][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[379s] log: [16:50:59][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[379s] log: [16:51:00][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[380s] log: [16:51:00][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[384s] log: [16:51:04][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[384s] log: [16:51:04][Server thread/INFO][Minecraft]: Preparing spawn area: 55%
+[384s] log: [16:51:05][Server thread/INFO][Minecraft]: Preparing spawn area: 58%
+[385s] log: [16:51:05][Server thread/INFO][Minecraft]: Preparing spawn area: 61%
+[385s] log: [16:51:05][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[386s] log: [16:51:06][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[387s] log: [16:51:07][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[387s] log: [16:51:07][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[387s] log: [16:51:08][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[388s] log: [16:51:08][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[388s] log: [16:51:09][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[389s] log: [16:51:09][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[389s] log: [16:51:10][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[390s] log: [16:51:10][Server thread/INFO][Minecraft]: Preparing spawn area: 65%
+[390s] log: [16:51:11][Server thread/INFO][Minecraft]: Preparing spawn area: 72%
+[391s] log: [16:51:11][Server thread/INFO][Minecraft]: Preparing spawn area: 79%
+[391s] log: [16:51:12][Server thread/INFO][Minecraft]: Preparing spawn area: 82%
+[392s] log: [16:51:12][Server thread/INFO][Minecraft]: Time elapsed: 43227 ms
+[392s] log: [16:51:12][Server thread/INFO][Minecraft]: YeelerVool1244[embedded] logged in with entity id 25 at (16.5, 76.0, -127.5)
+[392s] log: [16:51:12][Server thread/INFO][Minecraft]: YeelerVool1244 joined the game
+[392s] log: [16:51:12][Server thread/INFO][Minecraft]: Web initial chunk send: 25 ready, 13 remaining
+[404s] log: [16:51:24][Server thread/INFO][Minecraft]: Changing view distance to 3, from 2
+[404s] log: [16:51:24][Server thread/INFO][Minecraft]: Changing simulation distance to 3, from 2
+[405s] log: [16:51:26][Server thread/INFO][Minecraft]: Changing view distance to 4, from 3
+[405s] log: [16:51:26][Server thread/INFO][Minecraft]: Changing simulation distance to 4, from 3
+[633s] log: [16:55:14][Server thread/INFO][Minecraft]: Saving and pausing game...
+[633s] log: [16:55:14][Server thread/INFO][Minecraft]: Saving chunks for level 'ServerLevel[New World]'/minecraft:overworld
+[633s] log: [16:55:14][Server thread/INFO][Minecraft]: Saving chunks for level 'ServerLevel[New World]'/minecraft:the_end
+[634s] log: [16:55:14][Server thread/INFO][Minecraft]: Saving chunks for level 'ServerLevel[New World]'/minecraft:the_nether

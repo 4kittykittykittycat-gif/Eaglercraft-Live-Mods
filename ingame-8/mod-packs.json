@@ -1,0 +1,18 @@
+{
+  "n": 12,
+  "ids": [
+    "livemods/impact-frames/black_flash",
+    "livemods/impact-frames/collapse",
+    "livemods/impact-frames/dismantle",
+    "livemods/impact-frames/dragoni_style",
+    "livemods/impact-frames/karu_impact",
+    "livemods/impact-frames/karu_impact_old",
+    "livemods/impact-frames/runic_flash",
+    "livemods/impact-frames/star_flash",
+    "livemods/lootr/lootr_no_advancements",
+    "livemods/lootr/lootr_no_suspicious_blocks",
+    "livemods/naturalist/custom_spawn_eggs",
+    "livemods/subtle_effects/biome_color_water_particles"
+  ],
+  "offered": 12
+}
