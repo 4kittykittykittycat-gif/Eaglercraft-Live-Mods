@@ -90,9 +90,9 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/m
   "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect",
   // Puzzles Lib's LazyHolder (Easy Anvils and the other Puzzles mods' registries, run 49045084209).
   "net/minecraft/core/Holder$Reference",
-  // A mod's own DynamicOps handed to the game's codecs (Lithostitched/Tectonic's Json5Ops, Malilib, owo...:
-  // ~11 mods, run 49198757832 "the game couldn't cast ... game part of mod ...Json5Ops").
-  "com/mojang/serialization/DynamicOps",
+  // Not com/mojang/serialization/DynamicOps: with a DynamicOps peer in the build (runs 49221062639 and
+  // lab/bisect-b/c/d) the join-world packet failed with a ClassCastException in every shard; bisect-a/f/g
+  // without it loaded worlds. A mod's own DynamicOps stays a mod-side value.
   // FabricBlockEntityTypeBuilder.build(): the class library's factory as the game's BlockEntitySupplier.
   "net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier",
   // Small interfaces mods hand the game for resource packs and reloads (CristelLib's RuntimePack: its

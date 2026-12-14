@@ -129,3 +129,30 @@ public class G {
   for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
   assert.equal(vm.call("mod/G", "go", "()Ljava/lang/String;", undefined, []), "ERROR1000true;truefalsetrue400");
 });
+
+test("Files.copy from an InputStream to a Path and from a Path to an OutputStream (NightConfig default configs)", { skip: !java && "no java on PATH" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "jlibs4-"));
+  put(join(dir, "src/mod/C.java"), `package mod;
+import java.nio.file.*;
+public class C {
+  public static String go() throws Exception {
+    Path a = Paths.get("config/a.toml"), b = Paths.get("config/b.toml");
+    Files.createDirectories(a.getParent());
+    Files.write(a, "x = 1".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    long n;
+    try (java.io.InputStream in = Files.newInputStream(a)) { n = Files.copy(in, b); }
+    String got = new String(Files.readAllBytes(b), java.nio.charset.StandardCharsets.UTF_8);
+    String again;
+    try (java.io.InputStream in = Files.newInputStream(a)) { Files.copy(in, b); again = "no"; } catch (FileAlreadyExistsException e) { again = "exists"; }
+    try (java.io.InputStream in = Files.newInputStream(a)) { Files.copy(in, b, StandardCopyOption.REPLACE_EXISTING); }
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    long m = Files.copy(a, out);
+    return n + got + again + m + out.toString("UTF-8");
+  }
+}`);
+  execFileSync("javac", ["--release", "21", "-nowarn", "-d", join(dir, "out"), join(dir, "src/mod/C.java")], { stdio: "ignore" });
+  const vm = new Interp({ invoke: no, getField: no, setField: no });
+  (vm as unknown as { vfs: Vfs }).vfs = new Vfs();
+  for (const f of files(join(dir, "out"), ".class")) vm.addClass(parseClass(new Uint8Array(readFileSync(f))));
+  assert.equal(vm.call("mod/C", "go", "()Ljava/lang/String;", undefined, []), "5x = 1exists5x = 1");
+});
