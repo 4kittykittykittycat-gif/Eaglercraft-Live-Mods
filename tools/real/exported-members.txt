@@ -1237,14 +1237,12 @@ net/minecraft/client/renderer/entity/EnderDragonRenderer.DRAGON_EYES_LOCATION:Ln
 net/minecraft/client/renderer/entity/EnderDragonRenderer.EYES:Lnet/minecraft/client/renderer/rendertype/RenderType;
 net/minecraft/client/renderer/entity/EntityRenderDispatcher.mannequinRenderers:Ljava/util/Map;
 net/minecraft/client/renderer/entity/EntityRenderDispatcher.playerRenderers:Ljava/util/Map;
-net/minecraft/client/renderer/entity/EntityRenderDispatcher.renderers:Ljava/util/Map;
 net/minecraft/client/renderer/entity/EntityRenderer.extractShadow(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/level/Level;)V
 net/minecraft/client/renderer/entity/EntityRenderer.getPackedLightCoords(Lnet/minecraft/world/entity/Entity;F)I
 net/minecraft/client/renderer/entity/EntityRenderers.register(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/client/renderer/entity/EntityRendererProvider;)V
 net/minecraft/client/renderer/entity/ItemFrameRenderer.BLOCK_DISPLAY_CONTEXT:Lnet/minecraft/client/renderer/block/model/BlockDisplayContext;
 net/minecraft/client/renderer/entity/LivingEntityRenderer.getOverlayCoords(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)I
 net/minecraft/client/renderer/entity/LivingEntityRenderer.isUpsideDownName(Ljava/lang/String;)Z
-net/minecraft/client/renderer/entity/LivingEntityRenderer.layers:Ljava/util/List;
 net/minecraft/client/renderer/entity/LivingEntityRenderer.solveBodyRot(Lnet/minecraft/world/entity/LivingEntity;FF)F
 net/minecraft/client/renderer/entity/ParrotRenderer.getVariantTexture(Lnet/minecraft/world/entity/animal/parrot/Parrot$Variant;)Lnet/minecraft/resources/Identifier;
 net/minecraft/client/renderer/entity/SalmonRenderer.mediumSalmonModel:Lnet/minecraft/client/model/animal/fish/SalmonModel;
@@ -1261,7 +1259,6 @@ net/minecraft/client/renderer/entity/player/AvatarRenderer.isPlayerUpsideDown(Ln
 net/minecraft/client/renderer/entity/state/ArmedEntityRenderState.leftArmPose:Lnet/minecraft/client/model/HumanoidModel$ArmPose;
 net/minecraft/client/renderer/entity/state/ArmedEntityRenderState.mainArm:Lnet/minecraft/world/entity/HumanoidArm;
 net/minecraft/client/renderer/entity/state/ArmedEntityRenderState.rightArmPose:Lnet/minecraft/client/model/HumanoidModel$ArmPose;
-net/minecraft/client/renderer/entity/state/AvatarRenderState.shadowPieces:Ljava/util/List;
 net/minecraft/client/renderer/entity/state/EntityRenderState$LeashState.endBlockLight:I
 net/minecraft/client/renderer/entity/state/EntityRenderState$LeashState.endSkyLight:I
 net/minecraft/client/renderer/entity/state/EntityRenderState$LeashState.slack:Z
@@ -1441,8 +1438,6 @@ net/minecraft/client/renderer/state/level/LevelRenderState.chunkLoadingRenderSta
 net/minecraft/client/renderer/state/level/LevelRenderState.shouldShowEntityOutlines:Z
 net/minecraft/client/renderer/state/level/SkyRenderState.moonPhase:Lnet/minecraft/world/level/MoonPhase;
 net/minecraft/client/renderer/state/level/SkyRenderState.sunAngle:F
-net/minecraft/client/renderer/texture/AbstractTexture.sampler:Lcom/mojang/blaze3d/textures/GpuSampler;
-net/minecraft/client/renderer/texture/AbstractTexture.textureView:Lcom/mojang/blaze3d/textures/GpuTextureView;
 net/minecraft/client/renderer/texture/MipmapGenerator.scaleAlphaToCoverage(Lcom/mojang/blaze3d/platform/NativeImage;FFF)V
 net/minecraft/client/renderer/texture/MissingTextureAtlasSprite.generateMissingImage(II)Lcom/mojang/blaze3d/platform/NativeImage;
 net/minecraft/client/renderer/texture/MissingTextureAtlasSprite.getLocation()Lnet/minecraft/resources/Identifier;
@@ -1774,7 +1769,6 @@ net/minecraft/core/IdMapper.getId(Ljava/lang/Object;)I
 net/minecraft/core/IdMapper.iterator()Ljava/util/Iterator;
 net/minecraft/core/IdMapper.size()I
 net/minecraft/core/IdMapper.tToId:Lit/unimi/dsi/fastutil/objects/Reference2IntMap;
-net/minecraft/core/MappedRegistry.byId:Lit/unimi/dsi/fastutil/objects/ObjectList;
 net/minecraft/core/MappedRegistry.byKey:Ljava/util/Map;
 net/minecraft/core/MappedRegistry.byLocation:Ljava/util/Map;
 net/minecraft/core/MappedRegistry.byValue:Ljava/util/Map;
@@ -4000,7 +3994,6 @@ net/minecraft/world/entity/ai/behavior/declarative/MemoryAccessor.set(Ljava/lang
 net/minecraft/world/entity/ai/control/FlyingMoveControl.tick()V
 net/minecraft/world/entity/ai/control/MoveControl$Operation.MOVE_TO:Lnet/minecraft/world/entity/ai/control/MoveControl$Operation;
 net/minecraft/world/entity/ai/control/MoveControl$Operation.WAIT:Lnet/minecraft/world/entity/ai/control/MoveControl$Operation;
-net/minecraft/world/entity/ai/control/MoveControl.speedModifier:D
 net/minecraft/world/entity/ai/control/SmoothSwimmingLookControl.tick()V
 net/minecraft/world/entity/ai/control/SmoothSwimmingMoveControl.tick()V
 net/minecraft/world/entity/ai/goal/AvoidEntityGoal.canUse()Z
@@ -4326,7 +4319,6 @@ net/minecraft/world/inventory/AnvilMenu.repairItemCountCost:I
 net/minecraft/world/inventory/ClickAction.SECONDARY:Lnet/minecraft/world/inventory/ClickAction;
 net/minecraft/world/inventory/ContainerInput.values()[Lnet/minecraft/world/inventory/ContainerInput;
 net/minecraft/world/inventory/ContainerLevelAccess.NULL:Lnet/minecraft/world/inventory/ContainerLevelAccess;
-net/minecraft/world/inventory/CraftingMenu.craftSlots:Lnet/minecraft/world/inventory/CraftingContainer;
 net/minecraft/world/inventory/CraftingMenu.removed(Lnet/minecraft/world/entity/player/Player;)V
 net/minecraft/world/inventory/CraftingMenu.slotsChanged(Lnet/minecraft/world/Container;)V
 net/minecraft/world/inventory/DataSlot.standalone()Lnet/minecraft/world/inventory/DataSlot;
@@ -4444,7 +4436,6 @@ net/minecraft/world/item/ItemStack.OPTIONAL_STREAM_CODEC:Lnet/minecraft/network/
 net/minecraft/world/item/ItemStack.STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;
 net/minecraft/world/item/ItemStack.addDetailsToTooltip(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/item/component/TooltipDisplay;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;Ljava/util/function/Consumer;)V
 net/minecraft/world/item/ItemStack.addToTooltip(Lnet/minecraft/core/component/DataComponentType;Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/item/component/TooltipDisplay;Ljava/util/function/Consumer;Lnet/minecraft/world/item/TooltipFlag;)V
-net/minecraft/world/item/ItemStack.applyComponents(Lnet/minecraft/core/component/DataComponentPatch;)V
 net/minecraft/world/item/ItemStack.applyComponentsAndValidate(Lnet/minecraft/core/component/DataComponentPatch;)V
 net/minecraft/world/item/ItemStack.canPlaceOnBlockInAdventureMode(Lnet/minecraft/world/level/block/state/pattern/BlockInWorld;)Z
 net/minecraft/world/item/ItemStack.causeUseVibration(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/Holder$Reference;)V
@@ -5211,7 +5202,6 @@ net/minecraft/world/item/crafting/CraftingInput.of(IILjava/util/List;)Lnet/minec
 net/minecraft/world/item/crafting/CraftingRecipe$CraftingBookInfo.MAP_CODEC:Lcom/mojang/serialization/MapCodec;
 net/minecraft/world/item/crafting/CraftingRecipe$CraftingBookInfo.STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;
 net/minecraft/world/item/crafting/FireworkRocketRecipe.star:Lnet/minecraft/world/item/crafting/Ingredient;
-net/minecraft/world/item/crafting/FireworkStarRecipe.dye:Lnet/minecraft/world/item/crafting/Ingredient;
 net/minecraft/world/item/crafting/Ingredient.CONTENTS_STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;
 net/minecraft/world/item/crafting/Ingredient.OPTIONAL_CONTENTS_STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;
 net/minecraft/world/item/crafting/Ingredient.equals(Ljava/lang/Object;)Z
@@ -5403,7 +5393,6 @@ net/minecraft/world/item/equipment/trim/TrimPattern.assetId()Lnet/minecraft/reso
 net/minecraft/world/item/equipment/trim/TrimPattern.decal()Z
 net/minecraft/world/item/trading/ItemCost.itemStack()Lnet/minecraft/world/item/ItemStack;
 net/minecraft/world/item/trading/MerchantOffer.demand:I
-net/minecraft/world/item/trading/MerchantOffer.maxUses:I
 net/minecraft/world/item/trading/MerchantOffer.uses:I
 net/minecraft/world/item/trading/MerchantOffers.CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/BaseCommandBlock$CloseableCommandBlockSource.close()V
@@ -5478,11 +5467,7 @@ net/minecraft/world/level/NaturalSpawner.isValidEmptySpawnBlock(Lnet/minecraft/w
 net/minecraft/world/level/NaturalSpawner.isValidPositionForMob(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;D)Z
 net/minecraft/world/level/NoiseColumn.getBlock(I)Lnet/minecraft/world/level/block/state/BlockState;
 net/minecraft/world/level/WorldDataConfiguration.dataPacks()Lnet/minecraft/world/level/DataPackConfig;
-net/minecraft/world/level/biome/Biome$ClimateSettings.downfall:F
 net/minecraft/world/level/biome/Biome$ClimateSettings.hasPrecipitation()Z
-net/minecraft/world/level/biome/Biome$ClimateSettings.hasPrecipitation:Z
-net/minecraft/world/level/biome/Biome$ClimateSettings.temperature:F
-net/minecraft/world/level/biome/Biome$ClimateSettings.temperatureModifier:Lnet/minecraft/world/level/biome/Biome$TemperatureModifier;
 net/minecraft/world/level/biome/Biome$Precipitation.values()[Lnet/minecraft/world/level/biome/Biome$Precipitation;
 net/minecraft/world/level/biome/Biome$TemperatureModifier.CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/biome/Biome$TemperatureModifier.FROZEN:Lnet/minecraft/world/level/biome/Biome$TemperatureModifier;
@@ -5491,7 +5476,6 @@ net/minecraft/world/level/biome/Biome.BIOME_INFO_NOISE:Lnet/minecraft/world/leve
 net/minecraft/world/level/biome/Biome.CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/biome/Biome.LIST_CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/biome/Biome.coldEnoughToSnow(Lnet/minecraft/core/BlockPos;I)Z
-net/minecraft/world/level/biome/Biome.generationSettings:Lnet/minecraft/world/level/biome/BiomeGenerationSettings;
 net/minecraft/world/level/biome/Biome.getAttributes()Lnet/minecraft/world/attribute/EnvironmentAttributeMap;
 net/minecraft/world/level/biome/Biome.getFoliageColor()I
 net/minecraft/world/level/biome/Biome.getGenerationSettings()Lnet/minecraft/world/level/biome/BiomeGenerationSettings;
@@ -5501,11 +5485,9 @@ net/minecraft/world/level/biome/Biome.getWaterColor()I
 net/minecraft/world/level/biome/Biome.mobSettings:Lnet/minecraft/world/level/biome/MobSpawnSettings;
 net/minecraft/world/level/biome/Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z
 net/minecraft/world/level/biome/Biome.shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z
-net/minecraft/world/level/biome/Biome.specialEffects:Lnet/minecraft/world/level/biome/BiomeSpecialEffects;
 net/minecraft/world/level/biome/Biome.warmEnoughToRain(Lnet/minecraft/core/BlockPos;I)Z
 net/minecraft/world/level/biome/BiomeGenerationSettings.EMPTY:Lnet/minecraft/world/level/biome/BiomeGenerationSettings;
 net/minecraft/world/level/biome/BiomeGenerationSettings.boneMealFeatures:Ljava/util/function/Supplier;
-net/minecraft/world/level/biome/BiomeGenerationSettings.carvers:Lnet/minecraft/core/HolderSet;
 net/minecraft/world/level/biome/BiomeGenerationSettings.featureSet:Ljava/util/function/Supplier;
 net/minecraft/world/level/biome/BiomeManager.biomeZoomSeed:J
 net/minecraft/world/level/biome/BiomeManager.noiseBiomeSource:Lnet/minecraft/world/level/biome/BiomeManager$NoiseBiomeSource;
@@ -5609,8 +5591,6 @@ net/minecraft/world/level/biome/MobSpawnSettings$SpawnerData.maxCount()I
 net/minecraft/world/level/biome/MobSpawnSettings$SpawnerData.minCount()I
 net/minecraft/world/level/biome/MobSpawnSettings$SpawnerData.type()Lnet/minecraft/world/entity/EntityType;
 net/minecraft/world/level/biome/MobSpawnSettings.EMPTY:Lnet/minecraft/world/level/biome/MobSpawnSettings;
-net/minecraft/world/level/biome/MobSpawnSettings.mobSpawnCosts:Ljava/util/Map;
-net/minecraft/world/level/biome/MobSpawnSettings.spawners:Ljava/util/Map;
 net/minecraft/world/level/biome/MultiNoiseBiomeSource.createFromPreset(Lnet/minecraft/core/Holder;)Lnet/minecraft/world/level/biome/MultiNoiseBiomeSource;
 net/minecraft/world/level/biome/MultiNoiseBiomeSource.parameters()Lnet/minecraft/world/level/biome/Climate$ParameterList;
 net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList$Preset.id()Lnet/minecraft/resources/Identifier;
@@ -6694,7 +6674,6 @@ net/minecraft/world/level/block/entity/PotDecorations.back()Ljava/util/Optional;
 net/minecraft/world/level/block/entity/PotDecorations.front()Ljava/util/Optional;
 net/minecraft/world/level/block/entity/PotDecorations.left()Ljava/util/Optional;
 net/minecraft/world/level/block/entity/PotDecorations.right()Ljava/util/Optional;
-net/minecraft/world/level/block/entity/RandomizableContainerBlockEntity.worldPosition:Lnet/minecraft/core/BlockPos;
 net/minecraft/world/level/block/entity/ShelfBlockEntity.getItems()Lnet/minecraft/core/NonNullList;
 net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity$AnimationStatus.CLOSED:Lnet/minecraft/world/level/block/entity/ShulkerBoxBlockEntity$AnimationStatus;
 net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity$AnimationStatus.CLOSING:Lnet/minecraft/world/level/block/entity/ShulkerBoxBlockEntity$AnimationStatus;
@@ -6705,7 +6684,6 @@ net/minecraft/world/level/block/entity/SignBlockEntity.frontText:Lnet/minecraft/
 net/minecraft/world/level/block/entity/SignText.DIRECT_CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/block/entity/SignText.filteredMessages:[Lnet/minecraft/network/chat/Component;
 net/minecraft/world/level/block/entity/SignText.hasGlowingText:Z
-net/minecraft/world/level/block/entity/SignText.messages:[Lnet/minecraft/network/chat/Component;
 net/minecraft/world/level/block/entity/SpawnerBlockEntity.setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V
 net/minecraft/world/level/block/entity/trialspawner/TrialSpawnerStateData$Packed.MAP_CODEC:Lcom/mojang/serialization/MapCodec;
 net/minecraft/world/level/block/entity/vault/VaultState.ACTIVE:Lnet/minecraft/world/level/block/entity/vault/VaultState;
@@ -7279,7 +7257,6 @@ net/minecraft/world/level/levelgen/placement/InSquarePlacement.spread()Lnet/mine
 net/minecraft/world/level/levelgen/placement/NoiseThresholdCountPlacement.of(DII)Lnet/minecraft/world/level/levelgen/placement/NoiseThresholdCountPlacement;
 net/minecraft/world/level/levelgen/placement/PlacedFeature.CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/levelgen/placement/PlacedFeature.LIST_CODEC:Lcom/mojang/serialization/Codec;
-net/minecraft/world/level/levelgen/placement/PlacedFeature.feature:Lnet/minecraft/core/Holder;
 net/minecraft/world/level/levelgen/placement/PlacedFeature.getFeatures()Ljava/util/stream/Stream;
 net/minecraft/world/level/levelgen/placement/PlacedFeature.place(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)Z
 net/minecraft/world/level/levelgen/placement/PlacedFeature.placement()Ljava/util/List;
@@ -7317,7 +7294,6 @@ net/minecraft/world/level/levelgen/structure/Structure.CODEC:Lcom/mojang/seriali
 net/minecraft/world/level/levelgen/structure/Structure.settingsCodec(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/serialization/codecs/RecordCodecBuilder;
 net/minecraft/world/level/levelgen/structure/Structure.simpleCodec(Ljava/util/function/Function;)Lcom/mojang/serialization/MapCodec;
 net/minecraft/world/level/levelgen/structure/StructurePiece.CAVE_AIR:Lnet/minecraft/world/level/block/state/BlockState;
-net/minecraft/world/level/levelgen/structure/StructurePiece.boundingBox:Lnet/minecraft/world/level/levelgen/structure/BoundingBox;
 net/minecraft/world/level/levelgen/structure/StructurePiece.reorient(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/state/BlockState;
 net/minecraft/world/level/levelgen/structure/StructureSet$StructureSelectionEntry.CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/levelgen/structure/StructureSet$StructureSelectionEntry.weight()I
@@ -7551,13 +7527,9 @@ net/minecraft/world/level/storage/loot/BuiltInLootTables.WOODLAND_MANSION:Lnet/m
 net/minecraft/world/level/storage/loot/LootContext$EntityTarget.ATTACKER:Lnet/minecraft/world/level/storage/loot/LootContext$EntityTarget;
 net/minecraft/world/level/storage/loot/LootContext$EntityTarget.THIS:Lnet/minecraft/world/level/storage/loot/LootContext$EntityTarget;
 net/minecraft/world/level/storage/loot/LootPool.CODEC:Lcom/mojang/serialization/Codec;
-net/minecraft/world/level/storage/loot/LootPool.bonusRolls:Lnet/minecraft/world/level/storage/loot/providers/number/NumberProvider;
-net/minecraft/world/level/storage/loot/LootPool.rolls:Lnet/minecraft/world/level/storage/loot/providers/number/NumberProvider;
 net/minecraft/world/level/storage/loot/LootTable.DIRECT_CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/storage/loot/LootTable.EMPTY:Lnet/minecraft/world/level/storage/loot/LootTable;
 net/minecraft/world/level/storage/loot/LootTable.KEY_CODEC:Lcom/mojang/serialization/Codec;
-net/minecraft/world/level/storage/loot/LootTable.pools:Ljava/util/List;
-net/minecraft/world/level/storage/loot/LootTable.randomSequence:Ljava/util/Optional;
 net/minecraft/world/level/storage/loot/entries/LootPoolEntries.CODEC:Lcom/mojang/serialization/Codec;
 net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.makeExplorationMap()Lnet/minecraft/world/level/storage/loot/functions/ExplorationMapFunction$Builder;
 net/minecraft/world/level/storage/loot/functions/LootItemConditionalFunction.commonFields(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/Products$P1;
@@ -7674,4 +7646,3 @@ net/minecraft/world/timeline/Timelines.OVERWORLD_DAY:Lnet/minecraft/resources/Re
 net/minecraft/world/waypoints/TrackedWaypoint$PitchDirection.DOWN:Lnet/minecraft/world/waypoints/TrackedWaypoint$PitchDirection;
 net/minecraft/world/waypoints/TrackedWaypoint$PitchDirection.NONE:Lnet/minecraft/world/waypoints/TrackedWaypoint$PitchDirection;
 net/minecraft/world/waypoints/TrackedWaypoint$PitchDirection.UP:Lnet/minecraft/world/waypoints/TrackedWaypoint$PitchDirection;
-org/joml/Vector2d.equals(Ljava/lang/Object;)Z
