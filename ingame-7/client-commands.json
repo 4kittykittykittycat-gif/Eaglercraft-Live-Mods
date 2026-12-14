@@ -1,0 +1,7 @@
+{
+  "has": true,
+  "names": "cmdclientconfig,cristellib_screen,configure,fzzy_config_restart,fzzy_config_leave_game,fzzy_config_reload_resources,livemods,shatterlib-client,wunderlib",
+  "first": "livemods",
+  "handled": true,
+  "unknown": false
+}

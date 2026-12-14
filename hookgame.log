@@ -1,0 +1,600 @@
+bridge com/mojang/serialization/RecordBuilder$AbstractStringBuilder.<init>(Lcom/mojang/serialization/DynamicOps;)V: abstract class or interface, can't be constructed (skipped)
+bridge com/mojang/serialization/RecordBuilder$AbstractStringBuilder.builder:Lcom/mojang/serialization/DataResult;: library member isn't public (skipped)
+bridge net/minecraft/IdentifierException.getMessage()Ljava/lang/String;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/server/packs/PackResources$ResourceOutput.accept(Ljava/lang/Object;Ljava/lang/Object;)V: excluded
+bridge net/minecraft/server/packs/repository/Pack$Position: 2 enum constants
+bridge com/google/common/collect/BiMap.get(Ljava/lang/Object;)Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/google/common/collect/BiMap.containsKey(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/google/common/collect/BiMap.containsValue(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/google/common/collect/BiMap.remove(Ljava/lang/Object;)Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/InteractionHand: 2 enum constants
+bridge net/minecraft/world/InteractionHand.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/InteractionHand.equals(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/InteractionHand.hashCode()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/InteractionHand.name()Ljava/lang/String;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/item/ItemUseAnimation: 12 enum constants
+bridge net/minecraft/world/item/ItemUseAnimation.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/level/block/state/BlockBehaviour.<init>(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/phys/HitResult$Type: 3 enum constants
+bridge net/minecraft/world/phys/HitResult$Type.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/phys/HitResult$Type.equals(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/phys/HitResult.hashCode()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/google/gson/FieldNamingPolicy: 7 enum constants
+bridge com/google/gson/Strictness: 3 enum constants
+bridge net/minecraft/client/CameraType: 3 enum constants
+bridge net/minecraft/world/entity/EquipmentSlot$Type: 4 enum constants
+bridge net/minecraft/world/level/ClipContext$Fluid: 4 enum constants
+bridge net/minecraft/world/level/block/WeatheringCopper$WeatherState: 4 enum constants
+bridge net/minecraft/world/level/block/entity/vault/VaultState: 4 enum constants
+bridge com/mojang/blaze3d/audio/Channel.setPitch -> setPitch(F)V
+bridge net/minecraft/client/resources/sounds/AbstractSoundInstance.<init>(Lnet/minecraft/resources/Identifier;Lnet/minecraft/sounds/SoundSource;Lnet/minecraft/util/RandomSource;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/server/packs/resources/SimplePreparableReloadListener.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/resources/sounds/SoundInstance$Attenuation: 2 enum constants
+bridge net/minecraft/world/level/Explosion$BlockInteraction: 4 enum constants
+bridge net/minecraft/client/sounds/SoundEngine.lambda$play$3 -> lambda$play$3(Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;Lnet/minecraft/client/sounds/AudioStream;)V
+bridge net/minecraft/client/sounds/SoundEngine.lambda$play$4 -> lambda$play$4(Lnet/minecraft/client/sounds/AudioStream;Lcom/mojang/blaze3d/audio/Channel;)V
+bridge net/minecraft/client/sounds/SoundEngine.lambda$play$3(Lnet/minecraft/client/sounds/ChannelAccess$ChannelHandle;Lnet/minecraft/client/sounds/AudioStream;)V: excluded
+bridge net/minecraft/client/sounds/SoundEngine.lambda$play$4(Lnet/minecraft/client/sounds/AudioStream;Lcom/mojang/blaze3d/audio/Channel;)V: excluded
+bridge net/minecraft/client/renderer/blockentity/BlockEntityRenderer.getClass()Ljava/lang/Class;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/entity/monster/warden/AngerLevel: 3 enum constants
+bridge net/minecraft/world/entity/EntityAttachment: 4 enum constants
+bridge: net/minecraft/class_1041 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_1132 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_156$class_158 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_156 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_1928$class_4310 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_1928 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_1937 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_2561 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_2960 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_310 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_327 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_364 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_407 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_5219 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_5250 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_5321 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_638 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_6880 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_746 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_124 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_8028 is not in the input or the libraries (skipped)
+bridge: net/minecraft/class_1921 is not in the input or the libraries (skipped)
+bridge net/minecraft/client/renderer/item/properties/numeric/NeedleDirectionHelper.<init>(Z)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/level/levelgen/structure/StructureCheckResult: 3 enum constants
+bridge com/mojang/blaze3d/platform/NativeImage$Format: 4 enum constants
+bridge net/minecraft/client/renderer/block/model/BlockModel.getClass()Ljava/lang/Class;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/screens/worldselection/WorldSelectionList$Entry.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/renderer/entity/layers/RenderLayer.<init>(Lnet/minecraft/client/renderer/entity/RenderLayerParent;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/entity/HumanoidArm: 2 enum constants
+bridge net/minecraft/world/entity/Pose: 18 enum constants
+bridge net/minecraft/client/renderer/extract/LevelExtractor.lambda$extract$0 -> lambda$extract$0(Lnet/minecraft/client/multiplayer/ClientChunkCache;J)V
+bridge net/minecraft/client/renderer/extract/LevelExtractor.lambda$extract$0(Lnet/minecraft/client/multiplayer/ClientChunkCache;J)V: excluded
+bridge net/minecraft/client/gui/components/AbstractContainerWidget.<init>(IIIILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/AbstractScrollArea$ScrollbarSettings;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/gui/components/AbstractContainerWidget.<init>(IIIILnet/minecraft/network/chat/Component;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/gui/screens/TitleScreen.lambda$init$1 -> lambda$init$1(Lnet/minecraft/client/gui/components/Button;)V
+bridge net/minecraft/client/gui/screens/TitleScreen.lambda$init$1(Lnet/minecraft/client/gui/components/Button;)V: excluded
+bridge net/minecraft/network/Connection.sharesRegistryObjectsWithServer -> sharesRegistryObjectsWithServer()Z
+bridge it/unimi/dsi/fastutil/objects/Object2ObjectLinkedOpenHashMap.object2ObjectEntrySet -> object2ObjectEntrySet()Lit/unimi/dsi/fastutil/objects/Object2ObjectSortedMap$FastSortedEntrySet;
+bridge it/unimi/dsi/fastutil/objects/Object2ObjectLinkedOpenHashMap.keySet()Ljava/util/Set;: a compiler bridge method; arguments as ()Lit/unimi/dsi/fastutil/objects/ObjectSortedSet;
+bridge it/unimi/dsi/fastutil/objects/Object2ObjectLinkedOpenHashMap.pollFirstEntry()Ljava/util/Map$Entry;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/components/AbstractStringWidget.<init>(IIIILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/network/chat/ClickEvent$Action: 8 enum constants
+bridge net/minecraft/network/chat/ClickEvent$Action.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/item/DyeColor: 16 enum constants
+bridge net/minecraft/world/item/DyeColor.name()Ljava/lang/String;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/TextAlignment: 3 enum constants
+bridge net/minecraft/network/ConnectionProtocol: 5 enum constants
+bridge net/minecraft/network/ConnectionProtocol.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/network/protocol/PacketFlow: 2 enum constants
+bridge net/minecraft/world/level/material/MapColor$Brightness: 4 enum constants
+bridge net/minecraft/world/level/LightLayer: 2 enum constants
+bridge net/minecraft/world/level/LightLayer.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/data/PackOutput$Target: 3 enum constants
+bridge net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.<init>(Lnet/minecraft/world/inventory/AbstractContainerMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/gui/screens/inventory/AbstractContainerScreen.<init>(Lnet/minecraft/world/inventory/AbstractContainerMenu;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;II)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/renderer/special/SpecialModelRenderer.extractArgument -> extractArgument(Lnet/minecraft/world/item/ItemStack;)Ljava/lang/Object;
+bridge net/minecraft/nbt/ListTag.add(Ljava/lang/Object;)Z: excluded
+bridge net/minecraft/nbt/ListTag.addAll(Ljava/util/Collection;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/nbt/ListTag.forEach(Ljava/util/function/Consumer;)V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/mojang/blaze3d/GpuFormat: 56 enum constants
+bridge com/mojang/blaze3d/ProjectionType: 2 enum constants
+bridge com/mojang/blaze3d/textures/FilterMode: 2 enum constants
+bridge net/minecraft/client/renderer/item/ItemStackRenderState$FoilType: 3 enum constants
+bridge net/minecraft/world/item/ItemDisplayContext: 10 enum constants
+bridge net/minecraft/world/item/ItemDisplayContext.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/level/GameType: 4 enum constants
+bridge net/minecraft/world/item/SwingAnimationType: 3 enum constants
+bridge net/minecraft/world/item/SwingAnimationType.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/renderer/LevelRenderer.lambda$render$0 -> lambda$render$0(Lorg/joml/Vector4f;)V
+bridge net/minecraft/client/renderer/LevelRenderer.lambda$render$0(Lorg/joml/Vector4f;)V: excluded
+bridge net/minecraft/client/renderer/rendertype/RenderSetup$OutlineProperty: 3 enum constants
+bridge com/google/common/collect/Ordering.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge com/google/common/collect/TreeMultimap.put(Ljava/lang/Object;Ljava/lang/Object;)Z: a compiler bridge method
+bridge net/minecraft/client/gui/components/StringWidget$TextOverflow: 2 enum constants
+bridge net/minecraft/client/multiplayer/ClientChunkCache$Storage.<init>(Lnet/minecraft/client/multiplayer/ClientChunkCache;I)V: excluded
+bridge com/google/gson/stream/JsonToken: 10 enum constants
+bridge com/google/gson/stream/JsonToken.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/scores/TeamColor: 16 enum constants
+bridge net/minecraft/core/Direction$AxisDirection: 2 enum constants
+bridge net/minecraft/core/Direction$AxisDirection.equals(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/mojang/math/OctahedralGroup: 48 enum constants
+bridge it/unimi/dsi/fastutil/objects/Object2BooleanMap$Entry.getKey()Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/renderer/OrderedSubmitNodeCollector.moreculling$submitBlockModelFor3Faces(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Ljava/util/List;[IIIILjava/lang/Object;Lnet/minecraft/core/Direction;Lnet/minecraft/core/Direction;Lnet/minecraft/core/Direction;)V: excluded
+bridge net/minecraft/client/renderer/OrderedSubmitNodeCollector.moreculling$submitBlockModelForFace(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Ljava/util/List;[IIIILjava/lang/Object;Lnet/minecraft/core/Direction;)V: excluded
+bridge net/minecraft/client/renderer/OrderedSubmitNodeCollector.moreculling$submitBlockModelForFaces(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Ljava/util/List;[IIIILjava/lang/Object;[Lnet/minecraft/core/Direction;)V: excluded
+bridge net/minecraft/client/renderer/OrderedSubmitNodeCollector.moreculling$submitBlockModelWithoutFace(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;Ljava/util/List;[IIIILjava/lang/Object;Lnet/minecraft/core/Direction;)V: excluded
+bridge net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/core/IdMapper.forEach(Ljava/util/function/Consumer;)V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/level/EmptyBlockGetter: 1 enum constants
+bridge net/minecraft/world/level/biome/Biome$Precipitation: 3 enum constants
+bridge net/minecraft/world/level/biome/Biome$Precipitation.equals(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/inventory/ContainerInput: 7 enum constants
+bridge net/minecraft/world/entity/animal/equine/Llama$Variant.name()Ljava/lang/String;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/entity/animal/equine/Markings.name()Ljava/lang/String;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/entity/animal/equine/Variant.name()Ljava/lang/String;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/components/toasts/Toast$Visibility: 2 enum constants
+bridge net/minecraft/world/level/block/state/properties/ChestType: 3 enum constants
+bridge net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener.<init>(Lcom/mojang/serialization/Codec;Lnet/minecraft/resources/FileToIdConverter;)V: abstract class or interface, can't be constructed (skipped)
+bridge com/mojang/blaze3d/platform/CompareOp: 8 enum constants
+bridge net/minecraft/world/entity/Entity$RemovalReason: 5 enum constants
+bridge net/minecraft/world/level/ClipContext$Block: 4 enum constants
+bridge net/minecraft/client/resources/sounds/AbstractTickableSoundInstance.<init>(Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;Lnet/minecraft/util/RandomSource;)V: abstract class or interface, can't be constructed (skipped)
+bridge com/google/gson/ToNumberPolicy: 4 enum constants
+bridge com/mojang/blaze3d/platform/BlendFactor: 15 enum constants
+bridge net/minecraft/client/gui/screens/Overlay.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/renderer/texture/ReloadableTexture.<init>(Lnet/minecraft/resources/Identifier;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/renderer/texture/MipmapStrategy: 5 enum constants
+bridge it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.rehash(I)V: library member isn't public (skipped)
+bridge it/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap.n:I: library member isn't public (skipped)
+bridge it/unimi/dsi/fastutil/longs/LongSet.clear()V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/ReportedException.printStackTrace()V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/render/pip/PictureInPictureRenderer.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/renderer/texture/AbstractTexture.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/network/protocol/Packet.getClass()Ljava/lang/Class;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/server/packs/AbstractPackResources.<init>(Lnet/minecraft/server/packs/PackLocationInfo;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/util/thread/BlockableEventLoop.<init>(Ljava/lang/String;Z)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/util/thread/ReentrantBlockableEventLoop.<init>(Ljava/lang/String;Z)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/renderer/fog/FogRenderer$FogMode: 2 enum constants
+bridge net/minecraft/client/resources/server/ServerPackManager$PackPromptStatus: 3 enum constants
+bridge net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket$Action: 8 enum constants
+bridge net/minecraft/world/entity/Relative: 9 enum constants
+bridge net/minecraft/client/gui/components/Whence: 3 enum constants
+bridge net/minecraft/client/gui/components/Whence.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/layouts/EqualSpacingLayout$Orientation: 2 enum constants
+bridge it/unimi/dsi/fastutil/objects/Object2ReferenceLinkedOpenHashMap.rehash(I)V: library member isn't public (skipped)
+bridge it/unimi/dsi/fastutil/objects/Object2ReferenceLinkedOpenHashMap.n:I: library member isn't public (skipped)
+bridge it/unimi/dsi/fastutil/objects/Object2ReferenceMap$Entry.getKey()Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/Object2ReferenceMap$Entry.getValue()Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/Object2ReferenceOpenHashMap.rehash(I)V: library member isn't public (skipped)
+bridge it/unimi/dsi/fastutil/objects/Object2ReferenceOpenHashMap.n:I: library member isn't public (skipped)
+bridge it/unimi/dsi/fastutil/objects/ObjectBidirectionalIterator.hasNext()Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ObjectBidirectionalIterator.next()Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ObjectBidirectionalIterator.remove()V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ObjectOpenHashSet.toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ReferenceList.add(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ReferenceList.clear()V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ReferenceList.toArray(Ljava/util/function/IntFunction;)[Ljava/lang/Object;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/shorts/ShortIterator.hasNext()Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/level/block/state/StateHolder.<init>(Ljava/lang/Object;[Lnet/minecraft/world/level/block/state/properties/Property;[Ljava/lang/Comparable;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/level/lighting/LayerLightEventListener$DummyLightLayerEventListener: 1 enum constants
+bridge net/minecraft/world/level/lighting/LayerLightSectionStorage$SectionType: 3 enum constants
+bridge com/mojang/blaze3d/PrimitiveTopology: 8 enum constants
+bridge com/mojang/blaze3d/platform/PolygonMode: 2 enum constants
+bridge net/minecraft/client/gui/components/AbstractTextAreaWidget.<init>(IIIILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/AbstractScrollArea$ScrollbarSettings;ZZ)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/entity/EquipmentSlotGroup: 11 enum constants
+bridge net/minecraft/world/level/storage/ValueInput$TypedInputList.iterator()Ljava/util/Iterator;: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/entity/ai/village/poi/PoiManager$Occupancy: 3 enum constants
+bridge net/minecraft/client/renderer/state/level/SkyRenderState.getDataOrDefault(Lnet/fabricmc/fabric/api/client/rendering/v1/RenderStateDataKey;Ljava/lang/Object;)Ljava/lang/Object;: excluded
+bridge net/minecraft/client/renderer/state/level/SkyRenderState.setData(Lnet/fabricmc/fabric/api/client/rendering/v1/RenderStateDataKey;Ljava/lang/Object;)V: excluded
+bridge net/minecraft/world/level/dimension/DimensionType$Skybox: 3 enum constants
+bridge net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList.this$0:Lnet/minecraft/client/gui/components/CommandSuggestions;: excluded
+bridge net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen.hasClickedOutside -> hasClickedOutside(DDII)Z, hasClickedOutside:Z
+bridge com/google/gson/internal/LinkedTreeMap.equals(Ljava/lang/Object;)Z: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge com/google/gson/internal/LinkedTreeMap.hashCode()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/world/entity/ai/attributes/AttributeModifier$Operation: 3 enum constants
+bridge net/minecraft/advancements/predicates/StatePropertiesPredicate$Builder.hasProperty(Lnet/minecraft/world/level/block/state/properties/Property;Ljava/lang/Comparable;)Lnet/minecraft/advancements/predicates/StatePropertiesPredicate$Builder;: excluded
+bridge net/minecraft/data/recipes/RecipeProvider.<init>(Lnet/minecraft/core/HolderLookup$Provider;Lnet/minecraft/data/recipes/RecipeOutput;)V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/level/levelgen/placement/PlacementModifier.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/world/level/saveddata/SavedData.<init>()V: abstract class or interface, can't be constructed (skipped)
+bridge net/minecraft/client/gui/Font$DisplayMode: 3 enum constants
+bridge net/minecraft/data/recipes/RecipeCategory: 9 enum constants
+bridge net/minecraft/util/ByIdMap$OutOfBoundsStrategy: 3 enum constants
+bridge net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection: 2 enum constants
+bridge com/mojang/blaze3d/opengl/BufferStorage.create(Lorg/lwjgl/opengl/GLCapabilities;Ljava/util/Set;)Lcom/mojang/blaze3d/opengl/BufferStorage;: reaches desktop OpenGL the browser build doesn't have (skipped)
+bridge net/minecraft/client/renderer/rendertype/PreparedRenderType.lambda$drawFromBuffer$0 -> lambda$drawFromBuffer$0()Ljava/lang/String;
+bridge net/minecraft/client/renderer/rendertype/PreparedRenderType.lambda$drawFromBuffer$0()Ljava/lang/String;: excluded
+bridge net/minecraft/util/datafix/DataFixTypes: 31 enum constants
+bridge com/mojang/blaze3d/shaders/UniformType: 2 enum constants
+bridge com/mojang/blaze3d/textures/AddressMode: 2 enum constants
+bridge com/google/common/base/CaseFormat.LOWER_HYPHEN -> LOWER_HYPHEN:Lcom/google/common/base/CaseFormat;
+bridge com/google/common/base/CaseFormat.LOWER_UNDERSCORE -> LOWER_UNDERSCORE:Lcom/google/common/base/CaseFormat;
+bridge com/google/common/base/CaseFormat.UPPER_CAMEL -> UPPER_CAMEL:Lcom/google/common/base/CaseFormat;
+bridge com/google/common/base/CaseFormat.UPPER_UNDERSCORE -> UPPER_UNDERSCORE:Lcom/google/common/base/CaseFormat;
+bridge com/google/common/base/CaseFormat.to -> to(Lcom/google/common/base/CaseFormat;Ljava/lang/String;)Ljava/lang/String;
+bridge com/mojang/blaze3d/audio/Library.context -> context:J
+bridge com/mojang/blaze3d/platform/FramerateLimitTracker$FramerateThrottleReason.ordinal()I: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge it/unimi/dsi/fastutil/objects/ObjectCollection.forEach(Ljava/util/function/Consumer;)V: not declared in game or library classes; assumed inherited from Java (javac checks)
+bridge net/minecraft/client/gui/Font$PreparedTextBuilder.this$0:Lnet/minecraft/client/gui/Font;: excluded
+bridge net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry.<init>(Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList;Lnet/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen;Lnet/minecraft/client/multiplayer/ServerData;)V: excluded
+bridge net/minecraft/client/gui/screens/options/controls/KeyBindsList$CategoryEntry.<init>(Lnet/minecraft/client/gui/screens/options/controls/KeyBindsList;Lnet/minecraft/client/KeyMapping$Category;)V: excluded
+bridge: net/minecraft/client/main/Main$1 is an anonymous/local class Java can't name (skipped)
+bridge net/minecraft/client/particle/WaterCurrentDownParticle.angle -> angle:F
+bridge net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider.create -> create(Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider$Context;)Lnet/minecraft/client/renderer/blockentity/BlockEntityRenderer;
+bridge net/minecraft/client/renderer/entity/EntityRendererProvider.create -> create(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;)Lnet/minecraft/client/renderer/entity/EntityRenderer;
+bridge net/minecraft/client/renderer/item/SpecialModelWrapper.specialRenderer -> specialRenderer:Lnet/minecraft/client/renderer/special/SpecialModelRenderer;
+bridge net/minecraft/client/renderer/texture/SkinTextureDownloader.lambda$registerTextureInManager$0 -> lambda$registerTextureInManager$0(Lnet/minecraft/core/ClientAsset$Texture;Lcom/mojang/blaze3d/platform/NativeImage;)Lnet/minecraft/core/ClientAsset$Texture;
+bridge net/minecraft/client/renderer/texture/SkinTextureDownloader.lambda$registerTextureInManager$0(Lnet/minecraft/core/ClientAsset$Texture;Lcom/mojang/blaze3d/platform/NativeImage;)Lnet/minecraft/core/ClientAsset$Texture;: excluded
+bridge net/minecraft/client/renderer/texture/atlas/SpriteSourceList.lambda$list$1 -> lambda$list$1(Lnet/minecraft/client/renderer/texture/atlas/SpriteResourceLoader;)Lnet/minecraft/client/renderer/texture/SpriteContents;
+bridge net/minecraft/client/renderer/texture/atlas/SpriteSourceList.lambda$list$1(Lnet/minecraft/client/renderer/texture/atlas/SpriteResourceLoader;)Lnet/minecraft/client/renderer/texture/SpriteContents;: excluded
+bridge: net/minecraft/network/Connection$1 is an anonymous/local class Java can't name (skipped)
+bridge net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.heightmaps -> heightmaps:Ljava/util/Map;
+bridge net/minecraft/world/level/block/state/StateDefinition$StateCollection.fillNeighborsForState -> fillNeighborsForState([Lnet/minecraft/world/level/block/state/properties/Property;Ljava/util/List;)[[Lnet/minecraft/world/level/block/state/StateHolder;
+extendable (access wideners): 7 class(es)/method(s)
+peers for functional interfaces bridged methods take: 81
+peer java/lang/Object: P0, 0 methods (0 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/lang/Runnable: P1, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/concurrent/Callable: P2, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Consumer: P3, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiConsumer: P4, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Supplier: P5, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Function: P6, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiFunction: P7, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/UnaryOperator: P8, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BinaryOperator: P9, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Predicate: P10, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiPredicate: P11, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BooleanSupplier: P12, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntSupplier: P13, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleSupplier: P14, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntConsumer: P15, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntFunction: P16, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntPredicate: P17, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntUnaryOperator: P18, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ToIntFunction: P19, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ToDoubleFunction: P20, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleConsumer: P21, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ObjIntConsumer: P22, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/Comparator: P23, 1 methods (1 abstract), 0 fields, 1 constructors
+peer com/google/common/collect/ForwardingMap: P24, 22 methods (1 abstract), 0 fields, 1 constructors
+peer com/google/gson/TypeAdapter: P25, 9 methods (2 abstract), 0 fields, 1 constructors
+peer com/google/gson/reflect/TypeToken: P26, 5 methods (0 abstract), 0 fields, 1 constructors
+peer com/google/gson/stream/JsonReader: P27, 23 methods (0 abstract), 0 fields, 1 constructors
+peer com/google/gson/stream/JsonWriter: P28, 27 methods (0 abstract), 0 fields, 1 constructors
+peer com/mojang/blaze3d/opengl/GlProgram: com/mojang/blaze3d/opengl/GlProgram has no usable constructor (skipped)
+peer com/mojang/blaze3d/pipeline/RenderPipeline: P29, 15 methods (0 abstract), 0 fields, 1 constructors
+peer com/mojang/blaze3d/pipeline/TextureTarget: P30, 9 methods (0 abstract), 9 fields, 1 constructors
+peer com/mojang/blaze3d/platform/NativeImage: com/mojang/blaze3d/platform/NativeImage is final (skipped)
+peer com/mojang/blaze3d/preprocessor/GlslPreprocessor: P31, 2 methods (1 abstract), 0 fields, 1 constructors
+peer com/mojang/brigadier/builder/LiteralArgumentBuilder&com/mojang/brigadier/Command: P32, 18 methods (1 abstract), 0 fields, 1 constructors
+peer com/mojang/serialization/MapCodec: P33, 35 methods (3 abstract), 0 fields, 1 constructors
+peer it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap: excluded
+peer java/lang/Object&com/google/common/base/Function: P34, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/common/base/Predicate: P35, 2 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/common/base/Supplier: P36, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/ExclusionStrategy: P37, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/InstanceCreator: P38, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/JsonDeserializer: P39, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/JsonDeserializer&com/google/gson/JsonSerializer: P40, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/JsonSerializer: P41, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/TypeAdapterFactory: P42, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/font/GlyphInfo: P43, 4 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/font/GlyphProvider: P44, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/resource/ResourceDescriptor: P45, 4 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/shaders/ShaderSource: P46, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/vertex/VertexConsumer: P47, 22 methods (8 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/brigadier/Command: P48, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/brigadier/Message: P49, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/brigadier/arguments/ArgumentType: P50, 4 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/brigadier/exceptions/Dynamic2CommandExceptionType$Function: P51, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/brigadier/suggestion/SuggestionProvider: P52, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function10: P53, 10 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function11: P54, 11 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function12: P55, 12 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function13: P56, 13 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function14: P57, 14 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function15: P58, 15 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function16: P59, 16 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function3: P60, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function4: P61, 4 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function5: P62, 5 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function6: P63, 6 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function7: P64, 7 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function8: P65, 8 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/datafixers/util/Function9: P66, 9 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/booleans/BooleanConsumer: P67, 4 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/bytes/Byte2ObjectFunction: P68, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/bytes/ByteConsumer: P69, 6 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/bytes/BytePredicate: P70, 10 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/chars/Char2ObjectFunction: P71, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/doubles/Double2DoubleFunction: P72, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/doubles/DoubleBinaryOperator: P73, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/doubles/DoubleConsumer: P74, 5 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/floats/FloatConsumer: P75, 6 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/floats/FloatUnaryOperator: P76, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/ints/Int2IntFunction: P77, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/ints/Int2ObjectFunction: P78, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntBinaryOperator: P79, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntConsumer: P80, 5 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntObjectBiConsumer: P81, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/ints/IntUnaryOperator: P82, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/longs/Long2BooleanFunction: P83, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/longs/Long2ObjectFunction: P84, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/longs/LongConsumer: excluded
+peer java/lang/Object&it/unimi/dsi/fastutil/longs/LongPredicate: excluded
+peer java/lang/Object&it/unimi/dsi/fastutil/objects/Object2IntFunction: P85, 36 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/objects/Object2ObjectFunction: P86, 28 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/objects/Object2ReferenceFunction: P87, 28 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/objects/ObjectBooleanBiConsumer: P88, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/objects/ObjectIntBiConsumer: P89, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&it/unimi/dsi/fastutil/objects/ObjectLongBiConsumer: P90, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleBinaryOperator: java/util/function/DoubleBinaryOperator isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/DoubleFunction: java/util/function/DoubleFunction isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/DoubleToLongFunction: java/util/function/DoubleToLongFunction isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/DoubleUnaryOperator: java/util/function/DoubleUnaryOperator isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/IntBinaryOperator: java/util/function/IntBinaryOperator isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/IntToLongFunction: java/util/function/IntToLongFunction isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/LongBinaryOperator: java/util/function/LongBinaryOperator isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/LongConsumer: java/util/function/LongConsumer isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/LongFunction: java/util/function/LongFunction isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/LongPredicate: java/util/function/LongPredicate isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/LongSupplier: java/util/function/LongSupplier isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/LongUnaryOperator: java/util/function/LongUnaryOperator isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/ObjLongConsumer: java/util/function/ObjLongConsumer isn't a Java interface peers support (skipped)
+peer java/lang/Object&java/util/function/ToLongFunction: java/util/function/ToLongFunction isn't a Java interface peers support (skipped)
+peer java/lang/Object&net/minecraft/client/OptionInstance$CaptionBasedToString: P91, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/OptionInstance$TooltipSupplier: P92, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/OptionInstance$ValueSet: P93, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/OptionInstance$ValueUpdateListener: P94, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/StringSplitter$LinePosConsumer: P95, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/color/block/BlockTintSource: P96, 6 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/color/item/ItemTintSource: P97, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/data/models/ItemModelOutput: P98, 3 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/data/models/model/ModelInstance: P99, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/ActiveTextCollector: P100, 12 methods (4 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/ComponentPath: P101, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/Font$GlyphVisitor: P102, 4 methods (0 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Button$CreateNarration: P103, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Button$OnPress: P104, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Checkbox$OnValueChange: P105, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/CycleButton$OnValueChange: P106, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/CycleButton$SpriteSupplier: P107, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/EditBox$TextFormatter: P108, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable: P109, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/ContainerEventHandler: P110, 27 methods (6 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarratableEntry: P111, 31 methods (8 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/narration/NarratableEntry: P112, 31 methods (8 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/narration/NarrationSupplier: P113, 28 methods (7 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/GuiEventListener: P114, 19 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/layouts/LayoutElement&net/minecraft/client/gui/narration/NarratableEntry: P115, 31 methods (12 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarratableEntry: P116, 23 methods (5 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/layouts/LayoutElement: P117, 10 methods (8 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/debug/DebugScreenEntry: P118, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/ContainerEventHandler: P119, 26 methods (5 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener: P120, 26 methods (5 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarratableEntry: P121, 30 methods (7 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/GuiEventListener: P122, 18 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/layouts/LayoutElement: P123, 26 methods (9 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarratableEntry: P124, 22 methods (4 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/narration/NarrationSupplier: P125, 19 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/tabs/Tab: P126, 5 methods (5 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/components/toasts/Toast: P127, 11 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/font/providers/GlyphProviderDefinition: P128, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/layouts/LayoutElement: P129, 9 methods (7 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/narration/NarratableEntry: P130, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/narration/NarrationElementOutput: P131, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/narration/NarrationSupplier: P132, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor: P133, 2 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent: P134, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent&net/minecraft/world/inventory/tooltip/TooltipComponent: P135, 5 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner: P136, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/model/geom/ModelPart$Visitor: P137, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/multiplayer/prediction/PredictiveAction: P138, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/particle/ParticleProvider: P139, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/DynamicUniformStorage$DynamicUniform: P140, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/SubmitNodeCollector$CustomGeometryRenderer: P141, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/BlockAndTintGetter: P142, 30 methods (8 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/dispatch/BlockStateModel: P143, 4 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/dispatch/BlockStateModel$Unbaked: P144, 3 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/dispatch/BlockStateModel$UnbakedRoot: P145, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/dispatch/BlockStateModelPart: P146, 4 methods (4 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/dispatch/ModelState: P147, 3 methods (0 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/blockentity/BlockEntityRenderer: P148, 6 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/blockentity/BlockEntityRendererProvider: P149, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/debug/DebugRenderer$SimpleDebugRenderer: P150, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/entity/EntityRendererProvider: P151, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/feature/submit/BatchableSubmit&net/minecraft/client/renderer/feature/submit/TranslucentSubmit: P152, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/feature/submit/TranslucentSubmit: P153, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/item/ItemModel: P154, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/item/ItemModel$Unbaked: P155, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/item/properties/conditional/ConditionalItemModelProperty: P156, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/item/properties/numeric/RangeSelectItemModelProperty: P157, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/item/properties/select/SelectItemModelProperty: P158, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/special/NoDataSpecialModelRenderer: P159, 4 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/special/SpecialModelRenderer: P160, 3 methods (3 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/special/SpecialModelRenderer$Unbaked: P161, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/state/gui/GuiElementRenderState: P162, 5 methods (5 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/state/gui/pip/PictureInPictureRenderState: P163, 8 methods (7 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/state/level/ParticleGroupRenderState: P164, 2 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/codec/StreamCodec: P165, 7 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/PackResources: P166, 9 methods (7 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/PackResources$ResourceOutput: P167, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/repository/Pack$ResourcesSupplier: P168, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/repository/PackSource: P169, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/repository/RepositorySource: P170, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/resources/IoSupplier: P171, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/resources/PreparableReloadListener: P172, 3 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/resources/ResourceManagerReloadListener: P173, 4 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/util/FormattedCharSink: P174, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/util/StringRepresentable: P175, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/inventory/tooltip/TooltipComponent: P176, 0 methods (0 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/block/entity/BlockEntityTicker: P177, 2 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier: P178, 1 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/DeltaTracker$Timer: net/minecraft/client/DeltaTracker$Timer has no usable constructor (skipped)
+peer net/minecraft/client/KeyMapping: P179, 20 methods (0 abstract), 2 fields, 3 constructors
+peer net/minecraft/client/StringSplitter: P180, 12 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/GuiGraphicsExtractor: P181, 85 methods (0 abstract), 4 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractButton: P182, 69 methods (3 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractContainerWidget: P183, 88 methods (4 abstract), 10 fields, 2 constructors
+peer net/minecraft/client/gui/components/AbstractSelectionList: P184, 130 methods (1 abstract), 14 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractSelectionList$Entry: P185, 37 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractSliderButton: P186, 66 methods (2 abstract), 11 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractStringWidget: P187, 67 methods (1 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractTextAreaWidget: P188, 90 methods (3 abstract), 10 fields, 2 constructors
+peer net/minecraft/client/gui/components/AbstractWidget: P189, 63 methods (2 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/layouts/LayoutElement&net/minecraft/client/gui/narration/NarratableEntry: P190, 71 methods (7 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/layouts/LayoutElement&net/minecraft/client/gui/narration/NarratableEntry: P191, 63 methods (2 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/events/ContainerEventHandler: P192, 71 methods (7 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener: P193, 71 methods (7 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/layouts/LayoutElement: P194, 71 methods (7 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/events/ContainerEventHandler&net/minecraft/client/gui/layouts/LayoutElement: P195, 71 methods (7 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/AbstractWidget&net/minecraft/client/gui/components/events/GuiEventListener&net/minecraft/client/gui/layouts/LayoutElement: P196, 63 methods (2 abstract), 9 fields, 1 constructors
+peer net/minecraft/client/gui/components/Button: P197, 69 methods (1 abstract), 11 fields, 1 constructors
+peer net/minecraft/client/gui/components/Button$Plain: P198, 69 methods (0 abstract), 11 fields, 1 constructors
+peer net/minecraft/client/gui/components/ContainerObjectSelectionList: P199, 130 methods (0 abstract), 14 fields, 1 constructors
+peer net/minecraft/client/gui/components/ContainerObjectSelectionList$Entry: P200, 47 methods (3 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/EditBox: P201, 102 methods (0 abstract), 16 fields, 4 constructors
+peer net/minecraft/client/gui/components/ImageButton: P202, 69 methods (0 abstract), 12 fields, 3 constructors
+peer net/minecraft/client/gui/components/MultiLineTextWidget: P203, 72 methods (0 abstract), 9 fields, 2 constructors
+peer net/minecraft/client/gui/components/ObjectSelectionList: P204, 130 methods (0 abstract), 14 fields, 1 constructors
+peer net/minecraft/client/gui/components/ObjectSelectionList$Entry: P205, 39 methods (2 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/SpriteIconButton$CenteredIcon: P206, 73 methods (0 abstract), 16 fields, 1 constructors
+peer net/minecraft/client/gui/components/StringWidget: P207, 69 methods (0 abstract), 9 fields, 3 constructors
+peer net/minecraft/client/gui/components/events/AbstractContainerEventHandler: P208, 26 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/events/AbstractContainerEventHandler&net/minecraft/client/gui/components/Renderable: P209, 27 methods (2 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/events/AbstractContainerEventHandler&net/minecraft/client/gui/components/Renderable&net/minecraft/client/gui/narration/NarratableEntry: P210, 31 methods (4 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/events/AbstractContainerEventHandler&net/minecraft/client/gui/components/events/GuiEventListener: P211, 26 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/events/AbstractContainerEventHandler&net/minecraft/client/gui/narration/NarratableEntry: P212, 30 methods (3 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/components/tabs/GridLayoutTab: P213, 5 methods (0 abstract), 1 fields, 1 constructors
+peer net/minecraft/client/gui/components/tabs/MenuTabBar: P214, 94 methods (0 abstract), 14 fields, 1 constructors
+peer net/minecraft/client/gui/components/toasts/ToastManager: P215, 11 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/layouts/LinearLayout: P216, 18 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/render/pip/PictureInPictureRenderer: P217, 8 methods (3 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/screens/ConfirmScreen: P218, 85 methods (0 abstract), 15 fields, 2 constructors
+peer net/minecraft/client/gui/screens/CreditsAndAttributionScreen: P219, 81 methods (0 abstract), 8 fields, 1 constructors
+peer net/minecraft/client/gui/screens/GenericMessageScreen: P220, 81 methods (0 abstract), 8 fields, 1 constructors
+peer net/minecraft/client/gui/screens/Screen: P221, 81 methods (0 abstract), 8 fields, 2 constructors
+peer net/minecraft/client/gui/screens/Screen&net/minecraft/client/gui/components/events/ContainerEventHandler: P222, 81 methods (0 abstract), 8 fields, 2 constructors
+peer net/minecraft/client/gui/screens/Screen&net/minecraft/client/gui/narration/NarratableEntry: P223, 85 methods (2 abstract), 8 fields, 2 constructors
+peer net/minecraft/client/gui/screens/Screen&net/minecraft/client/multiplayer/ClientAdvancements$Listener: P224, 88 methods (7 abstract), 8 fields, 2 constructors
+peer net/minecraft/client/gui/screens/advancements/AdvancementTab: P225, 17 methods (0 abstract), 2 fields, 1 constructors
+peer net/minecraft/client/gui/screens/advancements/AdvancementWidget: P226, 13 methods (0 abstract), 11 fields, 1 constructors
+peer net/minecraft/client/gui/screens/advancements/AdvancementsScreen&net/minecraft/client/multiplayer/ClientAdvancements$Listener: P227, 90 methods (0 abstract), 9 fields, 2 constructors
+peer net/minecraft/client/gui/screens/inventory/AbstractContainerScreen: P228, 103 methods (0 abstract), 23 fields, 2 constructors
+peer net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$Entry: P229, 42 methods (4 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/screens/options/OptionsSubScreen: P230, 86 methods (1 abstract), 12 fields, 1 constructors
+peer net/minecraft/client/gui/screens/options/controls/KeyBindsList: P231, 132 methods (0 abstract), 14 fields, 1 constructors
+peer net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry: P232, 48 methods (4 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/gui/screens/options/controls/KeyBindsScreen: P233, 86 methods (0 abstract), 16 fields, 1 constructors
+peer net/minecraft/client/gui/screens/recipebook/RecipeBookComponent: P234, 43 methods (5 abstract), 4 fields, 1 constructors
+peer net/minecraft/client/model/EntityModel: P235, 7 methods (0 abstract), 2 fields, 2 constructors
+peer net/minecraft/client/model/HumanoidModel: P236, 15 methods (1 abstract), 9 fields, 2 constructors
+peer net/minecraft/client/model/Model: P237, 7 methods (0 abstract), 2 fields, 1 constructors
+peer net/minecraft/client/model/geom/ModelPart: net/minecraft/client/model/geom/ModelPart is final (skipped)
+peer net/minecraft/client/particle/DripParticle$FallAndLandParticle: net/minecraft/client/particle/DripParticle$FallAndLandParticle has no usable constructor (skipped)
+peer net/minecraft/client/particle/ParticleGroup: P238, 5 methods (1 abstract), 2 fields, 1 constructors
+peer net/minecraft/client/particle/SingleQuadParticle: P239, 31 methods (1 abstract), 29 fields, 2 constructors
+peer net/minecraft/client/player/LocalPlayer: P240, 926 methods (0 abstract), 101 fields, 1 constructors
+peer net/minecraft/client/renderer/blockentity/state/BlockEntityRenderState: P241, 1 methods (0 abstract), 4 fields, 1 constructors
+peer net/minecraft/client/renderer/chunk/TranslucencyPointOfView: P242, 2 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/EntityRenderer: P243, 22 methods (1 abstract), 3 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/LivingEntityRenderer: P244, 44 methods (2 abstract), 6 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/MobRenderer: P245, 45 methods (2 abstract), 6 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/layers/RenderLayer: P246, 2 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/state/AvatarRenderState: P247, 8 methods (0 abstract), 92 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/state/EntityRenderState: P248, 2 methods (0 abstract), 21 fields, 1 constructors
+peer net/minecraft/client/renderer/entity/state/LivingEntityRenderState: P249, 3 methods (0 abstract), 43 fields, 1 constructors
+peer net/minecraft/client/renderer/feature/RenderTypeFeatureRenderer: P250, 8 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/renderer/item/properties/numeric/NeedleDirectionHelper: P251, 4 methods (1 abstract), 0 fields, 1 constructors
+peer net/minecraft/client/renderer/texture/AbstractTexture: P252, 5 methods (0 abstract), 3 fields, 1 constructors
+peer net/minecraft/client/renderer/texture/AbstractTexture&net/minecraft/client/renderer/texture/Dumpable: P253, 6 methods (1 abstract), 3 fields, 1 constructors
+peer net/minecraft/client/renderer/texture/ReloadableTexture: P254, 9 methods (1 abstract), 3 fields, 1 constructors
+peer net/minecraft/client/renderer/texture/SimpleTexture&net/minecraft/client/renderer/texture/TickableTexture: P255, 10 methods (1 abstract), 3 fields, 1 constructors
+peer net/minecraft/client/renderer/texture/SpriteContents: P256, 13 methods (0 abstract), 2 fields, 2 constructors
+peer net/minecraft/client/renderer/texture/TextureAtlasSprite: P257, 17 methods (0 abstract), 1 fields, 1 constructors
+peer net/minecraft/client/resources/sounds/AbstractSoundInstance: P258, 15 methods (0 abstract), 13 fields, 2 constructors
+peer net/minecraft/client/resources/sounds/AbstractSoundInstance&net/minecraft/client/resources/sounds/TickableSoundInstance: P259, 17 methods (2 abstract), 13 fields, 2 constructors
+peer net/minecraft/client/resources/sounds/AbstractTickableSoundInstance: P260, 18 methods (1 abstract), 13 fields, 1 constructors
+peer net/minecraft/client/resources/sounds/SimpleSoundInstance: P261, 15 methods (0 abstract), 13 fields, 3 constructors
+peer net/minecraft/core/Holder$Reference: P262, 18 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/core/particles/SimpleParticleType: P263, 4 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/server/packs/AbstractPackResources: P264, 9 methods (5 abstract), 0 fields, 1 constructors
+peer net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener: P265, 5 methods (1 abstract), 0 fields, 2 constructors
+peer net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener&net/minecraft/server/packs/resources/PreparableReloadListener: P266, 5 methods (1 abstract), 0 fields, 2 constructors
+peer net/minecraft/server/packs/resources/SimplePreparableReloadListener: P267, 5 methods (2 abstract), 0 fields, 1 constructors
+peer net/minecraft/tags/TagBuilder: P268, 8 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/world/effect/MobEffect: P269, 28 methods (0 abstract), 0 fields, 2 constructors
+peer net/minecraft/world/inventory/MenuType: P270, 3 methods (0 abstract), 0 fields, 1 constructors
+peer net/minecraft/world/item/Item: P271, 41 methods (0 abstract), 1 fields, 1 constructors
+peer java/lang/Object&net/minecraft/util/FormattedCharSequence: P272, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/chat/ClickEvent: P273, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/google/gson/ToNumberStrategy: P274, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/gui/navigation/FocusNavigationEvent: P275, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/chat/HoverEvent: P276, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/protocol/common/custom/CustomPacketPayload: P277, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/ItemLike: P278, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/core/particles/ParticleOptions: P279, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/codec/StreamMemberEncoder: P280, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/codec/StreamDecoder: P281, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/block/BlockQuadOutput: P282, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/resources/model/ResolvableModel$Resolver: P283, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/item/CreativeModeTab$DisplayItemsGenerator: P284, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/block/state/BlockBehaviour$StatePredicate: P285, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/block/state/BlockBehaviour$StateArgumentPredicate: P286, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/levelgen/VerticalAnchor: P287, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/levelgen/blockpredicates/BlockPredicate: P288, 2 methods (2 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/phys/shapes/BooleanOp: P289, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/entity/RenderLayerParent: P290, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/permissions/PermissionSet: P291, 2 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/codec/StreamEncoder: P292, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/codec/StreamCodec$CodecOperation: P293, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/chat/FormattedText$ContentConsumer: P294, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/chat/FormattedText$StyledContentConsumer: P295, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/data/CachedOutput: P296, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/server/packs/resources/PreparableReloadListener$PreparationBarrier: P297, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/resource/ResourceHandle: P298, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/client/renderer/feature/submit/SubmitNode: P299, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/network/UnconfiguredPipelineHandler$InboundConfigurationTask: P300, 2 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/util/ProblemReporter$PathElement: P301, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/util/filefix/operations/FileFixOperation: P302, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/storage/loot/functions/LootItemFunction$Builder: P303, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/storage/loot/predicates/LootItemCondition$Builder: P304, 4 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&com/mojang/blaze3d/vertex/VertexSorting: P305, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/clock/ClockManager: P306, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/level/biome/BiomeManager$NoiseBiomeSource: P307, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/entity/Entity$MoveFunction: P308, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/world/inventory/MenuType$MenuSupplier: P309, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&net/minecraft/core/component/DataComponentGetter: P310, 3 methods (1 abstract), 0 fields, 1 constructors
+bridge net/minecraft/client/gui/screens/Screen.addRenderableWidget -> addRenderableWidget(Lnet/minecraft/client/gui/components/events/GuiEventListener;)Lnet/minecraft/client/gui/components/events/GuiEventListener;
+in place: 1643 classes rewritten in /home/runner/work/Eaglercraft-Live-Mods/Eaglercraft-Live-Mods/work/project/game/build/classes/java/main
+== hooked classes in game/build/classes/java/main (611 generated)
+Dsp0.class
+Dsp1.class
+Dsp2.class
+Dsp3.class
+Dsp4.class
+Dsp5.class
+Dsp6.class
+Dsp7.class
+Dsp8.class
+Dsp9.class
+E0.class
+E1.class
+E10.class
+E11.class
+E12.class
+E13.class
+E2.class
+E3.class
+E4.class
+E5.class
+  private final net.minecraft.server.packs.VanillaPackResources vanillaPackResources;
+  public void run$vanilla217();
+  public static void crash$vanilla97(net.minecraft.client.Minecraft, java.io.File, net.minecraft.CrashReport, int);
+  public java.util.concurrent.CompletableFuture<java.lang.Void> reloadResourcePacks$vanilla303();
+  public java.util.concurrent.CompletableFuture<java.lang.Void> reloadResourcePacks$vanilla304(boolean, net.minecraft.client.GameLoadCookie);
+  public void exitWorldAndClose$vanilla99();
+  public void close$vanilla126();
+  public void runTick$vanilla74(boolean);
+  public void renderFrame$vanilla86(boolean);
+  public void resizeGui$vanilla195();
