@@ -12,9 +12,10 @@
  *
  * Clean-room: from the libraries' public API documentation (names, descriptors, documented behaviour).
  */
-import { JArray, JBox, JavaThrow } from "./values.ts";
+import { JArray, JBox, JClassRef, JavaThrow } from "./values.ts";
 import { box, type VM } from "./classlib.ts";
 import { readFile, writeFile } from "./vfs.ts";
+import { JThread } from "./threads.ts";
 
 export const NOT_LIB = Symbol("not lib");
 
@@ -42,11 +43,37 @@ export class JMixinStub {
   readonly props = new Map<string, unknown>();
   constructor(readonly kind: "service" | "properties" | "environment") {}
 }
+/** commons-lang3 MutableTriple / ImmutableTriple (Triple). */
+export class JTriple {
+  constructor(
+    public l: unknown,
+    public m: unknown,
+    public r: unknown,
+    readonly mutable: boolean,
+  ) {}
+}
+/** Guava AtomicDouble: a double cell (one thread here, so every update is atomic). */
+export class JAtomicDouble {
+  constructor(public v: number) {}
+}
+/**
+ * Netty's DefaultThreadFactory(name, daemon): a ThreadFactory whose newThread(r) is the class library's
+ * new Thread(r, name) (Bobby's ClientChunkCache setup, run 49198757832; its failure there left Bobby's
+ * chunk cache half set up in the one shard whose world never loaded).
+ */
+export class JNettyThreadFactory {
+  n = 0;
+  constructor(
+    readonly prefix: string,
+    readonly daemon: boolean,
+  ) {}
+}
 /** LWJGL's Platform constant. */
 export class JLwjglPlatform {
   constructor(readonly name: string) {}
 }
 
+const PRIM_DESC: Record<string, string> = { int: "I", long: "J", short: "S", byte: "B", char: "C", boolean: "Z", float: "F", double: "D", void: "V" };
 const PLATFORMS = new Map(["WINDOWS", "MACOSX", "LINUX", "FREEBSD"].map((n) => [n, new JLwjglPlatform(n)]));
 const SERVICE = new JMixinStub("service");
 const PROPERTIES = new JMixinStub("properties");
@@ -86,6 +113,9 @@ export function libClasses(v: object): string[] | undefined {
         ? ["org/spongepowered/asm/service/IGlobalPropertyService"]
         : ["org/spongepowered/asm/mixin/MixinEnvironment"];
   if (v instanceof JLwjglPlatform) return ["org/lwjgl/system/Platform", "java/lang/Enum", "java/lang/Comparable"];
+  if (v instanceof JTriple) return [`org/apache/commons/lang3/tuple/${v.mutable ? "Mutable" : "Immutable"}Triple`, "org/apache/commons/lang3/tuple/Triple", "java/io/Serializable", "java/lang/Comparable"];
+  if (v instanceof JAtomicDouble) return ["com/google/common/util/concurrent/AtomicDouble", "java/lang/Number", "java/io/Serializable"];
+  if (v instanceof JNettyThreadFactory) return ["io/netty/util/concurrent/DefaultThreadFactory", "java/util/concurrent/ThreadFactory"];
   return undefined;
 }
 
@@ -104,6 +134,20 @@ export function libConstruct(owner: string, desc: string, a: unknown[]): unknown
     if (typeof x === "string") return new JMutableNum(k, k === "Z" ? (x.toLowerCase() === "true" ? 1 : 0) : asKind(k, k === "J" ? BigInt(x) : Number(x)));
     return new JMutableNum(k, asKind(k, numArg(x)));
   }
+  if (owner === "com/google/common/util/concurrent/AtomicDouble") {
+    if (desc === "()V") return new JAtomicDouble(0);
+    if (desc === "(D)V") return new JAtomicDouble(Number(a[0]));
+  }
+  if (owner === "io/netty/util/concurrent/DefaultThreadFactory" && a.length >= 1) {
+    // (String|Class, [daemon], [priority], [ThreadGroup]): the pool name and whether threads are daemons.
+    const name = typeof a[0] === "string" ? a[0] : a[0] !== null && typeof a[0] === "object" && "name" in (a[0] as object) ? String((a[0] as { name: unknown }).name).split("/").pop()! : "pool";
+    return new JNettyThreadFactory(name, desc.includes(";Z") ? !!a[1] : false);
+  }
+  if (owner === "org/apache/commons/lang3/tuple/MutableTriple") {
+    if (desc === "()V") return new JTriple(null, null, null, true);
+    if (desc === "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V") return new JTriple(a[0], a[1], a[2], true);
+  }
+  if (owner === "org/apache/commons/lang3/tuple/ImmutableTriple" && a.length === 3) return new JTriple(a[0], a[1], a[2], false);
   if (owner === "org/apache/commons/lang3/tuple/MutablePair") {
     if (desc === "()V") return new JMutablePair(null, null);
     if (desc === "(Ljava/lang/Object;Ljava/lang/Object;)V") return new JMutablePair(a[0], a[1]);
@@ -166,7 +210,28 @@ export function libStatic(owner: string, name: string, desc: string, a: unknown[
       return NOT_LIB;
     case "org/lwjgl/openal/ALC10":
       // No OpenAL context of the mod's own: the game's sound engine is WebAudio.
-      if (name === "alcGetCurrentContext") return 0n;
+      if (name === "alcGetCurrentContext" || name === "alcGetContextsDevice") return 0n;
+      return NOT_LIB;
+    case "org/apache/commons/lang3/tuple/MutableTriple":
+    case "org/apache/commons/lang3/tuple/ImmutableTriple":
+    case "org/apache/commons/lang3/tuple/Triple":
+      if (name === "of" && a.length === 3) return new JTriple(a[0], a[1], a[2], owner.endsWith("MutableTriple") && !owner.endsWith("ImmutableTriple"));
+      return NOT_LIB;
+    case "org/objectweb/asm/Type": {
+      // ASM's descriptors of a Class (ModernFix's mixin plugin, run 49198757832: it stopped there, and its
+      // early config with it, so every ModernFix setup step after failed).
+      if ((name === "getDescriptor" || name === "getInternalName") && desc.startsWith("(Ljava/lang/Class;)") && a[0] instanceof JClassRef) {
+        const n = a[0].name;
+        const prim = PRIM_DESC[n];
+        if (name === "getInternalName") return prim ?? n;
+        return prim ?? (n.startsWith("[") ? n : `L${n};`);
+      }
+      return NOT_LIB;
+    }
+    case "javax/crypto/Cipher":
+      // No ciphers in the browser's class library: what a JVM without the provider throws (Xaero's
+      // Patreon check catches it; run 49198757832, Xaero's Minimap and World Map setup).
+      if (name === "getInstance") vm.throwJava("java/security/NoSuchAlgorithmException", `Cannot find any provider supporting ${a[0] === null ? "null" : vm.str(a[0])}`);
       return NOT_LIB;
   }
   return NOT_LIB;
@@ -313,6 +378,77 @@ export function libVirtual(self: unknown, name: string, desc: string, a: unknown
       case "getMixinConfigs":
         return vm.newList([]);
     }
+    return NOT_LIB;
+  }
+  if (self instanceof JTriple) {
+    switch (name) {
+      case "getLeft":
+        return self.l;
+      case "getMiddle":
+        return self.m;
+      case "getRight":
+        return self.r;
+      case "setLeft":
+        return void (self.l = a[0]);
+      case "setMiddle":
+        return void (self.m = a[0]);
+      case "setRight":
+        return void (self.r = a[0]);
+      case "toString":
+        return `(${vm.str(self.l)},${vm.str(self.m)},${vm.str(self.r)})`;
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return a[0] === self ? 1 : 0;
+    }
+    return NOT_LIB;
+  }
+  if (self instanceof JAtomicDouble) {
+    const old = self.v;
+    switch (name) {
+      case "get":
+      case "doubleValue":
+        return self.v;
+      case "set":
+      case "lazySet":
+        return void (self.v = Number(a[0]));
+      case "getAndSet":
+        self.v = Number(a[0]);
+        return old;
+      case "addAndGet":
+        return (self.v += Number(a[0]));
+      case "getAndAdd":
+        self.v += Number(a[0]);
+        return old;
+      case "compareAndSet":
+      case "weakCompareAndSet":
+        if (Object.is(self.v, Number(a[0]))) {
+          self.v = Number(a[1]);
+          return 1;
+        }
+        return 0;
+      case "intValue":
+        return Math.trunc(self.v) | 0;
+      case "longValue":
+        return Number.isFinite(self.v) ? BigInt(Math.trunc(self.v)) : 0n;
+      case "floatValue":
+        return Math.fround(self.v);
+      case "toString":
+        return vm.str(self.v);
+      case "hashCode":
+        return vm.identityHash(self);
+      case "equals":
+        return a[0] === self ? 1 : 0;
+    }
+    return NOT_LIB;
+  }
+  if (self instanceof JNettyThreadFactory) {
+    if (name === "newThread") {
+      return new JThread(`${self.prefix}-1-${++self.n}`, a[0]);
+    }
+    if (name === "hashCode") return vm.identityHash(self);
+    if (name === "equals") return a[0] === self ? 1 : 0;
+    if (name === "toString") return `DefaultThreadFactory[${self.prefix}]`;
     return NOT_LIB;
   }
   if (self instanceof JLwjglPlatform) {

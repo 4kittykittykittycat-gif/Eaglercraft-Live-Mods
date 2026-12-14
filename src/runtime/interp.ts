@@ -486,7 +486,23 @@ export class Interp implements lib.VM {
   serviceProviders: ((service: string) => string[]) | undefined = undefined;
 
   /** Set by the runtime: a resource of the mod's own jar (ClassLoader.getResourceAsStream), or null. */
-  resource: ((name: string) => Uint8Array | null) | undefined = undefined;
+  ownResource: ((name: string) => Uint8Array | null) | undefined = undefined;
+
+  /**
+   * A resource of the mod's jar, else of a library mod it imports (whose classes run here too): Forge
+   * Config API Port's ForgeConfigApiPortConfig.loadFrom reads its default config with
+   * getClass().getResourceAsStream("/forgeconfigapiport.toml") while Cut Through, Visual Workbench...
+   * load it (run 49198757832: requireNonNull threw, 6 mods' setup failed).
+   */
+  resource: ((name: string) => Uint8Array | null) | undefined = (name) => {
+    const own = this.ownResource?.(name) ?? null;
+    if (own) return own;
+    for (const other of this.classes.imports) {
+      const b = other.ownResource?.(name) ?? null;
+      if (b) return b;
+    }
+    return null;
+  };
 
   /** ClassLoader.loadClass: Class.forName without running static initializers. */
   forNameNoInit(name: string): unknown {
