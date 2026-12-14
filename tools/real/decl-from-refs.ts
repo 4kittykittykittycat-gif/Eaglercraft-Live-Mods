@@ -90,6 +90,7 @@ const SHARED_PEER_OK = new Set(["net/minecraft/world/inventory/MenuType", "net/m
   "net/minecraft/world/item/Item", "net/minecraft/world/effect/MobEffect",
   // Puzzles Lib's LazyHolder (Easy Anvils and the other Puzzles mods' registries, run 49045084209).
   "net/minecraft/core/Holder$Reference",
+  "com/mojang/serialization/DynamicOps", // bisect-e
   // FabricBlockEntityTypeBuilder.build(): the class library's factory as the game's BlockEntitySupplier.
   "net/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier",
   // Small interfaces mods hand the game for resource packs and reloads (CristelLib's RuntimePack: its
