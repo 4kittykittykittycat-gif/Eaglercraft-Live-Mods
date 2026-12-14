@@ -557,3 +557,187 @@ peer net/minecraft/server/packs/resources/SimplePreparableReloadListener
 peer net/minecraft/tags/TagBuilder
 peer net/minecraft/world/inventory/MenuType
 # class not shipped for live weaving: 
+# Added from run 49198757832 (tools/real/build-must.py --goal 140, new lines only; the earlier lines stay).
+# Left out: Entity.level/id setters and EntityInLevelCallback (with them, run 49172694746 trapped in Entity.setPosRaw).
+member ca/stellardrift/confabricate/Confabricate fileWatcher()Lorg/spongepowered/configurate/reference/WatchServiceListener;
+member com/google/common/base/Preconditions checkArgument(ZLjava/lang/Object;)V
+member com/google/common/collect/ImmutableMap of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Lcom/google/common/collect/ImmutableMap;
+member com/google/common/collect/ImmutableMap of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Lcom/google/common/collect/ImmutableMap;
+member com/google/common/collect/ListMultimap clear()V
+member com/mojang/blaze3d/GLFWErrorCapture <init>()V
+member com/mojang/blaze3d/platform/Window y:I
+member com/mojang/blaze3d/preprocessor/GlslPreprocessor$Context sourceId:I
+member com/mojang/blaze3d/systems/CommandEncoderBackend writeToTexture(Lcom/mojang/blaze3d/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V
+member com/mojang/blaze3d/systems/RenderPassDescriptor renderArea:Lcom/mojang/blaze3d/systems/RenderPass$RenderArea;
+member com/mojang/brigadier/exceptions/DynamicCommandExceptionType <init>(Ljava/util/function/Function;)V
+member com/mojang/serialization/Codec withAlternative(Lcom/mojang/serialization/Codec;Lcom/mojang/serialization/Codec;)Lcom/mojang/serialization/Codec;
+member com/mojang/serialization/codecs/RecordCodecBuilder$Instance group(Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;Lcom/mojang/datafixers/kinds/App;)Lcom/mojang/datafixers/Products$P8;
+member de/keksuccino/fancymenu/util/window/FancyWindow getPreciseGuiScale_FancyMenu()D
+member io/netty/util/concurrent/DefaultThreadFactory <init>(Ljava/lang/String;Z)V
+member it/unimi/dsi/fastutil/ints/Int2LongArrayMap <init>()V
+member it/unimi/dsi/fastutil/ints/Int2ObjectOpenHashMap <init>(I)V
+member it/unimi/dsi/fastutil/objects/ObjectRBTreeSet <init>(Ljava/util/Comparator;)V
+member it/unimi/dsi/fastutil/objects/Reference2ObjectMaps emptyMap()Lit/unimi/dsi/fastutil/objects/Reference2ObjectMap;
+member net/minecraft/WorldVersion id()Ljava/lang/String;
+member net/minecraft/advancements/triggers/StartRidingTrigger trigger(Lnet/minecraft/server/level/ServerPlayer;)V
+member net/minecraft/client/Minecraft eaglerRethrowIfCrashUnwinding()V
+member net/minecraft/client/Minecraft rollbackResourcePacks(Ljava/lang/Throwable;Lnet/minecraft/client/GameLoadCookie;)V
+member net/minecraft/client/Options decodeStoredOptions([B)Ljava/lang/String;
+member net/minecraft/client/Options eaglerOptimizedShader()Lnet/minecraft/client/OptionInstance;
+member net/minecraft/client/StringSplitter$WidthProvider getWidth(ILnet/minecraft/network/chat/Style;)F
+member net/minecraft/client/gui/Gui addSocialInteractionsToast()V
+member net/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack stack:Ljava/util/Deque;
+member net/minecraft/client/gui/Hud random:Lnet/minecraft/util/RandomSource;
+member net/minecraft/client/gui/components/AbstractWidget extractWidgetRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V
+member net/minecraft/client/gui/components/ChatComponent$1 <init>(Lnet/minecraft/client/gui/components/ChatComponent;IIILnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;F)V
+member net/minecraft/client/gui/components/ChatComponent$LineConsumer accept
+member net/minecraft/client/gui/components/ChatComponent$LineConsumer accept(Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V
+member net/minecraft/client/gui/components/DebugScreenOverlay extractCompactPerformance(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V
+member net/minecraft/client/gui/components/LockIconButton locked:Z
+member net/minecraft/client/gui/screens/ProgressScreen stop:Z
+member net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen getRecipeBookButtonPosition()Lnet/minecraft/client/gui/navigation/ScreenPosition;
+member net/minecraft/client/gui/screens/inventory/EffectsInInventory minecraft:Lnet/minecraft/client/Minecraft;
+member net/minecraft/client/gui/screens/options/AccessibilityOptionsScreen <init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Options;)V
+member net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry hasCollision:Z
+member net/minecraft/client/gui/screens/packs/PackSelectionModel$Entry getIconTexture
+member net/minecraft/client/gui/screens/packs/PackSelectionModel$Entry getIconTexture()Lnet/minecraft/resources/Identifier;
+member net/minecraft/client/multiplayer/ClientLevel getLevelData()Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;
+member net/minecraft/client/multiplayer/ClientPacketListener connection:Lnet/minecraft/network/Connection;
+member net/minecraft/client/multiplayer/ClientPacketListener eaglerDuplicateFullChunkPackets:J
+member net/minecraft/client/multiplayer/ClientPacketListener levelData:Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;
+member net/minecraft/client/multiplayer/ClientPacketListener random:Lnet/minecraft/util/RandomSource;
+member net/minecraft/client/multiplayer/ClientSuggestionProvider minecraft:Lnet/minecraft/client/Minecraft;
+member net/minecraft/client/multiplayer/MultiPlayerGameMode <init>(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/ClientPacketListener;)V
+member net/minecraft/client/particle/Particle getGroup()Lnet/minecraft/client/particle/ParticleRenderType;
+member net/minecraft/client/player/LocalPlayer isWithinEntityInteractionRange(Lnet/minecraft/world/entity/Entity;D)Z
+member net/minecraft/client/renderer/CubeMap <init>(Lnet/minecraft/resources/Identifier;)V
+member net/minecraft/client/renderer/LevelRenderer featureRenderDispatcher:Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;
+member net/minecraft/client/renderer/Lightmap textureView:Lcom/mojang/blaze3d/textures/GpuTextureView;
+member net/minecraft/client/renderer/SubmitNodeCollector submitFlame(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lorg/joml/Quaternionf;)V
+member net/minecraft/client/renderer/SubmitNodeCollector submitLeash(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/entity/state/EntityRenderState$LeashState;)V
+member net/minecraft/client/renderer/block/dispatch/BlockStateModelPart useAmbientOcclusion()Z
+member net/minecraft/client/renderer/entity/state/EntityRenderState isDiscrete:Z
+member net/minecraft/client/renderer/entity/state/ParrotRenderState yRot:F
+member net/minecraft/client/renderer/fog/environment/FogEnvironment isApplicable(Lnet/minecraft/world/level/material/FogType;Lnet/minecraft/world/entity/Entity;)Z
+member net/minecraft/client/renderer/item/CuboidItemModelWrapper extents:Ljava/util/function/Supplier;
+member net/minecraft/client/renderer/item/SpecialModelWrapper transformation:Lorg/joml/Matrix4fc;
+member net/minecraft/client/renderer/rendertype/PreparedRenderType$Texture name()Ljava/lang/String;
+member net/minecraft/client/renderer/state/OptionsRenderState glintStrength:D
+member net/minecraft/client/renderer/state/gui/GuiElementRenderState pipeline()Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+member net/minecraft/client/renderer/state/level/CameraRenderState smartCull:Z
+member net/minecraft/client/renderer/texture/AbstractTexture textureView:Lcom/mojang/blaze3d/textures/GpuTextureView;
+member net/minecraft/client/renderer/texture/SkinTextureDownloader <init>(Ljava/net/Proxy;Lnet/minecraft/client/renderer/texture/TextureManager;Ljava/util/concurrent/Executor;)V
+member net/minecraft/client/renderer/texture/atlas/SpriteSourceList <init>(Ljava/util/List;)V
+member net/minecraft/client/renderer/texture/atlas/SpriteSourceList$1 <init>(Lnet/minecraft/client/renderer/texture/atlas/SpriteSourceList;Ljava/util/Map;)V
+member net/minecraft/client/resources/model/ModelBakery missingModel:Lnet/minecraft/client/resources/model/ResolvedModel;
+member net/minecraft/client/resources/model/ModelDiscovery$ModelWrapper parent:Lnet/minecraft/client/resources/model/ModelDiscovery$ModelWrapper;
+member net/minecraft/client/resources/model/ResolvedModel getTopTextureSlots()Lnet/minecraft/client/resources/model/sprite/TextureSlots;
+member net/minecraft/client/resources/model/cuboid/ItemModelGenerator <init>()V
+member net/minecraft/client/resources/model/sprite/SpriteGetter get(Lnet/minecraft/client/resources/model/sprite/SpriteId;)Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;
+member net/minecraft/client/resources/sounds/TickableSoundInstance isStopped()Z
+member net/minecraft/client/server/IntegratedServer registryAccess()Lnet/minecraft/core/RegistryAccess$Frozen;
+member net/minecraft/client/sounds/MusicManager minecraft:Lnet/minecraft/client/Minecraft;
+member net/minecraft/client/sounds/SoundEngine soundManager:Lnet/minecraft/client/sounds/SoundManager;
+member net/minecraft/core/MappedRegistry byId:Lit/unimi/dsi/fastutil/objects/ObjectList;
+member net/minecraft/core/SectionPos asLong()J
+member net/minecraft/core/SectionPos asLong(III)J
+member net/minecraft/core/SectionPos asLong(Lnet/minecraft/core/BlockPos;)J
+member net/minecraft/core/SectionPos of(Lnet/minecraft/core/Position;)Lnet/minecraft/core/SectionPos;
+member net/minecraft/network/Connection tickCount:I
+member net/minecraft/network/chat/CommonComponents optionStatus(Lnet/minecraft/network/chat/Component;Z)Lnet/minecraft/network/chat/MutableComponent;
+member net/minecraft/network/chat/CommonComponents optionStatus(Z)Lnet/minecraft/network/chat/Component;
+member net/minecraft/network/protocol/game/ServerboundInteractPacket <init>(ILnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;Z)V
+member net/minecraft/server/MinecraftServer reloadableRegistries()Lnet/minecraft/server/ReloadableServerRegistries$Holder;
+member net/minecraft/server/level/ServerLevel random:Lnet/minecraft/util/RandomSource;
+member net/minecraft/server/level/ServerLevel structureManager()Lnet/minecraft/world/level/StructureManager;
+member net/minecraft/server/level/ServerPlayer connection:Lnet/minecraft/server/network/ServerGamePacketListenerImpl;
+member net/minecraft/server/packs/resources/ReloadInstance getActualProgress()F
+member net/minecraft/tags/TagEntry required:Z
+member net/minecraft/util/valueproviders/IntProvider sample(Lnet/minecraft/util/RandomSource;)I
+member net/minecraft/world/attribute/EnvironmentAttributeSystem getValue(Lnet/minecraft/world/attribute/EnvironmentAttribute;Lnet/minecraft/world/phys/Vec3;)Ljava/lang/Object;
+member net/minecraft/world/entity/Avatar aiStep()V
+member net/minecraft/world/entity/Entity handleEntityEvent(B)V
+member net/minecraft/world/entity/Entity is(Lnet/minecraft/core/HolderSet;)Z
+member net/minecraft/world/entity/Entity is(Lnet/minecraft/resources/ResourceKey;)Z
+member net/minecraft/world/entity/Entity is(Lnet/minecraft/tags/TagKey;)Z
+member net/minecraft/world/entity/Entity is(Lnet/minecraft/world/entity/Entity;)Z
+member net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal horse:Lnet/minecraft/world/entity/animal/equine/AbstractHorse;
+member net/minecraft/world/entity/animal/Animal getBreedOffspring(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/AgeableMob;)Lnet/minecraft/world/entity/AgeableMob;
+member net/minecraft/world/entity/animal/feline/Ocelot temptGoal:Lnet/minecraft/world/entity/animal/feline/Ocelot$OcelotTemptGoal;
+member net/minecraft/world/entity/animal/fox/Fox$FoxBreedGoal level:Lnet/minecraft/server/level/ServerLevel;
+member net/minecraft/world/entity/item/FallingBlockEntity blockState:Lnet/minecraft/world/level/block/state/BlockState;
+member net/minecraft/world/entity/item/PrimedTnt applyGravity()V
+member net/minecraft/world/entity/player/Abilities invulnerable:Z
+member net/minecraft/world/entity/player/Player updateTutorialInventoryAction(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/ClickAction;)V
+member net/minecraft/world/entity/projectile/throwableitemprojectile/ThrowableItemProjectile onHit(Lnet/minecraft/world/phys/HitResult;)V
+member net/minecraft/world/inventory/MerchantResultSlot slots:Lnet/minecraft/world/inventory/MerchantContainer;
+member net/minecraft/world/item/ProjectileWeaponItem getAllSupportedProjectiles()Ljava/util/function/Predicate;
+member net/minecraft/world/item/context/UseOnContext player:Lnet/minecraft/world/entity/player/Player;
+member net/minecraft/world/item/enchantment/effects/ReplaceBlock blockState:Lnet/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProvider;
+member net/minecraft/world/item/enchantment/effects/ReplaceDisk radius()Lnet/minecraft/world/item/enchantment/LevelBasedValue;
+member net/minecraft/world/level/Level hasChunkAt(Lnet/minecraft/core/BlockPos;)Z
+member net/minecraft/world/level/Level isUnobstructed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Z
+member net/minecraft/world/level/Level playSound(Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V
+member net/minecraft/world/level/Level setBlocksDirty(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V
+member net/minecraft/world/level/LevelReader isUnobstructed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Z
+member net/minecraft/world/level/block/BucketPickup pickupBlock(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/item/ItemStack;
+member net/minecraft/world/level/block/SkullBlock$Types ordinal()I
+member net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity progress:F
+member net/minecraft/world/level/block/piston/PistonMovingBlockEntity progress:F
+member net/minecraft/world/level/block/piston/PistonStructureResolver level:Lnet/minecraft/world/level/Level;
+member net/minecraft/world/level/block/state/BlockState getOcclusionShape()Lnet/minecraft/world/phys/shapes/VoxelShape;
+member net/minecraft/world/level/block/state/BlockState useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;
+member net/minecraft/world/level/block/state/StateDefinition$StateCollection <init>(Ljava/util/Map;Ljava/util/Map;)V
+member net/minecraft/world/level/chunk/ChunkSource onSectionEmptinessChanged(IIIZ)V
+member net/minecraft/world/level/chunk/LevelChunk$BoundTickingBlockEntity blockEntity:Lnet/minecraft/world/level/block/entity/BlockEntity;
+member net/minecraft/world/level/entity/LevelEntityGetter get(I)Lnet/minecraft/world/level/entity/EntityAccess;
+member net/minecraft/world/level/levelgen/structure/StructurePiece boundingBox:Lnet/minecraft/world/level/levelgen/structure/BoundingBox;
+member net/minecraft/world/level/levelgen/structure/StructurePiece mirror:Lnet/minecraft/world/level/block/Mirror;
+member net/minecraft/world/level/storage/ValueInput getShortOr(Ljava/lang/String;S)I
+member net/minecraft/world/level/storage/ValueInput getStringOr(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+member net/minecraft/world/level/storage/ValueOutput putShort(Ljava/lang/String;S)V
+member net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction limit:I
+member net/minecraft/world/phys/shapes/CubeVoxelShape <init>(Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;)V
+member org/apache/commons/lang3/ClassUtils primitiveToWrapper(Ljava/lang/Class;)Ljava/lang/Class;
+member org/apache/commons/lang3/tuple/MutableTriple of(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Lorg/apache/commons/lang3/tuple/MutableTriple;
+member org/lwjgl/openal/ALC10 alcGetContextsDevice(J)J
+member traben/entity_texture_features/utils/ETFEntity etf$isBlockEntity()Z
+noinline com.mojang.blaze3d.vertex.PoseStack.mulPose
+noinline net.minecraft.client.GameLoadCookie.<init>
+noinline net.minecraft.client.Minecraft.lambda$new$4
+noinline net.minecraft.client.gui.screens.InBedChatScreen.<init>
+noinline net.minecraft.client.gui.screens.TitleScreen.lambda$init$2
+noinline net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen.lambda$initButton$0
+noinline net.minecraft.client.gui.screens.multiplayer.ServerSelectionList$OnlineServerE
+noinline net.minecraft.client.gui.screens.multiplayer.ServerSelectionList$OnlineServerEntry.lambda$extractContent$0
+noinline net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.handleCustomPayload
+noinline net.minecraft.client.particle.ParticleGroup.lambda$tickParticle$1
+noinline net.minecraft.client.renderer.blockentity.PistonHeadRenderer.extractRenderState
+noinline net.minecraft.client.renderer.blockentity.PistonHeadRenderer.submit
+noinline net.minecraft.network.Connection.channelRead0
+noinline net.minecraft.network.protocol.common.custom.CustomPacketPayload.codec
+noinline net.minecraft.server.jsonrpc.Connection.channelRead0
+noinline net.minecraft.world.entity.Entity.lambda$startRiding$1
+noinline net.minecraft.world.entity.ai.navigation.PathNavigation.createPath
+noinline net.minecraft.world.entity.player.Player.isWithinEntityInteractionRange
+noinline net.minecraft.world.entity.raid.Raid.<init>
+noinline net.minecraft.world.item.crafting.RecipeManager.prepare
+noinline net.minecraft.world.level.chunk.ChunkSource.gatherStats
+noinline net.minecraft.world.level.levelgen.structure.pieces.PieceGeneratorSupplier.lambda$simple$0
+peer com/google/common/collect/ForwardingList
+peer java/util/concurrent/ScheduledThreadPoolExecutor
+peer net/minecraft/util/thread/ReentrantBlockableEventLoop
+peer net/minecraft/world/level/block/Block
+member it/unimi/dsi/fastutil/ints/Int2LongArrayMap <init>()V
+member it/unimi/dsi/fastutil/objects/Object2BooleanLinkedOpenHashMap <init>()V
+member it/unimi/dsi/fastutil/objects/ObjectRBTreeSet <init>(Ljava/util/Comparator;)V
+member it/unimi/dsi/fastutil/objects/Reference2ObjectMaps emptyMap()Lit/unimi/dsi/fastutil/objects/Reference2ObjectMap;
+member com/google/common/util/concurrent/AtomicDouble <init>()V
+member com/google/common/collect/Multimap clear()V
+member io/netty/buffer/Unpooled directBuffer()Lio/netty/buffer/ByteBuf;
+member org/apache/logging/log4j/Logger getMessageFactory()Lorg/apache/logging/log4j/message/MessageFactory;
+member org/apache/logging/log4j/Level isLessSpecificThan(Lorg/apache/logging/log4j/Level;)Z
+member org/apache/commons/lang3/ClassUtils primitiveToWrapper(Ljava/lang/Class;)Ljava/lang/Class;
+# Wanted by ~33 mods (StringRepresentable) and ~11 (DynamicOps: Lithostitched/Tectonic's Json5Ops, run 49198757832).
+peer java/lang/Object&net/minecraft/util/StringRepresentable
+peer java/lang/Object&com/mojang/serialization/DynamicOps

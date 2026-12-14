@@ -345,23 +345,33 @@ test("Entrypoints run with the built-in registries open (frozen cleared, intrusi
 
 test("FabricBlockEntityTypeBuilder.create(...).build() makes the game's BlockEntityType; its factory calls the mod's (Easy Magic, run 49045084209)", async () => {
   const { fabricInvokeStatic, fabricInvokeVirtual } = await import("../src/runtime/fabric.ts");
-  const { JArray } = await import("../src/runtime/values.ts");
+  const { JArray, HostRef } = await import("../src/runtime/values.ts");
   const made: unknown[][] = [];
   const calls: unknown[][] = [];
+  const BLOCK = "net/minecraft/world/level/block/Block";
+  const table = new HostRef(BLOCK, 1, 1), table2 = { host: new HostRef(BLOCK, 2, 2) }, modOnly = { host: null };
+  const be = new HostRef("net/minecraft/world/level/block/entity/BlockEntity", 3, 3);
+  let next: unknown = be;
   const vm = {
     invokeStaticGame: (o: string, n: string, _d: string, a: unknown[]) => (o === "com/google/common/collect/ImmutableSet" && n === "copyOf" ? { set: Array.from((a[0] as InstanceType<typeof JArray>).data as ArrayLike<unknown>) } : null),
     newGameObject: (owner: string, desc: string, args: unknown[]) => (made.push([owner, desc, ...args]), { game: owner }),
-    callLambda: (fn: unknown, a: unknown[]) => (calls.push([fn, ...a]), "be"),
+    callLambda: (fn: unknown, a: unknown[]) => (calls.push([fn, ...a]), next),
   } as unknown as Parameters<typeof fabricInvokeStatic>[4];
   const B = "net/fabricmc/fabric/api/object/builder/v1/block/entity/FabricBlockEntityTypeBuilder";
-  const builder = fabricInvokeStatic(B, "create", `(L${B}$Factory;[Lnet/minecraft/world/level/block/Block;)L${B};`, ["factory", new JArray("[Lnet/minecraft/world/level/block/Block;", ["table"])], vm);
-  fabricInvokeVirtual(builder, "addBlock", "(Lnet/minecraft/world/level/block/Block;)L" + B + ";", ["table2"], vm);
+  const builder = fabricInvokeStatic(B, "create", `(L${B}$Factory;[Lnet/minecraft/world/level/block/Block;)L${B};`, ["factory", new JArray("[Lnet/minecraft/world/level/block/Block;", [table, modOnly])], vm);
+  fabricInvokeVirtual(builder, "addBlock", "(Lnet/minecraft/world/level/block/Block;)L" + B + ";", [table2], vm);
   const t = fabricInvokeVirtual(builder, "build", "()Lnet/minecraft/world/level/block/entity/BlockEntityType;", [], vm);
   assert.deepEqual(t, { game: "net/minecraft/world/level/block/entity/BlockEntityType" });
   const [owner, desc, supplier, blocks] = made[0] as [string, string, { f: (a: unknown[]) => unknown }, unknown];
   assert.equal(owner, "net/minecraft/world/level/block/entity/BlockEntityType");
   assert.equal(desc, "(Lnet/minecraft/world/level/block/entity/BlockEntityType$BlockEntitySupplier;Ljava/util/Set;)V");
-  assert.deepEqual(blocks, { set: ["table", "table2"] });
-  assert.equal(supplier.f(["pos", "state"]), "be");
+  assert.deepEqual(blocks, { set: [table, table2] }, "a block only the mod holds stays out of the game's set (run 49198757832 shard 8)");
+  assert.equal(supplier.f(["pos", "state"]), be);
   assert.deepEqual(calls, [["factory", "pos", "state"]]);
+  next = { host: null };
+  assert.equal(supplier.f(["pos", "state"]), null, "a block entity the game can't hold is no block entity");
+  const onlyMod = fabricInvokeStatic(B, "create", `(L${B}$Factory;[Lnet/minecraft/world/level/block/Block;)L${B};`, ["factory", new JArray("[Lnet/minecraft/world/level/block/Block;", [modOnly])], vm);
+  assert.equal(made.length, 1);
+  assert.notEqual(fabricInvokeVirtual(onlyMod, "build", "()Lnet/minecraft/world/level/block/entity/BlockEntityType;", [], vm), undefined);
+  assert.equal(made.length, 1, "no game type from mod-only blocks");
 });

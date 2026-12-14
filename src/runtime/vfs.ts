@@ -130,11 +130,15 @@ export class JReader {
   pos = 0;
   constructor(readonly text: string) {}
 }
+/** An OutputStream that isn't one of ours (a mod's subclass, a game stream): bytes go to its write([BII)V. */
+export class ForeignOut {
+  constructor(readonly stream: unknown) {}
+}
 export class JWriter {
   buf = "";
   constructor(
     /** Where the text goes: a file, a byte stream, or nowhere (StringWriter). */
-    readonly sink: { file: string; prefix: string } | JOutStream | null,
+    readonly sink: { file: string; prefix: string } | JOutStream | ForeignOut | null,
     readonly autoFlush = false,
   ) {}
 }
@@ -261,6 +265,11 @@ function flushWriter(w: JWriter, vm: VM): void {
     for (const b of enc.encode(w.buf)) w.sink.chunks.push(b);
     w.buf = "";
     flushOut(w.sink, vm);
+  } else if (w.sink instanceof ForeignOut) {
+    if (!w.buf) return;
+    const bytes = enc.encode(w.buf);
+    w.buf = "";
+    vm.callVirtual(w.sink.stream, "write", "([BII)V", [new JArray("[B", Int8Array.from(bytes, (b) => (b << 24) >> 24)), 0, bytes.length]);
   } else if (w.sink) {
     writeFile(w.sink.file, enc.encode(w.sink.prefix + w.buf), vm);
   }
@@ -698,7 +707,8 @@ export function vfsConstruct(owner: string, desc: string, args: unknown[], vm: V
     case "java/io/OutputStreamWriter(Ljava/io/OutputStream;)V":
     case "java/io/OutputStreamWriter(Ljava/io/OutputStream;Ljava/nio/charset/Charset;)V":
     case "java/io/OutputStreamWriter(Ljava/io/OutputStream;Ljava/lang/String;)V":
-      return args[0] instanceof JOutStream ? new JWriter(args[0]) : NOT_VFS;
+      // Over any other OutputStream too (CristelLib's RuntimePackUtil.serializeJson, run 49198757832).
+      return args[0] instanceof JOutStream ? new JWriter(args[0]) : args[0] !== null && args[0] !== undefined ? new JWriter(new ForeignOut(args[0])) : NOT_VFS;
     case "java/io/PrintWriter(Ljava/io/Writer;)V":
     case "java/io/PrintWriter(Ljava/io/Writer;Z)V":
       return args[0] instanceof JWriter ? args[0] : NOT_VFS;
