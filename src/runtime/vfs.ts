@@ -225,6 +225,24 @@ function vfs(vm: VM): Vfs {
   return v;
 }
 
+/** All the bytes left in an InputStream: one of ours directly, any other through its read([BII)I. */
+function readAllOf(stream: unknown, vm: VM): Uint8Array {
+  if (stream instanceof JInStream) {
+    const out = stream.data.slice(stream.pos);
+    stream.pos = stream.data.length;
+    return out;
+  }
+  if (stream === null || stream === undefined) vm.throwJava("java/lang/NullPointerException", null);
+  const parts: number[] = [];
+  const buf = new JArray("[B", new Int8Array(8192));
+  for (;;) {
+    const n = Number(vm.callVirtual(stream, "read", "([BII)I", [buf, 0, 8192]));
+    if (n < 0) break;
+    const d = buf.data as Int8Array;
+    for (let i = 0; i < n; i++) parts.push(d[i] & 255);
+  }
+  return Uint8Array.from(parts);
+}
 const pathOf = (v: unknown, vm: VM): string => {
   if (v instanceof JPath || v instanceof JFile) return v.p;
   if (typeof v === "string") return normPath(v);
@@ -405,6 +423,26 @@ export function vfsInvokeStatic(owner: string, name: string, desc: string, args:
     return NOT_VFS;
   }
   if (owner !== "java/nio/file/Files") return NOT_VFS;
+  // Files.copy(InputStream, Path, CopyOption...): the stream's bytes become the file (NightConfig's
+  // FileNotFoundAction.copyData writing a default config: Forge Config API Port and the 7 Fuzs/config mods
+  // on it, run lab/bisect-a "WritingException: An I/O error occured").
+  if (name === "copy" && desc.startsWith("(Ljava/io/InputStream;Ljava/nio/file/Path;")) {
+    if (!(args[1] instanceof JPath)) return NOT_VFS;
+    const to = args[1].p;
+    if (v().files.has(to) && !optNames(args[2]).includes("REPLACE_EXISTING")) vm.throwJava("java/nio/file/FileAlreadyExistsException", to);
+    const bytes = readAllOf(args[0], vm);
+    writeFile(to, bytes, vm);
+    return BigInt(bytes.length);
+  }
+  // Files.copy(Path, OutputStream): the file's bytes to the stream.
+  if (name === "copy" && desc.startsWith("(Ljava/nio/file/Path;Ljava/io/OutputStream;)")) {
+    const bytes = readFile(pathOf(args[0], vm), vm);
+    if (args[1] instanceof JOutStream) {
+      for (const b of bytes) args[1].chunks.push(b);
+      flushOut(args[1], vm);
+    } else vm.callVirtual(args[1], "write", "([BII)V", [new JArray("[B", Int8Array.from(bytes, (b) => (b << 24) >> 24)), 0, bytes.length]);
+    return BigInt(bytes.length);
+  }
   const p = args.length ? pathOf(args[0], vm) : "/";
   const opts = optNames(args[args.length - 1]);
   switch (name) {
@@ -1135,7 +1173,12 @@ function outMethod(o: JOutStream, key: string, args: unknown[], vm: VM): unknown
     case "size()I":
       return o.chunks.length;
     case "toString()Ljava/lang/String;":
+    case "toString(Ljava/lang/String;)Ljava/lang/String;":
+    case "toString(Ljava/nio/charset/Charset;)Ljava/lang/String;":
       return dec.decode(new Uint8Array(o.chunks));
+    case "reset()V":
+      o.chunks.length = 0;
+      return undefined;
   }
   return NOT_VFS;
 }
