@@ -366,9 +366,11 @@ const budget = Number(process.env.LM_BRIDGE_MAX || 0);
 // game itself: no link memory): not compiled again and not counted against the budget, so it goes to the
 // members that need the link (tools/real/exported-members.txt, from the last run's bridge.json; 7,675 of
 // the 24,991 members mods use in run 49134420851). LM_EXPORTED_MEMBERS=0 turns it off.
-// Off unless LM_EXPORTED_MEMBERS names the list: run 49198757832 lost 59 of them (Preconditions.checkArgument,
-// ImmutableMap.of x10...) — TeaVM had kept them for other compiled glue, not for the game itself.
-const exportedFile = process.env.LM_EXPORTED_MEMBERS && process.env.LM_EXPORTED_MEMBERS !== "0" ? process.env.LM_EXPORTED_MEMBERS : null;
+// On again (with LM_EXPORT_ALL=1): turning it off compiled ~400 more members and pulled in 3 peers
+// (DispenseItemBehavior, FileRelation, EntityType$EntityFactory), and every world failed to load
+// (runs 49221062639, 49354317157, lab/bisect-b..d). The 59 it lost in run 49198757832 are out of the list
+// now (lab/bisect-f/g compiled them with worlds loading).
+const exportedFile = process.env.LM_EXPORTED_MEMBERS === "0" ? null : process.env.LM_EXPORTED_MEMBERS || (process.env.LM_EXPORT_ALL === "1" ? new URL("./exported-members.txt", import.meta.url).pathname : null);
 const exported = new Set<string>();
 if (exportedFile && existsSync(exportedFile)) for (const l of readFileSync(exportedFile, "utf8").split("\n")) if (l && !l.startsWith("#")) exported.add(l.trim());
 let freeExported = 0;
