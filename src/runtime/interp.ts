@@ -302,8 +302,6 @@ interface IndySite {
 
 const TYPE_TOKEN = "com/google/gson/reflect/TypeToken";
 
-const LAB_NO_IMPORTED_RESOURCES = true;
-
 export class Interp implements lib.VM {
   /** Mod TypeToken subclasses (`new TypeToken<X>() {}`) and their X. */
   private readonly typeTokens = new WeakMap<JObject, unknown>();
@@ -498,9 +496,7 @@ export class Interp implements lib.VM {
    */
   resource: ((name: string) => Uint8Array | null) | undefined = (name) => {
     const own = this.ownResource?.(name) ?? null;
-    // Bisect (lab/eighty, run 49221062639): every shard's ClientboundLoginPacket failed with a
-    // ClassCastException once Forge Config API Port's dependents got further into their setup.
-    if (own || LAB_NO_IMPORTED_RESOURCES) return own;
+    if (own) return own;
     for (const other of this.classes.imports) {
       const b = other.ownResource?.(name) ?? null;
       if (b) return b;
