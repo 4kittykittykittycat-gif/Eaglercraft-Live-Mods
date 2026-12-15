@@ -1,0 +1,225 @@
+== files inside the kit (zips and jars, with SHA-256)
+2f10f9e77993af50beee4e409d6fb57d62a57e1ae3b40a912909c31ac99da6ae  portable-kit.zip
+df66da804715aad55c297368b5faf33afbcdea1af69ec79c0cfb70d5eb54c9cc  portable-kit.zip.d/eaglercraft-26.2-java-cli.jar
+8bc16dddb99021e7165f8b1f5ed1ff01292ecfb13deb508863d8096fc3a29f15  portable-kit.zip.d/eaglercraft-26.2-u1-patcher-gui.jar
+2ba7e3376891c64f8bf57f3687e05b8dbe1971a75475b6825449e5e5f96d71f3  portable-kit.zip.d/inputs/resource-overlay-normal.zip
+aea3e9918b0d31de6f94623080f04c31c8c16a5b1a2e8d99ab39f1acdddd30f7  portable-kit.zip.d/inputs/resources/assets/minecraft/font/unifont.zip
+65388145333f6ceffe2be67790183a77d45b97236248ac1eab3befe6a17979d7  portable-kit.zip.d/inputs/resources/assets/minecraft/font/unifont_pua.zip
+1dfcfe974395734fa467ce620661c7623d05ba83670de0529b1fbd63ff548b9d  portable-kit.zip.d/inputs/vineflower-1.12.0.jar
+a9172bdd903ea65afd4c87cdb29b500c237c823fdd94789c2e90561b1b049469  portable-kit.zip.d/project-skeleton-u1-nettyfix.zip
+fd944e9cabbebbf4bddce8a39e1b233b3c7d0cd4f860f9cae37550a3fcfa8b02  portable-kit.zip.d/source-patch-bundle.zip
+
+== portable-kit top level
+./portable-kit.zip.d
+GUI.md
+PORTABLE.md
+RELEASE-NOTICES.md
+SHA256SUMS
+START-HERE.md
+bootstrap
+bootstrap/README.md
+bootstrap/bootstrap-linux-x86_64.sh
+bootstrap/launch-gui-linux-x86_64.sh
+bootstrap/macos
+bootstrap/macos/README.md
+bootstrap/macos/bootstrap-macos.sh
+bootstrap/macos/launch-gui-macos.command
+bootstrap/macos/launch-gui-macos.sh
+bootstrap/windows
+bootstrap/windows/README.md
+bootstrap/windows/bootstrap-windows-x86_64.ps1
+bootstrap/windows/eagler-patcher-windows-x86_64.cmd
+bootstrap/windows/launch-gui-windows-x86_64.ps1
+bootstrap/windows/test-bootstrap-windows.ps1
+eagler-patcher
+eagler-patcher-gui
+eagler-patcher-gui.cmd
+eagler-patcher.cmd
+eaglercraft-26.2-java-cli.jar
+eaglercraft-26.2-u1-patcher-gui.jar
+inputs
+inputs/Vineflower-LICENSE.md
+inputs/Vineflower-NOTICE.md
+inputs/music.epk
+inputs/music.epk.sha256
+inputs/resource-overlay-normal.zip
+inputs/resources
+inputs/resources/assets
+inputs/sounds.epk
+inputs/sounds.epk.sha256
+inputs/vineflower-1.12.0.jar
+inputs/zh-cn-delta-26.2.json
+iwa
+iwa/README.md
+local-media-verify.sh
+project-skeleton-u1-nettyfix.zip
+source-patch-bundle.zip
+tools
+tools/audio
+tools/audio/audio-epk-metadata-26.2.json
+tools/audio/audio_matrix.py
+tools/audio/epk_rebuild.py
+tools/audio/fetch_audio_objects.py
+tools/audio/node_audio_rebuild.mjs
+tools/audio/vendor
+
+== source history (Radicle)
+9575b46 2026-10-20 Update U2 patcher inputs
+c2453bb 2026-10-17 Remove stale project status
+2e84a19 2026-10-17 Publish U2 patcher sources
+7291975 2026-10-02 Allow fresh client Wasm reuse for HTML builds
+b56a4d5 2026-10-02 Raise standalone build timeout to two hours
+2696548 2026-10-02 Fix measured Gradle heap budget and U1.1 pins
+c2fa577 2026-10-01 Fix browser Netty transport package
+24d9c4d 2026-09-30 Publish complete u1 setup package
+38069be 2026-09-30 import missing dependencies
+016a49a 2026-09-29 Initial commit
+
+-- which commits record which kit file hashes
+  not in source  2f10f9e77993af50  portable-kit.zip
+  not in source  df66da804715aad5  portable-kit.zip.d/eaglercraft-26.2-java-cli.jar
+  not in source  8bc16dddb99021e7  portable-kit.zip.d/eaglercraft-26.2-u1-patcher-gui.jar
+  016a49a 2026-09-29  2ba7e3376891c64f  portable-kit.zip.d/inputs/resource-overlay-normal.zip
+  016a49a 2026-09-29  aea3e9918b0d31de  portable-kit.zip.d/inputs/resources/assets/minecraft/font/unifont.zip
+  016a49a 2026-09-29  65388145333f6cef  portable-kit.zip.d/inputs/resources/assets/minecraft/font/unifont_pua.zip
+  016a49a 2026-09-29  1dfcfe974395734f  portable-kit.zip.d/inputs/vineflower-1.12.0.jar
+  2696548 2026-10-02  a9172bdd903ea65a  portable-kit.zip.d/project-skeleton-u1-nettyfix.zip
+  38069be 2026-09-30  fd944e9cabbebbf4  portable-kit.zip.d/source-patch-bundle.zip
+
+-- pinned 26.2 u1 hashes in source
+  fd944e9cabbebbf4: 38069be 2026-09-30
+  3656a83ed8187e2d: 24d9c4d 2026-09-30
+  2ba7e3376891c64f: 016a49a 2026-09-29
+
+-- nettyfix / skeleton mentions
+HEAD:.gitignore:14:**/project-skeleton*.zip
+HEAD:patcher/java-cli/PORTABLE.md:22:verified project-skeleton, and resource-overlay inputs. Vineflower can be included
+HEAD:patcher/java-cli/PORTABLE.md:24:checked first. The accepted project-skeleton archive SHA-256 is
+HEAD:patcher/java-cli/PORTABLE.md:63:  /path/to/project-skeleton-iwa.zip \
+HEAD:patcher/java-cli/PORTABLE.md:73:`project-skeleton-v5-teavm-runtime-verified.zip`, and both are covered by the
+HEAD:patcher/java-cli/PORTABLE.md:111:  /path/to/project-skeleton-iwa.zip \
+HEAD:patcher/java-cli/README.md:162:  --project-skeleton /path/to/project-skeleton-iwa.zip \
+HEAD:patcher/java-cli/README.md:178:  --project-skeleton /path/to/project-skeleton-iwa.zip \
+HEAD:patcher/java-cli/local-media-verify.sh:170:    if root_zip_names != {"source-patch-bundle.zip", "project-skeleton-v5-teavm-runtime-verified.zip"}:
+HEAD:patcher/java-cli/local-media-verify.sh:171:        raise ValueError("kit root archives do not match the Normal source and project-skeleton inputs")
+HEAD:patcher/java-cli/make-portable.sh:221:  cp -- "$v5_skeleton" "$output_dir/project-skeleton-v5-teavm-runtime-verified.zip"
+HEAD:patcher/java-cli/make-portable.sh:272:  verify_packaged_copy "$output_dir/project-skeleton-v5-teavm-runtime-verified.zip" "$accepted_v5_skeleton_sha256" "project skeleton"
+HEAD:patcher/java-cli/make-single-file.sh:90:verified project-skeleton, and resource-overlay inputs. Vineflower can be included
+HEAD:patcher/java-cli/make-single-file.sh:92:checked first. The accepted project-skeleton archive SHA-256 is
+HEAD:patcher/java-cli/make-single-file.sh:97:project-skeleton, and resource-overlay inputs are pinned below. Vineflower is
+HEAD:patcher/java-cli/make-single-file.sh:99:project-skeleton archive SHA-256 is
+HEAD:patcher/java-cli/make-single-file.sh:133:skeleton = root / 'project-skeleton-v5-teavm-runtime-verified.zip'
+HEAD:patcher/java-cli/make-single-file.sh:138:    (r'(The accepted\s+project-skeleton archive SHA-256 is\s+`)([0-9a-f]{64})(`)', skeleton_sha256),
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/GuiMain.java:555:            suggestFirst(directory, "skeleton", "project-skeleton-iwa.zip",
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/GuiMain.java:556:                    "project-skeleton-v5-teavm-runtime-verified.zip");
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/GuiMain.java:598:        refreshBundledFile("skeleton", "project-skeleton-iwa.zip", "project-skeleton-v5-teavm-runtime-verified.zip");
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/GuiMain.java:2562:        addOptionalPathArgument(command, "--project-skeleton", values.get("skeleton"));
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/GuiMain.java:3484:                Map.entry("skeleton", "inputs/project-skeleton.zip"),
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:133:                + " [--project-skeleton <project-skeleton-v5-teavm-runtime-verified.zip> --expected-skeleton-sha256 <sha256>]"
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:166:                "--project-skeleton", "input/skeleton.zip", "--expected-skeleton-sha256", "b".repeat(64),
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:216:                PatchEngine.acceptedBundleSha256(), "--project-skeleton", "inputs/project-skeleton.zip",
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:360:            throw new CliError("build-standalone requires --project-skeleton and --expected-skeleton-sha256");
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:606:            throw new CliError("build-iwa requires --project-skeleton and --expected-skeleton-sha256");
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:2185:                    case "--project-skeleton" -> projectSkeleton = Path.of(value);
+HEAD:patcher/java-cli/src/main/java/com/eaglercraft/patcher/Main.java:2206:                throw new CliError("--project-skeleton and --expected-skeleton-sha256 must be supplied together");
+
+-- create-dev / build-standalone usage
+89:The CLI equivalent is `build-standalone ... --output <this-folder> --reuse-project`
+106:node wasm-toolchain/build-single-html.js --skip-build --fast-package --output fast-client.html
+18:1. Source project runs `create-dev`. Without a resource overlay and external
+21:2. Standalone HTML runs `build-standalone`. The packaged kit finds adjacent
+33:`create-dev` reconstructs the authenticated Gradle workspace. `build-standalone`
+34:accepts the same inputs plus `--java25`, `--node`, `--npm`, `--sounds-epk`,
+47:`build-standalone` creates patched source before producing HTML; running
+48:`create-dev` first is optional. Add `--reuse-project` when `--output` names an
+87:  --output inputs/audio-cache/fetch-receipt
+93:  --output inputs/audio-cache/epk-rebuild \
+8:This is the Java source-reconstruction part of the 26.2 patcher. `create-dev`
+15:`create-dev` reconstructs Java source and can make a local Gradle workspace
+16:when given the authenticated skeleton and resource overlay. `build-standalone`
+33:`build-standalone` creates the patched project before building its HTML, so a
+34:separate `create-dev` run is not required. To reuse an earlier project, add
+35:`--reuse-project` and keep `--output` pointed at that project. Reuse is limited
+61:the explicit `build-standalone --reuse-project` option. Failed new-output runs
+68:./run.sh create-dev \
+69:  --jar /path/to/minecraft-26.2-client.jar \
+70:  --output /tmp/eagler-26.2-dev \
+71:  --vineflower /path/to/vineflower-1.12.0.jar \
+72:  --java17 /path/to/java17 \
+83:The portable directory supports `create-dev` and `build-standalone`.
+113:  --output inputs/audio-cache/fetch-receipt
+119:  --output inputs/audio-cache/epk-rebuild \
+130:`build-standalone` takes these additional inputs:
+134:  --node /path/to/node \
+154:./run.sh build-standalone \
+155:  --jar /path/to/minecraft-26.2-client.jar \
+156:  --output /path/to/previously-created-project \
+158:  --vineflower /path/to/vineflower-1.12.0.jar \
+159:  --java17 /path/to/java17 \
+164:  --resource-overlay /path/to/resource-overlay-normal.zip \
+173:skeleton, add both archive arguments. The skeleton is optional for `create-dev`
+174:and mandatory for `build-standalone`; it is rejected unless the complete
+190:  --resource-overlay /path/to/resource-overlay-normal.zip \
+217:  --jar /path/to/minecraft-26.2-client.jar \
+218:  --vineflower /path/to/vineflower-1.12.0.jar \
+219:  --java17 /path/to/java17 \
+234:  --jar /path/to/minecraft-26.2-client.jar \
+235:  --overlay /path/to/resource-overlay-normal.zip \
+250:  --output /tmp/patched-java \
+154:    --connect-timeout 30 --max-time 1800 --output "$output" "$url"
+251:    --connect-timeout 30 --max-time 1800 --output "$output" "$url"
+8:    --output) output=$2; shift 2 ;;
+8:    --output) output=$2; shift 2 ;;
+23:    --jar "$test_dir/unused-client.jar"
+24:    --output "$output_path"
+25:    --vineflower "$test_dir/unused-vineflower.jar"
+26:    --java17 "$test_dir/unused-java17"
+30:  if [[ "$mode" == "build-standalone" || "$mode" == "build-iwa" ]]; then
+34:      --resource-overlay "$test_dir/unused-overlay.zip"
+38:      --node "$test_dir/unused-node"
+45:    if [[ "$mode" == "build-standalone" ]]; then
+60:for mode in create-dev build-standalone build-iwa; do
+29:grep -Fq 'build-standalone' "$test_dir/help.txt"
+268:  --base-source "$repo_dir/mojang-source" --output "$patched_source" \
+278:  --base-source "$repo_dir/mojang-source" --output "$test_dir/wrong-bundle-pin-output" \
+292:  --base-source "$repo_dir/mojang-source" --output "$test_dir/tampered-bundle-output" \
+304:java -jar "$dist/eaglercraft-26.2-java-cli.jar" build-standalone \
+
+-- run.sh / build scripts
+./patcher/java-cli/run.sh
+./patcher/java-cli/build.sh
+
+== real 26.2 signatures (official jar)
+net/minecraft/client/gui/Font.class
+net/minecraft/client/gui/GuiGraphicsExtractor.class
+net/minecraft/client/gui/screens/Screen.class
+net/minecraft/client/gui/screens/TitleScreen.class
+-- net.minecraft.client.gui.screens.TitleScreen
+public class net.minecraft.client.gui.screens.TitleScreen extends net.minecraft.client.gui.screens.Screen {
+  public static void registerTextures(net.minecraft.client.renderer.texture.TextureManager);
+  public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor, int, int, float);
+  public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor, int, int, float);
+-- net.minecraft.client.gui.screens.Screen
+public abstract class net.minecraft.client.gui.screens.Screen extends net.minecraft.client.gui.components.events.AbstractContainerEventHandler implements net.minecraft.client.gui.components.Renderable {
+  public final void extractRenderStateWithTooltipAndSubtitles(net.minecraft.client.gui.GuiGraphicsExtractor, int, int, float);
+  public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor, int, int, float);
+  public void extractBackground(net.minecraft.client.gui.GuiGraphicsExtractor, int, int, float);
+  protected void extractBlurredBackground(net.minecraft.client.gui.GuiGraphicsExtractor);
+  protected void extractPanorama(net.minecraft.client.gui.GuiGraphicsExtractor, float);
+  protected void extractMenuBackground(net.minecraft.client.gui.GuiGraphicsExtractor);
+  protected void extractMenuBackground(net.minecraft.client.gui.GuiGraphicsExtractor, int, int, int, int);
+  public static void extractMenuBackgroundTexture(net.minecraft.client.gui.GuiGraphicsExtractor, net.minecraft.resources.Identifier, int, int, float, float, int, int);
+  public void extractTransparentBackground(net.minecraft.client.gui.GuiGraphicsExtractor);
+-- net.minecraft.client.gui.GuiGraphicsExtractor
+public class net.minecraft.client.gui.GuiGraphicsExtractor {
+  public void text(net.minecraft.client.gui.Font, java.lang.String, int, int, int);
+  public void text(net.minecraft.client.gui.Font, java.lang.String, int, int, int, boolean);
+  public void text(net.minecraft.client.gui.Font, net.minecraft.util.FormattedCharSequence, int, int, int);
+  public void text(net.minecraft.client.gui.Font, net.minecraft.util.FormattedCharSequence, int, int, int, boolean);
+  public void text(net.minecraft.client.gui.Font, net.minecraft.network.chat.Component, int, int, int);
+  public void text(net.minecraft.client.gui.Font, net.minecraft.network.chat.Component, int, int, int, boolean);
+-- net.minecraft.client.Minecraft
+  public final net.minecraft.client.gui.Font font;
+  public final net.minecraft.client.gui.Font fontFilterFishy;
+  public void tick();
+  public static net.minecraft.client.Minecraft getInstance();

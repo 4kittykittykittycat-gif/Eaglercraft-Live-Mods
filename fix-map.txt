@@ -1,0 +1,28 @@
+FIX MAP: 66/201 fully working; done since the run: +0 mods; 63 more fixes complete 40 more (runtime 24, mod 22, build 17)
+    1. [runtime] no-world (shard)  (13 mods)  -> livemods_features, paginatedadvancements, veinminer_enchantment, yosbr
+    2. [runtime] jdk java.lang.Package.getImplementationVersion()Ljava.lang.String; (predicted)  (3 mods)  -> customskinloader-bootstrap
+    3. [mod] crash ExceptionInInitializerError @ me.towdium.jecharacters.ModernMessageSender.createGetChat: java.lang.NoSuchFieldException: gui  (1 mods)  -> jecharacters
+    4. [mod] crash ClassCastException @ net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register: the game couldn't cast a value it was gi  (2 mods)  -> easymagic
+    5. [build] member net.minecraft.client.Options.decodeStoredOptions([B)Ljava/lang/String;  (2 mods)  -> resourcepackoverrides
+    6. [build] member net.minecraft.client.multiplayer.ClientChunkCache$Storage.<init>(Lnet/minecraft/client/multiplayer/ClientChunkCache;I)V  (2 mods)  -> scalablelux
+    7. [runtime] pause LevelStorageSource.lambda$loadLevelSummaries$0  (1 mods)  -> fastquit
+    8. [mod] crash NullPointerException @ jerozgen.languagereload.mixin.ClientLanguageMixin.languagereload_getTargetLanguage: Cannot invoke "…" because v  (1 mods)  -> languagereload
+    9. [runtime] site ChatComponent.<init> @NEW  (1 mods)  -> morechathistory
+   10. [build] peer it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap  (1 mods)  -> moreculling
+   11. [build] member net.minecraft.network.Connection$1.val$connection:Lnet/minecraft/network/Connection;  (1 mods)  -> packetfixer
+   12. [build] slot ClientboundAwardStatsPacket.handle  (1 mods)  -> tcdcommons
+   13. [mod] crash RuntimeException @ net.stardustlabs.terralith.config.ConfigHandler.load: java.lang.RuntimeException: com.google.gson.JsonParseExceptio  (1 mods)  -> terralith
+   14. [runtime] locals   (31 mods)
+   15. [runtime] other Hud.extractCrosshair (@WrapOperation: mod/crend/dynamiccrosshair/mixin/HudMixin.dynamiccrosshair$drawCrosshair  (1 mods)  -> dynamiccrosshair
+   16. [runtime] other UNSUPPORTED entrypoint C: UNSUPPORTED: new C(Ljava/io/InputStream;Ljava/nio/charset/CharsetDecoder;)V is not a  (8 mods)
+   17. [runtime] other UNSUPPORTED: new C(Ljava/io/InputStream;Ljava/nio/charset/CharsetDecoder;)V is not available (at C < C < C < C  (8 mods)  -> cutthrough, visualworkbench
+   18. [mod] crash ClassCastException @ new  (2 mods)  -> easyanvils
+   19. [mod] crash NullPointerException @ fuzs.puzzleslib.common.api.data.v2.tags.AbstractTagProvider.lambda$static$0: Cannot invoke "…" because value is  (1 mods)
+   20. [mod] crash NullPointerException @ java.lang.Object.toString  (1 mods)  -> diagonalfences
+   21. [runtime] pause KeyboardHandler.keyPress  (4 mods)
+   22. [runtime] other Lnet/minecraft/client/gui/screens/Screen;keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z can suspend (it wa  (3 mods)  -> jamlib
+   23. [build] member net.minecraft.client.gui.components.DebugScreenOverlay.extractCompactPerformance(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V  (2 mods)
+   24. [runtime] other DebugScreenOverlay.extractRenderState (no hook in this build; live weaving: it uses C(Lnet/minecraft/client/gu  (2 mods)  -> betterf3
+   25. [runtime] jdk java.lang.Class.getRecordComponents()[Ljava.lang.reflect.RecordComponent; (predicted)  (3 mods)
+wrote fix-map.md
+wrote fix-map.json
