@@ -17,6 +17,18 @@ node=$(command -v node); npm_cli="$(dirname "$(readlink -f "$node")")/../lib/nod
 J25="${JAVA_HOME_25_X64:-$JAVA_HOME}/bin/java"
 snd=$(cut -d' ' -f1 "$kit/inputs/sounds.epk.sha256"); mus=$(cut -d' ' -f1 "$kit/inputs/music.epk.sha256")
 rm -f "$html"
+# The packaging CLI refuses to start below 10 GiB available (run 49528463261: "RAM: 4.6 GiB available"
+# right after the 15 GiB client link): leftover Gradle daemons (8 GiB heaps from the compile step) and the
+# page cache go first.
+free_ram() {
+  echo "== memory before packaging: $(free -m | awk '/Mem/{print $7}') MiB available"
+  (cd "$proj" 2>/dev/null && ./gradlew --stop >/dev/null 2>&1) || true
+  pkill -f 'GradleDaemon' 2>/dev/null || true
+  pkill -f 'org.gradle.launcher' 2>/dev/null || true
+  sync; (echo 3 | sudo -n tee /proc/sys/vm/drop_caches >/dev/null 2>&1) || true
+  sleep 5
+  echo "== memory now: $(free -m | awk '/Mem/{print $7}') MiB available"
+}
 standalone() {
   java -jar "$kit/eaglercraft-26.2-java-cli.jar" build-standalone "${ARGS[@]}" --reuse-project "$@" \
     --java25 "$J25" --node "$node" --npm "$npm_cli" \
@@ -108,6 +120,7 @@ if [ "${LM_LINK_FIRST:-0}" = 1 ]; then
   echo "== linking the client directly first (LM_LINK_FIRST)"
   link_client
   rm -f "$html"
+  free_ram
   standalone --reuse-client 2>&1 | tee "$log" || oversize || exit 1
 elif standalone 2>&1 | tee "$log"; then :
 elif oversize; then
@@ -118,6 +131,7 @@ else
   echo "== build-standalone failed ($(date -u +%T)); linking the client directly, then packaging with --reuse-client"
   link_client
   rm -f "$html"
+  free_ram
   standalone --reuse-client 2>&1 | tee "$log" || oversize || exit 1
 fi
 echo "== outputs ($(date -u +%T))"
