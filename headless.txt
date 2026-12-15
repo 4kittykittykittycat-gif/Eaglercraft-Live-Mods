@@ -1,0 +1,318 @@
+  strike bookshelf: UNCAUGHT in entrypoint net.darkhax.bookshelf.fabric.BookshelfFabric: UNCAUGHT: uncaught java.lang.IllegalStateException: Class net.minecraft.world.item.Rarity is not an enum! (at net.darkhax.bookshelf.common.api.data.codecs.map.MapCodecs.getEnumsByName < net.darkhax.bookshelf.common.api.data.codecs.
+  strike glitchcore: UNCAUGHT in entrypoint glitchcore.fabric.core.GlitchCoreFabric: UNCAUGHT: uncaught java.lang.UnsupportedOperationException (at glitchcore.network.PacketHandler.register < glitchcore.core.GlitchCore.registerPackets < glitchcore.core.GlitchCore.init < glitchcore.fabric.core.GlitchCoreFabric.onInitiali
+  strike libjf: UNSUPPORTED in entrypoint dev.jfronny.libjf.web.impl.JfWeb: UNSUPPORTED: dev.jfronny.commons.logger.SystemLoggerPlus.log(Ljava/lang/System$Logger$Level;Ljava/lang/String;Ljava/lang/Throwable;)V is not available (at dev.jfronny.commons.logger.SystemLoggerPlus.error < dev.jfronny.libjf.config.impl.io.
+  strike puzzleslib: UNCAUGHT in entrypoint fuzs.puzzleslib.fabric.impl.PuzzlesLibFabric: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class fuzs.puzzleslib.common.impl.core.proxy.ProxyImpl (at fuzs.puzzleslib.common.impl.core.proxy.ProxyImpl.<clinit> < fuzs.puzzleslib.common
+  strike bettercombat: UNSUPPORTED in entrypoint net.bettercombat.fabric.FabricMod: UNSUPPORTED: mod class net/bettercombat/particle/BetterCombatParticles$1 extends net/minecraft/core/particles/ParticleType, which this build can't subclass live (at net.bettercombat.particle.BetterCombatParticles$1.<init> < net.bettercomba
+  strike comforts: UNSUPPORTED in entrypoint com.illusivesoulworks.comforts.ComfortsFabricMod: UNSUPPORTED: new java.util.EnumMap(Ljava/util/Map;)V is not available (at com.illusivesoulworks.comforts.common.block.RopeAndNailBlock.<clinit> < com.illusivesoulworks.comforts.platform.FabricRegistryProvider$Provider.regist
+  strike comforts: INTERNAL in entrypoint org.ladysnake.cca.internal.entity.CardinalComponentsEntity::init: Cannot read properties of null (reading 'data')
+  strike cutthrough: UNCAUGHT in entrypoint fuzs.cutthrough.fabric.CutThroughFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.cutthrough.fabric.CutThroughFabric.onInitialize)
+  strike debugify: UNCAUGHT in entrypoint dev.isxander.debugify.Debugify::onInitialize: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "dev.isxander.debugify.config.DebugifyConfig.getBugFixes()" because value is null (at dev.isxander.debugify.Debugify.onInitialize)
+  strike diagonalfences: UNCAUGHT in entrypoint fuzs.diagonalfences.fabric.DiagonalFencesFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.diagonalfences.fabric.DiagonalFencesFabric.on
+  strike diagonalfences: UNCAUGHT in entrypoint fuzs.diagonalblocks.fabric.impl.DiagonalBlocksFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.diagonalblocks.fabric.impl.DiagonalBlock
+  strike durabilitytooltip: UNCAUGHT in entrypoint com.supermartijn642.durabilitytooltip.DurabilityTooltip: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class com.supermartijn642.configlib.toml.TomlElement (at com.supermartijn642.configlib.toml.TomlTable.get < com.supermartijn642.co
+  strike easyanvils: UNCAUGHT in entrypoint fuzs.easyanvils.fabric.EasyAnvilsFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.impl.core.ModContext.get < fuzs.puzzleslib.common.api.init.v3.registry.RegistryManager.from < fuzs.easyanvils.fabric.init.FabricModRegistry.<clinit> < fuzs.eas
+  strike easymagic: UNCAUGHT in entrypoint fuzs.easymagic.fabric.EasyMagicFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.easymagic.fabric.EasyMagicFabric.onInitialize)
+  strike enhancedvisuals: UNCAUGHT in entrypoint team.creative.enhancedvisuals.EnhancedVisuals: UNCAUGHT: uncaught java.lang.RuntimeException: No field type found for BlockInteraction (at team.creative.creativecore.common.network.type.NetworkFieldTypes.get < team.creative.creativecore.common.network.type.NetworkFieldTypes.ge
+  strike farmersdelight: UNSUPPORTED in entrypoint vectorwing.farmersdelight.FarmersDelight: UNSUPPORTED: mod class vectorwing/farmersdelight/common/block/StoveBlock extends net/minecraft/world/level/block/BaseEntityBlock, which this build can't subclass live (at vectorwing.farmersdelight.common.block.AbstractStoveBlock.<in
+  strike friendsandfoes: UNSUPPORTED in entrypoint com.faboslav.friendsandfoes.fabric.FriendsAndFoesFabric: UNSUPPORTED: mod class com/faboslav/friendsandfoes/common/block/CrabEggBlock extends net/minecraft/world/level/block/Block, which this build can't subclass live (at com.faboslav.friendsandfoes.common.block.CrabEggBloc
+  strike jei: UNCAUGHT in entrypoint mezz.jei.fabric.JustEnoughItems: UNCAUGHT: uncaught java.lang.IllegalArgumentException: Serializer for config value 'enabled' cannot round-trip a valid value: Config serializer produced an invalid stored representation. (at net.mezzdev.config.value.ConfigValue.validateSerializ
+  strike krypton: UNCAUGHT in entrypoint me.steinborn.krypton.mod.shared.KryptonSharedInitializer: UNCAUGHT: uncaught java.lang.IllegalArgumentException: Can't find any suitable variants (at com.velocitypowered.natives.util.NativeCodeLoader.getVariant < com.velocitypowered.natives.util.NativeCodeLoader.<init> < com.v
+  strike leavesbegone: UNCAUGHT in entrypoint fuzs.leavesbegone.fabric.LeavesBeGoneFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.leavesbegone.fabric.LeavesBeGoneFabric.onInitiali
+  strike lithostitched: UNCAUGHT in entrypoint dev.worldgen.lithostitched.platform.fabric.LithostitchedFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.ClassCastException: class java.lang.Object cannot be cast to class de.marhali.json5.Json5Element (at dev.worldgen.apollib.config.ApollibConfigHolder.save < 
+  strike lootr: UNSUPPORTED in entrypoint noobanidus.mods.lootr.fabric.Lootr: UNSUPPORTED: mod class noobanidus/mods/lootr/common/block/LootrChestBlock extends net/minecraft/world/level/block/ChestBlock, which this build can't subclass live (at noobanidus.mods.lootr.common.block.LootrChestBlock.<init> < noobanidus.
+  strike mcwwindows: UNSUPPORTED in entrypoint net.kikoz.mcwwindows.MacawsWindows: UNSUPPORTED: mod class net/kikoz/mcwwindows/objects/ConnectedWindow extends net/minecraft/world/level/block/Block, which this build can't subclass live (at net.kikoz.mcwwindows.objects.ConnectedWindow.<init> < net.kikoz.mcwwindows.init.Bl
+  strike modernfix: UNCAUGHT in entrypoint org.embeddedt.modernfix.ModernFixFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "org.embeddedt.modernfix.core.config.ModernFixEarlyConfig.getEffectiveOptionForMixin()" because value is null (at org.embeddedt.modernfix.core.ModernFixMixinPlugin.isOptio
+  strike naturalist: UNSUPPORTED in entrypoint com.crispytwig.naturalist.fabric.NaturalistFabric: UNSUPPORTED: mod class com/crispytwig/naturalist/world/level/levelgen/feature/AntHillFeature extends net/minecraft/world/level/levelgen/feature/Feature, which this build can't subclass live (at com.crispytwig.naturalist.wor
+  strike notenoughcrashes: UNCAUGHT in entrypoint fudge.notenoughcrashes.fabric.NotEnoughCrashesFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "fudge.notenoughcrashes.platform.NecPlatform.getGameDirectory()" because value is null (at fudge.notenoughcrashes.NotEnoughCrashes.<clinit> < fudge.notenoughc
+  strike pickupnotifier: UNCAUGHT in entrypoint fuzs.pickupnotifier.fabric.PickUpNotifierFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.pickupnotifier.fabric.PickUpNotifierFabric.on
+  strike roughlyenoughitems: UNSUPPORTED in entrypoint me.shedaniel.rei.impl.init.RoughlyEnoughItemsInitializer::onInitialize: UNSUPPORTED: mod class me/shedaniel/rei/impl/common/fluid/FluidSupportProviderImpl extends com/google/common/collect/ForwardingList, which this build can't subclass live (at me.shedaniel.rei.impl.common
+  strike respackopts: UNCAUGHT in entrypoint dev.jfronny.respackopts.platform.fabric.RespackoptsFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot read the array length because "<local1>" (from net.minecraft.server.packs.PackType.values()) is null (at dev.jfronny.respackopts.platform.fabric.RespackoptsFabr
+  strike shulkerboxtooltip: SECURITY in entrypoint com.misterpemodder.shulkerboxtooltip.fabric.ShulkerBoxTooltipImpl: SECURITY: blocked: java.lang.reflect.Field.setAccessible (at com.misterpemodder.shulkerboxtooltip.impl.tree.RootConfigNode$Builder.createCategoryNode < com.misterpemodder.shulkerboxtooltip.impl.tree.RootConfigN
+  strike voicechat: UNSUPPORTED in entrypoint de.maxhenkel.voicechat.FabricVoicechatMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxhenkel.voicechat.configbuilder.CommentedProperties.escape < de.maxhenkel.voicechat.configbuilder.C
+  strike sound_physics_remastered: UNSUPPORTED in entrypoint com.sonicether.soundphysics.FabricSoundPhysicsMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.escape < de.maxhenkel.so
+  strike subtle_effects: UNSUPPORTED in entrypoint einstein.subtle_effects.SubtleEffectsFabric: UNSUPPORTED: mod class einstein/subtle_effects/init/ModParticles$1 extends net/minecraft/core/particles/ParticleType, which this build can't subclass live (at einstein.subtle_effects.init.ModParticles$1.<init> < einstein.subtle_e
+  strike tectonic: UNCAUGHT in entrypoint dev.worldgen.tectonic.platform.fabric.TectonicFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.ClassCastException: class java.lang.Object cannot be cast to class de.marhali.json5.Json5Element (at dev.worldgen.apollib.config.ApollibConfigHolder.save < dev.worldg
+  strike terralith: UNCAUGHT in entrypoint net.stardustlabs.terralith.TerralithFabric: UNCAUGHT: uncaught java.lang.RuntimeException: java.lang.RuntimeException: com.google.gson.JsonParseException (at net.stardustlabs.terralith.config.ConfigHandler.load < net.stardustlabs.terralith.TerralithFabric.onInitialize)
+  strike toms_storage: UNSUPPORTED in entrypoint com.tom.storagemod.StorageMod: UNSUPPORTED: mod class com/tom/storagemod/block/InventoryConnectorBlock extends net/minecraft/world/level/block/BaseEntityBlock, which this build can't subclass live (at com.tom.storagemod.block.InventoryConnectorBlock.<init> < com.tom.storage
+  strike travelersbackpack: UNCAUGHT in entrypoint com.tiviacz.travelersbackpack.TravelersBackpack: UNCAUGHT: uncaught java.lang.IndexOutOfBoundsException: fromIndex: 0, toIndex: -1, size: 0 (at com.electronwill.nightconfig.core.AbstractConfig.set < net.neoforged.neoforge.common.ModConfigSpec$Builder.define < net.neoforged.neo
+  strike visualworkbench: UNCAUGHT in entrypoint fuzs.visualworkbench.fabric.VisualWorkbenchFabric: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.puzzleslib.common.api.core.v1.ModConstructor.construct < fuzs.visualworkbench.fabric.VisualWorkbenchFabri
+  strike waystones: UNCAUGHT in entrypoint net.blay09.mods.waystones.fabric.FabricWaystones: UNCAUGHT: uncaught java.lang.IllegalArgumentException: Invalid type for property warpSettings in category rules: java.util.ArrayList, expected java.util.List (at net.blay09.mods.balm.platform.config.internal.LoadedTableConfig.s
+  strike wover: UNSUPPORTED in entrypoint de.ambertation.wover.entrypoint.LibWoverBiome: UNSUPPORTED: de.ambertation.wover.util.PriorityLinkedList.stream()Ljava/util/stream/Stream; is not available (at de.ambertation.wover.core.impl.registry.DatapackRegistryBuilderImpl.isRegistered < de.ambertation.wover.core.impl.
+  strike wover: UNSUPPORTED in entrypoint de.ambertation.wover.entrypoint.LibWoverFeature: UNSUPPORTED: mod class de/ambertation/wover/feature/api/placed/modifiers/Stencil extends net/minecraft/world/level/levelgen/placement/PlacementModifier, which this build can't subclass live (at de.ambertation.wover.feature.ap
+  strike wover: UNSUPPORTED in entrypoint de.ambertation.wover.entrypoint.LibWoverWorldPreset: UNSUPPORTED: de.ambertation.wover.util.PriorityLinkedList.stream()Ljava/util/stream/Stream; is not available (at de.ambertation.wover.core.impl.registry.DatapackRegistryBuilderImpl.isRegistered < de.ambertation.wover.core
+  strike wover: UNSUPPORTED in entrypoint de.ambertation.wover.entrypoint.LibWoverSurface: UNSUPPORTED: de.ambertation.wover.util.PriorityLinkedList.stream()Ljava/util/stream/Stream; is not available (at de.ambertation.wover.core.impl.registry.DatapackRegistryBuilderImpl.isRegistered < de.ambertation.wover.core.imp
+  strike betternether: UNSUPPORTED in entrypoint org.betterx.betternether.BetterNether: UNSUPPORTED: mod class org/betterx/betternether/blocks/BlockTerrain extends net/minecraft/world/level/block/Block, which this build can't subclass live (at org.betterx.betternether.blocks.BlockTerrain.<init> < org.betterx.betternether.
+  strike architectury: UNCAUGHT in entrypoint dev.architectury.init.fabric.ArchitecturyClient::init: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class dev.architectury.impl.NetworkAggregator$Adaptor (at dev.architectury.impl.NetworkAggregator.registerS2CReceiver < dev.architec
+  strike player_animation_library: UNSUPPORTED in entrypoint com.zigythebird.playeranim.fabric.PlayerAnimLibModFabric: UNSUPPORTED: java.util.Optional.isEmpty()Z is not available (at org.redlance.smalt.internal.simd.Simd.detect < org.redlance.smalt.internal.simd.Simd.<clinit> < org.redlance.smalt.MediaRuntime.isVectorized < com.zigyt
+  strike puzzleslib: UNCAUGHT in entrypoint fuzs.puzzleslib.fabric.impl.client.PuzzlesLibFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzlesli
+  strike betterf3: UNCAUGHT in entrypoint me.cominixo.betterf3.BetterF3Fabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot read the array length because "<local1>" (from field MOB_CATEGORIES) is null (at me.cominixo.betterf3.modules.EntityModule.<init> < me.cominixo.betterf3.BetterF3Fabric.onInitializeCl
+  strike bobby: UNSUPPORTED in entrypoint de.johni0702.minecraft.bobby.Bobby: UNSUPPORTED: a game object (org.spongepowered.configurate.reference.WatchServiceListener #13802) reached mod code as org.spongepowered.configurate.reference.WatchServiceListener (at de.johni0702.minecraft.bobby.Bobby.onInitializeClient)
+  strike carpet: UNCAUGHT in entrypoint carpet.CarpetServer::onGameStarted: UNCAUGHT: uncaught java.lang.UnsupportedOperationException: Unsupported type for ParsedRule (at carpet.settings.ParsedRule.<init> < carpet.settings.ParsedRule.of < carpet.api.settings.SettingsManager.parseSettingsClass < carpet.CarpetServer.
+  strike comforts: UNCAUGHT in entrypoint com.illusivesoulworks.comforts.ComfortsFabricClientMod: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "com.illusivesoulworks.comforts.common.registry.RegistryObject.get()" because value is null (at com.illusivesoulworks.comforts.ComfortsFabricClientMod.onIni
+  strike continuity: UNCAUGHT in entrypoint me.pepperbell.continuity.client.ContinuityClient: UNCAUGHT: uncaught java.lang.IllegalArgumentException: Cannot register processing data key for ID '' to frozen registry (at me.pepperbell.continuity.impl.client.ProcessingDataKeyRegistryImpl.registerKey < me.pepperbell.continui
+  strike cutthrough: UNCAUGHT in entrypoint fuzs.cutthrough.fabric.client.CutThroughFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.cutthrough.fab
+  strike defaultoptions: UNSUPPORTED in entrypoint net.blay09.mods.defaultoptions.fabric.client.FabricDefaultOptionsClient: UNSUPPORTED: com.mojang.serialization.Codec.validate(Ljava/util/function/Function;)Lcom/mojang/serialization/Codec; is not available (at net.blay09.mods.balm.platform.config.schema.builder.EnumConfigPr
+  strike diagonalfences: UNCAUGHT in entrypoint fuzs.diagonalfences.fabric.client.DiagonalFencesFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.diagon
+  strike diagonalfences: UNCAUGHT in entrypoint fuzs.diagonalblocks.fabric.impl.client.DiagonalBlocksFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.d
+  strike distanthorizons: UNCAUGHT in entrypoint com.seibel.distanthorizons.fabric.FabricMain: UNCAUGHT: uncaught java.lang.LinkageError: Unknown platform: browser (at com.seibel.distanthorizons.core.jar.EPlatform.<clinit> < com.seibel.distanthorizons.common.wrappers.minecraft.MinecraftRenderWrapper.<init> < com.seibel.dista
+  strike dynamiccrosshair: UNCAUGHT in entrypoint mod.crend.dynamiccrosshair.DynamicCrosshairMod: UNCAUGHT: uncaught java.lang.IllegalStateException (at dev.isxander.yacl3.config.v2.impl.serializer.GsonConfigSerializer.save < dev.isxander.yacl3.config.v2.impl.ConfigClassHandlerImpl.save < mod.crend.libbamboo.opt.WithYacl.save
+  strike easyanvils: UNCAUGHT in entrypoint fuzs.easyanvils.fabric.client.EasyAnvilsFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.easyanvils.fab
+  strike easymagic: UNCAUGHT in entrypoint fuzs.easymagic.fabric.client.EasyMagicFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.easymagic.fabric
+  strike farmersdelight: UNCAUGHT in entrypoint vectorwing.farmersdelight.client.FarmersDelightClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "java.util.function.Supplier.get()" because value is null (at vectorwing.farmersdelight.common.registry.ModBlockEntityTypes.lambda$static$0 < vectorwing.farm
+  strike freecam: UNCAUGHT in entrypoint net.xolt.freecam.fabric.FreecamFabric: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class net.xolt.freecam.config.keys.FreecamKeyMapping (at net.xolt.freecam.config.ModBindings.get < net.xolt.freecam.config.ModBindings.iterator < ne
+  strike jade: UNCAUGHT in Fabric event listener: uncaught snownee.jade.api.TraceableException: Exception occurred in jade (at snownee.jade.Jade.loadPlugins < snownee.jade.Jade.loadPlugins < snownee.jade.util.CommonProxy.loadComplete < snownee.jade.util.ClientProxy.lambda$onInitializeClient$0)
+  strike jei: UNCAUGHT in entrypoint mezz.jei.fabric.JustEnoughItemsClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.mezzdev.config.api.Configs$IConfigProvider.createRegistration()" because value is null (at net.mezzdev.config.api.Configs.forMod < mezz.jei.library.config.JeiConfigRegi
+  strike jecharacters: UNCAUGHT in entrypoint me.towdium.jecharacters.JustEnoughCharactersFabric: UNCAUGHT: uncaught java.lang.ExceptionInInitializerError: java.lang.NoSuchFieldException: gui (at me.towdium.jecharacters.ModernMessageSender.createGetChat < me.towdium.jecharacters.ModernMessageSender.<clinit> < me.towdium.j
+  strike kiwi: UNCAUGHT in entrypoint snownee.kiwi.loader.ClientPlatform: UNCAUGHT: uncaught java.lang.UnsupportedOperationException (at snownee.kiwi.shadowed.org.yaml.snakeyaml.representer.Representer.addTypeDescription < snownee.kiwi.build.KiwiMetadataParser.<init> < snownee.kiwi.Kiwi.onInitialize < snownee.kiwi
+  strike leavesbegone: UNCAUGHT in entrypoint fuzs.leavesbegone.fabric.client.LeavesBeGoneFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.leavesbego
+  strike lootr: UNSUPPORTED in entrypoint noobanidus.mods.lootr.fabric.LootrClient: UNSUPPORTED: mod class noobanidus/mods/lootr/common/api/particle/ParticleColorOption$1 extends net/minecraft/core/particles/ParticleType, which this build can't subclass live (at noobanidus.mods.lootr.common.api.particle.ParticleCol
+  strike modernfix: UNCAUGHT in entrypoint org.embeddedt.modernfix.ModernFixClientFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "org.embeddedt.modernfix.core.config.ModernFixEarlyConfig.getEffectiveOptionForMixin()" because value is null (at org.embeddedt.modernfix.core.ModernFixMixinPlugin.i
+  strike moreculling: UNSUPPORTED in entrypoint ca.fxco.moreculling.MoreCullingFabric: UNSUPPORTED: mod class ca/fxco/moreculling/config/MoreCullingConfig$1 extends it/unimi/dsi/fastutil/objects/Object2BooleanOpenHashMap, which this build can't subclass live (at ca.fxco.moreculling.config.MoreCullingConfig$1.<init> < ca.
+  strike naturalist: UNSUPPORTED in entrypoint com.crispytwig.naturalist.fabric.client.NaturalistFabricClient: UNSUPPORTED: mod class com/crispytwig/naturalist/world/level/block/AlligatorEggBlock extends net/minecraft/world/level/block/TurtleEggBlock, which this build can't subclass live (at com.crispytwig.naturalist.wo
+  strike nuit: UNCAUGHT in entrypoint me.flashyreese.mods.nuit.fabric.NuitClientFabric: UNCAUGHT: uncaught java.lang.IllegalStateException: Failed to load service for me.flashyreese.mods.nuit.NuitPlatformHelper (at me.flashyreese.mods.nuit.NuitPlatformHelper.load < me.flashyreese.mods.nuit.NuitPlatformHelper.<clin
+  strike openpartiesandclaims: UNCAUGHT in entrypoint xaero.pac.OpenPartiesAndClaimsFabric: UNCAUGHT: uncaught java.lang.IndexOutOfBoundsException: fromIndex: 0, toIndex: -1, size: 0 (at com.electronwill.nightconfig.core.AbstractConfig.set < net.neoforged.neoforge.common.ModConfigSpec$Builder.define < net.neoforged.neoforge.commo
+  strike pickupnotifier: UNCAUGHT in entrypoint fuzs.pickupnotifier.fabric.client.PickUpNotifierFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.pickup
+  strike polytone: UNSUPPORTED in entrypoint net.mehvahdjukaar.polytone.platform.PolytoneFabric: UNSUPPORTED: net.mehvahdjukaar.codecui.SchemaCodec.fieldOf(Ljava/lang/String;)Lcom/mojang/serialization/MapCodec; is not available (at net.mehvahdjukaar.codecui.SchemaRecord.mapCodecFor < net.mehvahdjukaar.codecui.SchemaRe
+  strike roughlyenoughitems: UNCAUGHT in entrypoint me.shedaniel.rei.impl.init.RoughlyEnoughItemsInitializer::onInitializeClient: UNCAUGHT: uncaught java.lang.RuntimeException: Failed to initialize REI entry point: me.shedaniel.rei.RoughlyEnoughItemsCoreClient (at me.shedaniel.rei.impl.init.RoughlyEnoughItemsInitializer.initial
+  strike replaymod: UNSUPPORTED in entrypoint com.replaymod.core.ReplayModBackend: UNSUPPORTED: mod class com/replaymod/core/versions/scheduler/SchedulerImpl$ReplayModExecutor extends net/minecraft/util/thread/ReentrantBlockableEventLoop, which this build can't subclass live (at com.replaymod.core.versions.scheduler.Sc
+  strike rrls: UNCAUGHT in entrypoint org.redlance.dima_dencep.mods.rrls.fabric.RrlsFabric: UNCAUGHT: uncaught java.lang.IndexOutOfBoundsException: fromIndex: 0, toIndex: -1, size: 0 (at com.electronwill.nightconfig.core.AbstractConfig.set < net.neoforged.neoforge.common.ModConfigSpec$Builder.define < net.neoforge
+  strike shouldersurfing: UNCAUGHT in entrypoint com.github.exopandora.shouldersurfing.fabric.ShoulderSurfingFabric: UNCAUGHT: uncaught java.lang.IndexOutOfBoundsException: fromIndex: 0, toIndex: -1, size: 0 (at com.electronwill.nightconfig.core.AbstractConfig.set < net.neoforged.neoforge.common.ModConfigSpec$Builder.define 
+  strike voicechat: UNSUPPORTED in entrypoint de.maxhenkel.voicechat.FabricVoicechatClientMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxhenkel.voicechat.configbuilder.CommentedProperties.escape < de.maxhenkel.voicechat.configbui
+  strike sodium: UNSUPPORTED in entrypoint net.caffeinemc.mods.sodium.fabric.SodiumFabricMod: UNSUPPORTED: java.lang.String.splitWithDelimiters(Ljava/lang/String;I)[Ljava/lang/String; is not available (at net.caffeinemc.mods.sodium.client.gui.SodiumConfigBuilder.lambda$createModOptionsBuilder$0 < net.caffeinemc.mods
+  strike sodium-extra: UNSUPPORTED in entrypoint me.flashyreese.mods.sodiumextra.SodiumExtraFabricClientModInitializer: UNSUPPORTED: new java.util.HashMap(Ljava/util/Map;)V is not available (at me.flashyreese.mods.sodiumextra.SodiumExtraFabricClientModInitializer.initFabric < me.flashyreese.mods.sodiumextra.SodiumExtraFab
+  strike sound_physics_remastered: UNSUPPORTED in entrypoint com.sonicether.soundphysics.FabricSoundPhysicsMod: UNSUPPORTED: Java library method java.lang.Character$UnicodeBlock.of(C)Ljava/lang/Character$UnicodeBlock; is not available (at de.maxhenkel.sound_physics_remastered.configbuilder.CommentedProperties.escape < de.maxhenkel.so
+  strike spark: UNSUPPORTED in entrypoint me.lucko.spark.fabric.FabricSparkMod::initializeClient: UNSUPPORTED: mod class extends java.util.concurrent.ScheduledThreadPoolExecutor, which can't be subclassed from mod code (at me.lucko.spark.common.util.SparkScheduledThreadPoolExecutor.<init> < me.lucko.spark.common.ut
+  strike subtle_effects: UNCAUGHT in entrypoint einstein.subtle_effects.SubtleEffectsFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at einstein.subtle_effects.init.ModConfigs.registryList < einstein.subtle_effects.init.ModConfigs.registryList < einstein.subtle_effects.configs.entities.DamageTakenConfigs.<i
+  strike betterstats: SECURITY in entrypoint com.thecsdev.betterstats.fabric.BetterStatsFabric: SECURITY: blocked: java.net.DatagramSocket.<init> (at com.thecsdev.betterstats.resource.dto.BetterStatsRestAPI$RateLimitingInfo.computeNicMacAddr < com.thecsdev.betterstats.resource.dto.BetterStatsRestAPI$RateLimitingInfo.lamb
+  strike travelersbackpack: UNCAUGHT in entrypoint com.tiviacz.travelersbackpack.TravelersBackpackClient: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "net.neoforged.fml.config.IConfigSpec.isEmpty()" because value is null (at fuzs.forgeconfigapiport.fabric.impl.core.ConfigRegistryImpl.register < com.tiviacz
+  strike visualworkbench: UNCAUGHT in entrypoint fuzs.visualworkbench.fabric.client.VisualWorkbenchFabricClient: UNCAUGHT: uncaught java.lang.NullPointerException (at fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.puzzleslib.common.api.client.core.v1.ClientModConstructor.construct < fuzs.visu
+  strike waystones: UNCAUGHT in entrypoint net.blay09.mods.waystones.fabric.client.FabricWaystonesClient: UNCAUGHT: uncaught java.lang.NullPointerException (at net.blay09.mods.balm.client.color.block.internal.AbstractBalmBlockColorRegistrar.register < net.blay09.mods.waystones.client.ModRenderers.initialize < net.blay0
+  strike betternether: UNSUPPORTED in entrypoint org.betterx.betternether.client.BetterNetherClient: UNSUPPORTED: mod class de/ambertation/wover/item/api/SpawnEggDefinition$1 extends net/minecraft/core/dispenser/DefaultDispenseItemBehavior, which this build can't subclass live (at de.ambertation.wover.item.api.SpawnEggDef
+  strike xaeroplus: UNCAUGHT in entrypoint xaeroplus.fabric.XaeroPlusFabric: UNCAUGHT: uncaught java.lang.NullPointerException: Cannot invoke "xaeroplus.fabric.util.compat.VersionCheckResult.minimapCompatible()" because value is null (at xaeroplus.fabric.XaeroPlusFabric.initialize < xaeroplus.fabric.XaeroPlusFabric.onI
+load architectury-api.jar: architectury WORKS_WITH_LIMITS active (bound to 75 hook(s))
+load azurelib.jar: azurelib WORKS_WITH_LIMITS active (bound to 11 hook(s))
+load bclib.jar: bclib WORKS_WITH_LIMITS active (bound to 34 hook(s))
+load bookshelf-lib.jar: bookshelf WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load cardinal-components-api.jar: cardinal-components WORKS_WITH_LIMITS active (bound to 29 hook(s))
+load cloth-config.jar: cloth-config WORKS_WITH_LIMITS active (no hooks used)
+load creativecore.jar: creativecore WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load cristel-lib.jar: cristellib WORKS_WITH_LIMITS active (no hooks used)
+load fabric-language-kotlin.jar: fabric-language-kotlin WORKS_WITH_LIMITS active (no hooks used)
+load ferrite-core.jar: ferritecore WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load forge-config-api-port.jar: forgeconfigapiport WORKS_WITH_LIMITS active (no hooks used)
+load fzzy-config.jar: fzzy_config WORKS_WITH_LIMITS active (no hooks used)
+load geckolib.jar: geckolib WORKS_WITH_LIMITS active (bound to 19 hook(s))
+load glitchcore.jar: glitchcore WORKS_WITH_LIMITS active (bound to 15 hook(s))
+load jamlib.jar: jamlib WORKS_WITH_LIMITS active (bound to 11 hook(s))
+load libipn.jar: libipn WORKS_WITH_LIMITS active (bound to 15 hook(s))
+load libjf.jar: libjf WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load malilib.jar: malilib WORKS_WITH_LIMITS active (bound to 52 hook(s))
+load mezzconfig.jar: mezz_config WORKS_WITH_LIMITS active (no hooks used)
+load midnightlib.jar: midnightlib WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load owo-lib.jar: owo WORKS_WITH_LIMITS active (bound to 12 hook(s))
+load particle-core.jar: particle_core WORKS_WITH_LIMITS active (no hooks used)
+load placeholder-api.jar: placeholder-api WORKS_WITH_LIMITS active (no hooks used)
+load player-animation-library.jar: player_animation_library WORKS_WITH_LIMITS active (bound to 6 hook(s))
+load prism-lib.jar: prism WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load puzzles-lib.jar: puzzleslib WORKS_WITH_LIMITS active (bound to 55 hook(s))
+load resourceful-config.jar: resourcefulconfig WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load resourceful-lib.jar: resourcefullib WORKS_WITH_LIMITS active (bound to 7 hook(s))
+load shatterbyte-lib.jar: shatterlib WORKS_WITH_LIMITS active (bound to 20 hook(s))
+load supermartijn642s-config-lib.jar: supermartijn642configlib WORKS_WITH_LIMITS active (no hooks used)
+load supermartijn642s-core-lib.jar: supermartijn642corelib WORKS_WITH_LIMITS active (bound to 16 hook(s))
+load ukulib.jar: ukulib WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load unilib.jar: unilib WORKS_WITH_LIMITS active (no hooks used)
+load wunderlib.jar: wunderlib WORKS_WITH_LIMITS active (no hooks used)
+load 3dskinlayers.jar: skinlayers3d WORKS_WITH_LIMITS active (bound to 15 hook(s))
+load advancement-plaques.jar: advancementplaques WORKS_WITH_LIMITS active (no hooks used)
+load appleskin.jar: appleskin WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load attributefix.jar: attributefix WORKS_WITH_LIMITS active (no hooks used)
+load axiom.jar: axiom NOT_SUPPORTED rejected (defines classes at runtime (java/lang/ClassLoader.defineClass))
+load badoptimizations.jar: badoptimizations WORKS_WITH_LIMITS active (bound to 15 hook(s))
+load balm.jar: balm WORKS_WITH_LIMITS active (bound to 62 hook(s))
+load better-advancements.jar: betteradvancements WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load better-block-entities.jar: betterblockentities WORKS_WITH_LIMITS active (bound to 32 hook(s))
+load better-combat.jar: bettercombat WORKS_WITH_LIMITS active (bound to 26 hook(s))
+load better-mount-hud.jar: bettermounthud WORKS active (bound to 5 hook(s))
+load better-stats.jar: betterstats WORKS_WITH_LIMITS disabled (turned off: its setup needs java.net.DatagramSocket.<init> (java.net.DatagramSocket.<init>), which live mods block for safety)
+load betterf3.jar: betterf3 WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load bettergrassify.jar: bettergrass WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load betternether.jar: betternether WORKS_WITH_LIMITS active (bound to 35 hook(s))
+load biomes-o-plenty.jar: biomesoplenty WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load bisect-mod.jar: bhmenu WORKS_WITH_LIMITS active (bound to 6 hook(s))
+load boat-item-view.jar: boatiview WORKS_WITH_LIMITS active (no hooks used)
+load bobby.jar: bobby WORKS_WITH_LIMITS active (bound to 28 hook(s))
+load c2me-fabric.jar: c2me NOT_SUPPORTED rejected (defines classes at runtime (java/lang/ClassLoader.defineClass))
+load capes.jar: capes WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load carpet.jar: carpet WORKS_WITH_LIMITS active (bound to 189 hook(s))
+load carry-on.jar: carryon WORKS_WITH_LIMITS active (bound to 20 hook(s))
+load chat-heads.jar: chat_heads WORKS_WITH_LIMITS active (bound to 33 hook(s))
+load chatanimation.jar: chatanimation WORKS_WITH_LIMITS active (bound to 10 hook(s))
+load cherished-worlds.jar: cherishedworlds WORKS_WITH_LIMITS active (no hooks used)
+load chloride.jar: chloride WORKS_WITH_LIMITS active (bound to 75 hook(s))
+load chunky.jar: chunky WORKS_WITH_LIMITS active (no hooks used)
+load cicada.jar: cicada WORKS_WITH_LIMITS active (no hooks used)
+load clumps.jar: clumps WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load collective.jar: collective WORKS_WITH_LIMITS active (no hooks used)
+load comforts.jar: comforts WORKS_WITH_LIMITS disabled (disabled after 3 strikes (last: UNCAUGHT))
+load continuity.jar: continuity WORKS_WITH_LIMITS active (bound to 12 hook(s))
+load controlify.jar: controlify WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load controlling.jar: controlling WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load craftpresence.jar: craftpresence WORKS_WITH_LIMITS active (no hooks used)
+load crash-assistant.jar: crash_assistant WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load cubes-without-borders.jar: cwb WORKS_WITH_LIMITS active (no hooks used)
+load customskinloader.jar: customskinloader-bootstrap WORKS_WITH_LIMITS active (no hooks used)
+load cut-through.jar: cutthrough WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load debugify.jar: debugify WORKS_WITH_LIMITS active (bound to 87 hook(s))
+load default-options.jar: defaultoptions WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load diagonal-fences.jar: diagonalfences WORKS_WITH_LIMITS disabled (disabled after 3 strikes (last: UNCAUGHT))
+load distanthorizons.jar: distanthorizons WORKS_WITH_LIMITS active (bound to 6 hook(s))
+load do-a-barrel-roll.jar: do_a_barrel_roll WORKS_WITH_LIMITS active (bound to 24 hook(s))
+load drippy-loading-screen.jar: drippyloadingscreen WORKS_WITH_LIMITS active (bound to 12 hook(s))
+load dungeons-and-taverns.jar: mr_dungeons_andtaverns WORKS_WITH_LIMITS active (no hooks used)
+load durability-tooltip.jar: durabilitytooltip WORKS active (no hooks used)
+load dynamic-fps.jar: dynamic_fps WORKS_WITH_LIMITS active (bound to 8 hook(s))
+load dynamiccrosshair.jar: dynamiccrosshair WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load e4mc.jar: e4mc WORKS_WITH_LIMITS active (no hooks used)
+load easy-anvils.jar: easyanvils WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load easy-magic.jar: easymagic WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load enchantment-descriptions.jar: enchdesc WORKS active (bound to 5 hook(s))
+load enhancedvisuals.jar: enhancedvisuals WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load entity-model-features.jar: entity_model_features WORKS_WITH_LIMITS active (bound to 86 hook(s))
+load entityculling.jar: entityculling WORKS_WITH_LIMITS active (bound to 8 hook(s))
+load entitytexturefeatures.jar: entity_texture_features WORKS_WITH_LIMITS active (bound to 79 hook(s))
+load essential.jar: essential-container WORKS_WITH_LIMITS active (no hooks used)
+load euphoria-patches.jar: euphoria_patcher WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load explorers-compass.jar: explorerscompass WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load fabrishot.jar: fabrishot WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load fallingleaves.jar: fallingleaves WORKS_WITH_LIMITS active (bound to 11 hook(s))
+load fallingtree.jar: fallingtree WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load fancymenu.jar: fancymenu WORKS_WITH_LIMITS active (bound to 61 hook(s))
+load farmers-delight-refabricated.jar: farmersdelight WORKS_WITH_LIMITS active (bound to 28 hook(s))
+load fast-ip-ping.jar: fastipping WORKS_WITH_LIMITS active (no hooks used)
+load fastquit.jar: fastquit WORKS_WITH_LIMITS active (bound to 18 hook(s))
+load first-person-model.jar: firstperson WORKS_WITH_LIMITS active (bound to 22 hook(s))
+load freecam.jar: freecam WORKS_WITH_LIMITS active (bound to 49 hook(s))
+load friends-and-foes.jar: friendsandfoes WORKS_WITH_LIMITS active (bound to 45 hook(s))
+load fusion-connected-textures.jar: fusion WORKS_WITH_LIMITS active (bound to 39 hook(s))
+load gamma-utils.jar: gammautils WORKS_WITH_LIMITS active (bound to 13 hook(s))
+load globalpacks.jar: globalpacks WORKS_WITH_LIMITS rejected (none of its changes can hook into this build (CreateWorldScreen.openCreateWorldScreen (@ModifyArg: no hook in this build); Minecraft.<init> (@ModifyArg: no hook in this build)))
+load i18nupdatemod.jar: i18nupdatemod WORKS_WITH_LIMITS active (no hooks used)
+load iceberg.jar: iceberg WORKS_WITH_LIMITS active (bound to 21 hook(s))
+load imblocker-original.jar: imblocker WORKS_WITH_LIMITS active (no hooks used)
+load immediatelyfast.jar: immediatelyfast WORKS_WITH_LIMITS active (bound to 28 hook(s))
+load immersive-aircraft.jar: immersive_aircraft WORKS_WITH_LIMITS active (bound to 42 hook(s))
+load impact-frames-pvp.jar: impact-frames WORKS_WITH_LIMITS active (bound to 31 hook(s))
+load inventory-profiles-next.jar: inventoryprofilesnext WORKS_WITH_LIMITS active (bound to 37 hook(s))
+load invmove.jar: invmove WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load iris.jar: iris WORKS_WITH_LIMITS active (bound to 157 hook(s))
+load item-highlighter.jar: highlighter WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load ixeris.jar: ixeris WORKS_WITH_LIMITS active (no hooks used)
+load jade.jar: jade WORKS_WITH_LIMITS active (bound to 6 hook(s))
+load jei.jar: jei WORKS_WITH_LIMITS active (bound to 17 hook(s))
+load journeymap.jar: journeymap WORKS_WITH_LIMITS active (bound to 32 hook(s))
+load justenoughcharacters.jar: jecharacters WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load kiwi.jar: kiwi WORKS_WITH_LIMITS active (bound to 16 hook(s))
+load konkrete.jar: konkrete WORKS_WITH_LIMITS active (bound to 7 hook(s))
+load krypton.jar: krypton WORKS_WITH_LIMITS active (no hooks used)
+load lambdynamiclights.jar: lambdynlights WORKS_WITH_LIMITS active (bound to 22 hook(s))
+load language-reload.jar: languagereload WORKS_WITH_LIMITS active (bound to 23 hook(s))
+load leaves-be-gone.jar: leavesbegone WORKS_WITH_LIMITS active (bound to 8 hook(s))
+load litematica.jar: litematica WORKS_WITH_LIMITS active (no hooks used)
+load lithium.jar: lithium WORKS_WITH_LIMITS active (bound to 10 hook(s))
+load lithostitched.jar: lithostitched WORKS_WITH_LIMITS active (bound to 53 hook(s))
+load livemods-features.jar: livemods_features WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load lootr.jar: lootr WORKS_WITH_LIMITS active (bound to 25 hook(s))
+load macaws-windows.jar: mcwwindows WORKS_WITH_LIMITS active (no hooks used)
+load main-menu-credits.jar: main_menu_credits WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load make_bubbles_pop.jar: make_bubbles_pop WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load melody.jar: melody WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load modernfix-mvus.jar: modernfix WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load modmenu.jar: modmenu WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load morechathistory.jar: morechathistory WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load moreculling.jar: moreculling WORKS_WITH_LIMITS active (no hooks used)
+load mouse-tweaks.jar: mousetweaks WORKS active (bound to 1 hook(s))
+load mru.jar: mru WORKS_WITH_LIMITS active (no hooks used)
+load naturalist.jar: naturalist WORKS_WITH_LIMITS active (bound to 36 hook(s))
+load natures-compass.jar: naturescompass WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load no-chat-reports.jar: nochatreports WORKS_WITH_LIMITS active (bound to 27 hook(s))
+load not-enough-animations.jar: notenoughanimations WORKS_WITH_LIMITS active (bound to 14 hook(s))
+load notenoughcrashes.jar: notenoughcrashes WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load nuit.jar: nuit WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load open-parties-and-claims.jar: openpartiesandclaims WORKS_WITH_LIMITS active (no hooks used)
+load optigui.jar: optigui WORKS_WITH_LIMITS active (bound to 8 hook(s))
+load packet-fixer.jar: packetfixer WORKS_WITH_LIMITS disabled (its parts only work together and 5 can't hook in here (ClientboundLevelChunkPacketData.<init> (@ModifyConstant: no hook in this build); Connection$1.initChannel (@ModifyConstant: no hook in this build)
+load paginatedadvancements.jar: paginatedadvancements WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load particle-rain.jar: particlerain WORKS_WITH_LIMITS active (bound to 17 hook(s))
+load pick-up-notifier.jar: pickupnotifier WORKS_WITH_LIMITS active (no hooks used)
+load ping-wheel.jar: pingwheel WORKS_WITH_LIMITS active (bound to 2 hook(s))
+load polytone.jar: polytone WORKS_WITH_LIMITS active (bound to 151 hook(s))
+load presence-footsteps.jar: presencefootsteps WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load prickle.jar: prickle WORKS_WITH_LIMITS active (no hooks used)
+load puzzle.jar: puzzle WORKS_WITH_LIMITS active (bound to 7 hook(s))
+load reeses-sodium-options.jar: reeses-sodium-options WORKS_WITH_LIMITS active (no hooks used)
+load rei.jar: roughlyenoughitems WORKS_WITH_LIMITS active (bound to 11 hook(s))
+load replaymod.jar: replaymod WORKS_WITH_LIMITS active (no hooks used)
+load resource-pack-overrides.jar: resourcepackoverrides WORKS_WITH_LIMITS active (bound to 8 hook(s))
+load resourcify.jar: resourcify WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load respackopts.jar: respackopts WORKS_WITH_LIMITS active (bound to 5 hook(s))
+load rrls.jar: rrls WORKS_WITH_LIMITS active (bound to 34 hook(s))
+load scalablelux.jar: scalablelux WORKS_WITH_LIMITS active (bound to 16 hook(s))
+load searchables.jar: searchables WORKS active (no hooks used)
+load shogi.jar: shogi WORKS_WITH_LIMITS active (no hooks used)
+load shoulder-surfing-reloaded.jar: shouldersurfing WORKS_WITH_LIMITS active (bound to 35 hook(s))
+load shulkerboxtooltip.jar: shulkerboxtooltip WORKS_WITH_LIMITS disabled (turned off: its setup needs reflection into Java or the game (java.lang.reflect.Field.setAccessible), which live mods block for safety)
+load simple-voice-chat.jar: voicechat WORKS_WITH_LIMITS active (bound to 6 hook(s))
+load skyboxify.jar: skyboxify WORKS_WITH_LIMITS active (bound to 7 hook(s))
+load smooth-scroll.jar: smoothscroll WORKS_WITH_LIMITS active (bound to 41 hook(s))
+load sodium-extra.jar: sodium-extra WORKS_WITH_LIMITS active (bound to 27 hook(s))
+load sodium-shadowy-path-blocks.jar: sspb WORKS_WITH_LIMITS active (no hooks used)
+load sodium.jar: sodium WORKS_WITH_LIMITS active (bound to 16 hook(s))
+load sound-physics-remastered.jar: sound_physics_remastered WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load sound.jar: sounds WORKS_WITH_LIMITS active (bound to 37 hook(s))
+load spark.jar: spark WORKS_WITH_LIMITS active (no hooks used)
+load subtle-effects.jar: subtle_effects WORKS_WITH_LIMITS active (bound to 162 hook(s))
+load tcdcommons.jar: tcdcommons WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load tectonic.jar: tectonic WORKS_WITH_LIMITS active (bound to 9 hook(s))
+load terrablender.jar: terrablender WORKS_WITH_LIMITS active (bound to 10 hook(s))
+load terralith.jar: terralith WORKS_WITH_LIMITS active (no hooks used)
+load toms-storage.jar: toms_storage WORKS_WITH_LIMITS active (no hooks used)
+load towns-and-towers.jar: t_and_t WORKS_WITH_LIMITS active (no hooks used)
+load travelersbackpack.jar: travelersbackpack WORKS_WITH_LIMITS active (bound to 26 hook(s))
+load trek.jar: mr_trek WORKS_WITH_LIMITS active (no hooks used)
+load veinminer-client.jar: veinminer_client WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load veinminer-enchantment.jar: veinminer_enchantment WORKS_WITH_LIMITS active (no hooks used)
+load veinminer.jar: veinminer WORKS_WITH_LIMITS active (no hooks used)
+load villager-names-serilum.jar: villagernames WORKS_WITH_LIMITS active (no hooks used)
+load visual-workbench.jar: visualworkbench WORKS_WITH_LIMITS active (no hooks used)
+load visuality.jar: visuality WORKS_WITH_LIMITS active (bound to 1 hook(s))
+load vmp-fabric.jar: vmp WORKS_WITH_LIMITS rejected (failed to load: MIXIN: @Overwrite conflicts with lithium on net/minecraft/util/ClassInstanceMultiMap.find(Ljava/lang/Class;)Ljava/util/Collection;)
+load wavey-capes.jar: waveycapes WORKS_WITH_LIMITS active (bound to 3 hook(s))
+load waystones.jar: waystones WORKS_WITH_LIMITS active (bound to 10 hook(s))
+load worldweaver.jar: wover WORKS_WITH_LIMITS disabled (disabled after 3 strikes (last: UNSUPPORTED))
+load xaeroplus.jar: xaeroplus WORKS_WITH_LIMITS active (no hooks used)
+load xaeros-minimap.jar: xaerominimap WORKS_WITH_LIMITS active (bound to 43 hook(s))
+load xaeros-world-map.jar: xaeroworldmap WORKS_WITH_LIMITS active (no hooks used)
+load yacl.jar: yet_another_config_lib_v3 WORKS_WITH_LIMITS active (bound to 4 hook(s))
+load yeetus-experimentus.jar: yeetusexperimentus WORKS active (bound to 3 hook(s))
+load yosbr.jar: yosbr WORKS active (no hooks used)
+load zoomify.jar: zoomify WORKS_WITH_LIMITS active (bound to 9 hook(s))
+loaded 208 jars in 561535 ms
+config screen architectury: none
+config screen azurelib: none
+config screen cloth-config: JObject
+  strike creativecore: UNCAUGHT in config screen: UNCAUGHT: uncaught java.lang.ClassCastException: class java.lang.Object cannot be cast to class team.creative.creativecore.client.gui.GuiClientControl (at team.creative.creativecore.client.gui.registry.GuiClientRegistry.create < team.creative.creativecore.common.gui.GuiLay
+config screen creativecore: none
+config screen cristellib: none
+config screen forgeconfigapiport: none
+config screen fzzy_config: none
+config screen jamlib: none
+  strike libipn: UNSUPPORTED in config screen: UNSUPPORTED: mod class org/anti_ad/mc/common/gui/widgets/NativeButtonWidget extends net/minecraft/client/gui/components/Button$Plain, which this build can't subclass live (at org.anti_ad.mc.common.gui.widgets.NativeButtonWidget.<init> < org.anti_ad.mc.common.gui.widgets
+config screen libipn: none
+config screen libjf: none
+config screen malilib: JObject
+config screen midnightlib: JObject
+config screen owo: none
+config screen resourcefulconfig: JObject
+config screen shatterlib: none
+config screen ukulib: JObject
