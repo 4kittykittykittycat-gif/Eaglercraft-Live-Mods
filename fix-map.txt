@@ -1,0 +1,28 @@
+FIX MAP: 65/201 fully working; done since the run: +1 mods; 54 more fixes complete 39 more (runtime 22, mod 19, build 13)
+    1. [runtime] no-world (shard)  (13 mods)  -> livemods_features, paginatedadvancements, veinminer_enchantment, yosbr
+    2. [runtime] jdk java.lang.Package.getImplementationVersion()Ljava.lang.String; (predicted)  (3 mods)  -> customskinloader-bootstrap
+    3. [mod] crash ExceptionInInitializerError @ me.towdium.jecharacters.ModernMessageSender.createGetChat: java.lang.NoSuchFieldException: gui  (1 mods)  -> jecharacters
+    4. [mod] crash ClassCastException @ net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register: the game couldn't cast a value it was gi  (2 mods)  -> easymagic
+    5. [build] member net.minecraft.client.gui.components.DebugScreenOverlay.lastPos:Lnet/minecraft/world/level/ChunkPos;  (2 mods)  -> betterf3
+    6. [build] member net.minecraft.client.Options$1.<init>(Lnet/minecraft/client/Options;Lnet/minecraft/nbt/CompoundTag;)V  (2 mods)  -> resourcepackoverrides
+    7. [build] member net.minecraft.client.multiplayer.ClientChunkCache$Storage.<init>(Lnet/minecraft/client/multiplayer/ClientChunkCache;I)V  (2 mods)  -> scalablelux
+    8. [runtime] pause LevelStorageSource.lambda$loadLevelSummaries$0  (1 mods)  -> fastquit
+    9. [mod] crash UnsupportedOperationException @ glitchcore.network.PacketHandler.register  (1 mods)  -> glitchcore
+   10. [mod] crash NullPointerException @ jerozgen.languagereload.mixin.ClientLanguageMixin.languagereload_getTargetLanguage: Cannot invoke "…" because v  (1 mods)  -> languagereload
+   11. [runtime] site ChatComponent.<init> @NEW  (1 mods)  -> morechathistory
+   12. [build] peer it.unimi.dsi.fastutil.objects.Object2BooleanOpenHashMap  (1 mods)  -> moreculling
+   13. [build] member net.minecraft.network.Connection$1.val$connection:Lnet/minecraft/network/Connection;  (1 mods)  -> packetfixer
+   14. [build] slot ClientboundAwardStatsPacket.handle  (1 mods)  -> tcdcommons
+   15. [mod] crash RuntimeException @ net.stardustlabs.terralith.config.ConfigHandler.load: java.lang.RuntimeException: com.google.gson.JsonParseExceptio  (1 mods)  -> terralith
+   16. [runtime] locals   (31 mods)
+   17. [runtime] other Hud.extractCrosshair (@WrapOperation: mod/crend/dynamiccrosshair/mixin/HudMixin.dynamiccrosshair$drawCrosshair  (1 mods)  -> dynamiccrosshair
+   18. [runtime] other UNSUPPORTED entrypoint C: UNSUPPORTED: new C(Ljava/io/InputStream;Ljava/nio/charset/CharsetDecoder;)V is not a  (8 mods)
+   19. [runtime] other UNSUPPORTED: new C(Ljava/io/InputStream;Ljava/nio/charset/CharsetDecoder;)V is not available (at C < C < C < C  (8 mods)  -> cutthrough, visualworkbench
+   20. [mod] crash ClassCastException @ new  (2 mods)  -> easyanvils
+   21. [mod] crash NullPointerException @ fuzs.puzzleslib.common.api.data.v2.tags.AbstractTagProvider.lambda$static$0: Cannot invoke "…" because value is  (1 mods)
+   22. [mod] crash NullPointerException @ java.lang.Object.toString  (1 mods)  -> diagonalfences
+   23. [runtime] other MixinLoadingOverlay.afterConstructDrippy (needs C()D)  (1 mods)
+   24. [runtime] other MixinLoadingOverlay.after_render_Drippy (needs C()D)  (1 mods)  -> drippyloadingscreen
+   25. [build] member net.minecraft.client.renderer.state.level.BlockOutlineRenderState.<init>(Lnet/minecraft/core/BlockPos;ZZLnet/minecraft/world/phys/sha  (1 mods)
+wrote fix-map.md
+wrote fix-map.json
