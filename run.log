@@ -1,0 +1,155 @@
+[livemods] registry window: ITEM stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ITEM:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: BLOCK stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENTITY_TYPE:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: FLUID stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FLUID:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: GAME_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.GAME_EVENT:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: BLOCK_ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK_ENTITY_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MENU stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MENU:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: SOUND_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SOUND_EVENT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: PARTICLE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.PARTICLE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: CREATIVE_MODE_TAB stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CREATIVE_MODE_TAB:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: DATA_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.DATA_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: RECIPE_SERIALIZER stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_SERIALIZER:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: RECIPE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MOB_EFFECT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MOB_EFFECT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: POTION stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.POTION:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ATTRIBUTE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ATTRIBUTE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: CUSTOM_STAT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CUSTOM_STAT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: STAT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STAT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ARMOR_MATERIAL stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ARMOR_MATERIAL:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: LOOT_FUNCTION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_FUNCTION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: LOOT_CONDITION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_CONDITION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ENCHANTMENT_EFFECT_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENCHANTMENT_EFFECT_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: COMMAND_ARGUMENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.COMMAND_ARGUMENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: FEATURE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FEATURE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: STRUCTURE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STRUCTURE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: TRIGGER_TYPES stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.TRIGGER_TYPES:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: SENSOR_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SENSOR_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MEMORY_MODULE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MEMORY_MODULE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ITEM stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ITEM:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: BLOCK stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENTITY_TYPE:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: FLUID stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FLUID:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: GAME_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.GAME_EVENT:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: BLOCK_ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK_ENTITY_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MENU stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MENU:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: SOUND_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SOUND_EVENT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: PARTICLE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.PARTICLE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: CREATIVE_MODE_TAB stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CREATIVE_MODE_TAB:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: DATA_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.DATA_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: RECIPE_SERIALIZER stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_SERIALIZER:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: RECIPE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MOB_EFFECT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MOB_EFFECT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: POTION stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.POTION:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ATTRIBUTE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ATTRIBUTE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: CUSTOM_STAT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CUSTOM_STAT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: STAT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STAT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ARMOR_MATERIAL stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ARMOR_MATERIAL:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: LOOT_FUNCTION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_FUNCTION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: LOOT_CONDITION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_CONDITION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ENCHANTMENT_EFFECT_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENCHANTMENT_EFFECT_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: COMMAND_ARGUMENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.COMMAND_ARGUMENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: FEATURE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FEATURE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: STRUCTURE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STRUCTURE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: TRIGGER_TYPES stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.TRIGGER_TYPES:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: SENSOR_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SENSOR_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MEMORY_MODULE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MEMORY_MODULE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ITEM stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ITEM:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: BLOCK stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENTITY_TYPE:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: FLUID stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FLUID:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: GAME_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.GAME_EVENT:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)
+[livemods] registry window: BLOCK_ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK_ENTITY_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MENU stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MENU:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: SOUND_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SOUND_EVENT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: PARTICLE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.PARTICLE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: CREATIVE_MODE_TAB stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CREATIVE_MODE_TAB:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: DATA_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.DATA_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: RECIPE_SERIALIZER stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_SERIALIZER:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: RECIPE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MOB_EFFECT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MOB_EFFECT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: POTION stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.POTION:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ATTRIBUTE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ATTRIBUTE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: CUSTOM_STAT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CUSTOM_STAT:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: STAT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STAT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ARMOR_MATERIAL stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ARMOR_MATERIAL:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: LOOT_FUNCTION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_FUNCTION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: LOOT_CONDITION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_CONDITION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: ENCHANTMENT_EFFECT_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENCHANTMENT_EFFECT_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: COMMAND_ARGUMENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.COMMAND_ARGUMENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: FEATURE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FEATURE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: STRUCTURE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STRUCTURE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: TRIGGER_TYPES stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.TRIGGER_TYPES:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: SENSOR_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SENSOR_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+[livemods] registry window: MEMORY_MODULE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MEMORY_MODULE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)
+wasm scenario: PASS
+  ok   baseline renders without mods
+  ok   baseline fps is unmodified
+  ok   no hooks active without mods
+  ok   goodmod verdict WORKS and active
+  ok   goodmod bound to hooks 0,1,2
+  ok   goodmod entrypoint ran (lambda + string concat + println)
+  ok   goodmod draws a frame counter from its added field
+  ok   goodmod caps fps through @ModifyReturnValue
+  ok   hudmod verdict WORKS and active
+  ok   hudmod reads a game field via @Accessor and re-enters the game
+  ok   hudmod calls a private game method via @Invoker
+  ok   duckmod (added interface) verdict WORKS and active
+  ok   duckmod calls its interface on the game's Gui
+  ok   cancelmod active
+  ok   cancelmod cancels Gui.render on half of the frames
+  ok   disabling cancelmod restores every frame (live, no rebuild)
+  ok   game keeps rendering while hostile mods fail
+  ok   loopmod disabled after 3 strikes with BUDGET
+  ok   throwmod disabled after 3 strikes with UNCAUGHT
+  ok   floodmod disabled after 3 strikes with ALLOC
+  ok   escapemod disabled after 3 strikes with SECURITY
+  ok   well-behaved mods survive
+  ok   goodmod still drawing after hostile mods
+  ok   advanced mod (redirect/overwrite/access widener) rejected as NEEDS_CATALOG_BUILD
+  ok   native/exec mod: its native load fails as UnsatisfiedLinkError, nothing after it runs
+  ok   title baseline (no mods on it)
+  ok   constmod verdict and binding
+  ok   exprmod verdict and binding
+  ok   argmod verdict and binding
+  ok   redirmod verdict and binding
+  ok   wrapmod verdict and binding
+  ok   argsmod verdict and binding
+  ok   condmod verdict and binding
+  ok   invokemod verdict and binding
+  ok   methodmod verdict and binding
+  ok   overmod verdict and binding
+  ok   badwrapmod verdict and binding
+  ok   a second @Redirect on the same call is rejected as a conflict
+  ok   @ModifyConstant changes a constant
+  ok   @ModifyExpressionValue changes a call's result
+  ok   @ModifyVariable (HEAD arg) and @ModifyArg change arguments
+  ok   @Redirect replaces a call (and captures enclosing args)
+  ok   @WrapOperation calls the original twice with new args
+  ok   @ModifyArgs edits several arguments
+  ok   @WrapWithCondition lets the call through
+  ok   @WrapWithCondition skips the call
+  ok   @Inject before/after a call
+  ok   cancellable @Inject at a call returns from the method
+  ok   @WrapMethod wraps a whole method
+  ok   @WrapMethod applies to calls from game code
+  ok   @Overwrite replaces a method
+  ok   @WrapMethod wraps an @Overwrite
+  ok   a crashing @WrapOperation fails open to the vanilla call, then is disabled
+  ok   five mods compose on one method (arg -> redirect -> expression -> constant -> modifyArg -> wrap)
+  ok   all off: vanilla again
+wasm scenario via self-installed functions: PASS (56/56)
+  wasm hook cost (ns/call): {
+  calls: 2000000,
+  noHookNsPerCall: 0.55,
+  hookOffNsPerCall: 1.5,
+  hookOnNsPerCall: 610.78,
+  overheadOffPct: 175.08
+}
+  js   hook cost (ns/call): {
+  calls: 2000000,
+  noHookNsPerCall: 0.82,
+  hookOffNsPerCall: 4.5,
+  hookOnNsPerCall: 524.43,
+  overheadOffPct: 450.51
+}

@@ -1,0 +1,101 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "toy wasm loads in Chromium",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "game self-installed and called gameReady",
+      "ok": true,
+      "detail": "[modlab] page runtime installed (9 hooks, 7 bridge methods) | [modlab] peers: 24 game types mods can extend or implement | [modlab] game ready: 67 functions, 9 hooks"
+    },
+    {
+      "name": "drop panel is on the page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "goodmod WORKS and active in the browser",
+      "ok": true,
+      "detail": "{\"id\":\"goodmod\",\"verdict\":\"WORKS\",\"status\":\"active\",\"hooks\":[0,1,2],\"log\":[\"hello 158700000\"]}"
+    },
+    {
+      "name": "goodmod draws its frame counter in the browser",
+      "ok": true,
+      "detail": "frames 100@2,2#ffffff"
+    },
+    {
+      "name": "goodmod's @ModifyReturnValue caps getFps at 999",
+      "ok": true,
+      "detail": "999"
+    },
+    {
+      "name": "call-site mod (redirect) is active",
+      "ok": true,
+      "detail": "{\"id\":\"redirmod\",\"verdict\":\"WORKS\",\"status\":\"active\",\"hooks\":[6],\"log\":[]}"
+    },
+    {
+      "name": "@Redirect replaces a call inside the Wasm game",
+      "ok": true,
+      "detail": "Minecraft R4@4,2#aaaaaa"
+    },
+    {
+      "name": "a throwing mod is disabled, game keeps rendering",
+      "ok": true,
+      "detail": "disabled"
+    },
+    {
+      "name": "game still renders after the strike-out",
+      "ok": true,
+      "detail": "10"
+    }
+  ],
+  "console": [
+    "[modlab] page runtime installed (9 hooks, 7 bridge methods)",
+    "[modlab] peers: 24 game types mods can extend or implement",
+    "[modlab] game ready: 67 functions, 9 hooks",
+    "[modlab] goodmod: loaded bound to 3 hook(s)",
+    "[livemods] registry window: ITEM stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ITEM:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)",
+    "[livemods] registry window: BLOCK stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)",
+    "[livemods] registry window: ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENTITY_TYPE:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)",
+    "[livemods] registry window: FLUID stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FLUID:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)",
+    "[livemods] registry window: GAME_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.GAME_EVENT:Lnet/minecraft/core/DefaultedRegistry; is not readable in this build)",
+    "[livemods] registry window: BLOCK_ENTITY_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.BLOCK_ENTITY_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: MENU stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MENU:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: SOUND_EVENT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SOUND_EVENT:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: PARTICLE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.PARTICLE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: CREATIVE_MODE_TAB stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CREATIVE_MODE_TAB:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: DATA_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.DATA_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: RECIPE_SERIALIZER stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_SERIALIZER:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: RECIPE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.RECIPE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: MOB_EFFECT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MOB_EFFECT:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: POTION stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.POTION:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: ATTRIBUTE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ATTRIBUTE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: CUSTOM_STAT stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.CUSTOM_STAT:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: STAT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STAT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: ARMOR_MATERIAL stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ARMOR_MATERIAL:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: LOOT_FUNCTION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_FUNCTION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: LOOT_CONDITION_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.LOOT_CONDITION_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: ENCHANTMENT_EFFECT_COMPONENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.ENCHANTMENT_EFFECT_COMPONENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: COMMAND_ARGUMENT_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.COMMAND_ARGUMENT_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: FEATURE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.FEATURE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: STRUCTURE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.STRUCTURE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: TRIGGER_TYPES stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.TRIGGER_TYPES:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: SENSOR_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.SENSOR_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[livemods] registry window: MEMORY_MODULE_TYPE stays frozen (UNSUPPORTED: game field net/minecraft/core/registries/BuiltInRegistries.MEMORY_MODULE_TYPE:Lnet/minecraft/core/Registry; is not readable in this build)",
+    "[mod goodmod] hello 158700000",
+    "[modlab] active hooks: 0,1,2",
+    "[modlab] good.jar: goodmod WORKS active (bound to 3 hook(s)) hooks=[0,1,2]",
+    "[modlab] redirmod: loaded bound to 1 hook(s)",
+    "[modlab] active hooks: 0,1,2,6",
+    "[modlab] redirect.jar: redirmod WORKS active (bound to 1 hook(s)) hooks=[6]",
+    "[modlab] throwmod: loaded bound to 1 hook(s)",
+    "[modlab] throwing.jar: throwmod WORKS active (bound to 1 hook(s)) hooks=[1]",
+    "[modlab] throwmod: strike UNCAUGHT in com/example/throwmod/mixin/ThrowMixin.throwmod$boom: UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+    "[modlab] throwmod: strike UNCAUGHT in com/example/throwmod/mixin/ThrowMixin.throwmod$boom: UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+    "[modlab] throwmod: strike UNCAUGHT in com/example/throwmod/mixin/ThrowMixin.throwmod$boom: UNCAUGHT: uncaught java.lang.IllegalStateException: boom at 0.0 (at com.example.throwmod.mixin.ThrowMixin.throwmod$boom)",
+    "[modlab] throwmod: disabled disabled after 3 strikes (last: UNCAUGHT)"
+  ]
+}

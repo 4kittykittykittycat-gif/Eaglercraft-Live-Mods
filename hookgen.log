@@ -1,0 +1,30 @@
+hooked net/minecraft/client/gui/Gui.render(Lnet/minecraft/client/gui/GuiGraphics;F)V: 0:HEAD 1:TAIL
+hooked net/minecraft/client/Minecraft.getFps()I: 2:RETURN
+hooked net/minecraft/client/Minecraft.tick()V: 3:HEAD
+hooked net/minecraft/client/gui/Gui.renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V: 4:INVOKE 5:CONSTANT 6:INVOKE 7:ARG
+hooked net/minecraft/client/Minecraft.getLaunchedVersion()Ljava/lang/String;: 8:METHOD
+peer java/lang/Object: P0, 0 methods (0 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/lang/Runnable: P1, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/concurrent/Callable: P2, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Consumer: P3, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiConsumer: P4, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Supplier: P5, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Function: P6, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiFunction: P7, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/UnaryOperator: P8, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BinaryOperator: P9, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/Predicate: P10, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BiPredicate: P11, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/BooleanSupplier: P12, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntSupplier: P13, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleSupplier: P14, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntConsumer: P15, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntFunction: P16, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntPredicate: P17, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/IntUnaryOperator: P18, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ToIntFunction: P19, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ToDoubleFunction: P20, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/DoubleConsumer: P21, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/function/ObjIntConsumer: P22, 1 methods (1 abstract), 0 fields, 1 constructors
+peer java/lang/Object&java/util/Comparator: P23, 1 methods (1 abstract), 0 fields, 1 constructors
+hookgen: 4 classes in (0 library classes read only), 9 hooks, 8 bridge members, backend teavm

@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "kind": "hooktable",
+  "baseBuildId": "toy-26.2-spike-2",
+  "minecraftVersion": "26.2",
+  "hooks": [
+    {
+      "id": 0,
+      "owner": "net/minecraft/client/gui/Gui",
+      "method": "render(Lnet/minecraft/client/gui/GuiGraphics;F)V",
+      "at": "HEAD",
+      "cancellable": true,
+      "static": false
+    },
+    {
+      "id": 1,
+      "owner": "net/minecraft/client/gui/Gui",
+      "method": "render(Lnet/minecraft/client/gui/GuiGraphics;F)V",
+      "at": "TAIL",
+      "static": false
+    },
+    {
+      "id": 2,
+      "owner": "net/minecraft/client/Minecraft",
+      "method": "getFps()I",
+      "at": "RETURN",
+      "modifyReturn": true,
+      "cancellable": true,
+      "static": false
+    },
+    {
+      "id": 3,
+      "owner": "net/minecraft/client/Minecraft",
+      "method": "tick()V",
+      "at": "HEAD",
+      "cancellable": true,
+      "static": false
+    },
+    {
+      "id": 4,
+      "owner": "net/minecraft/client/gui/Gui",
+      "method": "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+      "at": "INVOKE",
+      "target": "Lnet/minecraft/client/gui/GuiGraphics;drawString(Ljava/lang/String;III)V",
+      "ordinal": 0,
+      "cancellable": true,
+      "static": false,
+      "targetStatic": false
+    },
+    {
+      "id": 5,
+      "owner": "net/minecraft/client/gui/Gui",
+      "method": "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+      "at": "CONSTANT",
+      "constant": {
+        "int": 11184810
+      },
+      "ordinal": 0,
+      "static": false
+    },
+    {
+      "id": 6,
+      "owner": "net/minecraft/client/gui/Gui",
+      "method": "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+      "at": "INVOKE",
+      "target": "Lnet/minecraft/client/Minecraft;getLaunchedVersion()Ljava/lang/String;",
+      "ordinal": 0,
+      "cancellable": true,
+      "static": false,
+      "targetStatic": false
+    },
+    {
+      "id": 7,
+      "owner": "net/minecraft/client/gui/Gui",
+      "method": "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V",
+      "at": "ARG",
+      "param": 1,
+      "static": false
+    },
+    {
+      "id": 8,
+      "owner": "net/minecraft/client/Minecraft",
+      "method": "getLaunchedVersion()Ljava/lang/String;",
+      "at": "METHOD",
+      "static": false
+    }
+  ],
+  "classes": {
+    "net/minecraft/client/gui/Gui": [
+      "render(Lnet/minecraft/client/gui/GuiGraphics;F)V",
+      "renderTitle(Lnet/minecraft/client/gui/GuiGraphics;I)V"
+    ],
+    "net/minecraft/client/gui/GuiGraphics": [
+      "drawString(Ljava/lang/String;III)V"
+    ],
+    "net/minecraft/client/Minecraft": [
+      "getInstance()Lnet/minecraft/client/Minecraft;",
+      "getFps()I",
+      "tick()V",
+      "fps:I",
+      "getLaunchedVersion()Ljava/lang/String;"
+    ]
+  },
+  "peers": [
+    "java/lang/Object",
+    "java/lang/Object&java/lang/Runnable",
+    "java/lang/Object&java/util/concurrent/Callable",
+    "java/lang/Object&java/util/function/Consumer",
+    "java/lang/Object&java/util/function/BiConsumer",
+    "java/lang/Object&java/util/function/Supplier",
+    "java/lang/Object&java/util/function/Function",
+    "java/lang/Object&java/util/function/BiFunction",
+    "java/lang/Object&java/util/function/UnaryOperator",
+    "java/lang/Object&java/util/function/BinaryOperator",
+    "java/lang/Object&java/util/function/Predicate",
+    "java/lang/Object&java/util/function/BiPredicate",
+    "java/lang/Object&java/util/function/BooleanSupplier",
+    "java/lang/Object&java/util/function/IntSupplier",
+    "java/lang/Object&java/util/function/DoubleSupplier",
+    "java/lang/Object&java/util/function/IntConsumer",
+    "java/lang/Object&java/util/function/IntFunction",
+    "java/lang/Object&java/util/function/IntPredicate",
+    "java/lang/Object&java/util/function/IntUnaryOperator",
+    "java/lang/Object&java/util/function/ToIntFunction",
+    "java/lang/Object&java/util/function/ToDoubleFunction",
+    "java/lang/Object&java/util/function/DoubleConsumer",
+    "java/lang/Object&java/util/function/ObjIntConsumer",
+    "java/lang/Object&java/util/Comparator"
+  ]
+}
