@@ -126,7 +126,12 @@ jobs:
               repos.remove(m); repos.addFirst(m)
             }
           }
-          beforeSettings { settings -> addMirror(settings.pluginManagement.repositories) }
+          // Declaring any plugin repository drops Gradle's implicit plugin portal: keep it, after the mirror.
+          beforeSettings { settings ->
+            def repos = settings.pluginManagement.repositories
+            addMirror(repos)
+            if (!repos.findByName('Gradle Central Plugin Repository')) repos.gradlePluginPortal()
+          }
           allprojects { addMirror(buildscript.repositories); addMirror(repositories) }
           GRADLE
           cat ~/.gradle/init.d/central-mirror.gradle
