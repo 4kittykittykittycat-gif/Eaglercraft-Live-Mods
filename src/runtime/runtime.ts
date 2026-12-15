@@ -213,10 +213,15 @@ function infoOf({ vm: _vm, report: _r, frameMs: _f, slowFrames: _s, ...info }: M
 
 /**
  * Mod hooks that, once they run, stop every world from loading: kept off until their cause is fixed (the
- * rest of the mod runs). None now: the every-shard login crash of run 49221062639 was the DynamicOps peer
- * (bisect lab/bisect-a..g), not Malilib's or Architectury's hooks, which were tried here first.
+ * rest of the mod runs). Architectury's @ModifyArg on Entity.setLevelCallback swaps in its own wrapper of
+ * the entity's EntityInLevelCallback, a mod object the game's compiled code can't hold: Entity.setPosRaw
+ * then traps "illegal cast" on the first player position packet. It only runs once SectionPos.asLong is
+ * bridged (run 49172694746's every-mod members; run 49425135269's build-must lines: 9 of 10 shards without
+ * a world, while lab/bisect-h without those lines loaded every world it measured).
  */
-const KNOWN_WORLD_BREAKERS = new Map<string, string>();
+const KNOWN_WORLD_BREAKERS = new Map<string, string>([
+  ["dev/architectury/mixin/fabric/MixinEntity.modifyLevelCallback_setLevelCallback", "kept off: the game can't hold Architectury's level-callback wrapper (Entity.setPosRaw illegal cast, run 49425135269)"],
+]);
 
 export class ModRuntime {
   private readonly mods: ModState[] = [];
