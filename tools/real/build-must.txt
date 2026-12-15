@@ -600,7 +600,8 @@ member net/minecraft/client/StringSplitter$WidthProvider getWidth(ILnet/minecraf
 member net/minecraft/client/gui/Gui addSocialInteractionsToast()V
 member net/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack stack:Ljava/util/Deque;
 member net/minecraft/client/gui/Hud random:Lnet/minecraft/util/RandomSource;
-member net/minecraft/client/gui/components/AbstractWidget extractWidgetRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V
+# (AbstractWidget.extractWidgetRenderState left out: bridging it made it public, AbstractButton's protected
+# override then broke javac for the five button peers, which hookgen dropped: run 49558322998, 61/201.)
 member net/minecraft/client/gui/components/ChatComponent$1 <init>(Lnet/minecraft/client/gui/components/ChatComponent;IIILnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;F)V
 member net/minecraft/client/gui/components/ChatComponent$LineConsumer accept
 member net/minecraft/client/gui/components/ChatComponent$LineConsumer accept(Lnet/minecraft/client/multiplayer/chat/GuiMessage$Line;IF)V
