@@ -193,7 +193,7 @@ exec "$GEXC" run --fjit --mem64 --gl --sysroot / \\
   --env SDL_VIDEODRIVER=wayland --env XDG_SESSION_TYPE=wayland \\
   --env LD_LIBRARY_PATH="$GL" --env SDL_VIDEO_EGL_DRIVER="$GL/libEGL.so.1" --env SDL_VIDEO_GL_DRIVER="$GL/libGL.so.1" \\
   --env ALSOFT_DRIVERS=null \\
-  "$JDK/bin/java" -Xmx3g -Xss1m -XX:+IgnoreUnrecognizedVMOptions -XX:ReservedCodeCacheSize=64m -XX:-UseCodeCacheFlushing -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+UnlockDiagnosticVMOptions -XX:-UseAES -XX:-UseAESIntrinsics -XX:-UseAESCTRIntrinsics -XX:-UseGHASHIntrinsics \\
+  "$JDK/bin/java" -Xmx3g -Xss1m -XX:+IgnoreUnrecognizedVMOptions -XX:ReservedCodeCacheSize=64m -XX:-UseCodeCacheFlushing -XX:+UseSerialGC -Xint -XX:+UnlockDiagnosticVMOptions -XX:-UseAES -XX:-UseAESIntrinsics -XX:-UseAESCTRIntrinsics -XX:-UseGHASHIntrinsics \\
   -XX:-BytecodeVerificationRemote -XX:-BytecodeVerificationLocal \\
   -Dorg.lwjgl.opengl.libname="$GL/libGL.so.1" -Dorg.lwjgl.egl.libname="$GL/libEGL.so.1" "\$@"
 EOF
