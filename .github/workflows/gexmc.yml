@@ -1,0 +1,62 @@
+name: gexmc
+# Real Minecraft 26.3 + Fabric + Fabric API + Mod Menu (unmodified jars) running inside gex,
+# the Linux-in-WebAssembly runtime, with its GL passthrough to the runner's Mesa.
+# Publishes logs and screenshots (never game files) to the `gexmc-results` branch every 2 minutes.
+on:
+  push:
+    branches: [gexmc]
+    paths:
+      - "tools/gexmc/**"
+      - ".github/workflows/gexmc.yml"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "portablemc version spec"
+        default: "fabric:26.3"
+      minutes:
+        description: "How long to let the game run"
+        default: "150"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gexmc
+  cancel-in-progress: true
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore gexc
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/gexmc/bin
+          key: gexc-8a4043c9-${{ hashFiles('tools/gexmc/gex.patch') }}
+      - name: Restore gex translation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/gex
+          key: gexcache-${{ github.run_id }}
+          restore-keys: gexcache-
+      - name: Run
+        env:
+          GEXMC_VERSION: ${{ inputs.version || 'fabric:26.3' }}
+          GEXMC_MINUTES: ${{ inputs.minutes || '150' }}
+        run: bash tools/gexmc/run.sh
+      - name: Save gexc
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/gexmc/bin
+          key: gexc-8a4043c9-${{ hashFiles('tools/gexmc/gex.patch') }}
+        continue-on-error: true
+      - name: Save gex translation cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/gex
+          key: gexcache-${{ github.run_id }}
+        continue-on-error: true

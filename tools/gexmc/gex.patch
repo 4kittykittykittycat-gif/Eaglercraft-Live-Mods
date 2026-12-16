@@ -1,0 +1,14 @@
+diff --git a/hosts/native/src/ftab.rs b/hosts/native/src/ftab.rs
+index 96143fcb..e5a26dc8 100644
+--- a/hosts/native/src/ftab.rs
++++ b/hosts/native/src/ftab.rs
+@@ -406,7 +406,8 @@ fn instantiate(
+         }
+     };
+     let mut c = cx.as_context_mut();
+-    if lowered {
++    let wants32 = module.imports().any(|imp| imp.module() == f::PIC_MODULE && imp.name() == "__table_base32");
++    if lowered || wants32 {
+         let g = wasmtime::Global::new(&mut c, wasmtime::GlobalType::new(wasmtime::ValType::I32, wasmtime::Mutability::Const), Val::I32(base as i32))?;
+         l.define(&mut c, f::PIC_MODULE, "__table_base32", g)?;
+     }
