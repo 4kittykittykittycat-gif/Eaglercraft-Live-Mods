@@ -32,7 +32,7 @@ EH="$(git -C "$REPO" config --get http.https://github.com/.extraheader || true)"
 REMOTE="https://github.com/${GITHUB_REPOSITORY:-local/local}.git"
 publish() {
     rm -rf "$RES"; mkdir -p "$RES"
-    cp "$OUT"/*.txt "$RES"/ 2>/dev/null
+    cp "$OUT"/*.txt "$RES"/ 2>/dev/null; [ -f "$OUT/monitor.txt" ] && tail -n 400 "$OUT/monitor.txt" >"$RES/monitor.txt"
     [ -f "$OUT/mc.log" ] && tail -n 1500 "$OUT/mc.log" >"$RES/mc-log-tail.txt"
     [ -f "$OUT/mc.log" ] && grep -E '\[gex\] fps|Loading [0-9]+ mods|OpenGL|GL_|Backend library|Exception|Error|Caused by|Setting user|Sound engine|Created: ' "$OUT/mc.log" | tail -n 300 >"$RES/mc-highlights.txt"
     for f in "$MC"/crash-reports/*.txt "$MC"/hs_err*.log "$W"/hs_err*.log; do [ -f "$f" ] && cp "$f" "$RES/"; done
@@ -61,10 +61,28 @@ publish() {
 PUBLISHER=$!
 trap 'publish; kill $PUBLISHER 2>/dev/null' EXIT
 
+# ---------------------------------------------------------------- resource monitor
+(
+    last=0
+    while sleep 10; do
+        ma=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+        sw=$(free -m | awk '/Swap/{print $3"/"$2}')
+        dk=$(df -m --output=avail "$HOME" | tail -1)
+        cg=$(du -sm "$HOME/.cache/gex" 2>/dev/null | cut -f1)
+        top=$(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s:%dM ", $2, $1/1024}')
+        line="$(date -u +%H:%M:%S) memavail=${ma}M swap=${sw}M diskfree=${dk}M gexcache=${cg}M top: $top"
+        echo "$line" >>"$OUT/monitor.txt"
+        echo "[mon] $line"
+        if [ "$ma" -lt 2000 ] && [ $(( $(date +%s) - last )) -gt 60 ]; then last=$(date +%s); publish; fi
+    done
+) &
 log "runner: $(nproc) cores, $(free -g | awk '/Mem/{print $2}') GB, $(. /etc/os-release; echo $PRETTY_NAME)"
 
 # ---------------------------------------------------------------- 1. packages
-log "1/7 packages"
+log "1/7 packages + 12 GB extra swap"
+sw=/mnt/gexmc.swap; [ -w /mnt ] || sudo test -d /mnt || sw=/gexmc.swap
+sudo fallocate -l 12G "$sw" && sudo chmod 600 "$sw" && sudo mkswap -q "$sw" >/dev/null && sudo swapon "$sw" || log "   (no extra swap)"
+log "   $(free -g | awk '/Mem/{print "ram "$2"G"} /Swap/{print "swap "$2"G"}' | tr '\n' ' ') disk free $(df -h --output=avail "$HOME" | tail -1)"
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -qq >/dev/null 2>&1
 sudo apt-get install -y -qq clang lld cmake ninja-build pkg-config python3 curl \
@@ -175,7 +193,7 @@ exec "$GEXC" run --fjit --mem64 --gl --sysroot / \\
   --env SDL_VIDEODRIVER=wayland --env XDG_SESSION_TYPE=wayland \\
   --env LD_LIBRARY_PATH="$GL" --env SDL_VIDEO_EGL_DRIVER="$GL/libEGL.so.1" --env SDL_VIDEO_GL_DRIVER="$GL/libGL.so.1" \\
   --env ALSOFT_DRIVERS=null \\
-  "$JDK/bin/java" -Xmx4g -Xss1m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+UnlockDiagnosticVMOptions \\
+  "$JDK/bin/java" -Xmx3g -Xss1m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+UnlockDiagnosticVMOptions -XX:-UseAES -XX:-UseAESIntrinsics -XX:-UseAESCTRIntrinsics -XX:-UseGHASHIntrinsics \\
   -XX:-BytecodeVerificationRemote -XX:-BytecodeVerificationLocal \\
   -Dorg.lwjgl.opengl.libname="$GL/libGL.so.1" -Dorg.lwjgl.egl.libname="$GL/libEGL.so.1" "\$@"
 EOF
