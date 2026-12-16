@@ -79,9 +79,9 @@ trap 'publish; kill $PUBLISHER 2>/dev/null' EXIT
 log "runner: $(nproc) cores, $(free -g | awk '/Mem/{print $2}') GB, $(. /etc/os-release; echo $PRETTY_NAME)"
 
 # ---------------------------------------------------------------- 1. packages
-log "1/7 packages + 12 GB extra swap"
+log "1/7 packages + 40 GB extra swap"
 sw=/mnt/gexmc.swap; [ -w /mnt ] || sudo test -d /mnt || sw=/gexmc.swap
-sudo fallocate -l 12G "$sw" && sudo chmod 600 "$sw" && sudo mkswap -q "$sw" >/dev/null && sudo swapon "$sw" || log "   (no extra swap)"
+sudo fallocate -l 40G "$sw" && sudo chmod 600 "$sw" && sudo mkswap -q "$sw" >/dev/null && sudo swapon "$sw" || log "   (no extra swap)"
 log "   $(free -g | awk '/Mem/{print "ram "$2"G"} /Swap/{print "swap "$2"G"}' | tr '\n' ' ') disk free $(df -h --output=avail "$HOME" | tail -1)"
 export DEBIAN_FRONTEND=noninteractive
 sudo apt-get update -qq >/dev/null 2>&1
@@ -189,15 +189,15 @@ cat >"$W/java-in-gex" <<EOF
 export GEX_PROVIDERS=0 GEX_PPM_EVERY=\${GEX_PPM_EVERY:-4}
 exec "$GEXC" run --fjit --mem64 --gl --sysroot / \\
   --wayland /tmp/wayland-0 --wayland-size 854x480 --wayland-out "$W/frames/frame" \\
-  --env PATH=/usr/bin:/bin --env HOME="$HOME" --env LANG=C.UTF-8 \\
+  --env PATH="$W/nobin" --env HOME="$HOME" --env LANG=C.UTF-8 \\
   --env SDL_VIDEODRIVER=wayland --env XDG_SESSION_TYPE=wayland \\
   --env LD_LIBRARY_PATH="$GL" --env SDL_VIDEO_EGL_DRIVER="$GL/libEGL.so.1" --env SDL_VIDEO_GL_DRIVER="$GL/libGL.so.1" \\
   --env ALSOFT_DRIVERS=null \\
-  "$JDK/bin/java" -Xmx3g -Xss1m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+UnlockDiagnosticVMOptions -XX:-UseAES -XX:-UseAESIntrinsics -XX:-UseAESCTRIntrinsics -XX:-UseGHASHIntrinsics \\
+  "$JDK/bin/java" -Xmx3g -Xss1m -XX:+IgnoreUnrecognizedVMOptions -XX:ReservedCodeCacheSize=64m -XX:-UseCodeCacheFlushing -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:+UnlockDiagnosticVMOptions -XX:-UseAES -XX:-UseAESIntrinsics -XX:-UseAESCTRIntrinsics -XX:-UseGHASHIntrinsics \\
   -XX:-BytecodeVerificationRemote -XX:-BytecodeVerificationLocal \\
   -Dorg.lwjgl.opengl.libname="$GL/libGL.so.1" -Dorg.lwjgl.egl.libname="$GL/libEGL.so.1" "\$@"
 EOF
-chmod +x "$W/java-in-gex"
+chmod +x "$W/java-in-gex"; mkdir -p "$W/nobin"
 log "6/7 java -version inside gex ($(el))"
 s=$(date +%s); timeout 600 "$W/java-in-gex" -version >"$OUT/java-in-gex.txt" 2>&1
 log "   exit $? in $(( $(date +%s) - s ))s: $(grep -i 'version' "$OUT/java-in-gex.txt" | head -1)"
