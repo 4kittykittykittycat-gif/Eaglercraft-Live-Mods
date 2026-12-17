@@ -44,6 +44,17 @@ public class Wrap {
             java.io.File f = new java.io.File(d);
             System.out.println("CJTEST mkdir " + d + " -> " + (f.isDirectory() || f.mkdirs()) + " isDir=" + f.isDirectory());
         }
+        Thread wd = new Thread(() -> {
+            for (int n = 0; ; n++) {
+                try { Thread.sleep(30000); } catch (InterruptedException e) { return; }
+                System.out.println("WD tick " + n + " cpus=" + Runtime.getRuntime().availableProcessors());
+                for (var en : Thread.getAllStackTraces().entrySet()) {
+                    Thread t = en.getKey(); StackTraceElement[] st = en.getValue();
+                    System.out.println("WD  " + t.getName() + " " + t.getState() + (st.length > 0 ? " @ " + st[0] + (st.length > 1 ? " < " + st[1] : "") : ""));
+                }
+            }
+        }, "watchdog");
+        wd.setDaemon(true); wd.start();
         test("plain-define", false);
         test("define-with-codesource", true);
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> System.out.println("WRAP uncaught " + t.getName() + " " + e));
