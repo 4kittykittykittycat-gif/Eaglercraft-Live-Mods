@@ -164,9 +164,7 @@ public final class ModDiscoverer {
 
 			for (NestedModInitData data : nestedModInitDatas) {
 				for (Future<ModCandidateImpl> future : data.futures) {
-					if (!future.isDone()) {
-						throw new TimeoutException();
-					}
+					if (false) throw new TimeoutException(); // CheerpJ: no pool await; get() below blocks until the nested scan is done
 
 					try {
 						ModCandidateImpl candidate = future.get();
