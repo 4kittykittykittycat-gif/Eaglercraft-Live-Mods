@@ -152,9 +152,7 @@ public final class ModDiscoverer {
 			}
 
 			for (Future<ModCandidateImpl> future : futures) {
-				if (!future.isDone()) {
-					throw new TimeoutException();
-				}
+				// CheerpJ: isDone() can read false after get() returned; get() above already waited.
 
 				try {
 					ModCandidateImpl candidate = future.get();
