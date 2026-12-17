@@ -36,6 +36,8 @@ mods = sorted(f for f in os.listdir(os.path.join(mc, "mods")) if f.endswith(".ja
 props.append("fabric.addMods=" + ":".join("/app/mc/mods/" + m for m in mods))
 props = [p for p in props if not p.startswith("java.io.tmpdir")] + ["java.io.tmpdir=/files/tmp"]
 
+cp = "/app/wrap.jar:" + cp
+main = "Wrap"
 page = open(tpl).read()
 for k, v in {"__PROPS__": props, "__MAIN__": main, "__CP__": cp, "__ARGS__": out}.items():
     page = page.replace(k, json.dumps(v))

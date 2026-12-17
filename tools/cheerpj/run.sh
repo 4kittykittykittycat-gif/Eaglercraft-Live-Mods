@@ -50,6 +50,7 @@ s=$(date +%s); mapfile -t A <"$W/args.txt"; (cd "$MC" && timeout 240 "$JDK/bin/j
 log "   native: $(grep -m1 -oE 'Loading [0-9]+ mods' "$OUT/native.txt") | $(grep -m1 -oE 'Datafixer optimizations took [0-9]+ milliseconds' "$OUT/native.txt") | $(( $(date +%s)-s ))s total"
 
 log "4/5 build the CheerpJ page"; cp "$W/args.txt" "$OUT/args.txt"
+mkdir -p "$WEB/wrap" && "$JDK/bin/javac" -d "$WEB/wrap" "$HERE/Wrap.java" && (cd "$WEB/wrap" && "$JDK/bin/jar" cf ../wrap.jar Wrap.class)
 python3 "$HERE/mkpage.py" "$W/args.txt" "$MC" "$WEB" "$HERE/page.html" | tee -a "$OUT/SUMMARY.txt"
 
 log "5/5 run in headless Chrome for up to $MINUTES min"
