@@ -50,7 +50,7 @@ s=$(date +%s); mapfile -t A <"$W/args.txt"; (cd "$MC" && timeout 240 "$JDK/bin/j
 log "   native: $(grep -m1 -oE 'Loading [0-9]+ mods' "$OUT/native.txt") | $(grep -m1 -oE 'Datafixer optimizations took [0-9]+ milliseconds' "$OUT/native.txt") | $(( $(date +%s)-s ))s total"
 
 log "4/5 build the CheerpJ page"; cp "$W/args.txt" "$OUT/args.txt"
-mkdir -p "$WEB/wrap" && "$JDK/bin/javac" -d "$WEB/wrap" "$HERE/Wrap.java" && (cd "$WEB/wrap" && "$JDK/bin/jar" cf ../wrap.jar *.class)
+mkdir -p "$WEB/wrap" && "$JDK/bin/javac" -d "$WEB/wrap" "$HERE/Wrap.java" && "$JDK/bin/javac" -nowarn -d "$WEB/wrap" -cp "$(grep -A1 -x -e -cp "$W/args.txt" | tail -1)" $(find "$HERE/patches" -name "*.java") 2>&1 | tail -5 | tee -a "$OUT/SUMMARY.txt"; ls -R "$WEB/wrap" | grep -c class | sed "s/^/   classes in wrap.jar: /" | tee -a "$OUT/SUMMARY.txt" && (cd "$WEB/wrap" && "$JDK/bin/jar" cf ../wrap.jar .)
 python3 "$HERE/mkpage.py" "$W/args.txt" "$MC" "$WEB" "$HERE/page.html" | tee -a "$OUT/SUMMARY.txt"
 
 log "5/5 run in headless Chrome for up to $MINUTES min"
