@@ -1,0 +1,23 @@
+name: cheerpj
+# Prototype: unmodified Minecraft 26.3 + Fabric + mods on CheerpJ 5 (Java 25) in headless Chrome, timed vs native Java.
+# Publishes logs and screenshots (never game files) to the `cheerpj-results` branch.
+on:
+  push:
+    branches: [gexmc]
+    paths: ["tools/cheerpj/**", ".github/workflows/cheerpj.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: cheerpj
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash tools/cheerpj/run.sh

@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Minecraft 26.3 + Fabric on CheerpJ</title>
+<script src="https://cjrtnc.leaningtech.com/5.0/loader.js"></script>
+</head>
+<body style="margin:0;background:#111;color:#ddd;font:12px monospace">
+<canvas id="lwjgl" width="854" height="480"></canvas>
+<pre id="status">starting CheerpJ…</pre>
+<script type="module">
+const t0 = performance.now();
+const st = document.getElementById("status");
+const mark = (m) => { const s = `[t+${((performance.now() - t0) / 1000).toFixed(1)}s] ${m}`; console.log("@@ " + s); st.textContent += "\n" + s; };
+window.lwjglCanvasElement = document.getElementById("lwjgl");
+try {
+  await cheerpjInit({ version: 25, javaProperties: __PROPS__ });
+  mark("cheerpjInit done (Java 25)");
+  cheerpjCreateDisplay(854, 480);
+  const code = await cheerpjRunMain(__MAIN__, __CP__, ...__ARGS__);
+  mark("java exited with code " + code);
+} catch (e) {
+  mark("ERROR " + (e && (e.stack || e.message) || e));
+}
+window.__cjDone = true;
+</script>
+</body>
+</html>
