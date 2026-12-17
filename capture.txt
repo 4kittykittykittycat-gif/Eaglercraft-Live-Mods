@@ -1,0 +1,8 @@
+[  ..  ] Loading version fabric-26.3-0.20.1[  OK  ] Loaded version fabric-26.3-0.20.1
+[  ..  ] Loading version 26.3[  OK  ] Loaded version 26.3
+[  ..  ] Loading client[  OK  ] Loaded client
+[  ..  ] Loading libraries[  ..  ] Loaded 73 libraries, now verifying[  OK  ] Loaded and verified 73+0 libraries
+[  ..  ] Loading logger client-1.21.2.xml[  OK  ] Loaded logger client-1.21.2.xml
+[  ..  ] Loading assets 34[  ..  ] Loaded 5149 assets 34[  OK  ] Loaded and verified 5149 assets 34
+[  ..  ] Loading JVM (major version 25)[  OK  ] Loaded JVM (25.0.5.1)
+[  ..  ] Launching...[  OK  ] Launched

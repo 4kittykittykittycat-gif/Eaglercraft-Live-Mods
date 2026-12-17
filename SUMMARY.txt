@@ -1,0 +1,23 @@
+[03:22:02] 1/5 Java 25 + Minecraft fabric:26.3
+   mod fabric-api-0.169.4+26.3.jar
+   mod modmenu-21.0.3.jar
+[03:22:11] 2/5 capture the exact launch command (fake JVM that records its arguments)
+[03:22:11]    38 args captured
+[03:22:11] 3/5 native Java baseline (same command, real HotSpot, 4 minutes max, no display)
+[03:22:23]    native: Loading 52 mods | Datafixer optimizations took 506 milliseconds | 12s total
+[03:22:23] 4/5 build the CheerpJ page
+   repacked fabric-loader-0.20.1.jar unsigned with 6 dirs of patches
+[03:22:25]    patched 7 classes into fabric-loader-0.20.1.jar
+   main=Wrap classpath entries=74 props=15 game args=18 mods=['fabric-api-0.169.4+26.3.jar', 'modmenu-21.0.3.jar']
+[03:22:25] 5/5 run in headless Chrome for up to 45 min
+[04:08:53]    drive: done after [2759.6s] 
+[04:08:53]    cheerpj:  | 
+[04:08:53]    last java lines:
+[6.6s] CJT ModDiscoverer loads OK from system loader
+[6.8s] CJTEST plain-define: loader=Child ifaceSame=true isInstance=true
+[6.8s] CJTEST plain-define: cast ok v=42
+[6.8s] CJTEST define-with-codesource: loader=Child ifaceSame=true isInstance=true
+[6.8s] CJTEST define-with-codesource: cast ok v=42
+[10.8s] HTTP 404 http://127.0.0.1:8080/mc/bin/fabric-26.3-0.20.1-ea096d4c-bdf4-5f12-9359-15241dd0f102/java
+[10.8s] Failed to load resource: the server responded with a status of 404 (Not Found)
+[12.7s] 2026-12-17T03:23:06.546Z main ERROR Log4j API could not find a logging provider.
