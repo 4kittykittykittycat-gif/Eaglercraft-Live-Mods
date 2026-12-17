@@ -9,6 +9,7 @@ const ts = () => `[${((Date.now() - t0) / 1000).toFixed(1)}s]`;
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage({ viewport: { width: 900, height: 700 } });
 page.on("console", (m) => log.write(`${ts()} ${m.text()}\n`));
+page.on("response", (r) => { if (r.status() >= 400) log.write(`${ts()} HTTP ${r.status()} ${r.url()}\n`); });
 page.on("pageerror", (e) => log.write(`${ts()} PAGEERROR ${e.message}\n`));
 await page.goto(url);
 const end = t0 + Number(minutes) * 60000;
