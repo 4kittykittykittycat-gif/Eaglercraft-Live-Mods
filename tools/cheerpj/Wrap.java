@@ -73,11 +73,13 @@ public class Wrap {
         java.util.concurrent.locks.LockSupport.parkNanos(200_000_000L); System.out.println("CJT parkNanos ok " + (System.currentTimeMillis() - T) + "ms");
 
         if (Boolean.getBoolean("cjt.fjawait")) { fj.shutdown(); System.out.println("CJT fj await " + fj.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS) + " " + (System.currentTimeMillis() - T) + "ms"); }
+        try { Class.forName("net.fabricmc.loader.impl.discovery.ModDiscoverer"); System.out.println("CJT ModDiscoverer loads OK from system loader"); }
+        catch (Throwable t) { for (Throwable c = t; c != null; c = c.getCause()) System.out.println("CJT ModDiscoverer load FAIL " + c); }
         test("plain-define", false);
         test("define-with-codesource", true);
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> System.out.println("WRAP uncaught " + t.getName() + " " + e));
         try {
             Class.forName("net.fabricmc.loader.impl.launch.knot.KnotClient").getMethod("main", String[].class).invoke(null, (Object) a);
-        } catch (java.lang.reflect.InvocationTargetException e) { System.out.println("WRAP main " + e.getCause()); throw e.getCause(); }
+        } catch (java.lang.reflect.InvocationTargetException e) { for (Throwable c = e.getCause(); c != null; c = c.getCause()) { System.out.println("WRAP cause " + c); for (Throwable sup : c.getSuppressed()) System.out.println("WRAP suppressed " + sup); } throw e.getCause(); }
     }
 }
