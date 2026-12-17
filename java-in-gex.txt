@@ -1,0 +1,42 @@
+[gex] pid 1: exec /home/runner/gexmc/jdk25/bin/java -Xmx3g -Xss1m -XX:+IgnoreUnrecognizedVMOptions -XX:ReservedCodeCacheSize=64m -XX:-UseCodeCacheFlushing -XX:+UseSerialGC -Xint -XX:+UnlockDiagnosticVMOptions -XX:-UseAES -XX:-UseAESIntrinsics -XX:-Use...
+[gex] loaded /lib64/ld-linux-x86-64.so.2
+[gex] loaded /home/runner/gexmc/jdk25/lib/libjli.so
+[gex] loaded /lib/x86_64-linux-gnu/libc.so.6
+[gex] loaded /lib/x86_64-linux-gnu/libdl.so.2
+[gex] loaded /lib/x86_64-linux-gnu/libpthread.so.0
+[gex] loaded /home/runner/gexmc/jdk25/lib/server/libjvm.so
+[gex] loaded /lib/x86_64-linux-gnu/librt.so.1
+[gex] loaded /lib/x86_64-linux-gnu/libm.so.6
+[gex] loaded /home/runner/gexmc/jdk25/lib/libjimage.so
+[gex] loaded /home/runner/gexmc/jdk25/lib/libjava.so
+[gex] address space: 3072.0 MiB at 0x740000000 refused (ENOMEM); below 0x80000000 61 mappings: files 166.5 MiB, anonymous 9.1 MiB, PROT_NONE reservations 0.0 MiB; this process's arena 0.0 MiB of 1872.0 MiB (0xb000000-0x80000000; the rest is the runtime's heap or other processes'); holes in 0x7000000-0x80000000: 1769.0 MiB in 3, largest 1768.9 MiB
+[gex] address space:      139.4 MiB in     1 rw? /home/runner/gexmc/jdk25/lib/modules
+[gex] address space:       23.7 MiB in     5 rw? /home/runner/gexmc/jdk25/lib/server/libjvm.so
+[gex] address space:        8.0 MiB in     1 rw? [stack]
+[gex] address space:        2.0 MiB in     5 rw? /lib/x86_64-linux-gnu/libc.so.6
+[gex] address space:        0.9 MiB in     5 rw? /lib/x86_64-linux-gnu/libm.so.6
+[gex] address space:        0.6 MiB in     4 rw? [anon]
+[gex] address space:        0.3 MiB in     1 rw? [heap]
+[gex] address space:        0.2 MiB in     8 rw? [image]
+[gex] address space:        0.1 MiB in     5 rw? /home/runner/gexmc/jdk25/lib/libjimage.so
+[gex] address space:        0.1 MiB in     5 rw? /home/runner/gexmc/jdk25/lib/libjava.so
+[gex] address space:        0.1 MiB in     5 rw? /home/runner/gexmc/jdk25/lib/libjli.so
+[gex] address space:        0.0 MiB in     1 rw? /tmp/hsperfdata_runner/1
+[gex] address space:        0.0 MiB in     5 rw? /lib/x86_64-linux-gnu/libdl.so.2
+[gex] address space:        0.0 MiB in     5 rw? /lib/x86_64-linux-gnu/libpthread.so.0
+[gex] address space:        0.0 MiB in     5 rw? /lib/x86_64-linux-gnu/librt.so.1
+[gex] address space:   7590e000-7e46f000    139.4 MiB prot 1 /home/runner/gexmc/jdk25/lib/modules
+[gex] address space:   7e878000-7f90f000     16.6 MiB prot 5 /home/runner/gexmc/jdk25/lib/server/libjvm.so
+[gex] address space:   05000000-05800000      8.0 MiB prot 3 [stack]
+[gex] address space:   7f90f000-7fc23000      3.1 MiB prot 1 /home/runner/gexmc/jdk25/lib/server/libjvm.so
+[gex] address space:   7e58c000-7e878000      2.9 MiB prot 1 /home/runner/gexmc/jdk25/lib/server/libjvm.so
+[gex] address space:   7fdec000-7ff75000      1.5 MiB prot 5 /lib/x86_64-linux-gnu/libc.so.6
+[gex] address space:   7fc23000-7fd11000      0.9 MiB prot 1 /home/runner/gexmc/jdk25/lib/server/libjvm.so
+[gex] address space:   7e4a4000-7e523000      0.5 MiB prot 5 /lib/x86_64-linux-gnu/libm.so.6
+[gex] address space:   7fd3d000-7fdba000      0.5 MiB prot 3 
+[gex] address space:   7e523000-7e57b000      0.3 MiB prot 1 /lib/x86_64-linux-gnu/libm.so.6
+[gex] address space:   7ff75000-7ffc4000      0.3 MiB prot 1 /lib/x86_64-linux-gnu/libc.so.6
+[gex] address space:   01005000-0104e000      0.3 MiB prot 3 [heap]
+openjdk version "25.0.5.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, interpreted mode, sharing)

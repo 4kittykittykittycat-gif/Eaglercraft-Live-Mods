@@ -1,0 +1,23 @@
+[22:08:39] runner: 4 cores, 15 GB, Ubuntu 24.04.5 LTS
+[22:08:39] 1/7 packages + 40 GB extra swap
+[22:08:39]    ram 15G swap 42G  disk free   41G
+[22:08:56] 2/7 gex @ 8a4043c9 (17s)
+[22:09:01]    patch applied
+[22:09:01]    gexc from cache
+[22:09:01]    gexc ok (22s)
+[22:09:01] 3/7 guest GL driver (gexgl -> host GPU through /dev/gex-gl)
+[22:09:06]    gl smoke (exit 0): GL_VERSION 4.5 (Compatibility Profile) Mesa 25.2.8-0ubuntu0.24.04.5 GL_RENDERER llvmpipe (LLVM 20.1.2, 256 bits) GLSL 4.50 
+[22:09:06] 4/7 Temurin 25 (27s)
+openjdk version "25.0.5.1" 2026-11-17 LTS
+[22:09:08] 5/7 Minecraft fabric:26.3 + Fabric API + Mod Menu (29s)
+portablemc 5.0.6
+[22:09:21]    installed: 26.3 fabric-26.3-0.20.1 
+   mod fabric-api: fabric-api-0.169.4+26.3.jar
+   mod modmenu: modmenu-21.0.3.jar
+[22:09:21] 6/7 java -version inside gex (42s)
+[22:09:57]    exit 0 in 36s: openjdk version "25.0.5.1" 2026-11-17 LTS
+[22:09:57] 7/7 launching Minecraft in gex (up to 150 min) (78s)
+[00:39:57]    game exited 124 after 9000s (124 = still running at the time limit)
+[00:39:57]    0 fps reports; last: 
+[00:39:57]    [22:11:15] [main] [INFO] Loading 52 mods:
+[00:39:57]    frames written: 87 (newest kept)
