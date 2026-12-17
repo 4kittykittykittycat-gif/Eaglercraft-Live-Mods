@@ -19,6 +19,8 @@ while i < len(args):
             cp = remap(args[i + 1]); i += 2; continue
         if a.startswith("-D"):
             props.append(remap(a[2:]))
+        elif a.startswith("--") and "=" not in a:  # two-token JVM options: --add-opens X, --add-exports X ...
+            i += 2; continue
         elif not a.startswith("-"):
             main = a
         i += 1; continue

@@ -49,13 +49,14 @@ log "3/5 native Java baseline (same command, real HotSpot, 4 minutes max, no dis
 s=$(date +%s); mapfile -t A <"$W/args.txt"; (cd "$MC" && timeout 240 "$JDK/bin/java" "${A[@]}") >"$OUT/native.txt" 2>&1
 log "   native: $(grep -m1 -oE 'Loading [0-9]+ mods' "$OUT/native.txt") | $(grep -m1 -oE 'Datafixer optimizations took [0-9]+ milliseconds' "$OUT/native.txt") | $(( $(date +%s)-s ))s total"
 
-log "4/5 build the CheerpJ page"
+log "4/5 build the CheerpJ page"; cp "$W/args.txt" "$OUT/args.txt"
 python3 "$HERE/mkpage.py" "$W/args.txt" "$MC" "$WEB" "$HERE/page.html" | tee -a "$OUT/SUMMARY.txt"
 
 log "5/5 run in headless Chrome for up to $MINUTES min"
-cd "$W" && npm init -y >/dev/null 2>&1 && npm i -s http-server playwright@1 >/dev/null 2>&1 && npx playwright install --with-deps chromium >/dev/null 2>&1
+cd "$W" && npm init -y >/dev/null 2>&1 && npm i http-server playwright@1 >"$OUT/npm.txt" 2>&1 && npx playwright install --with-deps chromium >>"$OUT/npm.txt" 2>&1 || log "   npm/playwright install failed (npm.txt)"
+cp "$HERE/drive.mjs" "$W/drive.mjs"
 (npx http-server "$WEB" -p 8080 -s --cors >/dev/null 2>&1 &) ; sleep 3
-timeout $(( MINUTES*60 + 60 )) node "$HERE/drive.mjs" "http://127.0.0.1:8080/index.html" "$OUT" "$MINUTES" 2>&1 | tail -5
+timeout $(( MINUTES*60 + 60 )) node "$W/drive.mjs" "http://127.0.0.1:8080/index.html" "$OUT" "$MINUTES" >"$OUT/drive.txt" 2>&1; log "   drive: $(tail -3 "$OUT/drive.txt" | tr "\n" " " | cut -c1-300)"
 log "   cheerpj: $(grep -m1 -oE 'Loading [0-9]+ mods' "$OUT/console.log") | $(grep -m1 -oE 'Datafixer optimizations took [0-9]+ milliseconds' "$OUT/console.log")"
 log "   last java lines:"; grep -vE '^\s*$' "$OUT/console.log" | tail -8 | cut -c1-220 | tee -a "$OUT/SUMMARY.txt"
 exit 0
