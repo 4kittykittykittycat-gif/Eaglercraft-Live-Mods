@@ -34,7 +34,7 @@ while j < len(game):
     out.append(remap(game[j])); j += 1
 mods = sorted(f for f in os.listdir(os.path.join(mc, "mods")) if f.endswith(".jar"))
 props.append("fabric.addMods=" + ":".join("/app/mc/mods/" + m for m in mods))
-props += ["fabric.log.level=debug", "fabric.debug.logLibClassification=true"]
+props += ["fabric.log.level=debug", "fabric.debug.logClassLoad=true", "fabric.debug.logClassLoadErrors=true"]
 props = [p for p in props if not p.startswith("java.io.tmpdir")] + ["java.io.tmpdir=/files/tmp"]
 
 cp = "/app/wrap.jar:" + cp
