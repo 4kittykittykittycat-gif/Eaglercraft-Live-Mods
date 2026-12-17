@@ -50,7 +50,7 @@ s=$(date +%s); mapfile -t A <"$W/args.txt"; (cd "$MC" && timeout 240 "$JDK/bin/j
 log "   native: $(grep -m1 -oE 'Loading [0-9]+ mods' "$OUT/native.txt") | $(grep -m1 -oE 'Datafixer optimizations took [0-9]+ milliseconds' "$OUT/native.txt") | $(( $(date +%s)-s ))s total"
 
 log "4/5 build the CheerpJ page"; cp "$W/args.txt" "$OUT/args.txt"
-mkdir -p "$WEB/wrap" && "$JDK/bin/javac" -d "$WEB/wrap" "$HERE/Wrap.java" && mkdir -p "$W/patched" && "$JDK/bin/javac" -nowarn -d "$W/patched" -cp "$(grep -A1 -x -e -cp "$W/args.txt" | tail -1)" $(find "$HERE/patches" -name "*.java") 2>&1 | tail -5 | tee -a "$OUT/SUMMARY.txt"; FLJ=$(ls "$MC"/libraries/net/fabricmc/fabric-loader/*/fabric-loader-*.jar | head -1); (cd "$W/patched" && "$JDK/bin/jar" uf "$FLJ" $(find . -name "*.class")) && log "   patched $(find "$W/patched" -name "*.class" | wc -l) classes into $(basename "$FLJ")" && (cd "$WEB/wrap" && "$JDK/bin/jar" cf ../wrap.jar .)
+mkdir -p "$WEB/wrap" && "$JDK/bin/javac" -d "$WEB/wrap" "$HERE/Wrap.java" && mkdir -p "$W/patched" && "$JDK/bin/javac" -nowarn --release 8 -d "$W/patched" -cp "$(grep -A1 -x -e -cp "$W/args.txt" | tail -1)" $(find "$HERE/patches" -name "*.java") 2>&1 | tail -5 | tee -a "$OUT/SUMMARY.txt"; FLJ=$(ls "$MC"/libraries/net/fabricmc/fabric-loader/*/fabric-loader-*.jar | head -1); (cd "$W/patched" && "$JDK/bin/jar" uf "$FLJ" $(find . -name "*.class")) && log "   patched $(find "$W/patched" -name "*.class" | wc -l) classes into $(basename "$FLJ")" && (cd "$WEB/wrap" && "$JDK/bin/jar" cf ../wrap.jar .)
 python3 "$HERE/mkpage.py" "$W/args.txt" "$MC" "$WEB" "$HERE/page.html" | tee -a "$OUT/SUMMARY.txt"
 
 log "5/5 run in headless Chrome for up to $MINUTES min"
