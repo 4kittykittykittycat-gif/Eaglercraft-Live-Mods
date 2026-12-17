@@ -34,7 +34,13 @@ while j < len(game):
     out.append(remap(game[j])); j += 1
 mods = sorted(f for f in os.listdir(os.path.join(mc, "mods")) if f.endswith(".jar"))
 props.append("fabric.addMods=" + ":".join("/app/mc/mods/" + m for m in mods))
-props += ["fabric.log.level=debug", "fabric.debug.logClassLoad=true", "fabric.debug.logClassLoadErrors=true"]
+props = [p for p in props if not p.startswith("log4j.configurationFile")]
+open(os.path.join(web, "log4j2-cj.xml"), "w").write("""<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN"><Appenders><Console name="c" target="SYSTEM_OUT"><PatternLayout pattern="[%d{HH:mm:ss}] [%t/%level] %logger{1}: %msg%n"/></Console></Appenders>
+<Loggers><Root level="info"><AppenderRef ref="c"/></Root></Loggers></Configuration>
+""")
+props += ["log4j.configurationFile=/app/log4j2-cj.xml", "log4j2.enableThreadlocals=false", "log4j2.enableDirectEncoders=false",
+          "log4j2.garbagefreeThreadContextMap=false", "log4j2.formatMsgNoLookups=true"]
 props = [p for p in props if not p.startswith("java.io.tmpdir")] + ["java.io.tmpdir=/files/tmp"]
 
 cp = "/app/wrap.jar:" + cp
