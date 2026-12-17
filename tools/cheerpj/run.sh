@@ -37,7 +37,7 @@ EOF
 log "2/5 capture the exact launch command (fake JVM that records its arguments)"
 cat >"$W/fakejava" <<EOF
 #!/usr/bin/env bash
-for a in "\$@"; do case "\$a" in -version|--version|-XshowSettings*) exec "$JDK/bin/java" "\$@";; esac; done
+[ \$# -le 2 ] && exec "$JDK/bin/java" "\$@"
 printf '%s\n' "\$@" >"$W/args.txt"; exit 0
 EOF
 chmod +x "$W/fakejava"
