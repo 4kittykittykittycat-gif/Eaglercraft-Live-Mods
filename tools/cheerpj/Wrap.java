@@ -40,6 +40,10 @@ public class Wrap {
         } catch (Throwable t) { System.out.println("CJTEST " + label + ": FAIL " + t); }
     }
     public static void main(String[] a) throws Throwable {
+        for (String d : new String[]{"/files/mc", "/files/mc/mods", "/files/mc/config", "/files/mc/logs", "/files/tmp"}) {
+            java.io.File f = new java.io.File(d);
+            System.out.println("CJTEST mkdir " + d + " -> " + (f.isDirectory() || f.mkdirs()) + " isDir=" + f.isDirectory());
+        }
         test("plain-define", false);
         test("define-with-codesource", true);
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> System.out.println("WRAP uncaught " + t.getName() + " " + e));
