@@ -4,6 +4,10 @@ import java.security.SecureClassLoader;
 import java.security.cert.Certificate;
 
 public class Wrap {
+    static class Fib extends java.util.concurrent.RecursiveTask<Integer> {
+        final int n; Fib(int n) { this.n = n; }
+        protected Integer compute() { if (n < 2) return n; Fib a = new Fib(n - 1); a.fork(); return new Fib(n - 2).compute() + a.join(); }
+    }
     public interface Iface { int v(); }
     public static class Impl implements Iface { public int v() { return 42; } }
 
@@ -55,6 +59,17 @@ public class Wrap {
             }
         }, "watchdog");
         wd.setDaemon(true); wd.start();
+        long T = System.currentTimeMillis();
+        System.out.println("CJT cpus=" + Runtime.getRuntime().availableProcessors() + " commonPool=" + java.util.concurrent.ForkJoinPool.getCommonPoolParallelism());
+        Thread th = new Thread(() -> System.out.println("CJT other thread ran"));
+        th.start(); th.join(); System.out.println("CJT thread join ok " + (System.currentTimeMillis() - T) + "ms");
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(2);
+        System.out.println("CJT fixedpool " + ex.submit(() -> 7).get() + " " + (System.currentTimeMillis() - T) + "ms"); ex.shutdown();
+        System.out.println("CJT cf " + java.util.concurrent.CompletableFuture.supplyAsync(() -> 8).get() + " " + (System.currentTimeMillis() - T) + "ms");
+        java.util.concurrent.ForkJoinPool fj = new java.util.concurrent.ForkJoinPool();
+        System.out.println("CJT fj submit " + fj.submit(() -> 9).get() + " " + (System.currentTimeMillis() - T) + "ms");
+        System.out.println("CJT fj fib " + fj.invoke(new Fib(18)) + " " + (System.currentTimeMillis() - T) + "ms");
+        fj.shutdown(); System.out.println("CJT fj await " + fj.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS) + " " + (System.currentTimeMillis() - T) + "ms");
         test("plain-define", false);
         test("define-with-codesource", true);
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> System.out.println("WRAP uncaught " + t.getName() + " " + e));
