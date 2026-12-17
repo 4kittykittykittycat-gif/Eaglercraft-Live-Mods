@@ -1,15 +1,50 @@
+import java.io.InputStream;
+import java.security.CodeSource;
+import java.security.SecureClassLoader;
+import java.security.cert.Certificate;
+
 public class Wrap {
+    public interface Iface { int v(); }
+    public static class Impl implements Iface { public int v() { return 42; } }
+
+    static byte[] bytes(String n) throws Exception {
+        try (InputStream in = Wrap.class.getClassLoader().getResourceAsStream(n.replace('.', '/') + ".class")) { return in.readAllBytes(); }
+    }
+    // Knot-style: child defines Impl itself from the parent's bytes, delegates everything else to the parent.
+    static class Child extends SecureClassLoader {
+        final boolean withCs;
+        Child(boolean withCs) { super(Wrap.class.getClassLoader()); this.withCs = withCs; }
+        @Override protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> c = findLoadedClass(name);
+                if (c == null && name.equals("Wrap$Impl")) {
+                    try {
+                        byte[] b = bytes(name);
+                        c = withCs ? defineClass(name, b, 0, b.length, new CodeSource(Wrap.class.getProtectionDomain().getCodeSource().getLocation(), (Certificate[]) null))
+                                   : defineClass(name, b, 0, b.length);
+                    } catch (Exception e) { throw new ClassNotFoundException(name, e); }
+                }
+                if (c == null) c = getParent().loadClass(name);
+                if (resolve) resolveClass(c);
+                return c;
+            }
+        }
+    }
+    static void test(String label, boolean withCs) {
+        try {
+            Class<?> c = new Child(withCs).loadClass("Wrap$Impl");
+            Object o = c.getConstructor().newInstance();
+            System.out.println("CJTEST " + label + ": loader=" + c.getClassLoader().getClass().getSimpleName()
+                + " ifaceSame=" + (c.getInterfaces()[0] == Iface.class) + " isInstance=" + Iface.class.isInstance(o));
+            System.out.println("CJTEST " + label + ": cast ok v=" + ((Iface) o).v());
+        } catch (Throwable t) { System.out.println("CJTEST " + label + ": FAIL " + t); }
+    }
     public static void main(String[] a) throws Throwable {
-        Thread.setDefaultUncaughtExceptionHandler((t, e) -> dump("thread " + t.getName(), e));
+        test("plain-define", false);
+        test("define-with-codesource", true);
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> System.out.println("WRAP uncaught " + t.getName() + " " + e));
         try {
             Class.forName("net.fabricmc.loader.impl.launch.knot.KnotClient").getMethod("main", String[].class).invoke(null, (Object) a);
-        } catch (java.lang.reflect.InvocationTargetException e) { dump("main", e.getCause()); throw e.getCause(); }
-    }
-    static void dump(String where, Throwable e) {
-        System.out.println("WRAP uncaught in " + where);
-        for (Throwable c = e; c != null; c = c.getCause()) {
-            System.out.println("WRAP " + c);
-            for (StackTraceElement s : c.getStackTrace()) System.out.println("WRAP   at " + s);
-        }
+        } catch (java.lang.reflect.InvocationTargetException e) { System.out.println("WRAP main " + e.getCause()); throw e.getCause(); }
     }
 }
