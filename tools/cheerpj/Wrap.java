@@ -72,7 +72,7 @@ public class Wrap {
         Thread.sleep(200); System.out.println("CJT main sleep ok " + (System.currentTimeMillis() - T) + "ms");
         java.util.concurrent.locks.LockSupport.parkNanos(200_000_000L); System.out.println("CJT parkNanos ok " + (System.currentTimeMillis() - T) + "ms");
         java.util.concurrent.ExecutorService ex2 = java.util.concurrent.Executors.newFixedThreadPool(2); ex2.submit(() -> 1); ex2.shutdown();
-        System.out.println("CJT fixedpool await " + ex2.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) + " " + (System.currentTimeMillis() - T) + "ms");
+
         if (Boolean.getBoolean("cjt.fjawait")) { fj.shutdown(); System.out.println("CJT fj await " + fj.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS) + " " + (System.currentTimeMillis() - T) + "ms"); }
         test("plain-define", false);
         test("define-with-codesource", true);
